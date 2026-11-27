@@ -1,6 +1,6 @@
 # Project plan: TypeSpec emitter for ASP.NET Core servers
 
-Status: draft for review. Researched 2026-11-27.
+Researched 2026-11-27. The [GitHub issues](https://github.com/two4suited/openapi.gen.serverside/issues) are the live copy; this document records the plan they were created from.
 
 ## Goal
 
@@ -17,6 +17,9 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
 | Service results | C# 15 union types, one per operation |
 | Layout | A generated project (rebuilt every compile) and a host project (created once, never overwritten) |
 | Authorization | New decorators for roles, named policies, claims and scopes |
+| Pull requests | Reviewed with Claude Opus, fixed, then merged |
+| Releases | A version tag creates a GitHub release with notes reviewed in a pull request; nothing goes to NuGet or npm for now |
+| Documentation | Site built with Astro |
 | Required for 1.0 | Versioning, pagination, files and multipart, streaming and SSE |
 
 ## Research findings that shape the plan
@@ -56,14 +59,14 @@ public interface IWidgetsService
 
 | Milestone | Outcome |
 |---|---|
-| M0 Foundations | Repo builds, tests and CI run, risky assumptions proven |
+| M0 Foundations | Repo builds, tests and CI run, releases and docs site work, risky assumptions proven |
 | M1 Types and models | Every TypeSpec data type becomes compiling C# |
 | M2 Service layer and project layout | Interfaces, result unions, scaffolded solution |
 | M3 Minimal API | First end-to-end running server |
 | M4 Controllers | Same behavior in controller style |
 | M5 Authentication and authorization | `@useAuth` plus new authorization decorators |
 | M6 Advanced HTTP features | Versioning, pagination, files, streaming |
-| M7 Release 1.0 | Conformance, docs, published package |
+| M7 Release 1.0 | Conformance, docs, 1.0 release |
 | Backlog | After 1.0 |
 
 M3 comes before M4 so the shared layer is proven once before the second style is added.
@@ -73,7 +76,7 @@ M3 comes before M4 so the shared layer is proven once before the second style is
 <!-- issues:start -->
 
 ## Milestone: M0 Foundations
-> Repo builds, tests and CI run, and the risky assumptions are proven.
+> Repo builds, tests and CI run, releases and the docs site work, and the risky assumptions are proven.
 
 ### F1: Choose package name, license and naming conventions
 Labels: type:decision, area:infra
@@ -153,6 +156,35 @@ Initial set: `style` (`minimal` default, `controllers`), `project-name`, `root-n
 **Done when**
 - [ ] Options are schema-validated with defaults
 - [ ] Invalid combinations produce diagnostics
+
+### P1: Define the pull request workflow: Opus review, fix, merge
+Labels: type:docs, area:infra
+
+Open a pull request, review it with Claude Opus, fix the problems, then merge. Tracked in [issue 58](https://github.com/two4suited/openapi.gen.serverside/issues/58).
+
+### P2: Write release notes and review them in a pull request
+Labels: type:feature, area:infra
+Depends on: P1
+
+Notes are committed, reviewed with Claude Opus and merged before the tag. Tracked in [issue 59](https://github.com/two4suited/openapi.gen.serverside/issues/59).
+
+### P3: Create a GitHub release when a version tag is pushed
+Labels: type:feature, area:infra
+Depends on: F4, P2
+
+The tag creates the release from the reviewed notes. No package registry publish. Tracked in [issue 60](https://github.com/two4suited/openapi.gen.serverside/issues/60).
+
+### P4: Create the documentation site with Astro
+Labels: type:docs, area:infra
+Depends on: F2
+
+Starlight is the proposed theme. Hosting and visibility are open. Tracked in [issue 61](https://github.com/two4suited/openapi.gen.serverside/issues/61).
+
+### P5: Deploy the documentation site as part of a release
+Labels: type:feature, area:infra
+Depends on: P3, P4
+
+A tagged release updates the site, including release notes. Tracked in [issue 62](https://github.com/two4suited/openapi.gen.serverside/issues/62).
 
 ## Milestone: M1 Types and models
 > Every TypeSpec data type becomes compiling, idiomatic C#.
@@ -590,21 +622,21 @@ Every unsupported construct reports a diagnostic with a source location.
 
 ### R4: User documentation and samples
 Labels: type:docs
-Depends on: H1, H2, H4, H5, A7
+Depends on: H1, H2, H4, H5, A7, P4
 
 Quick start, options, service layer guide, authorization guide, regeneration rules, one sample per style, and a migration note from the alpha emitter.
 
 **Done when**
 - [ ] A new user reaches a running server from the quick start alone
 
-### R5: Publish pipeline and 1.0 release
+### R5: 1.0 release
 Labels: type:feature, area:infra
-Depends on: R1, R2, R3, R4, A8
+Depends on: R1, R2, R3, R4, A8, P5
 
-Changelog, semantic versioning, compatibility policy, npm publishing with provenance, and a dependency update bot.
+Changelog, compatibility policy and a dependency update bot, released through the tag-driven workflow. Nothing is published to NuGet or npm for now.
 
 **Done when**
-- [ ] 1.0.0 is installable and tagged
+- [ ] `v1.0.0` is tagged, released with reviewed notes, and installs from the release
 
 ## Milestone: Backlog
 > Wanted after 1.0.
