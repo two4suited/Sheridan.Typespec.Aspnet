@@ -118,6 +118,9 @@ Depends on: F3
 
 GitHub Actions: build and test the emitter, then generate sample specs and run `dotnet build` with warnings as errors, then `dotnet test`.
 
+**Tasks**
+- [ ] A hand-written test project that compiles emitter output before project scaffolding exists
+
 **Done when**
 - [ ] A pull request fails if generated code does not compile
 - [ ] The job runs for each output style once that style exists
@@ -133,7 +136,10 @@ Prove the riskiest assumptions with throwaway code.
 - [ ] Case type naming and placement (namespace-level or nested), including generic operations
 - [ ] Exhaustive `switch` mapping, the default (null) union value, and boxing of value-type cases
 - [ ] Mapping to `Results<...>`, which has a limited number of type arguments: what happens when an operation has more responses?
-- [ ] Does `AddValidation()` work for types declared in a referenced class library, and when is `[ValidatableType]` needed on generated types (analyzer ASP0037)?
+- [ ] Does `AddValidation()` work for types declared in a referenced class library, and when is `[ValidatableType]` needed on generated types (confirm the analyzer ID, reported as ASP0037)
+- [ ] Does System.Text.Json serialize and deserialize unions, or is a custom converter needed?
+- [ ] What schema does `Microsoft.AspNetCore.OpenApi` produce for a union and for `Results<>`?
+- [ ] Confirm that `net11.0` needs no `LangVersion` setting for unions
 
 **Done when**
 - [ ] A written decision with a compiling sample for each question
@@ -143,6 +149,11 @@ Labels: type:docs, area:infra
 Depends on: F5
 
 Pipeline (TypeSpec program to intermediate model to Alloy components), the boundary between shared and style-specific code, naming rules, file headers, nullable settings and regeneration rules.
+
+**Host rule**
+- [ ] All service registration and pipeline setup lives in generated extensions, so features added later never require editing `Program.cs`
+- [ ] Generated code fails at startup, naming the section, when required configuration is missing
+- [ ] Decide file headers, including any license notice
 
 **Done when**
 - [ ] Both styles are described as consumers of one shared intermediate model
@@ -186,6 +197,19 @@ Depends on: P3, P4
 
 A tagged release updates the site, including release notes. Tracked in [issue 62](https://github.com/two4suited/openapi.gen.serverside/issues/62).
 
+### F8: Decide service shapes for versioning and streaming
+Labels: type:decision, area:service
+Depends on: F5
+
+Both change the service interfaces and result unions, so they are decided before those are generated. Implementation stays with the versioning and streaming issues.
+
+**Settle**
+- [ ] One service interface across versions, or one per version
+- [ ] How streaming results (`IAsyncEnumerable`) appear in a result union
+
+**Done when**
+- [ ] An ADR with a compiling sample for each
+
 ## Milestone: M1 Types and models
 > Every TypeSpec data type becomes compiling, idiomatic C#.
 
@@ -206,13 +230,16 @@ Deterministic C# names for namespaces, types, members and files; keyword escapin
 
 The alpha emitter has bugs here to turn into regression tests: `_2` suffixes, wrong file names and generic numbered names (`microsoft/typespec#11448`).
 
+**Also decide**
+- [ ] Default names when a spec declares several services or no service namespace, recorded as an ADR
+
 **Done when**
 - [ ] No numbered fallback names without a diagnostic
 - [ ] Output is identical across repeated runs
 
 ### T3: Scalar and built-in type mapping
 Labels: type:feature, area:models
-Depends on: T1
+Depends on: T1, F4
 
 Numerics, `decimal`, date and time types, `duration`, `url`, `bytes`, custom scalars, `@encode` and format handling with matching JSON converters.
 
@@ -221,7 +248,7 @@ Numerics, `decimal`, date and time types, `duration`, `url`, `bytes`, custom sca
 
 ### T4: Models, inheritance and nullability
 Labels: type:feature, area:models
-Depends on: T2, T3
+Depends on: T2, T3, F4
 
 Records or classes (decide and document), optional against nullable, defaults, `required` members, `Record<T>` and additional properties, `never` properties, `@encodedName`, XML doc comments from `@doc`.
 
@@ -233,7 +260,7 @@ Records or classes (decide and document), optional against nullable, defaults, `
 Labels: type:feature, area:models
 Depends on: T4
 
-Closed and extensible enums, literal types, named unions, `@discriminator` and polymorphism, mapped to C# 15 unions or `JsonPolymorphic` as appropriate.
+Closed and extensible enums, literal types, named unions, `@discriminator`, `@discriminated` and polymorphism, mapped to C# 15 unions or `JsonPolymorphic` as appropriate.
 
 C# unions carry no `$type` discriminator, so same-shaped cases need a classifier.
 
@@ -254,14 +281,14 @@ Apply lifecycle visibility so read-only fields cannot be posted (over-posting pr
 Labels: type:feature, area:models, area:validation
 Depends on: T4, F5
 
-Map `@minLength`, `@maxLength`, `@pattern`, `@minValue`, `@maxValue`, `@minItems`, `@maxItems`, `@format` and required-ness to DataAnnotations; generate custom attributes where none exists.
+Map `@minLength`, `@maxLength`, `@pattern`, `@minValue`, `@maxValue`, `@minItems`, `@maxItems`, `@format`, `@minValueExclusive`, `@maxValueExclusive` and required-ness to DataAnnotations; generate custom attributes where none exists.
 
 **Done when**
-- [ ] The same constraint behaves the same under Minimal API and MVC validation
+- [ ] Each constraint is verified with `Validator.TryValidateObject`
 
 ### T8: JSON serialization setup
 Labels: type:feature, area:models
-Depends on: T5
+Depends on: T5, F4
 
 System.Text.Json options, enum string converters, unmapped-member policy and a single generated registration method used by both styles.
 
@@ -273,7 +300,7 @@ System.Text.Json options, enum string converters, unmapped-member policy and a s
 
 ### S1: Generate service interfaces
 Labels: type:feature, area:service
-Depends on: T1, T2
+Depends on: T1, T2, F8
 
 One interface per TypeSpec interface (and a rule for operations outside an interface). Async methods, `CancellationToken` last, typed parameters, XML docs.
 
@@ -297,7 +324,7 @@ Depends on: S1
 Decide and implement how a service reaches the current user, request headers and other request data without depending on `HttpContext` directly.
 
 **Done when**
-- [ ] Documented, testable with a fake, and usable from both styles
+- [ ] Documented, testable with a fake, and free of style-specific types
 
 ### S4: Solution and project scaffolding
 Labels: type:feature, area:scaffold
@@ -317,7 +344,8 @@ Track emitted files in a manifest. Delete only stale files listed there. Never o
 **Done when**
 - [ ] Test: edit host files, change the spec, re-emit, edits survive
 - [ ] Test: removing an operation removes its generated files only
-- [ ] A new interface gets a new stub; existing stubs are untouched
+- [ ] Adding `@useAuth` to an existing spec needs no host edit, or a message says exactly what configuration to add
+- [ ] A scaffold-once file is created when missing and left alone when present
 
 ### S6: Service stubs and mock implementations
 Labels: type:feature, area:service, area:scaffold
@@ -326,7 +354,8 @@ Depends on: S2, S4
 Stubs that return a not-implemented problem response, or sample data when `mocks` is on (using `@example` where present).
 
 **Done when**
-- [ ] A fresh project starts and answers every route
+- [ ] Unit tests show each stub returns the not-implemented result
+- [ ] A new interface gets a new stub; existing stubs are untouched
 - [ ] The stubs compile for every sample spec (`microsoft/typespec#12618`)
 
 ### S7: Dependency injection registration
@@ -335,15 +364,20 @@ Depends on: S1, S4
 
 Generated `Add<Name>Api()` extension plus scaffolded registrations with scoped lifetime by default. Startup fails clearly when a service is missing.
 
+**Host wiring**
+- [ ] Generated `Add<Name>Api()` and `Map<Name>Api()` (or `Use...`) extensions hold all registration and pipeline setup
+- [ ] `Map<Name>Api()` checks each service interface with `IServiceProviderIsService` and throws, listing the missing ones
+
 **Done when**
 - [ ] Scope validation and build validation pass in Development
+- [ ] A test with an unregistered service fails at startup with its name
 
 ## Milestone: M3 Minimal API
 > The first end-to-end running server, following Microsoft Learn guidance.
 
 ### MA1: Route groups and endpoint extension classes
 Labels: type:feature, area:minimal-api
-Depends on: S2, S7
+Depends on: S2, S7, S3
 
 One static class per group with a `RouteGroupBuilder` extension; `MapGroup`, tags and shared metadata at group level; one `Map<Name>Api()` entry point; named static handlers.
 
@@ -363,7 +397,7 @@ Explicit `[FromRoute]`, `[FromQuery]`, `[FromHeader]`, `[FromBody]`; arrays and 
 Labels: type:feature, area:minimal-api
 Depends on: MA1
 
-Handlers return `Results<...>` of `TypedResults` through an exhaustive switch; set headers and `Location`; handle operations that exceed the `Results` arity.
+Handlers return `Results<...>` of `TypedResults` through an exhaustive switch; set headers and `Location`; handle operations that exceed the `Results` arity, keeping `Produces` metadata for every status in that fallback.
 
 **Done when**
 - [ ] Every declared status, content type and header is produced
@@ -376,6 +410,7 @@ Wire `AddValidation()` in the generated assembly and handle nested models.
 
 **Done when**
 - [ ] Invalid input returns 400 problem details without reaching the service
+- [ ] Every mapped constraint is enforced over HTTP
 
 ### MA5: Error handling and problem details
 Labels: type:feature, area:minimal-api, area:errors
@@ -403,13 +438,14 @@ Widget-style sample with `WebApplicationFactory` tests, plus handler unit tests 
 
 **Done when**
 - [ ] CI builds, runs and tests the sample
+- [ ] A freshly generated project starts and answers every route
 
 ## Milestone: M4 Controllers
 > The same behavior and service layer in controller style.
 
 ### C1: Generate controllers
 Labels: type:feature, area:controllers
-Depends on: MA7
+Depends on: MA7, S3
 
 `ControllerBase` with `[ApiController]`, attribute routing, constructor-injected service, thin actions with `CancellationToken`.
 
@@ -429,7 +465,7 @@ Explicit binding attributes, `[Consumes]` and `[Produces]`.
 Labels: type:feature, area:controllers
 Depends on: C1
 
-`ActionResult<T>` where possible, `[ProducesResponseType<T>]` for every status, `Location` headers.
+Choose between `ActionResult<T>` where possible and returning `Results<...>` (which could share the Minimal API mapping), with `[ProducesResponseType<T>]` for every status, `Location` headers.
 
 **Done when**
 - [ ] Every declared response is produced and documented
@@ -441,7 +477,7 @@ Depends on: C2, C3
 Automatic `[ApiController]` 400s and `ValidationProblemDetails`, shaped to match Minimal API output; shared exception handling.
 
 **Done when**
-- [ ] Both styles return the same error bodies for the same bad request
+- [ ] Both styles enforce the same constraints and return the same error bodies for the same bad request
 
 ### C5: OpenAPI metadata for controllers
 Labels: type:feature, area:controllers, area:openapi
@@ -460,6 +496,8 @@ One set of HTTP tests run against both generated servers.
 
 **Done when**
 - [ ] CI runs the suite for both styles; known differences are documented
+- [ ] Generated controller projects answer every route
+- [ ] Request context and validation constraints behave the same in both styles
 
 ## Milestone: M5 Authentication and authorization
 > Spec-declared security, plus the roles, policies and claims TypeSpec lacks.
@@ -495,7 +533,8 @@ Depends on: S4, T1
 Bearer, OAuth2 and OpenID Connect via `AddJwtBearer` with configuration in appsettings. No secrets in generated files.
 
 **Done when**
-- [ ] 401 for missing or invalid tokens, tested with locally issued test tokens
+- [ ] Unit tests show the handler accepts valid locally issued test tokens and rejects missing or invalid ones
+- [ ] Startup fails, naming the section, when configuration is missing
 
 ### A4: API key and Basic authentication handlers
 Labels: type:feature, area:auth
@@ -522,16 +561,17 @@ Depends on: A2, A3
 Policies, requirements and handlers for roles, claims and scopes (including space-delimited `scope` and `scp` claims). Named policies are declared by the developer, and startup fails if one is missing.
 
 **Done when**
-- [ ] 401 and 403 behavior is covered by tests
+- [ ] Unit tests evaluate each policy for allowed and denied users
+- [ ] Scope checks work with and without JwtBearer inbound claim mapping, which renames `scp`
 
 ### A7: Apply authorization in both styles
 Labels: type:feature, area:auth, area:minimal-api, area:controllers
-Depends on: A5, A6, C1
+Depends on: A5, A6, C6
 
 `RequireAuthorization` and `AllowAnonymous` for Minimal APIs; `[Authorize]` and `[AllowAnonymous]` for controllers.
 
 **Done when**
-- [ ] The same auth test matrix passes against both styles
+- [ ] End-to-end 401 and 403 tests, with one auth test matrix, pass against both styles
 
 ### A8: Security review of the auth output
 Labels: type:security, area:auth
@@ -604,7 +644,7 @@ Run `@typespec/http-specs` scenarios against generated servers in both styles. C
 
 ### R2: Regression specs from known alpha bugs
 Labels: type:feature, area:testing
-Depends on: C6
+Depends on: C6, H1, H2
 
 Reproduce `microsoft/typespec` issues `12618`, `12366`, `12365`, `12367`, `11733`, `11448` and `11446`, plus a large ARM-style spec.
 
@@ -613,7 +653,7 @@ Reproduce `microsoft/typespec` issues `12618`, `12366`, `12365`, `12367`, `11733
 
 ### R3: Diagnostics for unsupported features
 Labels: type:feature, area:core
-Depends on: H5
+Depends on: H1, H2, H3, H4, H5, A7
 
 Every unsupported construct reports a diagnostic with a source location.
 
@@ -624,7 +664,7 @@ Every unsupported construct reports a diagnostic with a source location.
 Labels: type:docs
 Depends on: H1, H2, H4, H5, A7, P4
 
-Quick start, options, service layer guide, authorization guide, regeneration rules, one sample per style, and a migration note from the alpha emitter.
+Quick start, options, service layer guide, authorization guide, regeneration rules, one sample per style, and a migration note from the alpha emitter. Content goes into the documentation site. Explain how to install from a release of a private repository.
 
 **Done when**
 - [ ] A new user reaches a running server from the quick start alone
@@ -636,7 +676,7 @@ Depends on: R1, R2, R3, R4, A8, P5
 Changelog, compatibility policy and a dependency update bot, released through the tag-driven workflow. Nothing is published to NuGet or npm for now.
 
 **Done when**
-- [ ] `v1.0.0` is tagged, released with reviewed notes, and installs from the release
+- [ ] `v1.0.0` is tagged, released with reviewed notes, and installs by the method chosen in the release workflow issue
 
 ## Milestone: Backlog
 > Wanted after 1.0.
@@ -677,5 +717,6 @@ An option generating one handler interface per operation.
 - [Error handling in APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-11.0)
 - [Policy-based authorization](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-11.0)
 - [Native AOT](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/native-aot?view=aspnetcore-11.0)
+- [What is new in C# 15](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15)
 - [C# 15 unions](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union)
 - [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)

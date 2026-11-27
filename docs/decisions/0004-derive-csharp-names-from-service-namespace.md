@@ -43,7 +43,7 @@ Two emitter options override the defaults:
 
 * Good, because different services get different names automatically.
 * Bad, because renaming the service namespace renames projects, while the host project is never overwritten. Safe regeneration (#20) must handle or report this.
-* Bad, because specs with several services, or no service namespace, need a further rule. That is not decided here.
+* Bad, because specs with several services, or no service namespace, need a further rule. That is not decided here; [issue 9](https://github.com/two4suited/openapi.gen.serverside/issues/9) owns it.
 
 ### Confirmation
 

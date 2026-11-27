@@ -28,6 +28,7 @@ Chosen option: "MIT", because it is the license TypeSpec uses and is the simples
 ### Consequences
 
 * Good, because users face few obligations.
+* Good, because the project claims no ownership of generated code, which belongs to the user. File headers are decided in #6.
 * Bad, because MIT has no explicit patent grant.
 
 ### Confirmation
