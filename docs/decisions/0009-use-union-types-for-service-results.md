@@ -23,7 +23,7 @@ How should a service method report outcomes such as not found or conflict?
 
 ## Decision Outcome
 
-Chosen option: "C# 15 union type per operation", because it gives compile-time checking with the least code.
+Chosen option: "C# 15 union type per operation", because the owner chose it. It offers compile-time checking with compact syntax.
 
 ### Consequences
 

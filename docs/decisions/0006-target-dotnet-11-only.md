@@ -24,7 +24,7 @@ Which .NET version should the generated server code target? .NET 10 is the long-
 
 ## Decision Outcome
 
-Chosen option: ".NET 11 only", because the owner wants the newest platform with a single target.
+Chosen option: ".NET 11 only", because the owner chose it. It gives the newest features with a single target.
 
 ### Consequences
 
