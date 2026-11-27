@@ -23,12 +23,13 @@ Developers write their code in a service layer. What shape should it take?
 
 ## Decision Outcome
 
-Chosen option: "One interface per TypeSpec interface", because it gives one predictable service per API group.
+Chosen option: "One interface per TypeSpec interface", because the owner chose it.
 
 ### Consequences
 
 * Good, because `interface Widgets` maps to `IWidgetsService`.
-* Neutral, because a new operation causes a compile error until it is implemented.
+* Neutral, because the developer's implementation fails to compile until a new operation is added to it.
+* Neutral, because the rule for operations outside an interface is open ([issue 16](https://github.com/two4suited/openapi.gen.serverside/issues/16)).
 * Neutral, because the handler style is in the backlog ([issue 57](https://github.com/two4suited/openapi.gen.serverside/issues/57)).
 
 ### Confirmation
@@ -55,3 +56,5 @@ Interface generation is covered by [issue 16](https://github.com/two4suited/open
 ## More Information
 
 How versioning affects this shape is still open ([issue 64](https://github.com/two4suited/openapi.gen.serverside/issues/64)).
+
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

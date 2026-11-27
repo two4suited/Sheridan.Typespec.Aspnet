@@ -19,11 +19,11 @@ Users want either ASP.NET Core style. Both must share a service layer where deve
 
 * Both styles, Minimal API by default
 * Both styles, controllers by default
-* One style only
+* One style only (not offered; listed for completeness)
 
 ## Decision Outcome
 
-Chosen option: "Both styles, Minimal API by default", because both styles are required, and the default follows Microsoft's recommendation. The default was proposed in the project plan.
+Chosen option: "Both styles, Minimal API by default", because both styles are required, and the default follows Microsoft's recommendation. The agent proposed the default in the project plan, which the owner approved.
 
 ### Consequences
 
@@ -44,10 +44,10 @@ The `style` option is defined in [issue 7](https://github.com/two4suited/openapi
 
 ### Both styles, controllers by default
 
-* Good, because it matches Microsoft's alpha emitter.
+* Good, because it matches Microsoft's alpha emitter, which emits controllers.
 * Bad, because it differs from Microsoft's recommendation for new projects.
 
-### One style only
+### One style only (not offered; listed for completeness)
 
 * Good, because there is less to build.
 * Bad, because it does not meet the requirement.
@@ -55,3 +55,5 @@ The `style` option is defined in [issue 7](https://github.com/two4suited/openapi
 ## More Information
 
 [ASP.NET Core APIs overview](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/apis?view=aspnetcore-11.0)
+
+The owner required both styles and approved the plan that proposed the default. The agent drafted the context, drivers, options, pros and cons.

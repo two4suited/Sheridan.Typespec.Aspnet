@@ -23,7 +23,7 @@ Microsoft's `@typespec/http-server-csharp` is alpha (0.58.0-alpha.34 when resear
 
 ## Decision Outcome
 
-Chosen option: "New emitter on the TypeSpec emitter framework and Alloy C#", because it gives full control of the output.
+Chosen option: "New emitter on the TypeSpec emitter framework and Alloy C#", because the owner chose it.
 
 ### Consequences
 
@@ -51,3 +51,7 @@ The spike in [issue 5](https://github.com/two4suited/openapi.gen.serverside/issu
 
 * Good, because there is no separate package to maintain.
 * Bad, because upstream review sets the pace.
+
+## More Information
+
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

@@ -21,7 +21,7 @@ Chosen option: "Pull request, Opus review, fix, merge", because the owner set th
 ### Consequences
 
 * Good, because problems are found before merge.
-* Neutral, because the agent may open, fix and merge pull requests.
+* Neutral, because the owner allows the agent to open pull requests and to merge them after fixing review findings.
 
 ### Confirmation
 
@@ -33,3 +33,7 @@ The workflow is documented under [issue 58](https://github.com/two4suited/openap
 
 * Good, because every change is reviewed before it lands.
 * Bad, because each change takes longer.
+
+## More Information
+
+The owner stated this decision. The agent drafted the context, pros and cons.

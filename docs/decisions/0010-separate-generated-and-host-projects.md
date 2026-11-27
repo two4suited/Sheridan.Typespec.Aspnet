@@ -23,7 +23,7 @@ The emitter runs repeatedly. How is generated code kept apart from the developer
 
 ## Decision Outcome
 
-Chosen option: "A generated project and a scaffolded host project", because it protects developer code while still producing a runnable solution.
+Chosen option: "A generated project and a scaffolded host project", because the owner chose it.
 
 ### Consequences
 
@@ -50,3 +50,7 @@ Covered by [issue 19](https://github.com/two4suited/openapi.gen.serverside/issue
 
 * Good, because the emitter touches nothing else.
 * Bad, because users create and wire up the web project themselves.
+
+## More Information
+
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

@@ -24,11 +24,13 @@ TypeSpec describes authentication with `@useAuth`, including OAuth2 scopes. The 
 
 ## Decision Outcome
 
-Chosen option: "Roles, named policies, and claims and scopes", because these can be declared on namespaces, interfaces and operations. Several options could be selected.
+Chosen option: "Roles, named policies, and claims and scopes", because the owner selected them. Resource-based checks were offered and not selected.
 
 ### Consequences
 
 * Good, because specs can state who may call an operation.
+* Neutral, because placement on namespaces, interfaces and operations is proposed and still to be settled in [issue 36](https://github.com/two4suited/openapi.gen.serverside/issues/36).
+* Neutral, because the decorators live in the namespace chosen in [0002](0002-use-aspnet-decorator-namespace.md).
 * Neutral, because resource-based checks are in the backlog ([issue 54](https://github.com/two4suited/openapi.gen.serverside/issues/54)).
 
 ### Confirmation
@@ -56,3 +58,7 @@ Semantics are settled in [issue 36](https://github.com/two4suited/openapi.gen.se
 
 * Good, because it supports rules such as only the owner may edit.
 * Bad, because it needs hooks in the service layer.
+
+## More Information
+
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

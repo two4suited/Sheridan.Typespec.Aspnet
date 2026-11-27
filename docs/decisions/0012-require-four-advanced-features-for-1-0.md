@@ -12,14 +12,12 @@ Beyond basic operations, models, validation and errors, which features must the 
 
 ## Considered Options
 
-* API versioning
-* Pagination
-* Files and multipart
-* Streaming and server-sent events
+* All four: versioning, pagination, files and multipart, streaming and server-sent events
+* A subset, deferring the rest
 
 ## Decision Outcome
 
-Chosen option: "All four", because the owner requires each of them in 1.0. Each could have been selected or deferred.
+Chosen option: "All four: versioning, pagination, files and multipart, streaming and server-sent events", because the owner selected every feature offered.
 
 ### Consequences
 
@@ -28,26 +26,20 @@ Chosen option: "All four", because the owner requires each of them in 1.0. Each 
 
 ### Confirmation
 
-Tracked in [issue 44](https://github.com/two4suited/openapi.gen.serverside/issues/44), [issue 45](https://github.com/two4suited/openapi.gen.serverside/issues/45), [issue 46](https://github.com/two4suited/openapi.gen.serverside/issues/46), [issue 47](https://github.com/two4suited/openapi.gen.serverside/issues/47), [issue 48](https://github.com/two4suited/openapi.gen.serverside/issues/48).
+Tracked in [issue 44](https://github.com/two4suited/openapi.gen.serverside/issues/44), [issue 45](https://github.com/two4suited/openapi.gen.serverside/issues/45), [issue 46](https://github.com/two4suited/openapi.gen.serverside/issues/46), [issue 47](https://github.com/two4suited/openapi.gen.serverside/issues/47), [issue 48](https://github.com/two4suited/openapi.gen.serverside/issues/48). Service shapes for versioning and streaming are decided in [issue 64](https://github.com/two4suited/openapi.gen.serverside/issues/64).
 
 ## Pros and Cons of the Options
 
-### API versioning
+### All four: versioning, pagination, files and multipart, streaming and server-sent events
 
-* Good, because APIs can evolve.
-* Bad, because it affects service shapes.
+* Good, because 1.0 covers the main HTTP features.
+* Bad, because 1.0 takes longer, and versioning and streaming affect service shapes.
 
-### Pagination
+### A subset, deferring the rest
 
-* Good, because list operations are common.
-* Bad, because several paging styles need support.
+* Good, because 1.0 ships sooner.
+* Bad, because some features would be missing from 1.0.
 
-### Files and multipart
+## More Information
 
-* Good, because uploads and downloads work.
-* Bad, because streaming bodies and size limits need care.
-
-### Streaming and server-sent events
-
-* Good, because long-running responses work.
-* Bad, because it affects result types.
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

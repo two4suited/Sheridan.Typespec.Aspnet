@@ -20,7 +20,6 @@ Chosen option: "Astro", because the owner chose it. No alternatives were discuss
 
 ### Consequences
 
-* Good, because the choice is settled.
 * Neutral, because the Starlight theme, hosting and visibility are not decided.
 
 ### Confirmation
@@ -31,4 +30,8 @@ Covered by [issue 61](https://github.com/two4suited/openapi.gen.serverside/issue
 
 ### Astro
 
-* Good, because the owner chose it.
+* Bad, because hosting a site for a private repository is unresolved.
+
+## More Information
+
+The owner stated this decision. The agent drafted the context, pros and cons.

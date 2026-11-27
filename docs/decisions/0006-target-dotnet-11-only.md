@@ -24,7 +24,7 @@ Which .NET version should the generated server code target? .NET 10 is the long-
 
 ## Decision Outcome
 
-Chosen option: ".NET 11 only", because the owner chose it. It gives the newest features with a single target.
+Chosen option: ".NET 11 only", because the owner chose it.
 
 ### Consequences
 
@@ -57,3 +57,5 @@ CI compiles generated output with the .NET 11 SDK ([issue 4](https://github.com/
 ## More Information
 
 [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)
+
+The owner chose from the options offered. The agent drafted the context, drivers, pros and cons.

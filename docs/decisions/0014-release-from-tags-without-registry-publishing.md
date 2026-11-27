@@ -22,7 +22,7 @@ Chosen option: "Tag creates a GitHub release with reviewed notes", because the o
 ### Consequences
 
 * Good, because release notes are reviewed with Opus in a pull request and merged before tagging.
-* Neutral, because the owner said NuGet; this record also leaves out npm, where an emitter would normally be published.
+* Neutral, because nothing goes to NuGet or npm for now. The owner named NuGet; the approved plan also excludes npm.
 * Bad, because how users install from a private repository still needs an answer.
 
 ### Confirmation
@@ -39,4 +39,8 @@ Covered by [issue 59](https://github.com/two4suited/openapi.gen.serverside/issue
 ### Also publish to a package registry
 
 * Good, because installation is familiar.
-* Bad, because it is not wanted for now.
+* Bad, because it needs registry credentials and a reserved package name.
+
+## More Information
+
+The owner stated this decision. The agent drafted the context, pros and cons.
