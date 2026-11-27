@@ -8,3 +8,14 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0002](0002-use-aspnet-decorator-namespace.md) | Declare our decorators in the `AspNet` namespace | accepted |
 | [0003](0003-license-under-mit.md) | License the project under MIT | accepted |
 | [0004](0004-derive-csharp-names-from-service-namespace.md) | Derive default C# names from the service namespace | accepted |
+| [0005](0005-build-a-new-emitter.md) | Build a new emitter | accepted |
+| [0006](0006-target-dotnet-11-only.md) | Target .NET 11 only | accepted |
+| [0007](0007-offer-minimal-api-and-controllers.md) | Generate Minimal API or controllers, chosen by option | accepted |
+| [0008](0008-one-service-interface-per-group.md) | Generate one service interface per TypeSpec interface | accepted |
+| [0009](0009-use-union-types-for-service-results.md) | Return C# union types from service methods | accepted |
+| [0010](0010-separate-generated-and-host-projects.md) | Separate generated code from developer code by project | accepted |
+| [0011](0011-add-authorization-decorators.md) | Add decorators for roles, policies, claims and scopes | accepted |
+| [0012](0012-require-four-advanced-features-for-1-0.md) | Require versioning, pagination, files and streaming for 1.0 | accepted |
+| [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | accepted |
+| [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | accepted |
+| [0015](0015-build-the-documentation-site-with-astro.md) | Build the documentation site with Astro | accepted |
