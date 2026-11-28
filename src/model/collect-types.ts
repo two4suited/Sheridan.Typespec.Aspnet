@@ -4,6 +4,7 @@ import {
   getDiscriminator,
   getDoc,
   getEffectiveModelType,
+  getEncode,
   getFriendlyName,
   getLifecycleVisibilityEnum,
   getVisibilityForClass,
@@ -30,7 +31,14 @@ import {
   type Value,
 } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
-import type { Documented, PropertyModel, TypeDeclaration, TypeId, TypeRef } from "./types.js";
+import type {
+  Documented,
+  EncodingModel,
+  PropertyModel,
+  TypeDeclaration,
+  TypeId,
+  TypeRef,
+} from "./types.js";
 
 export function namespacePath(namespace: Namespace | undefined): string[] {
   const names: string[] = [];
@@ -76,6 +84,37 @@ function losesProperties(
 /** A dictionary with nothing else declared, whether `Record<T>` or an alias of it. */
 function isPlainRecord(program: Program, model: Model): boolean {
   return isRecordModelType(program, model) && model.properties.size === 0 && !model.baseModel;
+}
+
+/** The scalar a type holds, looking through `T | null` and arrays. */
+function scalarOf(program: Program, type: Type): Scalar | undefined {
+  if (type.kind === "Scalar") return type;
+  if (type.kind === "Model" && isArrayModelType(program, type)) {
+    return scalarOf(program, type.indexer.value);
+  }
+  if (type.kind === "Union") {
+    const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
+    if (others.length === 1) return scalarOf(program, others[0].type);
+  }
+  return undefined;
+}
+
+/** The `@encode` of a property, or of its scalar type or one that type derives from. */
+export function encodingOf(program: Program, property: ModelProperty): EncodingModel | undefined {
+  let data = getEncode(program, property);
+  for (let scalar = scalarOf(program, property.type); !data && scalar;) {
+    data = getEncode(program, scalar);
+    scalar = scalar.baseScalar;
+  }
+  if (!data) return undefined;
+  // A custom wire type is written as the built-in scalar it derives from.
+  let wire = data.type;
+  while (wire.baseScalar && !isBuiltin(wire)) wire = wire.baseScalar;
+  return { ...(data.encoding && { name: data.encoding }), wireType: wire.name };
+}
+
+function isBuiltin(scalar: Scalar): boolean {
+  return scalar.namespace?.name === "TypeSpec" && !scalar.namespace.namespace?.name;
 }
 
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
@@ -146,8 +185,10 @@ export class TypeCollector {
     const properties: PropertyModel[] = [];
     for (const property of model.properties.values()) {
       if (isNeverType(property.type) || (excluded && isExcluded(property, excluded))) continue;
+      const encoding = encodingOf(this.program, property);
       properties.push({
         ...documentation(this.program, property),
+        ...(encoding && { encoding }),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
         type: excluded
@@ -293,11 +334,11 @@ export class TypeCollector {
   }
 
   #scalar(scalar: Scalar, usage: string[]): TypeRef {
-    if (this.#isBuiltin(scalar)) return { kind: "scalar", name: scalar.name };
+    if (isBuiltin(scalar)) return { kind: "scalar", name: scalar.name };
 
     return this.#declare(scalar, "", (id) => {
       let builtin = scalar.baseScalar;
-      while (builtin && !this.#isBuiltin(builtin)) builtin = builtin.baseScalar;
+      while (builtin && !isBuiltin(builtin)) builtin = builtin.baseScalar;
       return {
         ...this.#base(id, scalar, scalar.name, scalar.namespace, usage),
         kind: "scalar",
@@ -305,10 +346,6 @@ export class TypeCollector {
         builtin: builtin?.name,
       };
     });
-  }
-
-  #isBuiltin(scalar: Scalar): boolean {
-    return scalar.namespace?.name === "TypeSpec" && !scalar.namespace.namespace?.name;
   }
 
   /** Names a template instance with its arguments, so inline types inside instances differ. */

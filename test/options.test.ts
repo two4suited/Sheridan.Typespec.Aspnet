@@ -163,7 +163,7 @@ describe("option validation", () => {
 
     const warning = { code: "typespec-aspnet/requires-host", severity: "warning" as const };
     expectDiagnostics(diagnostics, [warning, warning, warning]);
-    expect(Object.keys(result.outputs)).toEqual(["Placeholder.cs"]);
+    expect(Object.keys(result.outputs)).toEqual(["Serialization/Converters.cs"]);
   });
 
   it("accepts scaffold-host false on its own", async () => {

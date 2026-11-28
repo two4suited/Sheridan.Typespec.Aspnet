@@ -49,3 +49,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0043](0043-generate-one-solution-for-several-services.md) | Generate one solution for several services | accepted |
 | [0044](0044-default-to-serviceproject-without-a-namespace.md) | Name the project ServiceProject when there is no service namespace | accepted |
 | [0045](0045-name-inline-types-from-their-use.md) | Name inline types from where they are used | proposed |
+| [0046](0046-map-scalars-to-dotnet-types.md) | Map TypeSpec scalars to .NET types | proposed |

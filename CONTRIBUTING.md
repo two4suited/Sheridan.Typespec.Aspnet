@@ -56,7 +56,7 @@ npm run check
 | `test/` | Tests and the helpers in `tester.ts` and `utils.ts`. Expected files live in `test/snapshots/` |
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.tsx` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "typespec-aspnet"` |
-| `samples/` | Specs used to try the emitter |
+| `samples/` | Specs compiled by CI. A matching `test/dotnet/<sample>.Tests` project tests the generated code |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
