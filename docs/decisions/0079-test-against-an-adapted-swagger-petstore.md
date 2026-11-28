@@ -24,7 +24,8 @@ Chosen option: "A hand-adapted copy of the current conversion, as a sample", bec
 ### Consequences
 
 * Good, because CI covers a spec this project did not write.
-* Bad, because request bodies in form data and XML are not tested, and neither is `@body body: void`.
+* Bad, because request bodies in form data and XML are not tested ([issue 123](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/123)), and neither is `@body body: void` ([issue 124](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/124)).
+* Bad, because XML responses are not tested, as each is sent as its first content type.
 * Bad, because converting again means making the same changes by hand.
 * Neutral, because the converter left out the security schemes, so authentication is not tested.
 

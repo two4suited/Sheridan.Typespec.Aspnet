@@ -1,6 +1,7 @@
 // The Swagger Petstore, for testing the emitter against a spec we did not write (ADR 0079).
 // Converted with tsp-openapi3 1.18.0 from version 1.0.27 of
-// https://petstore3.swagger.io/api/v3/openapi.json, which is licensed under Apache 2.0.
+// https://petstore3.swagger.io/api/v3/openapi.json, which is licensed under Apache 2.0
+// (LICENSE-APACHE-2.0.txt).
 //
 // Changed by hand, as the emitter cannot generate the converted form yet:
 // - addPet, updatePet, placeOrder, createUser and updateUser take only JSON. The source also takes

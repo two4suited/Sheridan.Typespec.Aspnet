@@ -10,17 +10,23 @@ description: Generate an ASP.NET Core server from the Swagger Petstore, and run 
 The spec was converted from version 1.0.27 of the Petstore's [OpenAPI document](https://petstore3.swagger.io/api/v3/openapi.json) with `tsp-openapi3`, which comes with `@typespec/openapi3`:
 
 ```bash
+curl -o openapi.json https://petstore3.swagger.io/api/v3/openapi.json
+```
+
+```bash
 npx tsp-openapi3 openapi.json --output-dir petstore
 ```
 
-The emitter rejects parts of that output, so the sample differs from it:
+The live document may be newer than 1.0.27. The emitter rejects parts of that output, so the sample differs from it:
 
 | Changed by hand | Why |
 |---|---|
-| `addPet`, `updatePet`, `placeOrder`, `createUser` and `updateUser` accept only JSON. The source also accepts XML and form data | A body with several content types is reported as [`unsupported-type`](/diagnostics/) |
-| The default error responses declare no body | The converter writes `@body body: void`, which is reported the same way |
+| `addPet`, `updatePet`, `placeOrder`, `createUser` and `updateUser` accept only JSON. The source also accepts XML and form data | A body with several content types is reported as [`unsupported-type`](/diagnostics/) ([issue 123](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/123)) |
+| The default error responses declare no body | The converter writes `@body body: void`, which is reported the same way ([issue 124](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/124)) |
 
-The converter also leaves out the security schemes, OAuth 2 and an API key, so the generated server does not authenticate anyone. See [authorization](/authorization/).
+The converter also leaves out the security schemes, OAuth 2 and an API key. The emitter does not generate [authorization](/authorization/) yet either, so the server does not authenticate anyone.
+
+Responses the spec offers as both JSON and XML are [sent as the first](/minimal-api/), which is JSON except for `loginUser`: it sends its string labelled `application/xml`.
 
 ## The spec
 
@@ -106,12 +112,20 @@ In another terminal:
 curl -i http://127.0.0.1:5198/pet/1
 ```
 
-The server answers `200` with `{"name":"string","photoUrls":["string"]}`. Invalid requests get `400` and do not reach your service:
+The server answers `200` with `{"name":"string","photoUrls":["string"]}`. These invalid requests get `400` and do not reach your service:
 
 | Request | What is wrong |
 |---|---|
 | `GET /pet/abc` | The ID is not a number |
 | `GET /pet/findByStatus?status=lost` | `lost` is not a status |
-| `POST /pet` with `{"name":"doggie"}` | `photoUrls` is required |
+| `POST /pet` with the JSON `{"name":"doggie"}` | `photoUrls` is required |
 
-The routes start at the root. The spec's `@server("/api/v3")` does not add a prefix, so `/api/v3/pet/1` answers `404`.
+To send that last request:
+
+```bash
+curl -i -H "Content-Type: application/json" -d '{"name":"doggie"}' http://127.0.0.1:5198/pet
+```
+
+A comma-separated status, such as `status=pending,sold`, is wrongly accepted ([issue 122](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/122)).
+
+The routes start at the root. The spec's `@server("/api/v3")` does not add a prefix, so `/api/v3/pet/1` answers `404` ([issue 125](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/125)).
