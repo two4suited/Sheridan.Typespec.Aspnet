@@ -29,7 +29,7 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
 - Microsoft recommends Minimal APIs for new projects. Controllers remain supported.
 - `AddValidation()` covers Minimal APIs, not MVC. The two styles validate through different mechanisms and need parity tests.
 - MVC does not support Native AOT, so AOT can only ever apply to Minimal API output.
-- C# 15 unions are on by default for `net11.0`. A union over two identical payload types cannot tell them apart, so each response needs its own case type.
+- C# 15 unions are on by default for `net11.0`. A union cannot list the same type twice (CS0111), so each response needs its own case type.
 
 ## Target output
 
@@ -42,12 +42,14 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
   <Name>.Api.Tests/    created once, optional
 ```
 
-Illustrative service contract (to be confirmed by the F5 spike):
+Illustrative service contract, as confirmed by the [spike](../spikes/csharp-unions/README.md):
 
 ```csharp
-public sealed record ReadWidgetOk(Widget Body);
-public sealed record ReadWidgetNotFound(Error Body);
-public union ReadWidgetResult(ReadWidgetOk, ReadWidgetNotFound);
+public union ReadWidgetResult(ReadWidgetResult.Ok, ReadWidgetResult.NotFound)
+{
+    public sealed record Ok(Widget Body);
+    public sealed record NotFound(Error Body);
+}
 
 public interface IWidgetsService
 {
@@ -397,7 +399,7 @@ Explicit `[FromRoute]`, `[FromQuery]`, `[FromHeader]`, `[FromBody]`; arrays and 
 Labels: type:feature, area:minimal-api
 Depends on: MA1
 
-Handlers return `Results<...>` of `TypedResults` through an exhaustive switch; set headers and `Location`; handle operations that exceed the `Results` arity, keeping `Produces` metadata for every status in that fallback.
+Handlers return `Results<...>` of `TypedResults` through an exhaustive switch; set headers and `Location`; nest `Results<>` for operations with more than six responses (ADR 0023).
 
 **Done when**
 - [ ] Every declared status, content type and header is produced
@@ -589,7 +591,7 @@ Review fail-open paths, inheritance mistakes, CORS ordering, error leakage and d
 Labels: type:feature, area:versioning
 Depends on: C6
 
-`@typespec/versioning` mapped to versioned routes and contracts. Start with research: the Asp.Versioning documentation was not reviewed during planning. Decide how services are shaped across versions.
+`@typespec/versioning` mapped to versioned routes and contracts. Start with research: the Asp.Versioning documentation was not reviewed during planning. Services and models are generated per version (ADR 0020).
 
 **Done when**
 - [ ] `@added`, `@removed`, `@renamedFrom`, `@madeOptional` and type changes are tested for two or more versions
