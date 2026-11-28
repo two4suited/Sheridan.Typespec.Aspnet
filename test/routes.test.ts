@@ -180,3 +180,42 @@ describe("binding", () => {
     expect(written).toContain("HttpContext httpContext2");
   });
 });
+
+describe("results", () => {
+  const status = (code: number) => `{ @statusCode status: ${code}; @header h${code}: string }`;
+
+  it("nests results beyond six types", async () => {
+    // Statuses without a result type of their own each answer with a different one.
+    const responses = [200, 201, 202, 204, 401, 404, 409, 422, 400, 418];
+    const { outputs, found } = await emit(
+      `interface Parts { read(): ${responses.map((code) => `{ @statusCode status: ${code} }`).join(" | ")}; }`,
+    );
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written.match(/HttpResults\.Results</g)!.length).toBeGreaterThan(1);
+    expect(written).toContain("HttpResults.StatusCodeHttpResult");
+  });
+
+  it("shares one result type between cases that answer alike", async () => {
+    const { outputs } = await emit(
+      `interface Parts { read(): ${[418, 429].map(status).join(" | ")}; }`,
+    );
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).not.toContain("HttpResults.Results<");
+    expect(written.match(/ResponseHeaders\.With/g)).toHaveLength(2);
+  });
+
+  it.each([
+    '@post op send(@header contentType: "text/plain", @body body: Widget): void;',
+    '@post op send(@header contentType: "text/plain", @body ids: int32[]): void;',
+    'op read(): { @header contentType: "application/xml"; @body body: Widget };',
+    "op read(): { @header made: Widget };",
+  ])("writes nothing for %s", async (code) => {
+    const { outputs, found } = await emit(`interface Parts { ${code} }`);
+
+    expect(found).toContain("unsupported-type");
+    expect(outputs).toEqual({});
+  });
+});

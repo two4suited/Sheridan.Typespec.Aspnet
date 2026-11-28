@@ -4,6 +4,7 @@ import type { ServiceName } from "../../naming/services.js";
 import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
+import type { ResultMapping } from "./results.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
 
 const builder = "global::Microsoft.AspNetCore.Builder";
@@ -36,21 +37,30 @@ function declaration({ source, wireName, type, name }: HandlerParameter): string
   return `${attribute ? `[${mvc}.${attribute}Attribute${named}] ` : ""}${type} ${name}`;
 }
 
-/** A handler that binds the inputs of an operation and passes them to its service. */
-function handler(name: string, method: string, binding: Binding): string {
+/** A handler that binds the inputs of an operation, calls its service and maps the result. */
+function handler(name: string, method: string, { binding, result }: Handled): string {
   const service = binding.parameters.find((parameter) => parameter.source === "service")!;
   const list = binding.parameters.map((parameter) => `        ${declaration(parameter)}`);
   const values = binding.values.map((value) => `            ${value}`);
   return [
-    `    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ${name}(`,
+    `    private static async global::System.Threading.Tasks.Task<${result.type}> ${name}(`,
     `${list.join(",\n")})`,
     "    {",
-    `        await ${service.name}.${method}(`,
+    `        var ${binding.result} = await ${service.name}.${method}(`,
     `${values.join(",\n")});`,
-    "        // Results are not turned into responses yet.",
-    "        throw new global::System.NotImplementedException();",
+    `        return ${binding.result} switch`,
+    "        {",
+    ...result.arms.map((arm) => `            ${arm},`),
+    '            null => throw new global::System.InvalidOperationException("The service returned no result."),',
+    "        };",
     "    }",
   ].join("\n");
+}
+
+/** What a handler reads and answers. */
+export interface Handled {
+  binding: Binding;
+  result: ResultMapping;
 }
 
 /** The leading segments every route of a group starts with, which the group's builder takes. */
@@ -104,7 +114,7 @@ export function renderEndpoints(
   rootNamespace: string,
   services: ServiceName[],
   routing: Routing,
-  bind: (service: ServiceName, index: number) => Binding,
+  handle: (service: ServiceName, index: number) => Handled,
 ): RenderedFile[] {
   return services.map((service) => {
     const { name, file, map, handlers } = service.endpoints;
@@ -112,7 +122,7 @@ export function renderEndpoints(
     const prefix = commonPrefix(routes.map((route) => route.segments));
     const tags = service.group.tags ?? [service.group.name].filter(Boolean);
 
-    const bindings = service.operations.map((_, index) => bind(service, index));
+    const handled = service.operations.map((_, index) => handle(service, index));
     const mappings = service.operations.map(({ operation }, index) => {
       const pattern = stringLiteral(template(routes[index].segments.slice(prefix)));
       const call =
@@ -123,7 +133,7 @@ export function renderEndpoints(
       // Tags of an endpoint replace those of its group, so they are repeated.
       const own = operation.tags && [...new Set([...tags, ...operation.tags])];
       // A body read by hand declares what it takes, unless the condition does.
-      const accepts = found?.accepted.length ? [] : bindings[index].accepts;
+      const accepts = found?.accepted.length ? [] : handled[index].binding.accepts;
       if (!found && !own && !accepts.length) return `        ${call};`;
       const lines = [`        var endpoint${index} = ${call};`];
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
@@ -162,7 +172,7 @@ export function renderEndpoints(
       "    }",
       "",
       handlers
-        .map((name, index) => handler(name, service.operations[index].method, bindings[index]))
+        .map((name, index) => handler(name, service.operations[index].method, handled[index]))
         .join("\n\n"),
       "}",
     ];

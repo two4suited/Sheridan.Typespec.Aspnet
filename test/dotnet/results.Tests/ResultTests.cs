@@ -1,0 +1,284 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Results.Tests;
+
+/// <summary>Answers each operation with the case the request asks for.</summary>
+public sealed class OutService : IOutService
+{
+    private static readonly Widget Sprocket = new() { Name = "sprocket" };
+
+    private static readonly Problem Trouble = new() { Message = "trouble" };
+
+    public Task<OutHeadersResult> HeadersAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutHeadersResult>(new OutHeadersResult.Ok(
+            Sprocket,
+            "v1",
+            Count: 3,
+            At: new DateTimeOffset(2024, 5, 6, 7, 8, 9, TimeSpan.Zero),
+            Color: Color.DarkBlue,
+            Flag: true,
+            Tags: ["a", "b"],
+            Ids: [1, 2],
+            Stamp: DateTimeOffset.UnixEpoch.AddSeconds(5),
+            Location: new Uri("https://example.com/w/1")));
+
+    public Task<OutCreateResult> CreateAsync(string @as, CancellationToken cancellationToken) =>
+        Task.FromResult<OutCreateResult>(@as switch
+        {
+            "created" => new OutCreateResult.Created(Sprocket, new Uri("/w/1", UriKind.Relative)),
+            "accepted" => new OutCreateResult.Accepted(),
+            _ => new OutCreateResult.BadRequest(Trouble),
+        });
+
+    public Task<OutManyResult> ManyAsync(int status, CancellationToken cancellationToken) =>
+        Task.FromResult<OutManyResult>(status switch
+        {
+            200 => new OutManyResult.Ok(Sprocket),
+            201 => new OutManyResult.Created(Sprocket),
+            202 => new OutManyResult.Accepted(Sprocket),
+            204 => new OutManyResult.NoContent(),
+            400 => new OutManyResult.BadRequest(Trouble),
+            401 => new OutManyResult.Unauthorized(),
+            403 => new OutManyResult.Forbidden(Trouble),
+            404 => new OutManyResult.NotFound(),
+            409 => new OutManyResult.Conflict(Trouble),
+            418 => new OutManyResult.Status418(),
+            422 => new OutManyResult.UnprocessableEntity(),
+            429 => new OutManyResult.TooManyRequests(30),
+            500 => new OutManyResult.InternalServerError(Trouble),
+            _ => new OutManyResult.ServiceUnavailable(Trouble),
+        });
+
+    public Task<OutRangeResult> RangeAsync(int status, CancellationToken cancellationToken) =>
+        Task.FromResult<OutRangeResult>(status switch
+        {
+            200 => new OutRangeResult.Ok(Sprocket),
+            >= 400 and < 500 => new OutRangeResult.ClientError(status, Trouble),
+            >= 500 => new OutRangeResult.ServerError(status),
+            _ => new OutRangeResult.Default(status, Trouble),
+        });
+
+    public Task<OutTextResult> TextAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutTextResult>(new OutTextResult.Ok("a,b"));
+
+    public Task<OutNumberResult> NumberAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutNumberResult>(new OutNumberResult.Accepted(42));
+
+    public Task<OutBytesResult> BytesAsync(int status, CancellationToken cancellationToken) =>
+        Task.FromResult<OutBytesResult>(status == 200
+            ? new OutBytesResult.Ok([1, 2])
+            : new OutBytesResult.PartialContent([3]));
+
+    public Task<OutMaybeResult> MaybeAsync(bool found, CancellationToken cancellationToken) =>
+        Task.FromResult<OutMaybeResult>(new OutMaybeResult.Ok(found ? Sprocket : null));
+
+    public Task<OutEchoResult> EchoAsync(string contentType, int count, CancellationToken cancellationToken) =>
+        Task.FromResult<OutEchoResult>(new OutEchoResult.Ok(count + 1));
+
+    public Task<OutColorResult> ColorAsync(bool found, CancellationToken cancellationToken) =>
+        Task.FromResult<OutColorResult>(new OutColorResult.Ok(found ? Color.DarkBlue : null));
+
+    public Task<OutPaintResult> PaintAsync(
+        string text, string contentType, int count, CancellationToken cancellationToken) =>
+        Task.FromResult<OutPaintResult>(new OutPaintResult.Ok($"<{text}>{count}</{text}>"));
+
+    public Task<OutBrokenResult> BrokenAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutBrokenResult>(default);
+}
+
+public sealed class Server : IAsyncLifetime
+{
+    private WebApplication? app;
+
+    public HttpClient Client { get; private set; } = new();
+
+    public async Task InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddResultsApi();
+        builder.Services.AddScoped<IOutService, OutService>();
+        app = builder.Build();
+        app.UseResultsApi();
+        app.MapResultsApi();
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        Client = new HttpClient { BaseAddress = new Uri(address) };
+    }
+
+    public async Task DisposeAsync()
+    {
+        Client.Dispose();
+        if (app is not null)
+        {
+            await app.DisposeAsync();
+        }
+    }
+}
+
+public class ResultTests(Server server) : IClassFixture<Server>
+{
+    private async Task<(int Status, string? Type, string Body, Func<string, string?> Header)> Get(
+        string path, HttpMethod? method = null, HttpContent? content = null)
+    {
+        var request = new HttpRequestMessage(method ?? HttpMethod.Get, path) { Content = content };
+        var response = await server.Client.SendAsync(request);
+        string? Header(string name) =>
+            response.Headers.TryGetValues(name, out var found)
+            || response.Content.Headers.TryGetValues(name, out found)
+                ? string.Join("|", found)
+                : null;
+        return (
+            (int)response.StatusCode,
+            response.Content.Headers.ContentType?.MediaType,
+            await response.Content.ReadAsStringAsync(),
+            Header);
+    }
+
+    [Fact]
+    public async Task WritesEveryHeader()
+    {
+        var (status, _, body, header) = await Get("/out/headers");
+
+        Assert.Equal(200, status);
+        Assert.Equal("""{"name":"sprocket"}""", body);
+        Assert.Equal("v1", header("etag"));
+        Assert.Equal("3", header("x-count"));
+        Assert.Equal("Mon, 06 May 2024 07:08:09 GMT", header("x-at"));
+        Assert.Equal("dark-blue", header("x-color"));
+        Assert.Equal("true", header("x-flag"));
+        Assert.Equal("a, b", header("x-tags"));
+        Assert.Equal("1, 2", header("x-ids"));
+        Assert.Equal("5", header("stamp"));
+        Assert.Equal("https://example.com/w/1", header("location"));
+    }
+
+    [Theory]
+    [InlineData("created", 201, "/w/1", """{"name":"sprocket"}""")]
+    [InlineData("accepted", 202, null, "")]
+    [InlineData("bad", 400, null, """{"message":"trouble"}""")]
+    public async Task AnswersEachCase(string @as, int expected, string? location, string text)
+    {
+        var (status, _, body, header) = await Get($"/out/create?as={@as}", HttpMethod.Post);
+
+        Assert.Equal(expected, status);
+        Assert.Equal(location, header("location"));
+        Assert.Equal(text, body);
+    }
+
+    [Theory]
+    [InlineData(200, true)]
+    [InlineData(201, true)]
+    [InlineData(202, true)]
+    [InlineData(204, false)]
+    [InlineData(400, true)]
+    [InlineData(401, false)]
+    [InlineData(403, true)]
+    [InlineData(404, false)]
+    [InlineData(409, true)]
+    [InlineData(418, false)]
+    [InlineData(422, false)]
+    [InlineData(429, false)]
+    [InlineData(500, true)]
+    [InlineData(503, true)]
+    public async Task AnswersEveryStatusOfALongList(int expected, bool hasBody)
+    {
+        var (status, type, body, header) = await Get($"/out/many?status={expected}");
+
+        Assert.Equal(expected, status);
+        Assert.Equal(hasBody, body.Length > 0);
+        Assert.Equal(
+            hasBody ? expected == 503 ? "application/problem+json" : "application/json" : null,
+            type);
+        Assert.Equal(expected == 429 ? "30" : null, header("retry-after"));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(451)]
+    [InlineData(502)]
+    [InlineData(302)]
+    public async Task AnswersWithTheStatusOfARange(int expected)
+    {
+        var (status, _, _, _) = await Get($"/out/range?status={expected}");
+
+        // A redirect without a location is left as it is.
+        Assert.Equal(expected, status);
+    }
+
+    [Theory]
+    [InlineData("/out/text", 200, "text/csv", "a,b")]
+    [InlineData("/out/number", 202, "text/plain", "42")]
+    [InlineData("/out/bytes?status=200", 200, "image/png", "\u0001\u0002")]
+    [InlineData("/out/bytes?status=206", 206, "application/octet-stream", "\u0003")]
+    public async Task SendsBodiesAsTheirContentType(string path, int expected, string type, string text)
+    {
+        var found = await Get(path);
+
+        Assert.Equal((expected, type, text), (found.Status, found.Type, found.Body));
+    }
+
+    [Theory]
+    [InlineData("true", """{"name":"sprocket"}""")]
+    [InlineData("false", "")]
+    public async Task LeavesOutAnOptionalBody(string found, string expected)
+    {
+        var (status, _, body, _) = await Get($"/out/maybe?found={found}");
+
+        Assert.Equal(200, status);
+        Assert.Equal(expected, body);
+    }
+
+    [Theory]
+    [InlineData("true", "\"dark-blue\"")]
+    [InlineData("false", "")]
+    public async Task LeavesOutAnOptionalValue(string found, string expected)
+    {
+        var (status, _, body, _) = await Get($"/out/color?found={found}");
+
+        Assert.Equal(200, status);
+        Assert.Equal(expected, body);
+    }
+
+    [Fact]
+    public async Task SendsAStringAsItsContentType()
+    {
+        var content = new StringContent("4", Encoding.UTF8, "text/plain");
+
+        var (_, type, body, _) = await Get("/out/paint?text=b", HttpMethod.Post, content);
+
+        Assert.Equal(("application/xml", "<b>4</b>"), (type, body));
+    }
+
+    [Fact]
+    public async Task ReadsAndWritesNumbersAsText()
+    {
+        var content = new StringContent("4", Encoding.UTF8, "text/plain");
+
+        var (_, _, body, _) = await Get("/out/echo", HttpMethod.Post, content);
+
+        Assert.Equal("5", body);
+    }
+
+    [Fact]
+    public async Task FailsWhenAServiceReturnsNothing()
+    {
+        var (status, _, body, _) = await Get("/out/broken");
+
+        Assert.Equal(500, status);
+        Assert.DoesNotContain("name", body);
+    }
+}

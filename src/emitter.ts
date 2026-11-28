@@ -7,14 +7,17 @@ import {
 import type { AspNetEmitterOptions } from "./lib.js";
 import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
+import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
+import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
 import { bindingWriter } from "./render/shared/binding.js";
 import { renderConverters } from "./render/shared/converters.js";
+import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
-import { renderParameters } from "./render/shared/parameters.js";
+import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
@@ -71,18 +74,32 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (routing) {
     const bind = bindingWriter(context.program, model, options.rootNamespace, services.typeOf);
     const contracts = new Map(services.contracts.map((found) => [found.service, found]));
+    const headers = headerWriter(model, options.rootNamespace, (kind, header) =>
+      reportDiagnostic(context.program, {
+        code: "unsupported-type",
+        format: { kind },
+        target: header.source,
+      }),
+    );
+    const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
       ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
-        const { operation, parameters } = contracts.get(service)!.operations[index];
+        const found = contracts.get(service)!.operations[index];
         const contract = `global::${service.namespace}.${service.name}`;
-        return bind(operation, contract, parameters);
+        const writes = found.cases.some((c) => c.found.content.headers.length > 0);
+        const binding = bind(found.operation, contract, found.parameters, writes);
+        const contextName = binding.parameters.find((p) => p.source === "context")?.name;
+        return {
+          binding,
+          result: respond(found, binding.found, contextName ?? "", service.namespace),
+        };
       }),
     );
     if (names.services.length > 0) {
-      files.push({
-        path: "Requests/Parameters.cs",
-        content: renderParameters(options.rootNamespace),
-      });
+      files.push(
+        { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
+        { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
+      );
     }
     if (context.program.hasError()) {
       return;
