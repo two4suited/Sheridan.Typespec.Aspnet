@@ -31,7 +31,12 @@ export default defineConfig({
         { label: "Getting started", items: [{ slug: "quick-start" }, { slug: "options" }] },
         {
           label: "Guides",
-          items: [{ slug: "models" }, { slug: "service-layer" }, { slug: "authorization" }],
+          items: [
+            { slug: "models" },
+            { slug: "service-layer" },
+            { slug: "minimal-api" },
+            { slug: "authorization" },
+          ],
         },
         {
           label: "Reference",

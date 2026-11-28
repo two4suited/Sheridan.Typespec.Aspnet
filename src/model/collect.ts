@@ -1,5 +1,7 @@
 import {
+  getAllTags,
   getFriendlyName,
+  getTags,
   isErrorModel,
   serializeValueAsJson,
   type Model,
@@ -87,6 +89,7 @@ function collectService(
         namespace: namespacePath(container.namespace),
         kind: container.kind === "Interface" ? "interface" : "namespace",
         operations: [],
+        ...tagList(getAllTags(program, container)),
         source: container,
       };
       groups.set(container, group);
@@ -115,6 +118,10 @@ function collectService(
     authSchemes: authentication.schemes.map(collectScheme),
     groups: [...groups.values()],
   };
+}
+
+function tagList(tags: readonly string[] | undefined) {
+  return tags?.length ? { tags: [...tags] } : {};
 }
 
 function isVersioned(namespace: Namespace): boolean {
@@ -166,6 +173,7 @@ function collectOperation(
   return {
     ...documentation(program, operation.operation),
     ...operationExamples(program, operation.operation),
+    ...tagList(getTags(program, operation.operation)),
     name,
     verb: operation.verb,
     path: operation.path,

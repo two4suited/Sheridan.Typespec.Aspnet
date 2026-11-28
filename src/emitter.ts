@@ -8,11 +8,14 @@ import type { AspNetEmitterOptions } from "./lib.js";
 import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
 import { resolveOptions } from "./options.js";
+import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
+import { renderRequestSelector } from "./render/shared/request-selector.js";
+import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
 import { hasDeprecations, registrations, renderStubs } from "./render/shared/stubs.js";
 import { renderValidation } from "./render/shared/validation.js";
@@ -56,12 +59,37 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       },
     );
   }
+  // Controllers are not generated yet, so their routes are not mapped.
+  const routing = options.style === "minimal" ? planRoutes(context.program, model) : undefined;
+  const selector = (routing?.conditions.size ?? 0) > 0;
+  // A route that cannot be mapped leaves nothing to render.
+  if (context.program.hasError()) {
+    return;
+  }
+  if (routing) {
+    files.push(...renderEndpoints(options.rootNamespace, names.services, routing));
+  }
+  if (selector) {
+    files.push({
+      path: "Routing/RequestSelector.cs",
+      content: renderRequestSelector(options.rootNamespace),
+    });
+  }
   files.push({
     path: `${projects.api}ApiExtensions.cs`,
     content: renderApiSetup(
       options.rootNamespace,
       projects.api,
       registrations(names, projects.host, options.scaffoldHost),
+      {
+        calls: routing
+          ? names.services.map(
+              ({ namespace, endpoints }) =>
+                `global::${namespace}.${endpoints.name}.${endpoints.map}`,
+            )
+          : [],
+        selector,
+      },
     ),
   });
   // Nothing is written when the spec holds something that cannot be generated.

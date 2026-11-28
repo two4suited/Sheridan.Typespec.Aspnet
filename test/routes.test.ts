@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { HttpTester } from "./tester.js";
+import { getFile } from "./utils.js";
+
+const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
+const service = "@service namespace Demo; model Widget { name: string; }";
+
+async function emit(code: string, options?: Record<string, unknown>) {
+  const tester = options ? HttpTester.emit("sheridan-typespec-aspnet", options) : Emitter;
+  const [{ outputs }, diagnostics] = await tester.compileAndDiagnose(`${service} ${code}`);
+  const found = diagnostics.map((d) => d.code.replace("sheridan-typespec-aspnet/", ""));
+  return { outputs, found };
+}
+
+describe("endpoints", () => {
+  it("groups the routes of an interface under what they share", async () => {
+    const { outputs } = await emit(`
+      @route("/orgs/{org}/widgets") interface Widgets {
+        @get list(@path org: string): Widget[];
+        @route("/{id}") @get read(@path org: string, @path id: string): Widget;
+      }
+    `);
+
+    await expect(getFile(outputs, "WidgetsEndpoints.cs")).toMatchFileSnapshot(
+      "snapshots/WidgetsEndpoints.cs",
+    );
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
+      "global::Demo.WidgetsEndpoints.MapWidgetsEndpoints(api);",
+    );
+    expect(Object.keys(outputs)).not.toContain("Demo.Generated/Routing/RequestSelector.cs");
+  });
+
+  it.each([
+    ['@route("/a/{+rest}") op read(rest: string): void;', '"/{**rest}"'],
+    ['@route("/a{/page}") op read(page?: string): void;', '"/{page?}"'],
+    ['@route("/a?x=1") op read(): void;', 'MapGroup(api, "/a")'],
+    ['@route("/a/{x}.{y}") op read(x: string, y: string): void;', '"/a/{x}.{y}"'],
+  ])("maps the route of %s", async (code, expected) => {
+    const { outputs, found } = await emit(`interface Parts { ${code} }`);
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "PartsEndpoints.cs")).toContain(expected);
+  });
+
+  it.each([
+    '@route("/a{;m}") op read(@path m: string): void;',
+    '@route("/a{.ext}") op read(@path ext: string): void;',
+    '@route("/a/{x}{y}") op read(x: string, y: string): void;',
+    '@route("/a{/page}/b") op read(page?: string): void;',
+    '@route("/a/{+rest}/b") op read(rest: string): void;',
+    '@route("/a/v{+rest}") op read(rest: string): void;',
+  ])("writes nothing for %s", async (code) => {
+    const { outputs, found } = await emit(`interface Parts { ${code} }`);
+
+    expect(found).toContain("unsupported-route");
+    expect(outputs).toEqual({});
+  });
+
+  it.each([
+    [
+      "nothing",
+      '@sharedRoute @get a(@query x?: "1"): void; @sharedRoute @get b(@query x?: "2"): void;',
+    ],
+    [
+      "an equal value",
+      '@sharedRoute @get a(@query x: "1"): void; @sharedRoute @get b(@query x: "1"): void;',
+    ],
+    [
+      "different parameters",
+      '@sharedRoute @get a(@query x: "1"): void; @sharedRoute @get b(@query y: "2"): void;',
+    ],
+    [
+      "the name of a parameter",
+      '@route("/{x}") @get a(x: string): void; @route("/{y}") @delete c(y: string): void; @route("/{z}") @get b(z: string): void;',
+    ],
+    ["letter case", '@route("/B") @get a(): void; @route("/b") @get b(): void;'],
+  ])("reports operations differing only in %s", async (_, code) => {
+    const { found } = await emit(`@route("/s") interface Shared { ${code} }`);
+
+    expect(found).toContain("ambiguous-route");
+  });
+
+  it("tells shared operations apart by content type", async () => {
+    const { outputs, found } = await emit(`
+      @route("/s") interface Shared {
+        @sharedRoute @post a(@header contentType: "text/plain", @body body: string): void;
+        @sharedRoute @post b(@header contentType: "application/json", @body body: Widget): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "SharedEndpoints.cs");
+    expect(written).toContain('AcceptsMetadata(new string[] { "text/plain" })');
+    expect(written).not.toContain('"Content-Type"');
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("RequestSelector>()");
+  });
+
+  it("repeats the tags of a group on an operation that adds its own", async () => {
+    const { outputs } = await emit('@tag("A") interface Parts { @tag("B") @get read(): void; }');
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toContain('WithTags(group, "A")');
+    expect(written).toContain('WithTags(endpoint0, "A", "B")');
+  });
+
+  it("numbers an endpoint class named like a model", async () => {
+    const { outputs, found } = await emit(
+      "model PartsEndpoints { a: string } interface Parts { @get read(): PartsEndpoints; }",
+    );
+
+    expect(found).toContain("name-collision");
+    expect(getFile(outputs, "PartsEndpoints2.cs")).toContain("MapPartsEndpoints2(");
+  });
+
+  it("writes no endpoints for controllers", async () => {
+    const { outputs } = await emit("interface Parts { @get read(): void; }", {
+      style: "controllers",
+    });
+
+    expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("MapGroup");
+  });
+});

@@ -236,6 +236,8 @@ export interface OperationModel extends Documented {
   auth: AuthOptionModel[];
   /** What each `@opExample` returns. */
   examples?: Sample[];
+  /** Names given by `@tag` on the operation itself. */
+  tags?: string[];
   source: Type;
 }
 
@@ -245,6 +247,8 @@ export interface GroupModel extends Documented {
   namespace: string[];
   kind: "interface" | "namespace";
   operations: OperationModel[];
+  /** Names given by `@tag` on the group and the namespaces around it. */
+  tags?: string[];
   source: Type;
 }
 

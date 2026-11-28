@@ -142,6 +142,18 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`This type cannot be generated: ${"kind"}.`,
       },
     },
+    "unsupported-route": {
+      severity: "error",
+      messages: {
+        default: paramMessage`This route cannot be generated: ${"reason"}.`,
+      },
+    },
+    "ambiguous-route": {
+      severity: "error",
+      messages: {
+        default: paramMessage`A request cannot tell "${"operation"}" from "${"other"}", which has the same verb and route. Give each a different Content-Type on a required body, or a different fixed value of the same required query parameter or header.`,
+      },
+    },
     "versioning-unsupported": {
       severity: "error",
       messages: {

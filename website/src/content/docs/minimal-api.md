@@ -1,0 +1,46 @@
+---
+title: Minimal API
+description: The routes the generated server maps.
+---
+
+:::note[Partly available]
+Routes are mapped, but their handlers do not bind parameters or call your services yet: every operation answers `501 Not Implemented`. Controllers are planned for milestone M4.
+:::
+
+With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
+
+```typespec
+@route("/orgs/{org}/widgets")
+interface Widgets {
+  @get list(@path org: string): Widget[];
+  @route("/{id}") @get read(@path org: string, @path id: string): Widget;
+}
+```
+
+`WidgetsEndpoints.MapWidgetsEndpoints` creates a route group for `/orgs/{org}/widgets`, the segments all its routes share, and maps a named handler for each operation. It returns the group.
+
+## Tags
+
+A group carries the `@tag`s of its interface and the namespaces around it, or the interface's name when there are none. An operation's own tags are added to them.
+
+## Routes
+
+| In TypeSpec | ASP.NET Core |
+|---|---|
+| `{id}` | `{id}` |
+| An optional path parameter, `{/page}` | `{page?}`, at the end of the route |
+| A reserved expansion, `{+path}` | `{**path}`, at the end of the route |
+| Query expressions and values in a route | Left out of the route |
+
+Routes ASP.NET Core cannot express are reported as [`unsupported-route`](/diagnostics/).
+
+## Shared routes
+
+Operations may share a verb and route when each pair differs in one of these:
+
+- The value of a required query parameter or header that allows only one value, such as `@query by: "name"`, or a value written into the route, such as `?kind=a`.
+- The content types of a required body, with none in common and no wildcard.
+
+Otherwise the compile reports [`ambiguous-route`](/diagnostics/). ASP.NET Core ignores letter case, so `/Widgets` and `/widgets` are one route, as are routes that differ only in parameter names.
+
+A request that matches no operation gets `404`. One with a content type that none accepts gets `415`, and one with no content type, where it decides, gets `404`.

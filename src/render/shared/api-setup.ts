@@ -9,6 +9,7 @@ export function renderApiSetup(
   rootNamespace: string,
   api: string,
   required: Registration[],
+  endpoints: { calls: string[]; selector: boolean } = { calls: [], selector: false },
 ): string {
   const hasServices = required.length > 0;
   const register = [
@@ -22,20 +23,40 @@ export function renderApiSetup(
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
   );
+  if (endpoints.selector) {
+    register.push(
+      `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
+            services,
+            global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Singleton<
+                global::Microsoft.AspNetCore.Routing.MatcherPolicy,
+                global::${rootNamespace}.Routing.RequestSelector>());`,
+    );
+  }
+  const mapped = endpoints.calls.length
+    ? [
+        '        var api = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(app, "");',
+        ...endpoints.calls.map((call) => `        ${call}(api);`),
+      ].join("\n") + "\n"
+    : "";
+  const summary = endpoints.calls.length
+    ? `    /// <summary>
+    /// Maps the routes of the API, after checking that every service is registered.
+    /// </summary>`
+    : `    /// <summary>
+    /// Maps the routes of the API, after checking that every service is registered. No routes are
+    /// generated for this style yet.
+    /// </summary>`;
   const isService = "global::Microsoft.Extensions.DependencyInjection.IServiceProviderIsService";
   const application = "global::Microsoft.AspNetCore.Builder.WebApplication";
   const services = "global::Microsoft.Extensions.DependencyInjection.IServiceCollection";
   const map = hasServices
-    ? `    /// <summary>
-    /// Maps the routes of the API, after checking that every service is registered. No routes are
-    /// generated yet.
-    /// </summary>
+    ? `${summary}
     /// <exception cref="global::System.InvalidOperationException">A service is missing.</exception>
     public static ${application} Map${api}Api(
         this ${application} app)
     {
         RequireServices(app.Services);
-        return app;
+${mapped}        return app;
     }
 
     private static void RequireServices(global::System.IServiceProvider provider)
