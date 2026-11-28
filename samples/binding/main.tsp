@@ -1,0 +1,100 @@
+// Compiled so that the .NET tests in test/dotnet/binding.Tests can see what a service receives.
+import "@typespec/http";
+
+using Http;
+
+@service
+namespace Binding;
+
+enum Color {
+  Red: "red",
+  DarkBlue: "dark-blue",
+}
+
+enum Level {
+  Low: 1,
+  High: 2,
+}
+
+union Size {
+  "small",
+  "large",
+  string,
+}
+
+scalar Sku extends string;
+
+model Widget {
+  name: string;
+}
+
+@route("/echo")
+interface Echo {
+  @route("/path/{id}/{day}/{color}")
+  @get
+  path(@path id: int32, @path day: plainDate, @path color: Color): void;
+
+  @route("/query")
+  @get
+  query(
+    @query text: string,
+    @query count?: int64,
+    @query flag?: boolean,
+    @query price?: decimal,
+    @query at?: utcDateTime,
+    @query @encode(DateTimeKnownEncoding.unixTimestamp, int64) stamp?: utcDateTime,
+    @query @encode(DurationKnownEncoding.seconds, int32) wait?: duration,
+    @query period?: duration,
+    @query color?: Color,
+    @query level?: Level,
+    @query size?: Size,
+    @query sku?: Sku,
+    @query link?: url,
+    @query blob?: bytes,
+    @query("page-size") pageSize?: int32,
+  ): void;
+
+  @route("/defaults")
+  @get
+  defaults(
+    @query limit?: int32 = 20,
+    @query name?: string = "all",
+    @query color?: Color = Color.DarkBlue,
+    @query since?: plainDate = plainDate.fromISO("2020-01-02"),
+    @header("x-deep") deep?: boolean = true,
+    @cookie theme?: string = "light",
+  ): void;
+
+  @route("/lists")
+  @get
+  lists(
+    @query joined?: string[],
+    @query(#{ explode: true }) repeated?: string[],
+    @query(#{ explode: true }) numbers: int32[],
+    @query colors?: Color[],
+    @header("x-ids") ids?: int32[],
+  ): void;
+
+  @route("/headers")
+  @get
+  headers(
+    @header("x-name") name: string,
+    @header("x-at") at?: utcDateTime,
+    @header("x-count") count?: int32,
+    @cookie session: string,
+    @cookie visits?: int32,
+  ): void;
+
+  @route("/rest/{+rest}") @get rest(rest: string): void;
+  @route("/optional{/page}") @get optional(@path page?: int32): void;
+
+  @route("/body") @post body(@body widget: Widget): void;
+  @route("/maybe") @post maybe(@body widget?: Widget): void;
+  @route("/delete") @delete remove(@body widget: Widget): void;
+  @route("/get") @get fetch(@body widget: Widget): void;
+  @route("/patch") @patch patch(@body change: MergePatchUpdate<Widget>): void;
+  @route("/text") @post text(@header contentType: "text/plain", @body note: string): void;
+  @route("/bytes")
+  @post
+  bytes(@header contentType: "application/octet-stream", @body data: bytes): void;
+}

@@ -1,0 +1,365 @@
+// How the inputs of an operation are read from a request and passed to its service. Both styles
+// declare the same values on their handlers; only the attributes differ.
+import type { Program, Type } from "@typespec/compiler";
+import { reportDiagnostic } from "../../lib.js";
+import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
+import type { OperationName } from "../../naming/services.js";
+import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
+import type { TypeText } from "./services.js";
+import { stringLiteral } from "./writer.js";
+
+export type Source = "route" | "query" | "header" | "body" | "service" | "context" | "cancellation";
+
+/** A parameter of a handler. */
+export interface HandlerParameter {
+  source: Source;
+  /** The name on the wire, for a value of the route, query or headers. */
+  wireName?: string;
+  type: string;
+  name: string;
+}
+
+export interface Binding {
+  parameters: HandlerParameter[];
+  /** What the service method is given, in order. */
+  values: string[];
+  /** Content types of a body that is read by hand, which the endpoint must declare. */
+  accepts: string[];
+}
+
+/** How the text of one value becomes C#. */
+interface Reader {
+  /** The C# type of the value. */
+  type: string;
+  /** True when ASP.NET Core reads the type as the spec writes it. */
+  native: boolean;
+  /** An expression reading the given text. */
+  read(text: string): string;
+}
+
+const nativeTypes = new Set(
+  "string bool sbyte short int long byte ushort uint ulong float double decimal".split(" "),
+);
+
+const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
+
+const bare = (ref: TypeRef): TypeRef => (ref.kind === "nullable" ? bare(ref.type) : ref);
+
+const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
+
+export function bindingWriter(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  typeOf: TypeText,
+) {
+  const parameters = `global::${rootNamespace}.Requests.Parameters`;
+
+  function refuse(what: string, target: Type): undefined {
+    reportDiagnostic(program, { code: "unsupported-type", format: { kind: what }, target });
+    return undefined;
+  }
+
+  /** A reader that parses text as the JSON of the type would be read. */
+  function parsed(type: string, name: string, number: boolean, converter?: string): Reader {
+    const generic = converter ? `${type}, ${converter}` : type;
+    return {
+      type,
+      native: false,
+      read: (text) => `${parameters}.Value<${generic}>(${text}, ${number}, ${stringLiteral(name)})`,
+    };
+  }
+
+  function scalarReader(
+    builtin: string,
+    encoding: EncodingModel | undefined,
+    wireName: string,
+    target: Type,
+  ): Reader | undefined {
+    const mapped = mapScalar(builtin, encoding);
+    if (!mapped) return refuse(`${builtin} with this encoding`, target);
+    const type = systemTypes.has(mapped.type) ? `global::System.${mapped.type}` : mapped.type;
+    if (type === "string") return { type, native: true, read: (text) => text };
+    if (nativeTypes.has(type)) return { ...parsed(type, wireName, true), native: true };
+    const converter = mapped.attributes
+      .map((attribute) => /^JsonConverter\(typeof\((\w+)\)\)$/.exec(attribute)?.[1])
+      .find(Boolean);
+    const number = encoding !== undefined && encoding.wireType !== "string";
+    return parsed(
+      type,
+      wireName,
+      number,
+      converter && `global::${rootNamespace}.Serialization.${converter}`,
+    );
+  }
+
+  function reader(
+    ref: TypeRef,
+    encoding: EncodingModel | undefined,
+    wireName: string,
+    target: Type,
+  ): Reader | undefined {
+    const value = bare(ref);
+    if (value.kind === "scalar") return scalarReader(value.name, encoding, wireName, target);
+    if (value.kind === "literal") {
+      const type = typeOf(value, target)!;
+      return type === "string"
+        ? { type, native: true, read: (text) => text }
+        : { ...parsed(type, wireName, true), native: true };
+    }
+    if (value.kind !== "named" && value.kind !== "enumMember") {
+      return refuse(`${value.kind} in a ${wireName} parameter`, target);
+    }
+    const declared = model.types.get(value.kind === "named" ? value.id : value.enum)!;
+    if (declared.kind === "scalar") {
+      return declared.builtin
+        ? scalarReader(declared.builtin, encoding, wireName, target)
+        : refuse(`scalar "${declared.name}" that derives from no built-in`, target);
+    }
+    const type = typeOf(value, target)!;
+    if (declared.kind === "enum") {
+      return parsed(type, wireName, typeof declared.members[0]?.value === "number");
+    }
+    // A union of strings is read from its text; other unions have no one way to be written.
+    const strings =
+      declared.kind === "union" &&
+      declared.variants.every(({ type: variant }) =>
+        variant.kind === "literal"
+          ? typeof variant.value === "string"
+          : variant.kind === "scalar" && variant.name === "string",
+      );
+    return strings
+      ? parsed(type, wireName, false)
+      : refuse(`${declared.kind} in a parameter`, target);
+  }
+
+  /** The default of a native value, as a C# literal. */
+  function literal(value: unknown, type: string): string | undefined {
+    if (type === "string") return typeof value === "string" ? stringLiteral(value) : undefined;
+    if (type === "bool") return typeof value === "boolean" ? String(value) : undefined;
+    const builtin: Record<string, string> = {
+      sbyte: "int8",
+      short: "int16",
+      int: "int32",
+      long: "int64",
+      byte: "uint8",
+      ushort: "uint16",
+      uint: "uint32",
+      ulong: "uint64",
+      float: "float32",
+      double: "float64",
+      decimal: "decimal",
+    };
+    return typeof value === "number" || typeof value === "string"
+      ? numberLiteral(String(value), builtin[type])
+      : undefined;
+  }
+
+  /** The default of a value, as the text a request would hold. */
+  function defaultText(value: unknown): string | undefined {
+    return ["string", "number", "boolean"].includes(typeof value) ? String(value) : undefined;
+  }
+
+  function notApplied(input: ParameterModel) {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: `default value of the parameter "${input.name}"` },
+      target: input.source,
+    });
+  }
+
+  function bindList(
+    input: ParameterModel,
+    element: TypeRef,
+    name: string,
+    context: string,
+  ): { parameter?: HandlerParameter; value: string } | undefined {
+    const item = reader(element, input.encoding, input.wireName, input.source);
+    if (!item) return undefined;
+    const itemType = element.kind === "nullable" ? nullable(item.type) : item.type;
+    const convert = (list: string) =>
+      item.type === "string"
+        ? list
+        : `${parameters}.List<${itemType}>(${list}, item => ${item.read("item")})`;
+    // The wire text of each item of the default.
+    const items = Array.isArray(input.default) ? input.default.map(defaultText) : undefined;
+    if (input.default !== undefined && (!items || items.includes(undefined))) notApplied(input);
+    const fallback =
+      items && `new string[] { ${items.map((text) => stringLiteral(text ?? "")).join(", ")} }`;
+    const optional = input.optional && input.default === undefined;
+
+    // A repeated query value is a list already.
+    if (input.in === "query" && input.explode) {
+      const bound = item.native ? itemType : "string";
+      const parameter: HandlerParameter = {
+        source: "query",
+        wireName: input.wireName,
+        type: `${bound}[]`,
+        name,
+      };
+      const list = item.native ? name : convert(name);
+      const other = fallback && (item.native ? convert(fallback) : convert(fallback));
+      // An empty list cannot be written, so none sent is none given.
+      const value = other
+        ? `${name}.Length == 0 ? ${other} : ${list}`
+        : optional
+          ? `${name}.Length == 0 ? null : ${list}`
+          : list;
+      return { parameter, value };
+    }
+
+    const headers = input.in === "header";
+    const split = (text: string) => `${parameters}.Split(${text}, ${headers})`;
+    if (input.in === "cookie") {
+      const text = `${context}.Request.Cookies[${stringLiteral(input.wireName)}]`;
+      const sent = `${parameters}.Required(${text}, ${stringLiteral(input.wireName)})`;
+      const value = fallback
+        ? `${text} is { } ${name} ? ${convert(split(name))} : ${convert(fallback)}`
+        : optional
+          ? `${text} is { } ${name} ? ${convert(split(name))} : null`
+          : convert(split(sent));
+      return { value };
+    }
+    const parameter: HandlerParameter = {
+      source: input.in === "path" ? "route" : input.in,
+      wireName: input.wireName,
+      type: input.optional || input.default !== undefined ? "string?" : "string",
+      name,
+    };
+    const value = fallback
+      ? `${name} is null ? ${convert(fallback)} : ${convert(split(name))}`
+      : optional
+        ? `${name} is null ? null : ${convert(split(name))}`
+        : convert(split(name));
+    return { parameter, value };
+  }
+
+  function bindParameter(
+    input: ParameterModel,
+    name: string,
+    context: string,
+  ): { parameter?: HandlerParameter; value: string } | undefined {
+    const type = bare(input.type);
+    // Such as pipe delimited arrays, which are not read yet.
+    if (type.kind === "array") {
+      if (input.encoding?.name?.startsWith("ArrayEncoding.")) {
+        return refuse(`array parameter encoded as ${input.encoding.name}`, input.source);
+      }
+      return bindList(input, type.element, name, context);
+    }
+    const found = reader(input.type, input.encoding, input.wireName, input.source);
+    if (!found) return undefined;
+    const optional = input.optional || input.default !== undefined;
+    const given = input.default;
+
+    if (input.in !== "cookie" && found.native) {
+      const parameter: HandlerParameter = {
+        source: input.in === "path" ? "route" : input.in,
+        wireName: input.wireName,
+        type: optional || input.type.kind === "nullable" ? nullable(found.type) : found.type,
+        name,
+      };
+      if (given === undefined || given === null) return { parameter, value: name };
+      const other = literal(given, found.type);
+      if (other === undefined) notApplied(input);
+      return { parameter, value: `${name} ?? ${other}` };
+    }
+
+    const text = given === undefined || given === null ? undefined : defaultText(given);
+    if (given !== undefined && given !== null && text === undefined) notApplied(input);
+    const missing = text === undefined ? undefined : stringLiteral(text);
+    if (input.in === "cookie") {
+      const cookie = `${context}.Request.Cookies[${stringLiteral(input.wireName)}]`;
+      const value = missing
+        ? found.read(`${cookie} ?? ${missing}`)
+        : optional
+          ? `${cookie} is { } ${name} ? ${found.read(name)} : null`
+          : found.read(`${parameters}.Required(${cookie}, ${stringLiteral(input.wireName)})`);
+      return { value };
+    }
+    const parameter: HandlerParameter = {
+      source: input.in === "path" ? "route" : input.in,
+      wireName: input.wireName,
+      type: optional ? "string?" : "string",
+      name,
+    };
+    const value = missing
+      ? found.read(`${name} ?? ${missing}`)
+      : optional
+        ? `${name} is null ? null : ${found.read(name)}`
+        : found.read(name);
+    return { parameter, value };
+  }
+
+  /** Reads every input of an operation, naming the handler's own parameters apart from them. */
+  return function bind(
+    named: OperationName,
+    service: string,
+    signature: { type: string; name: string }[],
+  ): Binding {
+    const { operation } = named;
+    const taken = new Set(signature.map((parameter) => parameter.name));
+    const free = (wanted: string) => {
+      let name = wanted;
+      for (let number = 2; taken.has(name); number++) name = `${wanted}${number}`;
+      taken.add(name);
+      return name;
+    };
+    const serviceName = free("service");
+    const context = free("httpContext");
+    const found: Binding = { parameters: [], values: [], accepts: [] };
+    let usesContext = false;
+
+    operation.parameters.forEach((input, index) => {
+      const bound = bindParameter(input, named.parameters[index], context);
+      if (!bound) return;
+      if (bound.parameter) found.parameters.push(bound.parameter);
+      else usesContext = true;
+      found.values.push(bound.value);
+    });
+
+    const { body } = operation;
+    if (body) {
+      const name = named.body!;
+      const type = signature[operation.parameters.length].type;
+      if (body.kind === "single" && body.contentTypes.every(isJson)) {
+        found.parameters.push({ source: "body", type, name });
+        found.values.push(name);
+      } else {
+        // ASP.NET Core reads only JSON, so text and bytes are read by hand.
+        const held = type.replace(/\?$/, "");
+        const method = held === "string" ? "Text" : held === "byte[]" ? "Bytes" : undefined;
+        if (body.kind !== "single" || !method || body.contentTypes.some(isJson)) {
+          refuse(`body sent as ${body.contentTypes.join(", ")}`, operation.source);
+        } else {
+          usesContext = true;
+          const cancellation = named.cancellation;
+          found.values.push(
+            `await ${parameters}.${method}(${context}.Request, ${body.optional}, ${cancellation})`,
+          );
+          found.accepts = body.contentTypes.filter((type) => !type.includes("*"));
+        }
+      }
+    }
+
+    found.parameters.push({
+      source: "service",
+      type: service,
+      name: serviceName,
+    });
+    if (usesContext) {
+      found.parameters.push({
+        source: "context",
+        type: "global::Microsoft.AspNetCore.Http.HttpContext",
+        name: context,
+      });
+    }
+    found.parameters.push({
+      source: "cancellation",
+      type: "global::System.Threading.CancellationToken",
+      name: named.cancellation,
+    });
+    found.values.push(named.cancellation);
+    return found;
+  };
+}

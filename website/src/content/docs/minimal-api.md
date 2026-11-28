@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note[Partly available]
-Routes are mapped, but their handlers do not bind parameters or call your services yet: every operation answers `501 Not Implemented`. Controllers are planned for milestone M4.
+Handlers read the request and call your service, but results are not turned into responses yet: every operation answers `501 Not Implemented`. Controllers are planned for milestone M4.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
@@ -33,6 +33,23 @@ A group carries the `@tag`s of its interface and the namespaces around it, or th
 | Query expressions and values in a route | Left out of the route |
 
 Routes ASP.NET Core cannot express are reported as [`unsupported-route`](/diagnostics/).
+
+## Binding
+
+Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader]` and `[FromBody]`, and passes them to your service. An optional value that is not sent is `null`, or the spec's default. A required value that is missing, or any value that cannot be read, gets `400`.
+
+| Value | Read as |
+|---|---|
+| Text, numbers, booleans | As ASP.NET Core reads them |
+| Dates, durations, enums, string unions, URLs, bytes, `@encode` | As in JSON, such as `2024-05-06T07:08:09Z`, `PT1M` or an enum's value |
+| Date and time headers | HTTP dates, such as `Mon, 06 May 2024 07:08:09 GMT`, unless encoded otherwise |
+| Lists | One value separated by commas; header items are trimmed |
+| Query lists with `explode` | Repeated values, as in `?id=1&id=2`. None sent is an empty list if required, and otherwise `null` or the default |
+| Cookies | From the request |
+| JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
+| Text and byte bodies | The whole body, for operations declaring such a content type |
+
+Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors. Constraints on parameters are not checked yet.
 
 ## Shared routes
 

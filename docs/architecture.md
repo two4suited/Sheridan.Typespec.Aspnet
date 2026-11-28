@@ -164,7 +164,7 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query and header values will follow with the service layer.
+Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters.
 
 ## Models
 
@@ -292,7 +292,7 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
 - Interfaces and results do not depend on HTTP result types.
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
-- Files, multipart bodies and streams are not generated yet, and are reported as errors. Nothing binds or calls a service yet.
+- Files, multipart bodies and streams are not generated yet, and are reported as errors.
 
 ### Stubs
 
@@ -317,7 +317,7 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 
 ## Routes
 
-Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template. In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler throws `NotImplementedException` until binding and result mapping are generated.
+Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template. In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler binds the inputs, calls the service, and then throws `NotImplementedException` until result mapping is generated. `render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
 
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 

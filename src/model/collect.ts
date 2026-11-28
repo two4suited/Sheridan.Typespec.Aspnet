@@ -35,6 +35,7 @@ import {
   encodingOf,
   isExcluded,
   namespacePath,
+  scalarOf,
   TypeCollector,
   type BodyRule,
 } from "./collect-types.js";
@@ -232,6 +233,17 @@ function withEncoding(program: Program, property: ModelProperty) {
   return { ...(encoding && { encoding }), ...(constraints && { constraints }) };
 }
 
+/** A date and time in a header is an HTTP date unless the spec says otherwise. */
+function headerEncoding(program: Program, property: ModelProperty) {
+  if (encodingOf(program, property)) return {};
+  for (let scalar = scalarOf(program, property.type); scalar; scalar = scalar.baseScalar) {
+    if (scalar.name === "utcDateTime" || scalar.name === "offsetDateTime") {
+      return { encoding: { name: "rfc7231", wireType: "string" } };
+    }
+  }
+  return {};
+}
+
 function headerParameter(
   program: Program,
   collector: TypeCollector,
@@ -242,6 +254,7 @@ function headerParameter(
   return {
     ...documentation(program, property),
     ...withEncoding(program, property),
+    ...headerEncoding(program, property),
     ...exampleOf(program, property),
     name: property.name,
     wireName,
@@ -263,6 +276,7 @@ function collectParameter(
   return {
     ...documentation(program, property),
     ...withEncoding(program, property),
+    ...(parameter.type === "header" && headerEncoding(program, property)),
     ...exampleOf(program, property),
     name: property.name,
     wireName: parameter.name,

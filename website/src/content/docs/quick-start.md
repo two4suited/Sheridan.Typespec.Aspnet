@@ -40,7 +40,7 @@ You need the .NET 11 SDK. Compile the spec first, as the solution refers to the 
 dotnet run --project server/<Name>.Api
 ```
 
-The server starts and maps your [routes](/minimal-api/), which answer `501 Not Implemented` until they call your services. Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
+The server starts and maps your [routes](/minimal-api/), which call your services but answer `501 Not Implemented` until results are turned into responses. Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, correct the project reference in `server/<Name>.Api/<Name>.Api.csproj`. If you change the root namespace, update the `using` lines and the `global::` type names in `Program.cs` and in each stub. Renaming the project creates a new solution and host beside the old ones: move your code across. A host file you delete is created again.
 

@@ -21,9 +21,29 @@ public static class WidgetsEndpoints
         return group;
     }
 
-    private static global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ListAsync() =>
+    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ListAsync(
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromServicesAttribute] global::Demo.IWidgetsService service,
+        global::System.Threading.CancellationToken cancellationToken)
+    {
+        await service.ListAsync(
+            org,
+            cancellationToken);
+        // Results are not turned into responses yet.
         throw new global::System.NotImplementedException();
+    }
 
-    private static global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ReadAsync() =>
+    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ReadAsync(
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] string id,
+        [global::Microsoft.AspNetCore.Mvc.FromServicesAttribute] global::Demo.IWidgetsService service,
+        global::System.Threading.CancellationToken cancellationToken)
+    {
+        await service.ReadAsync(
+            org,
+            id,
+            cancellationToken);
+        // Results are not turned into responses yet.
         throw new global::System.NotImplementedException();
+    }
 }

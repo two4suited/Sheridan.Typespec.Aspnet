@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types, the request context, a host project, stubs and their registration are generated. Nothing calls your services yet: [Minimal API](/minimal-api/) routes are mapped but do not call them, and controllers are planned for milestone M4.
+Interfaces, result types, the request context, a host project, stubs and their registration are generated. Nothing calls your services yet: [Minimal API](/minimal-api/) handlers call them but do not turn their results into responses yet, and controllers are planned for milestone M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)

@@ -106,7 +106,7 @@ describe("endpoints", () => {
     expect(found).toEqual([]);
     const written = getFile(outputs, "SharedEndpoints.cs");
     expect(written).toContain('AcceptsMetadata(new string[] { "text/plain", "application/json" })');
-    expect(written).not.toContain('"Content-Type"');
+    expect(written).not.toContain('RequiredValue(true, "Content-Type"');
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("RequestSelector>()");
   });
 
@@ -134,5 +134,49 @@ describe("endpoints", () => {
 
     expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("MapGroup");
+  });
+});
+
+describe("binding", () => {
+  it.each([
+    "op read(@query filter: { a: string }): void;",
+    "op read(@query either: string | int32): void;",
+    "op read(@query nested: string[][]): void;",
+    "op read(@query @encode(ArrayEncoding.pipeDelimited) ids: string[]): void;",
+    '@post op send(@header contentType: "application/xml", @body body: Widget): void;',
+  ])("writes nothing for %s", async (code) => {
+    const { outputs, found } = await emit(`interface Parts { ${code} }`);
+
+    expect(found).toContain("unsupported-type");
+    expect(outputs).toEqual({});
+  });
+
+  it("reads a date and time header as an HTTP date unless encoded", async () => {
+    const { outputs } = await emit(`
+      scalar Stamp extends utcDateTime;
+      interface Parts {
+        read(
+          @header a: utcDateTime,
+          @header b: Stamp,
+          @header @encode(DateTimeKnownEncoding.rfc3339) c: utcDateTime,
+          @query d: utcDateTime,
+        ): void;
+      }
+    `);
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written.match(/Rfc7231DateTimeConverter>\([ab],/g)).toHaveLength(2);
+    expect(written).toContain("UtcDateTimeConverter>(c,");
+    expect(written).toContain("UtcDateTimeConverter>(d,");
+  });
+
+  it("names the handler's own parameters apart from the inputs", async () => {
+    const { outputs } = await emit(
+      "interface Parts { read(@query service: string, @cookie httpContext: string): void; }",
+    );
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toContain("IPartsService service2");
+    expect(written).toContain("HttpContext httpContext2");
   });
 });

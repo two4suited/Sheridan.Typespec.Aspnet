@@ -76,3 +76,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted |
 | [0071](0071-dispatch-shared-routes-with-a-matcher-policy.md) | Dispatch shared routes by content type and fixed values | accepted |
 | [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |
+| [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
