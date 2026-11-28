@@ -5,7 +5,7 @@
 | Tool | Version | Used for |
 |---|---|---|
 | Node.js | 22.12 or later, on 22, 24, or 26 and up | Building the emitter. Users of the package need 22.0 or later; contributors need 22.12 for oxlint and Vitest, which does not support Node 23 or 25 |
-| .NET SDK | 11.0 or later | Building generated code. Not needed yet, as the emitter writes only a placeholder |
+| .NET SDK | 11.0, pinned by `global.json` | Building generated code. `dotnet` must be on your `PATH` |
 
 Check what you have:
 
@@ -46,6 +46,7 @@ npm run check
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
+| `npm run compile:samples` | Emits every sample, then builds and tests the C# with warnings as errors. Build the emitter first |
 | `npm run check` | Runs `check:deps`, `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
@@ -57,6 +58,10 @@ npm run check
 | `lib/` | TypeSpec files loaded by `import "typespec-aspnet"` |
 | `samples/` | Specs used to try the emitter |
 | `docs/decisions/` | [Architecture decision records](docs/decisions/README.md) |
+
+## Continuous integration
+
+Pull requests run `npm run check` and `npm run compile:samples`. To cover a new kind of output, add a spec folder under `samples/`.
 
 ## Tests
 

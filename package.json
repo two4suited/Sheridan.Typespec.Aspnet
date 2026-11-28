@@ -36,7 +36,8 @@
     "test:watch": "vitest",
     "test:update": "npm run build && vitest run --update",
     "check": "npm run check:deps && npm run format:check && npm run lint && npm run test && npm run typecheck:test && npm run smoke",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "compile:samples": "node scripts/compile-samples.mjs"
   },
   "peerDependencies": {
     "@typespec/compiler": "^1.18.0",
