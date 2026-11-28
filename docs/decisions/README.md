@@ -38,6 +38,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0032](0032-generate-models-as-records-with-init-properties.md) | Generate models as records with init properties | accepted |
 | [0033](0033-register-services-in-program-cs.md) | Register service implementations in Program.cs | accepted |
 | [0034](0034-choose-emitter-option-defaults.md) | Choose the emitter option defaults | accepted |
-| [0035](0035-version-releases-semantically.md) | Version releases semantically | proposed |
-| [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | proposed |
-| [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | proposed |
+| [0035](0035-version-releases-semantically.md) | Version releases semantically | accepted |
+| [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | accepted |
+| [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | accepted |

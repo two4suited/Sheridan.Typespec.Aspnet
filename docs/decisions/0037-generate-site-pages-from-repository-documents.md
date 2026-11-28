@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Generate documentation site pages from repository documents
@@ -48,4 +48,4 @@ CI builds the site and fails on broken internal links. Added by [issue 61](https
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+The agent proposed this. The owner accepted it on 2026-11-27.

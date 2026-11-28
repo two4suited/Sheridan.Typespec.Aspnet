@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Resolve review findings before merging
@@ -47,4 +47,4 @@ Chosen option: "Fix or file significant findings; fix or decline minor ones", be
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+The agent proposed this. The owner accepted it on 2026-11-27.
