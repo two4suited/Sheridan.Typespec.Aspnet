@@ -12,12 +12,13 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 
 | Folder | Contents | May use |
 |---|---|---|
+| `src/*.ts` | The library definition, emitter entry point, options, namespace checks and paths | Everything below |
 | `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
 | `src/naming/` | C# names, namespaces, collisions | Model |
 | `src/render/shared/` | Writers both styles use | Model, naming |
-| `src/render/minimal/` | Minimal API writers | Model, naming, shared |
-| `src/render/controllers/` | Controller writers | Model, naming, shared |
-| `src/scaffold/` | Host and test projects, manifest, file writing | Model, naming |
+| `src/render/minimal/` | Minimal API writers (planned) | Model, naming, shared |
+| `src/render/controllers/` | Controller writers (planned) | Model, naming, shared |
+| `src/scaffold/` | Host and test projects, manifest, file writing (planned) | Model, naming |
 
 Rules:
 
@@ -219,7 +220,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
+Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 
@@ -267,7 +268,7 @@ Not generated, and reported as errors: empty or mixed enums, unions whose cases 
 | A type named like a namespace, part of the root namespace or a common .NET type | `...Model`, with a warning |
 | A namespace part named like part of the root | `...Types` |
 | A property named like a record member, such as `Equals` | `...Property` |
-| A property redeclared from a base model | The base's name |
+| A property redeclared from a base model | The base's name; not generated yet, so reported as an error |
 | A name over 200 bytes | Shortened with a hash, with a warning |
 | A file name Windows reserves, such as `Con.cs` | `Con_.cs` |
 
