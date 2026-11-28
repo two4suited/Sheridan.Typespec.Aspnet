@@ -9,7 +9,10 @@ export function renderApiSetup(
   rootNamespace: string,
   api: string,
   required: Registration[],
-  endpoints: { calls: string[]; selector: boolean } = { calls: [], selector: false },
+  endpoints: { calls: string[]; selector: boolean; validate?: boolean } = {
+    calls: [],
+    selector: false,
+  },
 ): string {
   const hasServices = required.length > 0;
   const register = [
@@ -23,6 +26,10 @@ export function renderApiSetup(
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
   );
+  if (endpoints.validate) {
+    // Called here, in the assembly whose endpoints take the types to be checked.
+    register.push("        services.AddValidation();");
+  }
   if (endpoints.selector) {
     register.push(
       `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
@@ -86,6 +93,7 @@ ${required
     : `    /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
     public static ${application} Map${api}Api(
         this ${application} app) => app;`;
+  const usings = endpoints.validate ? ["global::Microsoft.Extensions.DependencyInjection"] : [];
   return csharpFile(
     rootNamespace,
     `/// <summary>Sets up the generated API in a host.</summary>
@@ -130,7 +138,21 @@ ${map}
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 501).ExecuteAsync(context);
         }
-        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+${
+  endpoints.validate
+    ? `        catch (global::${rootNamespace}.Requests.RequestInvalidException exception)
+            when (!context.Response.HasStarted)
+        {
+            global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
+            var errors = new global::System.Collections.Generic.Dictionary<string, string[]>
+            {
+                [exception.Name] = new string[] { exception.Message },
+            };
+            await global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors).ExecuteAsync(context);
+        }
+`
+    : ""
+}        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
             when (!context.Response.HasStarted)
         {
             // The sender's mistake, not a fault to log as an error.
@@ -144,5 +166,6 @@ ${map}
         }
     }
 }`,
+    usings,
   );
 }

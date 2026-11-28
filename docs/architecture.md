@@ -219,6 +219,8 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
+In the `minimal` style, `Add<Name>Api()` calls `AddValidation()`, and parameters carry the same attributes; lists and cookies are checked by the handler ([ADR 0075](decisions/0075-validate-with-aspnet-and-check-lists-in-handlers.md)). Constraints of models in a dictionary or union are warned about.
+
 Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes

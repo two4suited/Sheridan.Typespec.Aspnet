@@ -1,0 +1,166 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Validation_Sample.Tests;
+
+/// <summary>A service that counts its calls, and implements nothing.</summary>
+public class Counter : DispatchProxy
+{
+    public static int Calls;
+
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        Calls++;
+        throw new NotImplementedException();
+    }
+}
+
+public sealed class Server : IAsyncLifetime
+{
+    private WebApplication? app;
+
+    public HttpClient Client { get; private set; } = new();
+
+    public async Task InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddValidationSampleApi();
+        foreach (var type in typeof(IThingsService).Assembly.GetTypes()
+            .Where(type => type.IsInterface && type.Name.EndsWith("Service") && type.Name != nameof(IRequestContext)))
+        {
+            var proxy = DispatchProxy.Create(type, typeof(Counter));
+            builder.Services.AddSingleton(type, proxy);
+        }
+
+        app = builder.Build();
+        app.UseValidationSampleApi();
+        app.MapValidationSampleApi();
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        Client = new HttpClient(new HttpClientHandler { UseCookies = false })
+        {
+            BaseAddress = new Uri(address),
+        };
+    }
+
+    public async Task DisposeAsync()
+    {
+        Client.Dispose();
+        if (app is not null)
+        {
+            await app.DisposeAsync();
+        }
+    }
+}
+
+public class HttpTests(Server server) : IClassFixture<Server>
+{
+    private async Task Rejects(HttpRequestMessage request, string error)
+    {
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(text);
+        var keys = problem.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name);
+        Assert.Contains(keys, key => key.Contains(error, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(before, Counter.Calls);
+    }
+
+    private async Task Accepts(HttpRequestMessage request)
+    {
+        using var response = await server.Client.SendAsync(request);
+
+        // The service was reached, and has no implementation.
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+    }
+
+    private static HttpRequestMessage Post(string path, string json, string method = "POST") =>
+        new(new HttpMethod(method), path)
+        {
+            Content = new StringContent(json, Encoding.UTF8,
+                method == "PATCH" ? "application/merge-patch+json" : "application/json"),
+        };
+
+    [Theory]
+    [InlineData("""{"required":"r","code":"a"}""", "code")]
+    [InlineData("""{"required":null}""", "required")]
+    [InlineData("""{"required":"r","count":11}""", "count")]
+    [InlineData("""{"required":"r","tags":[]}""", "tags")]
+    [InlineData("""{"required":"r","mail":"no"}""", "mail")]
+    public Task RejectsABrokenProperty(string json, string error) =>
+        Rejects(Post("/things", json), error);
+
+    [Theory]
+    [InlineData("""{"code":"a"}""", "code")]
+    [InlineData("""{"count":0}""", "count")]
+    public Task RejectsABrokenPatch(string json, string error) =>
+        Rejects(Post("/things", json, "PATCH"), error);
+
+    [Theory]
+    [InlineData("""{"one":{"name":null}}""", "name")]
+    [InlineData("""{"many":[{"name":null}]}""", "name")]
+    [InlineData("""{"deep":{"next":{"letter":"ab"}}}""", "letter")]
+    public Task RejectsABrokenNestedModel(string json, string error) =>
+        Rejects(Post("/nested", json), error);
+
+    [Fact]
+    public Task RejectsABrokenModelInABodyList() =>
+        Rejects(Post("/list", """[{"letter":"ab"}]"""), "letter");
+
+    [Fact]
+    public Task RejectsABrokenDerivedModel() =>
+        Rejects(Post("/pets", """{"kind":"cat","lives":10}"""), "lives");
+
+    [Theory]
+    [InlineData("""{"required":"r"}""")]
+    [InlineData("""{"required":"r","code":"ab","count":10,"tags":["a"]}""")]
+    public Task AcceptsAValidBody(string json) => Accepts(Post("/things", json));
+
+    private static HttpRequestMessage Search(string path, params (string, string)[] headers)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return request;
+    }
+
+    [Theory]
+    [InlineData("/search/a?rate=0", "code")]
+    [InlineData("/search/ab?rate=0&q=a", "q")]
+    [InlineData("/search/ab?rate=0&limit=6", "limit")]
+    [InlineData("/search/ab?rate=0.6", "rate")]
+    [InlineData("/search/ab?rate=0&tags=a,b,c", "tags")]
+    [InlineData("/search/ab?rate=0&ids=1", "ids")]
+    public Task RejectsABrokenParameter(string path, string error) => Rejects(Search(path), error);
+
+    [Theory]
+    [InlineData("x-trace", "no", "trace")]
+    [InlineData("Cookie", "theme=A1", "theme")]
+    public Task RejectsABrokenHeaderOrCookie(string name, string value, string error) =>
+        Rejects(Search("/search/ab?rate=0", (name, value)), error);
+
+    [Theory]
+    [InlineData("/search/ab?rate=0.5")]
+    [InlineData("/search/ab?rate=0&q=ab&limit=5&tags=a,b&ids=1&ids=2")]
+    public Task AcceptsValidParameters(string path) => Accepts(Search(path));
+}

@@ -33,6 +33,7 @@ import {
   constraintsOf,
   documentation,
   encodingOf,
+  heldConstraints,
   isExcluded,
   namespacePath,
   scalarOf,
@@ -230,7 +231,12 @@ function collectOperation(
 function withEncoding(program: Program, property: ModelProperty) {
   const encoding = encodingOf(program, property);
   const constraints = constraintsOf(program, property);
-  return { ...(encoding && { encoding }), ...(constraints && { constraints }) };
+  const held = heldConstraints(program, property.type);
+  return {
+    ...(encoding && { encoding }),
+    ...(constraints && { constraints }),
+    ...(held.length && { heldConstraints: held }),
+  };
 }
 
 /** A date and time in a header is an HTTP date unless the spec says otherwise. */

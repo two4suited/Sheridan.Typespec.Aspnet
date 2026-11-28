@@ -9,6 +9,7 @@ namespace ${rootNamespace}.Requests;
 // Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
 using global::System.Collections.Generic;
+using global::System.ComponentModel.DataAnnotations;
 using global::System.Linq;
 using global::System.IO;
 using global::System.Text;
@@ -17,6 +18,12 @@ using global::System.Text.Json.Serialization;
 using global::System.Threading;
 using global::System.Threading.Tasks;
 using global::Microsoft.AspNetCore.Http;
+
+/// <summary>A value of a request that breaks a constraint of the spec.</summary>
+internal sealed class RequestInvalidException(string name, string message) : Exception(message)
+{
+    public string Name { get; } = name;
+}
 
 /// <summary>Reads values of a request. What cannot be read is answered with 400.</summary>
 internal static class Parameters
@@ -81,6 +88,20 @@ internal static class Parameters
         return json.StartsWith('"')
             ? JsonSerializer.Deserialize<string>(json)
             : json == "null" ? null : json;
+    }
+
+    /// <summary>Returns a value that meets every constraint on it. An absent value does.</summary>
+    public static T Check<T>(T value, string name, params ValidationAttribute[] constraints)
+    {
+        foreach (var constraint in constraints)
+        {
+            if (!constraint.IsValid(value))
+            {
+                throw new RequestInvalidException(name, constraint.FormatErrorMessage(name));
+            }
+        }
+
+        return value;
     }
 
     public static string Required(string? text, string name) =>

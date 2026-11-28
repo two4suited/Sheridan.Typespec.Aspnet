@@ -5,6 +5,7 @@ import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
+import { holds, uncheckedConstraints, validationAttributes } from "./validation.js";
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
@@ -17,6 +18,8 @@ export interface HandlerParameter {
   wireName?: string;
   type: string;
   name: string;
+  /** Validation attributes, which ASP.NET Core checks before calling the handler. */
+  attributes?: string[];
 }
 
 export interface Binding {
@@ -307,6 +310,51 @@ export function bindingWriter(
     return { parameter, value };
   }
 
+  /**
+   * Adds the checks of a parameter. ASP.NET Core checks those on a handler's parameter; a list
+   * or a cookie is checked once it is read.
+   */
+  function constrain(
+    input: ParameterModel,
+    bound: { parameter?: HandlerParameter; value: string },
+  ): { parameter?: HandlerParameter; value: string } {
+    const kind = holds(model, input.type);
+    const unchecked = [
+      ...uncheckedConstraints(input.constraints ?? {}, kind),
+      ...(input.heldConstraints ?? []),
+    ];
+    for (const name of unchecked) {
+      reportDiagnostic(program, {
+        code: "constraint-not-checked",
+        format: { name },
+        target: input.source,
+      });
+    }
+    const attributes = validationAttributes(
+      input.constraints ?? {},
+      kind,
+      `global::${rootNamespace}.Validation`,
+    );
+    if (attributes.length === 0) return bound;
+    if (bound.parameter && kind !== "array") {
+      return { ...bound, parameter: { ...bound.parameter, attributes } };
+    }
+    const written = attributes.map(construct);
+    const value = `${parameters}.Check(${bound.value}, ${stringLiteral(input.wireName)}, ${written.join(", ")})`;
+    return { ...bound, value };
+  }
+
+  /** The expression making an attribute written as `Name(arguments, Property = value)`. */
+  function construct(attribute: string): string {
+    const open = attribute.indexOf("(");
+    const type = `${attribute.slice(0, open)}Attribute`;
+    const list = attribute.slice(open + 1, -1);
+    const named = list.search(/(?:^|, )[A-Z]\w* = /);
+    if (named < 0) return `new ${type}(${list})`;
+    const properties = list.slice(named).replace(/^, /, "");
+    return `new ${type}(${list.slice(0, named)}) { ${properties} }`;
+  }
+
   /** Reads every input of an operation, naming the handler's own parameters apart from them. */
   return function bind(
     named: OperationName,
@@ -335,8 +383,9 @@ export function bindingWriter(
     let usesContext = writes;
 
     operation.parameters.forEach((input, index) => {
-      const bound = bindParameter(input, named.parameters[index], context);
-      if (!bound) return;
+      const read = bindParameter(input, named.parameters[index], context);
+      if (!read) return;
+      const bound = constrain(input, read);
       if (bound.parameter) found.parameters.push(bound.parameter);
       else usesContext = true;
       found.values.push(bound.value);

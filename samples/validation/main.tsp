@@ -42,6 +42,57 @@ model Owner {
 @route("/owners")
 op own(@body owner: Owner): void;
 
+model Nested {
+  one?: Inner;
+  many?: Inner[];
+  named?: Record<Inner>;
+  deep?: Level;
+}
+
+model Level {
+  @maxLength(1) letter?: string;
+  next?: Level;
+}
+
+@discriminator("kind")
+model Pet {
+  kind: string;
+}
+
+model Cat extends Pet {
+  kind: "cat";
+  @maxValue(9) lives: int32;
+}
+
+@route("/nested")
+op nest(@body nested: Nested): void;
+
+@route("/list")
+@post
+op levels(@body levels: Level[]): void;
+
+@route("/pets")
+@post
+op adopt(@body pet: Pet): void;
+
+@route("/search/{code}")
+@get
+op search(
+  @path code: Code,
+  @query @minLength(2) q?: string,
+
+  @query
+  @minValue(1)
+  @maxValue(5)
+  limit?: int32 = 3,
+
+  @query @maxValue(0.5) rate: float64,
+  @header("x-trace") @format("uuid") trace?: string,
+  @query @maxItems(2) tags?: string[],
+  @query(#{ explode: true }) @minItems(2) ids?: int32[],
+  @cookie @pattern("^[a-z]+$") theme?: string,
+): void;
+
 @route("/things")
 interface Things {
   @post create(@body thing: Thing): void;

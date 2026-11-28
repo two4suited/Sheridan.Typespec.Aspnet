@@ -1,4 +1,5 @@
-import type { Constraints } from "../../model/types.js";
+import type { ApiModel, Constraints, TypeRef } from "../../model/types.js";
+import { mapScalar } from "./scalars.js";
 import { stringLiteral } from "./writer.js";
 
 // Syntax JavaScript accepts that the .NET engine rejects or reads differently.
@@ -15,6 +16,24 @@ export function dotNetPattern(pattern: string): string | undefined {
     return token;
   });
 }
+
+/** What a value holds, for deciding which constraints apply. */
+export function holds(model: ApiModel, ref: TypeRef): Holds {
+  if (ref.kind === "nullable") return holds(model, ref.type);
+  if (ref.kind === "array") return "array";
+  let name = ref.kind === "scalar" ? ref.name : undefined;
+  if (ref.kind === "named") {
+    const type = model.types.get(ref.id)!;
+    if (type.kind === "scalar") name = type.builtin;
+  }
+  const mapped = name === undefined ? undefined : mapScalar(name)?.type;
+  if (mapped === "string") return "string";
+  return mapped && /^(s?byte|u?short|u?int|u?long|float|double|decimal)$/.test(mapped)
+    ? "number"
+    : "other";
+}
+
+export type Holds = "string" | "number" | "array" | "other";
 
 /** The constraints that `validationAttributes` cannot turn into an attribute. */
 export function uncheckedConstraints(

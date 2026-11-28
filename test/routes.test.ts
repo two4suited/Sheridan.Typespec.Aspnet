@@ -219,3 +219,29 @@ describe("results", () => {
     expect(outputs).toEqual({});
   });
 });
+
+describe("validation", () => {
+  const small = "model Small { @maxLength(1) a: string }";
+
+  it.each([
+    ["Record<Small>", "constraints of models in a dictionary"],
+    ["Small | Widget", "constraints of models in a union"],
+  ])("warns that %s is not checked inside", async (type) => {
+    const { found } = await emit(
+      `${small} model Holder { held: ${type} } @post op send(@body holder: Holder): void;`,
+    );
+
+    expect(found).toContain("constraint-not-checked");
+  });
+
+  it("declares checks on parameters and calls them on lists", async () => {
+    const { outputs } = await emit(
+      "interface Parts { read(@query @maxLength(2) a: string, @query @maxItems(1) b?: string[]): void; }",
+    );
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toContain("Validation.TextLength(0, 2)] string a");
+    expect(written).toContain('"b", new global::Demo.Validation.ItemCountAttribute(0, 1))');
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("services.AddValidation();");
+  });
+});

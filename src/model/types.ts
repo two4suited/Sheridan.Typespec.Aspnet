@@ -161,6 +161,8 @@ export interface ParameterModel extends Documented {
   explode: boolean;
   encoding?: EncodingModel;
   constraints?: Constraints;
+  /** Constraints on what an array parameter holds. */
+  heldConstraints?: string[];
   example?: Sample;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
