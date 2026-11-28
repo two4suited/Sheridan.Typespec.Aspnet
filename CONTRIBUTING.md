@@ -84,8 +84,8 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
    | Severity | Before merging |
    |---|---|
-   | Must fix, high, should fix, medium | Fix it, or open an issue for it and say why it can wait |
-   | Low, nit | Fix it, or say that it is not being fixed |
+   | Significant: reviewers call these must fix, should fix, high or medium | Fix it, or open an issue for it and say why it can wait |
+   | Minor: low or nit | Fix it, or say that it is not being fixed |
 
    A security problem or a broken build is always fixed first.
 

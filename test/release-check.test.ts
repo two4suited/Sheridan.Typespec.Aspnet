@@ -10,11 +10,14 @@ describe("checkRelease", () => {
     expect(checkRelease({ tag: `v${version}`, version, notes })).toEqual([]);
   });
 
-  it.each(["1.2.3", "v1.2", "v01.2.3", "v1.2.3/../x", "version"])("rejects the tag %s", (tag) => {
-    expect(checkRelease({ tag, version: "1.2.3", notes })).toEqual([
-      expect.stringContaining("not of the form"),
-    ]);
-  });
+  it.each(["1.2.3", "v1.2", "v01.2.3", "v1.0.0-alpha.01", "v1.2.3/../x", "version"])(
+    "rejects the tag %s",
+    (tag) => {
+      expect(checkRelease({ tag, version: "1.2.3", notes })).toEqual([
+        expect.stringContaining("not of the form"),
+      ]);
+    },
+  );
 
   it("rejects a version mismatch", () => {
     expect(checkRelease({ tag: "v1.2.4", version: "1.2.3", notes })).toEqual([

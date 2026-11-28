@@ -4,8 +4,9 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// From semver.org, without build metadata: numbers have no leading zeros.
 const versionPattern =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 const headings = ["Highlights", "Changes", "Breaking changes", "Known issues"];
 
 /** Returns what is wrong with releasing `tag`, as messages. Empty means it can be released. */
@@ -47,8 +48,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   // Read the notes only for a well-formed tag, so a tag cannot name another file.
   const path = join(root, "docs/releases", `${tag}.md`);
-  const notes =
-    versionPattern.test(tag.slice(1)) && existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  const wellFormed = tag.startsWith("v") && versionPattern.test(tag.slice(1));
+  const notes = wellFormed && existsSync(path) ? readFileSync(path, "utf8") : undefined;
 
   const problems = checkRelease({ tag, version, notes });
   if (problems.length > 0) {
