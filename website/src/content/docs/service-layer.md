@@ -7,7 +7,7 @@ description: Where your code goes.
 This describes the design. Service generation is planned for milestone M2.
 :::
 
-The emitter generates one interface per TypeSpec interface. You implement it in the host project, which is created once and never overwritten.
+The emitter will generate one interface per TypeSpec interface. You will implement it in the host project, which is created once and never overwritten.
 
 ```csharp
 public union ReadWidgetResult(ReadWidgetResult.Ok, ReadWidgetResult.NotFound)

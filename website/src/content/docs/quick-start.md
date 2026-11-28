@@ -7,11 +7,15 @@ description: Install the emitter and compile a spec.
 Compiling currently writes only a placeholder file.
 :::
 
-You need Node.js 22 or later and access to the repository.
+You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.
 
 ## Install
 
-Download the packed emitter from a [release](/releases/), then add it to a TypeSpec project:
+Download the packed emitter from a release with the GitHub CLI, then add it to your project. See [installing a release](/releases/#installing-a-release).
+
+```bash
+gh release download <tag> --repo two4suited/openapi.gen.serverside --pattern "*.tgz"
+```
 
 ```bash
 npm install --save-dev ./typespec-aspnet-<version>.tgz

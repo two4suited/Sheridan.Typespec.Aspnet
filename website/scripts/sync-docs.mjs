@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const site = fileURLToPath(new URL("..", import.meta.url));
 const root = join(site, "..");
 const content = join(site, "src/content/docs");
-const repository = "https://github.com/two4suited/openapi.gen.serverside/blob/main";
+const repository = "https://github.com/two4suited/openapi.gen.serverside";
 
 const folder = (path) => readdirSync(join(root, path)).filter((name) => name.endsWith(".md"));
 
@@ -26,15 +26,31 @@ function address(page) {
   return `/${page.replace(/(^|\/)index$/, "").replaceAll(".", "")}/`.replace("//", "/");
 }
 
-/** Points relative links at the site page for the target, or at the repository. */
+/** The address to use for a relative link found in the repository document `source`. */
+function resolve(source, link, isImage) {
+  const [path, anchor] = link.split("#");
+  const target = path.startsWith("/")
+    ? posix.normalize(path.slice(1))
+    : posix.normalize(posix.join(posix.dirname(source), path));
+  // The README is only partly copied, so links to it keep pointing at its options.
+  const page = pages.get(target);
+  if (page === "options") return address(page);
+  const url = page ? address(page) : `${repository}/${isImage ? "raw" : "blob"}/main/${target}`;
+  return anchor ? `${url}#${anchor}` : url;
+}
+
+// A fenced block or inline code, which must stay as written, or else an inline link or image.
+const codeOrLink =
+  /(^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\2[`~]*[ \t]*$|(`+)(?:(?!\3)[^\n])+\3)|(!?)(\[(?:`[^`\n]*`|[^\]\n])*\])\(([^)\s]+)\)/gm;
+
+/**
+ * Points relative links at the site page for the target, or at the repository. Reference-style,
+ * titled and angle-bracket links are left alone, and the link check then fails on them.
+ */
 function rewriteLinks(source, text) {
-  return text.replace(/\]\((?![a-z]+:|#)([^)\s]+)\)/gi, (_, link) => {
-    const [path, anchor] = link.split("#");
-    const target = posix.normalize(posix.join(posix.dirname(source), path));
-    // The README is only partly copied, so links to it keep pointing at its options.
-    const page = pages.get(target);
-    const url = page ? address(page) : `${repository}/${target}`;
-    return `](${url}${anchor && !(page === "options") ? `#${anchor}` : ""})`;
+  return text.replace(codeOrLink, (match, code, fence, ticks, bang, label, link) => {
+    if (code || /^([a-z][a-z0-9+.-]*:|#)/i.test(link)) return match;
+    return `${bang}${label}(${resolve(source, link, bang === "!")})`;
   });
 }
 
@@ -62,17 +78,19 @@ for (const [source, page] of pages) {
     continue;
   }
   // Front matter is replaced; the first heading becomes the page title.
-  const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+  const frontMatter = text.match(/^---\n([\s\S]*?)\n---\n/);
+  const body = frontMatter ? text.slice(frontMatter[0].length) : text;
   // Release notes are used as release bodies, so they have no heading: the file name is the title.
   const version = source.match(/releases\/(v[^/]+)\.md$/)?.[1];
-  const heading = body.match(/^# (.+)$/m) ?? (version && ["", version]);
+  const heading = version ? ["", version] : body.match(/^# (.+)$/m);
   if (!heading) {
     throw new Error(`${source} has no title.`);
   }
-  const status = text.match(/^---\n[\s\S]*?^status: (\S+)$/m)?.[1];
+  const status = frontMatter?.[1].match(/^status: (\S+)$/m)?.[1];
   const number = source.match(/decisions\/(\d{4})-/)?.[1];
   const title = (number ? `${number}: ` : "") + heading[1].replaceAll("`", "");
   const note = status ? `Status: **${status}**\n\n` : "";
-  write(page, title, note + rewriteLinks(source, body.replace(heading[0], "")));
+  const content = heading[0] ? body.replace(heading[0], "") : body;
+  write(page, title, note + rewriteLinks(source, content));
 }
 console.log(`Copied ${pages.size} documents.`);
