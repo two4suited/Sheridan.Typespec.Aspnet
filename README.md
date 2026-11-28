@@ -4,6 +4,12 @@ A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core server
 
 **Status: early development.** The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and service interfaces with result types for your code to implement, with a context that gives it the request. It also creates a solution with a host project that builds, and a stub implementing each service interface, registered with dependency injection. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
+Install it from npm:
+
+```bash
+npm install --save-dev sheridan-typespec-aspnet
+```
+
 ![Planned design: TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
 
 ## Options
