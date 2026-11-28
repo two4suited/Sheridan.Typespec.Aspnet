@@ -46,6 +46,7 @@ import {
   type Value,
 } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
+import { exampleOf } from "./examples.js";
 import type {
   Constraints,
   Documented,
@@ -309,6 +310,7 @@ export class TypeCollector {
       const constraints = constraintsOf(this.program, property);
       const held = heldConstraints(this.program, property.type);
       properties.push({
+        ...exampleOf(this.program, property),
         ...(constraints && { constraints }),
         ...(held.length > 0 && { heldConstraints: held }),
         ...documentation(this.program, property),
@@ -599,6 +601,7 @@ export class TypeCollector {
       isTemplateInstance(type) && "templateMapper" in type ? (type.templateMapper?.args ?? []) : [];
     return {
       ...documentation(this.program, type),
+      ...exampleOf(this.program, type as Model | Scalar | Enum | Union),
       id,
       name: getFriendlyName(this.program, type) ?? name,
       ...(getFriendlyName(this.program, type) !== undefined && { friendlyName: true }),

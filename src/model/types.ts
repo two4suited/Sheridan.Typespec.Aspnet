@@ -11,6 +11,17 @@ export interface Documented {
 /** Key of a declaration in `ApiModel.types`. */
 export type TypeId = string;
 
+/** A value from an `@example` or `@opExample`, by the names of the spec rather than of the wire. */
+export type Sample =
+  | { kind: "string"; value: string }
+  /** The digits, so that large and precise numbers stay exact. */
+  | { kind: "number"; text: string }
+  | { kind: "boolean"; value: boolean }
+  | { kind: "null" }
+  | { kind: "array"; items: Sample[] }
+  | { kind: "object"; properties: [name: string, value: Sample][] }
+  | { kind: "member"; name: string };
+
 export type TypeRef =
   /** A built-in scalar, such as "int32". */
   | { kind: "scalar"; name: string }
@@ -60,6 +71,7 @@ export interface PropertyModel extends Documented {
   default?: unknown;
   encoding?: EncodingModel;
   constraints?: Constraints;
+  example?: Sample;
   /** Constraints on what an array or dictionary property holds. */
   heldConstraints?: string[];
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
@@ -78,6 +90,7 @@ interface DeclarationBase extends Documented {
   friendlyName?: boolean;
   /** Where the type was first used, for naming inline types, such as ["Widgets", "read"]. */
   usage: string[];
+  example?: Sample;
   source: Type;
 }
 
@@ -147,6 +160,7 @@ export interface ParameterModel extends Documented {
   explode: boolean;
   encoding?: EncodingModel;
   constraints?: Constraints;
+  example?: Sample;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
   source: Type;
@@ -174,6 +188,8 @@ export interface ResponseContentModel {
   /** True when the body may be left out. */
   bodyOptional?: boolean;
   bodyDoc?: string;
+  /** The name of the property declaring the body, when there is one. */
+  bodyName?: string;
 }
 
 export interface ResponseModel extends Documented {
@@ -217,6 +233,8 @@ export interface OperationModel extends Documented {
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];
+  /** What the first `@opExample` returns. */
+  example?: Sample;
   source: Type;
 }
 

@@ -112,3 +112,37 @@ export function mapScalar(name: string, encoding?: EncodingModel): CSharpScalar 
   const attributes = encodingAttributes(name, effective);
   return attributes && { type, attributes };
 }
+
+const wholeRanges: Record<string, [bigint, bigint, string]> = {
+  sbyte: [-(2n ** 7n), 2n ** 7n - 1n, ""],
+  short: [-(2n ** 15n), 2n ** 15n - 1n, ""],
+  int: [-(2n ** 31n), 2n ** 31n - 1n, ""],
+  long: [-(2n ** 63n), 2n ** 63n - 1n, "L"],
+  byte: [0n, 2n ** 8n - 1n, ""],
+  ushort: [0n, 2n ** 16n - 1n, ""],
+  uint: [0n, 2n ** 32n - 1n, "U"],
+  ulong: [0n, 2n ** 64n - 1n, "UL"],
+};
+
+// The largest magnitudes C# accepts in a literal of each type.
+const limits: Record<string, [number, string]> = {
+  float: [3.4028234e38, "F"],
+  double: [Number.MAX_VALUE, "D"],
+  decimal: [7.9e28, "M"],
+};
+
+/** A C# literal for a number written in decimal, when it fits the scalar. */
+export function numberLiteral(text: string, scalar: string): string | undefined {
+  const mapped = mapScalar(scalar)?.type;
+  if (!mapped) return undefined;
+  if (Object.hasOwn(wholeRanges, mapped)) {
+    if (!/^-?\d+$/.test(text)) return undefined;
+    const [low, high, suffix] = wholeRanges[mapped];
+    const value = BigInt(text);
+    return value >= low && value <= high ? `${text}${mapped === "long" ? "" : suffix}` : undefined;
+  }
+  if (!Object.hasOwn(limits, mapped)) return undefined;
+  const [limit, suffix] = limits[mapped];
+  const value = Number(text);
+  return Number.isFinite(value) && Math.abs(value) <= limit ? `${text}${suffix}` : undefined;
+}

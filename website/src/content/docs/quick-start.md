@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project with a host that serves no routes yet.
+Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project with a host that serves no routes yet and a [stub](/service-layer/#stubs) for each service.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.
@@ -44,7 +44,7 @@ You need the .NET 11 SDK. Compile the spec first, as the solution refers to the 
 dotnet run --project server/<Name>.Api
 ```
 
-The server starts, but serves no routes yet. Register your service implementations in `Program.cs`.
+The server starts, but serves no routes yet. Register your service implementations in `Program.cs`, starting from the stubs in `<Name>.Api/Services/`.
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, rename the project or change the root namespace, correct the project paths and `using` lines in `server/` yourself. A host file you delete is created again.
 

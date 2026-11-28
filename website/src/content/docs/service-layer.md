@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: stubs and startup checks are planned for milestone M2, and endpoints and controllers for M3 and M4.
+Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: startup checks are planned for milestone M2, and endpoints and controllers for M3 and M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
@@ -57,6 +57,37 @@ Each response in the spec is one case, so a `switch` that leaves one out gets a 
 
 Files, multipart bodies and streams are reported as errors for now.
 
+## Stubs
+
+The first compile writes a class for each interface to your host project, such as `server/<Name>.Api/Services/WidgetsService.cs`. It builds as it is, and each method throws `NotImplementedException`:
+
+```csharp
+public global::System.Threading.Tasks.Task<global::Demo.WidgetsReadResult> ReadAsync(
+    string id,
+    global::System.Threading.CancellationToken cancellationToken) =>
+    throw new global::System.NotImplementedException();
+```
+
+`Use<Name>Api()`, which the scaffolded `Program.cs` calls, turns that exception into a `501 Not Implemented` problem response and logs it. This applies to any `NotImplementedException` thrown while handling a request.
+
+The file is yours. It is written only when it is missing, so:
+
+- A new interface gets a new stub.
+- A new operation does not change an existing stub; the build fails until you add the method.
+- If you move or rename the file, the next compile writes it again.
+- Turning `mocks` on later changes nothing. Delete a stub to have it written again.
+
+### Sample data
+
+With the `mocks` option on, a new stub returns the success response filled with sample data, written as C# you can edit. Examples in the spec are used where there are some:
+
+```typespec
+@opExample(#{ returnType: #{ name: "Sprocket" } })
+@get read(@path id: string): Widget;
+```
+
+An `@opExample` comes first, then `@example` on a property or type. Other values are made up: required ones only, one item in each collection. Check any `default!`, which marks a value that could not be made, such as in a type that must contain itself. Patterns are not met, and an example that cannot be read, such as a malformed date, is replaced.
+
 ## The request
 
 Ask for `IRequestContext` in your service's constructor to see who is calling and what was sent:
@@ -90,6 +121,6 @@ In a test, implement the interface yourself and pass it to the service. Headers 
 
 ## Planned
 
-A streaming success case will hold an `IAsyncEnumerable<T>`. You will register each implementation in `Program.cs`, and startup will fail and print the missing line if you forget.
+A streaming success case will hold an `IAsyncEnumerable<T>`. You will register each implementation in `Program.cs`, and startup will fail and print the missing line if you forget. Stubs are not registered yet.
 
 See [the architecture](/architecture/#service-contract) for the rules.

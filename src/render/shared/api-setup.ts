@@ -13,6 +13,9 @@ export function renderApiSetup(rootNamespace: string, api: string, hasServices: 
         ]
       : []),
   ];
+  register.push(
+    "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
+  );
   const application = "global::Microsoft.AspNetCore.Builder.WebApplication";
   const services = "global::Microsoft.Extensions.DependencyInjection.IServiceCollection";
   return csharpFile(
@@ -30,11 +33,37 @@ ${register.join("\n")}
 
     /// <summary>Adds the middleware of the API. Call it straight after building the app.</summary>
     public static ${application} Use${api}Api(
-        this ${application} app) => app;
+        this ${application} app)
+    {
+        // Before other middleware, so that it covers all that follows.
+        global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, NotImplemented);
+        return app;
+    }
 
     /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
     public static ${application} Map${api}Api(
         this ${application} app) => app;
+
+    // A service stub says it has no implementation yet by throwing this.
+    private static async global::System.Threading.Tasks.Task NotImplemented(
+        global::Microsoft.AspNetCore.Http.HttpContext context,
+        global::Microsoft.AspNetCore.Http.RequestDelegate next)
+    {
+        try
+        {
+            await next(context);
+        }
+        catch (global::System.NotImplementedException exception) when (!context.Response.HasStarted)
+        {
+            var logs = (global::Microsoft.Extensions.Logging.ILoggerFactory)context.RequestServices
+                .GetService(typeof(global::Microsoft.Extensions.Logging.ILoggerFactory))!;
+            var logger = logs.CreateLogger("${rootNamespace}");
+            global::Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(
+                logger, exception, "The operation is not implemented.");
+            global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
+            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 501).ExecuteAsync(context);
+        }
+    }
 }`,
   );
 }

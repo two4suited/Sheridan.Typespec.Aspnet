@@ -2,7 +2,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, BodyModel, TypeRef } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
-import type { OperationName, ServiceName } from "../../naming/services.js";
+import type { CaseName, OperationName, ServiceName } from "../../naming/services.js";
 import type { ResolvedOptions } from "../../options.js";
 import type { RenderedFile } from "./models.js";
 import { mapScalar, systemTypes } from "./scalars.js";
@@ -12,20 +12,40 @@ const task = "global::System.Threading.Tasks.Task";
 const cancellationType = "global::System.Threading.CancellationToken";
 const streaming = ["text/event-stream", "application/jsonl", "application/x-ndjson"];
 
+/** A value of a signature or a result, with the C# type written for it. */
+export interface TypedMember {
+  type: string;
+  name: string;
+}
+
+export interface ResultCase {
+  found: CaseName;
+  /** In the order of the record's parameters. */
+  members: (TypedMember & { optional?: boolean; doc?: string })[];
+}
+
+/** What a stub needs to implement an interface. */
+export interface ServiceContract {
+  service: ServiceName;
+  operations: { operation: OperationName; parameters: TypedMember[]; cases: ResultCase[] }[];
+}
+
+/** The C# type of a value in a signature or a result. Arrays can be forced for union cases. */
+export type TypeText = (ref: TypeRef, target: Type, arrays?: boolean) => string | undefined;
+
 /** Renders an interface for every group of operations, and a result union for every operation. */
 export function renderServices(
   program: Program,
   model: ApiModel,
   names: Names,
   options: Pick<ResolvedOptions, "collectionType">,
-): RenderedFile[] {
+): { files: RenderedFile[]; contracts: ServiceContract[]; typeOf: TypeText } {
   function refuse(what: string, target: Type): undefined {
     reportDiagnostic(program, { code: "unsupported-type", format: { kind: what }, target });
     return undefined;
   }
 
-  /** The C# type of a value in a signature or a result. */
-  function typeOf(ref: TypeRef, target: Type): string | undefined {
+  function typeOf(ref: TypeRef, target: Type, arrays = false): string | undefined {
     switch (ref.kind) {
       case "scalar": {
         const mapped = mapScalar(ref.name)?.type;
@@ -54,18 +74,18 @@ export function renderServices(
       case "unknown":
         return "global::System.Text.Json.JsonElement";
       case "nullable": {
-        const inner = typeOf(ref.type, target);
+        const inner = typeOf(ref.type, target, arrays);
         return inner && nullable(inner);
       }
       case "array": {
-        const item = typeOf(ref.element, target);
+        const item = typeOf(ref.element, target, arrays);
         if (!item) return undefined;
-        return options.collectionType === "enumerable"
+        return options.collectionType === "enumerable" && !arrays
           ? `global::System.Collections.Generic.IEnumerable<${item}>`
           : `${item}[]`;
       }
       case "record": {
-        const value = typeOf(ref.value, target);
+        const value = typeOf(ref.value, target, arrays);
         return value && `global::System.Collections.Generic.Dictionary<string, ${value}>`;
       }
       default:
@@ -80,9 +100,8 @@ export function renderServices(
     return body.kind === "single" ? typeOf(body.type, target) : refuse(`${body.kind} body`, target);
   }
 
-  function resultFile(service: ServiceName, operation: OperationName): RenderedFile {
-    const union = operation.result.name;
-    const cases = operation.cases.map((found) => {
+  function resultCases(operation: OperationName): ResultCase[] {
+    return operation.cases.map((found) => {
       const target = operation.operation.source;
       const { status } = found.response;
       const members: { type: string; name: string; optional?: boolean; doc?: string }[] = [];
@@ -106,6 +125,17 @@ export function renderServices(
       });
       // Optional values come last, so that they can be left out.
       members.sort((a, b) => Number(a.optional ?? false) - Number(b.optional ?? false));
+      return { found, members };
+    });
+  }
+
+  function resultFile(
+    service: ServiceName,
+    operation: OperationName,
+    found: ResultCase[],
+  ): RenderedFile {
+    const union = operation.result.name;
+    const cases = found.map(({ found, members }) => {
       const list = members
         .map((m) => `${m.type} ${m.name}${m.optional ? " = null" : ""}`)
         .join(", ");
@@ -128,7 +158,7 @@ export function renderServices(
     };
   }
 
-  function method(operation: OperationName): string {
+  function signature(operation: OperationName) {
     const source = operation.operation;
     const parameters = source.parameters.map((input, index) => {
       const type = typeOf(input.type, input.source) ?? "object";
@@ -153,6 +183,11 @@ export function renderServices(
       name: operation.cancellation,
       doc: undefined,
     });
+    return parameters;
+  }
+
+  function method(operation: OperationName, parameters: ReturnType<typeof signature>): string {
+    const source = operation.operation;
     return [
       ...docComment(source.doc, "    "),
       ...paramComments(parameters),
@@ -164,7 +199,15 @@ export function renderServices(
     ].join("\n");
   }
 
-  return names.services.flatMap((service) => {
+  const contracts = names.services.map((service) => ({
+    service,
+    operations: service.operations.map((operation) => ({
+      operation,
+      parameters: signature(operation),
+      cases: resultCases(operation),
+    })),
+  }));
+  const files = contracts.flatMap(({ service, operations }) => {
     const lines = [
       ...docComment(service.group.doc),
       ...(service.group.deprecated
@@ -172,14 +215,15 @@ export function renderServices(
         : []),
       `public interface ${service.name}`,
       "{",
-      service.operations.map(method).join("\n\n"),
+      operations.map((o) => method(o.operation, o.parameters)).join("\n\n"),
       "}",
     ];
     return [
       { path: service.file, content: csharpFile(service.namespace, lines.join("\n")) },
-      ...service.operations.map((operation) => resultFile(service, operation)),
+      ...operations.map((o) => resultFile(service, o.operation, o.cases)),
     ];
   });
+  return { files, contracts, typeOf };
 }
 
 /**

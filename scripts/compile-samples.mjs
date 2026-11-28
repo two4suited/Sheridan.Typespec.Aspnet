@@ -28,8 +28,8 @@ if (samples.length === 0) {
 }
 
 // A service's caller must be told when a switch over a result leaves out a case.
-function requireExhaustiveResults(tests, output) {
-  const args = ["build", tests, "--no-incremental", "-warnaserror", `-p:GeneratedDir=${output}`];
+function requireExhaustiveResults(tests, properties) {
+  const args = ["build", tests, "--no-incremental", "-warnaserror", ...properties];
   try {
     execFileSync("dotnet", [...args, "-p:ExtraConstants=MISSING_CASE"], { cwd: root });
   } catch (error) {
@@ -39,63 +39,72 @@ function requireExhaustiveResults(tests, output) {
   throw new Error("A switch missing a result case compiled without CS8509.");
 }
 
+function check(sample, mocks) {
+  console.log(`\n== ${sample}${mocks ? " with mocks" : ""}`);
+  const folder = mocks ? `${sample}-mocks` : sample;
+  const output = join(root, "tsp-output/samples", folder);
+  const host = join(root, "tsp-output/hosts", folder);
+  rmSync(output, { recursive: true, force: true });
+  rmSync(host, { recursive: true, force: true });
+  run(process.execPath, [
+    tsp,
+    "compile",
+    `samples/${sample}`,
+    "--emit",
+    "sheridan-typespec-aspnet",
+    "--output-dir",
+    output,
+    // Each sample scaffolds a fresh host, which must build as it is.
+    "--option",
+    `sheridan-typespec-aspnet.host-output-dir=${host}`,
+    "--option",
+    `sheridan-typespec-aspnet.mocks=${mocks}`,
+    // One sample also scaffolds the test project, to build and run it.
+    ...(sample === "services" ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"] : []),
+  ]);
+
+  // An empty folder would compile cleanly and prove nothing.
+  const emitted = existsSync(output)
+    ? readdirSync(output, { recursive: true }).filter((file) => file.endsWith(".cs"))
+    : [];
+  if (emitted.length === 0) {
+    throw new Error(`Sample "${sample}" emitted no C# files.`);
+  }
+
+  const unchecked = emitted.filter((file) => skipsNullableChecks(join(output, file)));
+  if (unchecked.length > 0) {
+    throw new Error(`Add "#nullable enable" to generated files: ${unchecked.join(", ")}`);
+  }
+
+  const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
+  run("dotnet", ["build", join(host, solution), "-warnaserror"]);
+  if (sample === "services") run("dotnet", ["test", join(host, solution), "--no-build"]);
+
+  // A sample may have its own .NET tests of the code it generates.
+  const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))
+    ? `test/dotnet/${sample}.Tests`
+    : "test/dotnet/CompileCheck.Tests";
+
+  // The stubs of the host are compiled into the tests and run there.
+  const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
+  const stubs = join(host, projects[0], "Services");
+  const properties = [
+    `-p:GeneratedDir=${output}`,
+    ...(existsSync(stubs) ? [`-p:StubDir=${stubs}`] : []),
+    ...(mocks ? ["-p:ExtraConstants=MOCKS"] : []),
+  ];
+
+  // Not incremental: each sample swaps the whole set of source files.
+  run("dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
+  run("dotnet", ["test", tests, "--no-build", ...properties]);
+
+  if (sample === "services" && !mocks) requireExhaustiveResults(tests, properties);
+}
+
 try {
   for (const sample of samples) {
-    console.log(`\n== ${sample}`);
-    const output = join(root, "tsp-output/samples", sample);
-    const host = join(root, "tsp-output/hosts", sample);
-    rmSync(output, { recursive: true, force: true });
-    rmSync(host, { recursive: true, force: true });
-    run(process.execPath, [
-      tsp,
-      "compile",
-      `samples/${sample}`,
-      "--emit",
-      "sheridan-typespec-aspnet",
-      "--output-dir",
-      output,
-      // Each sample scaffolds a fresh host, which must build as it is.
-      "--option",
-      `sheridan-typespec-aspnet.host-output-dir=${host}`,
-      // One sample also scaffolds the test project, to build and run it.
-      ...(sample === "services"
-        ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"]
-        : []),
-    ]);
-
-    // An empty folder would compile cleanly and prove nothing.
-    const emitted = existsSync(output)
-      ? readdirSync(output, { recursive: true }).filter((file) => file.endsWith(".cs"))
-      : [];
-    if (emitted.length === 0) {
-      throw new Error(`Sample "${sample}" emitted no C# files.`);
-    }
-
-    const unchecked = emitted.filter((file) => skipsNullableChecks(join(output, file)));
-    if (unchecked.length > 0) {
-      throw new Error(`Add "#nullable enable" to generated files: ${unchecked.join(", ")}`);
-    }
-
-    const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
-    run("dotnet", ["build", join(host, solution), "-warnaserror"]);
-    if (sample === "services") run("dotnet", ["test", join(host, solution), "--no-build"]);
-
-    // A sample may have its own .NET tests of the code it generates.
-    const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))
-      ? `test/dotnet/${sample}.Tests`
-      : "test/dotnet/CompileCheck.Tests";
-
-    // Not incremental: each sample swaps the whole set of source files.
-    run("dotnet", [
-      "build",
-      tests,
-      "--no-incremental",
-      "-warnaserror",
-      `-p:GeneratedDir=${output}`,
-    ]);
-    run("dotnet", ["test", tests, "--no-build", `-p:GeneratedDir=${output}`]);
-
-    if (sample === "services") requireExhaustiveResults(tests, output);
+    // Stubs are written once, so each kind needs a host of its own.
+    for (const mocks of [false, true]) check(sample, mocks);
   }
 } catch (error) {
   // The failing command has already printed its own errors.

@@ -11,7 +11,8 @@ import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
-import { mapScalar, systemTypes } from "./scalars.js";
+import { discriminatorValue, lineage } from "./hierarchy.js";
+import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import { uncheckedConstraints, validationAttributes } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -57,6 +58,7 @@ export function renderModels(
   const converters = `global::${options.rootNamespace}.Serialization`;
   const models = [...model.types.values()].filter((type) => type.kind === "model");
   const bases = new Set(models.map((type) => type.base));
+  const { ancestors } = lineage(model);
 
   /** The C# type of a reference, or undefined after reporting why there is none. */
   function typeOf(
@@ -378,15 +380,6 @@ export function renderModels(
     };
   }
 
-  /** A model's bases, nearest first. */
-  function ancestors(declaration: ModelDeclaration): ModelDeclaration[] {
-    const found: ModelDeclaration[] = [];
-    for (let id = declaration.base; id; id = found.at(-1)!.base) {
-      found.push(model.types.get(id) as ModelDeclaration);
-    }
-    return found;
-  }
-
   function refuse(what: string, target: ModelDeclaration | PropertyModel): void {
     if (!firstReport(what, target.source)) return;
     reportDiagnostic(program, {
@@ -408,7 +401,9 @@ export function renderModels(
     const extensionData = `    [${json}.Serialization.JsonExtensionData]`;
     const elements = `${collections}.Dictionary<string, ${json}.JsonElement>`;
     if (ref.kind === "unknown") {
-      return [[extensionData, `    public ${elements}? ${property} { get; set; }`]];
+      // Its name is never written, but must not be that of a property the spec declares.
+      const unused = `    [${json}.Serialization.JsonPropertyName("__${property}")]`;
+      return [[extensionData, unused, `    public ${elements}? ${property} { get; set; }`]];
     }
     if (declaration.patch) {
       refuse("typed additional properties in a merge-patch body", declaration);
@@ -497,15 +492,7 @@ export function renderModels(
     const root = [declaration, ...ancestors(declaration)].find((type) => type.discriminator);
     if (!root) return undefined;
     const property = root.discriminator!;
-    const valueOf = (type: ModelDeclaration): string | undefined => {
-      const ref = type.properties.find((p) => p.name === property)?.type;
-      if (ref?.kind === "literal") return String(ref.value);
-      if (ref?.kind !== "enumMember") return undefined;
-      const of = model.types.get(ref.enum);
-      const member =
-        of?.kind === "enum" ? of.members.find((m) => m.name === ref.member) : undefined;
-      return member && String(member.value);
-    };
+    const valueOf = (type: ModelDeclaration) => discriminatorValue(model, type, property);
     const within = models.filter(
       (type) => type === declaration || ancestors(type).includes(declaration),
     );
@@ -710,38 +697,4 @@ function literal(value: unknown, scalar: string | undefined): string | undefined
   }
   if (typeof value === "boolean") return scalar === "boolean" ? String(value) : undefined;
   return typeof value === "number" && scalar ? numberLiteral(String(value), scalar) : undefined;
-}
-
-const wholeRanges: Record<string, [bigint, bigint, string]> = {
-  sbyte: [-(2n ** 7n), 2n ** 7n - 1n, ""],
-  short: [-(2n ** 15n), 2n ** 15n - 1n, ""],
-  int: [-(2n ** 31n), 2n ** 31n - 1n, ""],
-  long: [-(2n ** 63n), 2n ** 63n - 1n, "L"],
-  byte: [0n, 2n ** 8n - 1n, ""],
-  ushort: [0n, 2n ** 16n - 1n, ""],
-  uint: [0n, 2n ** 32n - 1n, "U"],
-  ulong: [0n, 2n ** 64n - 1n, "UL"],
-};
-
-// The largest magnitudes C# accepts in a literal of each type.
-const limits: Record<string, [number, string]> = {
-  float: [3.4028234e38, "F"],
-  double: [Number.MAX_VALUE, "D"],
-  decimal: [7.9e28, "M"],
-};
-
-/** A C# literal for a number written in decimal, when it fits the scalar. */
-function numberLiteral(text: string, scalar: string): string | undefined {
-  const mapped = mapScalar(scalar)?.type;
-  if (!mapped) return undefined;
-  if (Object.hasOwn(wholeRanges, mapped)) {
-    if (!/^-?\d+$/.test(text)) return undefined;
-    const [low, high, suffix] = wholeRanges[mapped];
-    const value = BigInt(text);
-    return value >= low && value <= high ? `${text}${mapped === "long" ? "" : suffix}` : undefined;
-  }
-  if (!Object.hasOwn(limits, mapped)) return undefined;
-  const [limit, suffix] = limits[mapped];
-  const value = Number(text);
-  return Number.isFinite(value) && Math.abs(value) <= limit ? `${text}${suffix}` : undefined;
 }

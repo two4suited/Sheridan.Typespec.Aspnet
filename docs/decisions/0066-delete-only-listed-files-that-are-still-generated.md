@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Delete only listed files that are still generated
@@ -48,4 +48,4 @@ Chosen option: "Listed in the manifest, still starting with the generated notice
 
 ## More Information
 
-The manifest is from the architecture; the agent proposed the extra checks. Awaiting the owner.
+The manifest is from the architecture; the agent proposed the extra checks. The owner accepted it on 2026-11-28.
