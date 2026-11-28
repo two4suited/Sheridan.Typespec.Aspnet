@@ -31,6 +31,7 @@ public static class WidgetsEndpoints
         return group;
     }
 
+#pragma warning disable CS1591
     public static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.HttpResults.Ok<global::Demo.Widget[]>> ListAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
         [global::Microsoft.AspNetCore.Mvc.FromServicesAttribute] global::Demo.IWidgetsService service,
@@ -62,4 +63,5 @@ public static class WidgetsEndpoints
             null => throw new global::System.InvalidOperationException("The service returned no result."),
         };
     }
+#pragma warning restore CS1591
 }

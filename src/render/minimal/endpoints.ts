@@ -184,9 +184,12 @@ export function renderEndpoints(
       "        return group;",
       "    }",
       "",
+      // The handlers have no documentation comments, whatever a project asks for.
+      "#pragma warning disable CS1591",
       handlers
         .map((name, index) => handler(name, service.operations[index].method, handled[index]))
         .join("\n\n"),
+      "#pragma warning restore CS1591",
       "}",
     ];
     return { path: file, content: csharpFile(service.namespace, body.join("\n")) };
