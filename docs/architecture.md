@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes only a placeholder file. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes only the JSON converters. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -136,6 +136,31 @@ No license text is added: generated code belongs to the user.
 | Line endings | LF |
 | Docs | `@doc` becomes XML documentation. The generated project writes a documentation file and suppresses CS1591 for undocumented members |
 | Models | Records with `required` init properties, not positional ([ADR 0032](decisions/0032-generate-models-as-records-with-init-properties.md)) |
+
+## Scalars
+
+`mapScalar` maps each built-in scalar to C# ([ADR 0046](decisions/0046-map-scalars-to-dotnet-types.md)). Encodings are applied with attributes naming converters in the generated `Serialization/Converters.cs`.
+
+| TypeSpec | C# |
+|---|---|
+| `int8` to `uint64` | `sbyte`, `short`, `int`, `long`, `byte`, `ushort`, `uint`, `ulong` |
+| `safeint`, `integer` | `long` |
+| `float32`; `float`, `float64` | `float`; `double` |
+| `decimal`, `decimal128`, `numeric` | `decimal` |
+| `string`, `boolean`, `bytes`, `url` | `string`, `bool`, `byte[]`, `Uri` |
+| `plainDate`, `plainTime` | `DateOnly`, `TimeOnly` |
+| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset` |
+| `duration` | `TimeSpan`, as ISO 8601 text by default |
+
+| Encoding | Written as |
+|---|---|
+| `rfc3339` | The default .NET format |
+| `rfc7231`, `unixTimestamp` | HTTP date text; whole seconds |
+| `ISO8601`, `seconds`, `milliseconds` | Duration text, or a number; whole-number wire types are rounded |
+| `base64`, `base64url` | Text |
+| Numbers and booleans as `string` | Quoted values |
+
+Other combinations cannot be generated. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither. Encodings on array items and on route, query and header values are applied by the features that generate them.
 
 ## Naming
 

@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling currently writes only a placeholder file.
+Compiling currently writes only `Serialization/Converters.cs`, the JSON converters that models will use.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.

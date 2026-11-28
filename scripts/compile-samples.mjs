@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const tsp = join(root, "node_modules/@typespec/compiler/cmd/tsp.js");
-const tests = "test/dotnet/CompileCheck.Tests";
 
 // The C# compiler turns nullable checks off in files it considers generated, which would let
 // nullable mistakes through, so such files must turn the checks back on.
@@ -55,6 +54,11 @@ try {
     if (unchecked.length > 0) {
       throw new Error(`Add "#nullable enable" to generated files: ${unchecked.join(", ")}`);
     }
+
+    // A sample may have its own .NET tests of the code it generates.
+    const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))
+      ? `test/dotnet/${sample}.Tests`
+      : "test/dotnet/CompileCheck.Tests";
 
     // Not incremental: each sample swaps the whole set of source files.
     run("dotnet", [

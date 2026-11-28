@@ -22,7 +22,7 @@ import {
   type HttpService,
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
-import { documentation, namespacePath, TypeCollector } from "./collect-types.js";
+import { documentation, encodingOf, namespacePath, TypeCollector } from "./collect-types.js";
 import type {
   ApiModel,
   AuthSchemeModel,
@@ -187,6 +187,11 @@ function collectOperation(
   };
 }
 
+function withEncoding(program: Program, property: ModelProperty) {
+  const encoding = encodingOf(program, property);
+  return encoding && { encoding };
+}
+
 function headerParameter(
   program: Program,
   collector: TypeCollector,
@@ -196,6 +201,7 @@ function headerParameter(
 ): ParameterModel {
   return {
     ...documentation(program, property),
+    ...withEncoding(program, property),
     name: property.name,
     wireName,
     in: "header",
@@ -215,6 +221,7 @@ function collectParameter(
   const property = parameter.param;
   return {
     ...documentation(program, property),
+    ...withEncoding(program, property),
     name: property.name,
     wireName: parameter.name,
     in: parameter.type,

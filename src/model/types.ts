@@ -28,6 +28,14 @@ export type TypeRef =
   /** The spec says `unknown`. */
   | { kind: "unknown" };
 
+/** How `@encode` says a scalar is written on the wire. */
+export interface EncodingModel {
+  /** Such as "rfc7231" or "seconds"; undefined when only the wire type changes. */
+  name?: string;
+  /** Built-in scalar used on the wire, such as "string" or "int64". */
+  wireType: string;
+}
+
 export interface PropertyModel extends Documented {
   name: string;
   /** Name in JSON, after `@encodedName`. */
@@ -35,6 +43,7 @@ export interface PropertyModel extends Documented {
   type: TypeRef;
   optional: boolean;
   default?: unknown;
+  encoding?: EncodingModel;
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
   visibility: string[];
   source: Type;
@@ -106,6 +115,7 @@ export interface ParameterModel extends Documented {
   default?: unknown;
   /** For arrays and objects in the query or path: one item per name rather than a joined value. */
   explode: boolean;
+  encoding?: EncodingModel;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
   source: Type;

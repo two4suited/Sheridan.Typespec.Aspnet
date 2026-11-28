@@ -4,6 +4,7 @@ import {
   getDiscriminator,
   getDoc,
   getEffectiveModelType,
+  getEncode,
   getFriendlyName,
   getLifecycleVisibilityEnum,
   getVisibilityForClass,
@@ -30,7 +31,14 @@ import {
   type Value,
 } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
-import type { Documented, PropertyModel, TypeDeclaration, TypeId, TypeRef } from "./types.js";
+import type {
+  Documented,
+  EncodingModel,
+  PropertyModel,
+  TypeDeclaration,
+  TypeId,
+  TypeRef,
+} from "./types.js";
 
 export function namespacePath(namespace: Namespace | undefined): string[] {
   const names: string[] = [];
@@ -76,6 +84,17 @@ function losesProperties(
 /** A dictionary with nothing else declared, whether `Record<T>` or an alias of it. */
 function isPlainRecord(program: Program, model: Model): boolean {
   return isRecordModelType(program, model) && model.properties.size === 0 && !model.baseModel;
+}
+
+/** The `@encode` of a property, or of its scalar type or one that type derives from. */
+export function encodingOf(program: Program, property: ModelProperty): EncodingModel | undefined {
+  let data = getEncode(program, property);
+  const type = property.type;
+  for (let scalar = type.kind === "Scalar" ? type : undefined; !data && scalar;) {
+    data = getEncode(program, scalar);
+    scalar = scalar.baseScalar;
+  }
+  return data && { ...(data.encoding && { name: data.encoding }), wireType: data.type.name };
 }
 
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
@@ -146,8 +165,10 @@ export class TypeCollector {
     const properties: PropertyModel[] = [];
     for (const property of model.properties.values()) {
       if (isNeverType(property.type) || (excluded && isExcluded(property, excluded))) continue;
+      const encoding = encodingOf(this.program, property);
       properties.push({
         ...documentation(this.program, property),
+        ...(encoding && { encoding }),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
         type: excluded
