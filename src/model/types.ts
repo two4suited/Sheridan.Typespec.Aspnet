@@ -47,6 +47,8 @@ interface DeclarationBase extends Documented {
   namespace: string[];
   /** Arguments of a template instance such as `Page<Widget>`, including values. */
   templateArguments: (TypeRef | { kind: "value"; value: unknown })[];
+  /** True when `name` was set by `@friendlyName`. */
+  friendlyName?: boolean;
   /** Where the type was first used, for naming inline types, such as ["Widgets", "read"]. */
   usage: string[];
   source: Type;

@@ -129,13 +129,36 @@ No license text is added: generated code belongs to the user.
 | Target | `net11.0`, nullable enabled, implicit usings off, no warnings |
 | Usings | Written explicitly; generated code does not rely on implicit usings |
 | Namespaces | Root namespace, with `V1`, `V2` and so on for versioned services ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
-| Names | PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
+| Names | See [naming](#naming). PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
 | Version namespaces | From the version enum member names, made valid and PascalCase. Rules for these and for template instances belong to [issue 9](https://github.com/two4suited/openapi.gen.serverside/issues/9) |
 | Reserved names | A result case is not named `Value` or after its union |
 | Determinism | The same input gives byte-identical output, with a stable order and no timestamps |
 | Line endings | LF |
 | Docs | `@doc` becomes XML documentation. The generated project writes a documentation file and suppresses CS1591 for undocumented members |
 | Models | Records with `required` init properties, not positional ([ADR 0032](decisions/0032-generate-models-as-records-with-init-properties.md)) |
+
+## Naming
+
+`assignNames` chooses names from the model alone, so they are the same on every run ([ADR 0042](decisions/0042-name-template-instances-by-concatenation.md) to [0045](decisions/0045-name-inline-types-from-their-use.md)).
+
+| Case | Name |
+|---|---|
+| Declared type | Its name in PascalCase, in the root namespace plus any namespaces below the service |
+| `Page<Widget>` | `PageWidget`; `@friendlyName` overrides |
+| Inline type | From where it is first used, such as `WidgetsCreateRequest` |
+| Body shape of a model | The model's name; `...Body` when the full model is generated too |
+| Property named like its type | `...Property` |
+| Several services | One solution, with a namespace per service; `project-name` is required |
+| No service namespace | `ServiceProject`, with a warning |
+| Names still clashing, ignoring case | Numbered, with a `name-collision` warning |
+| A type named like a namespace, part of the root namespace or a common .NET type | `...Model`, with a warning |
+| A namespace part named like part of the root | `...Types` |
+| A property named like a record member, such as `Equals` | `...Property` |
+| A property redeclared from a base model | The base's name |
+| A name over 200 bytes | Shortened with a hash, with a warning |
+| A file name Windows reserves, such as `Con.cs` | `Con_.cs` |
+
+Enum members and union variants are named with [issue 12](https://github.com/two4suited/openapi.gen.serverside/issues/12), and operations and parameters with the service layer.
 
 ## Service contract
 
