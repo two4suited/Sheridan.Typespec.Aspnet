@@ -30,8 +30,10 @@ Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every chan
 3. Fix the findings, record the result on the pull request, and check that CI passes.
 4. Merge, and delete the branch.
 
-Ask the owner before anything that needs their decision, and before pushing a tag.
+Ask the owner before anything that needs their decision.
 
 ## Releases
 
 Follow [the release process](docs/releases/README.md). Never publish to NuGet or npm.
+
+You may decide when to make an alpha release and push its tag without asking ([ADR 0040](docs/decisions/0040-let-the-agent-decide-when-to-release-alphas.md)). The release notes still go through a reviewed pull request, and you tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.
