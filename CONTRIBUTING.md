@@ -133,5 +133,5 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
 ## Releases
 
-See [the release process](docs/releases/README.md). A version tag publishes the package to npm, so do not run `npm publish` yourself.
+See [the release process](docs/releases/README.md). A stable version tag publishes the package to npm, so do not run `npm publish` yourself.
 

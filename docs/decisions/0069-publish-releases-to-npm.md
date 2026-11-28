@@ -27,15 +27,16 @@ Chosen option: "npm, with trusted publishing", because users install the emitter
 * Good, because no token is stored or renewed.
 * Bad, because anyone can download the published package, although the repository is private.
 * Bad, because a published version cannot be replaced.
-* Bad, because every alpha tag pushed under [0049](0049-release-an-alpha-after-each-issue.md) is now published publicly.
-* Neutral, because pre-releases are published under the `next` tag, and `latest` moves only with a stable version. A fix to an older milestone would move `latest` back, so its tag must be corrected by hand.
+* Neutral, because only stable versions go to npm. Alphas and other pre-releases stay GitHub releases, so the tags pushed under [0049](0049-release-an-alpha-after-each-issue.md) publish nothing there.
+* Neutral, because every stable version is published under `latest`. A fix to an older milestone would move `latest` back, so its tag must be corrected by hand.
+* Bad, because pushing a stable tag publishes with no further approval step, so the tag is the approval.
 * Neutral, because npm records no provenance for a private repository.
-* Neutral, because the first publish is made by hand, as a package must exist before npm can trust a workflow. The owner publishes the `v0.2` versions that way. Earlier versions are not published, as `v0.1` used another package name and `v0.0.1` has the version of another tag.
+* Neutral, because the first publish is made by hand, as a package must exist before npm can trust a workflow. The owner publishes `0.2.0` that way, packed from its tag with `"private": true` removed, so it differs from the GitHub release's package in `package.json`. Earlier versions are not published.
 * Neutral, because [0025](0025-attach-the-packed-emitter-to-releases.md) still holds.
 
 ### Confirmation
 
-The `npm` job in the [release workflow](../../.github/workflows/release.yml) publishes the package the build job packed. It first runs for the next release tag.
+The `npm` job in the [release workflow](../../.github/workflows/release.yml) publishes the package the build job packed, for stable versions only. It first runs for the next stable tag.
 
 ## Pros and Cons of the Options
 
@@ -62,4 +63,4 @@ The `npm` job in the [release workflow](../../.github/workflows/release.yml) pub
 
 ## More Information
 
-The owner chose npm and publishing from a pipeline on 2026-11-28. The agent drafted the context, pros and cons. npm's requirements are in [its trusted publishing documentation](https://docs.npmjs.com/trusted-publishers).
+The owner chose npm, publishing from a pipeline, and no alphas on npm on 2026-11-28. The agent drafted the context, pros and cons. npm's requirements are in [its trusted publishing documentation](https://docs.npmjs.com/trusted-publishers).

@@ -11,7 +11,7 @@ You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `
 
 ## Install
 
-Add the emitter to your project from npm. For pre-releases and older versions, see [installing a release](/releases/#installing-a-release).
+Add the emitter to your project from npm. For pre-releases and versions before `0.2.0`, see [installing a release](/releases/#installing-a-release).
 
 ```bash
 npm install --save-dev sheridan-typespec-aspnet

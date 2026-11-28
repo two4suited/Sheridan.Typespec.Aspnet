@@ -242,7 +242,7 @@ const diagrams = {
     1400,
     440,
     "How a release happens",
-    "A version tag creates a GitHub release and publishes the package to npm",
+    "A version tag creates a GitHub release; a stable one also publishes to npm",
     [
       ["teal", "Notes", ["pull request", "and version"]],
       ["blue", "Review", ["Claude Opus", "and CI"]],
