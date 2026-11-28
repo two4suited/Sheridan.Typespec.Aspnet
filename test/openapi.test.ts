@@ -107,3 +107,36 @@ describe("agreement with the OpenAPI document", () => {
     expect([...compared].sort()).toEqual([...types.keys()].sort());
   });
 });
+
+describe("OpenAPI in the generated server", () => {
+  const code = `@service namespace Demo;
+    @summary("Reads") op read(@query at?: utcDateTime): string;`;
+
+  async function emit(options: Record<string, unknown>) {
+    const [{ outputs }] = await HttpTester.emit(
+      "sheridan-typespec-aspnet",
+      options,
+    ).compileAndDiagnose(code);
+    const file = (name: string) => outputs[Object.keys(outputs).find((p) => p.endsWith(name))!];
+    return { file };
+  }
+
+  it("is set up and described unless turned off", async () => {
+    const { file } = await emit({});
+
+    expect(file("Demo.Generated.csproj")).toContain("Microsoft.AspNetCore.OpenApi");
+    expect(file("DemoApiExtensions.cs")).toContain("MapOpenApi(app)");
+    expect(file("DemoEndpoints.cs")).toContain('WithSummary(endpoint0, "Reads")');
+    expect(file("DemoEndpoints.cs")).toContain('DocumentedParameter("at", "query"');
+  });
+
+  it("is left out with openapi off, keeping the names of endpoints", async () => {
+    const { file } = await emit({ openapi: false });
+
+    expect(file("Demo.Generated.csproj")).not.toContain("OpenApi");
+    expect(file("DemoApiExtensions.cs")).not.toContain("OpenApi");
+    expect(file("Documentation/OpenApi.cs")).toBeUndefined();
+    expect(file("DemoEndpoints.cs")).toContain('WithName(endpoint0, "read")');
+    expect(file("DemoEndpoints.cs")).not.toContain("Documented");
+  });
+});

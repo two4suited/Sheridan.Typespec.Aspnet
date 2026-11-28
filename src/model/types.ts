@@ -246,6 +246,8 @@ export interface OperationModel extends Documented {
   auth: AuthOptionModel[];
   /** What each `@opExample` returns. */
   examples?: Sample[];
+  /** The `@summary` of the operation. */
+  summary?: string;
   /** Names given by `@tag` on the operation itself. */
   tags?: string[];
   source: Type;

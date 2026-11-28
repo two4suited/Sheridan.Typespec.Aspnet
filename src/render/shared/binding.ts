@@ -4,6 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
+import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import { holds, uncheckedConstraints, unreached, validationAttributes } from "./validation.js";
 import type { TypeText } from "./services.js";
@@ -28,6 +29,10 @@ export interface Binding {
   values: string[];
   /** Content types of a body that is read by hand, which the endpoint must declare. */
   accepts: string[];
+  /** `typeof` the body, which a declared content type is said to hold. */
+  bodyType?: string;
+  /** The expressions making the constraints of each parameter, by its position. */
+  checks: Map<number, string[]>;
   /** Names the handler can use for the service's result and a case of it. */
   result: string;
   found: string;
@@ -385,6 +390,7 @@ export function bindingWriter(
       parameters: [],
       values: [],
       accepts: [],
+      checks: new Map(),
       result: free("result"),
       found: free("found"),
     };
@@ -400,6 +406,12 @@ export function bindingWriter(
       });
       if (bound.parameter) found.parameters.push(bound.parameter);
       else usesContext = true;
+      const checks = validationAttributes(
+        input.constraints ?? {},
+        holds(model, input.type),
+        `global::${rootNamespace}.Validation`,
+      );
+      if (checks.length) found.checks.set(index, checks.map(construct));
       found.values.push(bound.value);
     });
 
@@ -407,6 +419,8 @@ export function bindingWriter(
     if (body) {
       const name = named.body!;
       const type = signature[operation.parameters.length].type;
+      const reference = body.kind !== "single" || isReference(model, body.type);
+      found.bodyType = `typeof(${reference ? type.replace(/\?$/, "") : type})`;
       const kind = body.kind === "single" ? holds(model, body.type) : "other";
       const attributes = validationAttributes(
         body.constraints ?? {},

@@ -80,3 +80,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | proposed |
 | [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | proposed |
 | [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | proposed |
+| [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | proposed |

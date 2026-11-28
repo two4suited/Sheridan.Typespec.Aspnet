@@ -68,6 +68,8 @@ function handler(name: string, method: string, { binding, result }: Handled): st
 export interface Handled {
   binding: Binding;
   result: ResultMapping;
+  /** The calls naming and describing the endpoint held in the given variable. */
+  describe(endpoint: string): string[];
 }
 
 /** The leading segments every route of a group starts with, which the group's builder takes. */
@@ -90,7 +92,7 @@ const template = (segments: Segment[]) => segments.map((segment) => `/${segment.
 
 const list = (values: string[]) => values.map(stringLiteral).join(", ");
 
-function condition(rootNamespace: string, found: Condition): string[] {
+function condition(rootNamespace: string, found: Condition, bodyType: string): string[] {
   const { values, contentTypes, accepted } = found;
   const routing = `global::${rootNamespace}.Routing`;
   const written = values.map(
@@ -110,7 +112,7 @@ function condition(rootNamespace: string, found: Condition): string[] {
   if (contentTypes.length) {
     metadata[metadata.length - 1] += ",";
     metadata.push(
-      `new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepted)} })`,
+      `new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepted)} }, ${bodyType})`,
     );
   }
   return metadata;
@@ -141,21 +143,23 @@ export function renderEndpoints(
       const own = operation.tags && [...new Set([...tags, ...operation.tags])];
       // A body read by hand declares what it takes, unless the condition does.
       const accepts = found?.accepted.length ? [] : handled[index].binding.accepts;
-      if (!found && !own && !accepts.length) return `        ${call};`;
-      const lines = [`        var endpoint${index} = ${call};`];
+      const lines = [
+        `        var endpoint${index} = ${call};`,
+        ...handled[index].describe(`endpoint${index}`),
+      ];
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
       if (accepts.length) {
         lines.push(
           `        ${withMetadata}(`,
           `            endpoint${index},`,
-          `            new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepts)} }));`,
+          `            new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepts)} }, ${handled[index].binding.bodyType}));`,
         );
       }
       if (found) {
         lines.push(
           `        ${withMetadata}(`,
           `            endpoint${index},`,
-          condition(rootNamespace, found)
+          condition(rootNamespace, found, handled[index].binding.bodyType!)
             .map((line) => `            ${line}`)
             .join("\n") + ");",
         );

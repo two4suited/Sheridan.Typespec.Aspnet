@@ -1,0 +1,87 @@
+// The .NET tests in test/dotnet/openapi.Tests compare the document the server serves with the
+// one @typespec/openapi3 writes for this spec.
+import "@typespec/http";
+
+using Http;
+
+@service
+namespace OpenApi;
+
+enum Color {
+  Red: "red",
+  DarkBlue: "dark-blue",
+}
+
+model Part {
+  @maxLength(8) code: string;
+}
+
+model Widget {
+  @visibility(Lifecycle.Read) id: string;
+  @minLength(1) name: string;
+  @minValue(1) @maxValue(9) weight?: int32;
+  @maxItems(3) parts?: Part[];
+  color: Color;
+  made?: utcDateTime;
+}
+
+@error
+model Problem {
+  message: string;
+}
+
+model Change {
+  @pattern("^[a-z]+$") code?: string;
+  count?: int32;
+}
+
+@route("/changes")
+@patch(#{ implicitOptionality: false })
+op change(@body change: MergePatchUpdate<Change>): void;
+
+@route("/widgets")
+interface Widgets {
+  /** Every widget, a page at a time. */
+  @summary("List widgets")
+  @get
+  list(
+    @query @maxValue(100) limit?: int32 = 10,
+    @query color?: Color,
+    @query since?: utcDateTime,
+    @header("x-trace") @format("uuid") trace?: string,
+    @cookie theme?: string,
+  ):
+    | {
+        @header("x-total") total: int32;
+        @body widgets: Widget[];
+      }
+    | Problem;
+
+  @route("/{id}") @get read(@path id: string):
+    | Widget
+    | {
+        @statusCode status: 404;
+        @body error: Problem;
+      }
+    | {
+        @statusCode
+        @minValue(500)
+        @maxValue(599)
+        status: int32;
+
+        @body error: Problem;
+      };
+
+  @post create(@body widget: Widget): {
+    @statusCode status: 201;
+    @header location: url;
+    @body created: Widget;
+  };
+
+  #deprecated "Use remove."
+  @route("/{id}") @delete discard(@path id: string): void;
+
+  @route("/{id}/note")
+  @put
+  note(@path id: string, @header contentType: "text/plain", @body text: string): void;
+}

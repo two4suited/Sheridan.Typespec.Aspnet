@@ -9,6 +9,7 @@ import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
 import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
+import { documentationWriter } from "./render/minimal/documentation.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
@@ -17,6 +18,7 @@ import { renderConverters } from "./render/shared/converters.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
+import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
@@ -81,6 +83,16 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         target: header.source,
       }),
     );
+    const root = new Set(
+      model.services.flatMap(({ namespace, groups }) =>
+        groups.filter(
+          (group) =>
+            group.kind === "namespace" &&
+            [...group.namespace, group.name].join(".") === namespace.join("."),
+        ),
+      ),
+    );
+    const describe = documentationWriter(model, options.rootNamespace, options.openapi);
     const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
       ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
@@ -92,6 +104,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         return {
           binding,
           result: respond(found, binding.found, contextName ?? "", service.namespace),
+          // As @typespec/openapi3 does, an operation of the service namespace is named alone.
+          describe: (endpoint) =>
+            describe(root.has(service.group) ? "" : service.group.name, found, binding, endpoint),
         };
       }),
     );
@@ -100,6 +115,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
         { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
       );
+    }
+    if (options.openapi && names.services.length > 0) {
+      files.push({
+        path: "Documentation/OpenApi.cs",
+        content: renderOpenApi(options.rootNamespace),
+      });
     }
     if (context.program.hasError()) {
       return;
@@ -126,6 +147,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           : [],
         selector,
         validate: routing !== undefined && names.services.length > 0,
+        openapi: options.openapi && routing !== undefined && names.services.length > 0,
       },
     ),
   });
@@ -133,7 +155,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.hasError()) {
     return;
   }
-  const project = generatedProject(projects);
+  const project = generatedProject(projects, routing !== undefined && options.openapi);
   const folder = resolvePath(context.emitterOutputDir, projects.generated);
   const generated = [
     { ...project, path: project.path.slice(projects.generated.length + 1) },
