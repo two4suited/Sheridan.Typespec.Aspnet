@@ -4,7 +4,9 @@
 
 using System;
 using System.Buffers.Text;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Xml;
@@ -220,6 +222,68 @@ internal static class Rfc3339
         }
 
         throw new JsonException("Expected an RFC 3339 date and time with an offset.");
+    }
+}
+
+/// <summary>Applies a value converter to each item of an array.</summary>
+public sealed class ArrayItemsConverter<TItem, TConverter> : JsonConverter<TItem[]>
+    where TConverter : JsonConverter<TItem>, new()
+{
+    public override TItem[] Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Items.Read<TItem, TConverter>(ref reader, options).ToArray();
+
+    public override void Write(
+        Utf8JsonWriter writer, TItem[] value, JsonSerializerOptions options) =>
+        Items.Write<TItem, TConverter>(writer, value, options);
+}
+
+/// <summary>Applies a value converter to each item of a sequence.</summary>
+public sealed class EnumerableItemsConverter<TItem, TConverter> : JsonConverter<IEnumerable<TItem>>
+    where TConverter : JsonConverter<TItem>, new()
+{
+    public override IEnumerable<TItem> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Items.Read<TItem, TConverter>(ref reader, options);
+
+    public override void Write(
+        Utf8JsonWriter writer, IEnumerable<TItem> value, JsonSerializerOptions options) =>
+        Items.Write<TItem, TConverter>(writer, value, options);
+}
+
+internal static class Items
+{
+    public static List<TItem> Read<TItem, TConverter>(
+        ref Utf8JsonReader reader, JsonSerializerOptions options)
+        where TConverter : JsonConverter<TItem>, new()
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            throw new JsonException("Expected an array.");
+        }
+
+        var converter = new TConverter();
+        var items = new List<TItem>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            items.Add(converter.Read(ref reader, typeof(TItem), options)!);
+        }
+
+        return items;
+    }
+
+    public static void Write<TItem, TConverter>(
+        Utf8JsonWriter writer, IEnumerable<TItem> value, JsonSerializerOptions options)
+        where TConverter : JsonConverter<TItem>, new()
+    {
+        var converter = new TConverter();
+        writer.WriteStartArray();
+        foreach (var item in value)
+        {
+            converter.Write(writer, item, options);
+        }
+
+        writer.WriteEndArray();
     }
 }
 

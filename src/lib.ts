@@ -135,6 +135,18 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`A C# name is too long for a file name, so "${"used"}" is used. Use @friendlyName to choose one.`,
       },
     },
+    "unsupported-encoding": {
+      severity: "error",
+      messages: {
+        default: paramMessage`This encoding cannot be generated: ${"what"}.`,
+      },
+    },
+    "default-not-applied": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`The default value of "${"name"}" cannot be written in C# and is left out.`,
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {
