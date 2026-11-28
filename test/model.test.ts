@@ -545,3 +545,53 @@ describe("model diagnostics", () => {
     expectDiagnosticEmpty(diagnostics);
   });
 });
+
+describe("visibility", () => {
+  it("builds a shape for each request phase that differs", async () => {
+    const model = await collect(`
+      model Widget {
+        @visibility(Lifecycle.Read) id: string;
+        @visibility(Lifecycle.Create) secret?: string;
+        name: string;
+      }
+      @route("/w") interface Widgets {
+        @get read(): Widget;
+        @post create(@body w: Widget): Widget;
+        @put replace(@body w: Widget): Widget;
+      }
+    `);
+    const shapes = [...model.types.values()].map((type) => [
+      type.kind === "model" ? type.phase : undefined,
+      (type as ModelDeclaration).properties.map((property) => property.name),
+    ]);
+
+    expect(shapes).toEqual(
+      expect.arrayContaining([
+        [undefined, ["id", "name"]],
+        ["Create", ["secret", "name"]],
+        ["CreateOrUpdate", ["secret", "name"]],
+      ]),
+    );
+  });
+
+  it.each([
+    "model Inner { @visibility(Lifecycle.Read) id: string; } model W { c: Inner | string; } @post op make(@body w: W): void;",
+    '@discriminator("type") model Pet { type: string; @visibility(Lifecycle.Read) id: string; } model Cat extends Pet { type: "cat"; } @post op make(@body p: Pet): void;',
+    '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+  ])("refuses a body shape it cannot protect: %s", async (code) => {
+    const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
+    collectModel(program);
+
+    expect(program.diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+  });
+
+  it("marks merge-patch models", async () => {
+    const model = await collect(`
+      model Widget { name: string; part?: { code: string }; }
+      @patch op change(@body w: MergePatchUpdate<Widget>): void;
+    `);
+    const patched = [...model.types.values()].filter((type) => type.kind === "model" && type.patch);
+
+    expect(patched.length).toBe(2);
+  });
+});

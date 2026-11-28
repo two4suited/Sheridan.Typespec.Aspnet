@@ -3,7 +3,7 @@ title: Generated models
 description: The C# the emitter writes for your TypeSpec models.
 ---
 
-The emitter writes one record per model, and a type for each enum and union, in their own files. Merge-patch bodies are not generated yet.
+The emitter writes one record per model, and a type for each enum and union, in their own files.
 
 ```typespec
 @service
@@ -54,6 +54,19 @@ Only models used by an operation are generated.
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
 | `@discriminated` union | A C# union read by its discriminator |
 | `@discriminator` model | An abstract record with a derived record per value |
+
+## Requests and responses
+
+Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. Unions and `@discriminator` models that would need their own request shape are reported as errors.
+
+For `MergePatchUpdate<Widget>`, check whether a property was sent before using it:
+
+```csharp
+if (patch.Name.IsSet)
+{
+    widget = widget with { Name = patch.Name.Value };
+}
+```
 
 ## What to expect
 

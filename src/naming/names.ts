@@ -216,7 +216,11 @@ function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
     ? pascalCase(type.name)
     : pascalCase(type.name, ...type.templateArguments.map((a) => argumentName(model, a)));
   // A body shape shares its model's name unless the full model is generated too.
-  return type.kind === "model" && type.omitted ? [name, `${name}Body`, fromUse] : [name];
+  if (type.kind !== "model" || !type.omitted) return [name];
+  // A request shape says which request it is for.
+  return type.phase
+    ? [`${name}${type.phase}`, `${name}${type.phase}Request`, fromUse]
+    : [name, `${name}Body`, fromUse];
 }
 
 function argumentName(

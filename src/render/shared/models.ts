@@ -163,9 +163,42 @@ export function renderModels(
     };
   }
 
+  /** A merge-patch property records whether it was sent, apart from its value. */
+  function patchLines(
+    declaration: ModelDeclaration,
+    property: PropertyModel,
+    type: CSharpType,
+  ): string[] {
+    if (type.attributes.some((a) => !a.startsWith("JsonConverter("))) {
+      unsupportedEncoding(property, "numbers as text in a merge-patch body");
+      return [];
+    }
+    const clearable = property.type.kind === "nullable";
+    const wrapper = `${converters}.${clearable ? "OptionalNullable" : "Optional"}`;
+    const attributes = type.attributes.map((attribute) => {
+      const converter = /^JsonConverter\(typeof\((.+)\)\)$/.exec(attribute)![1];
+      const value = type.text.replace(/\?$/, "");
+      // Clearable values need a different converter for reference types than for value types.
+      const reference =
+        value.endsWith("]") ||
+        value.includes(".IEnumerable<") ||
+        ["string", "global::System.Uri"].includes(value);
+      const kind = clearable && reference ? `${wrapper}Reference` : wrapper;
+      return `JsonConverter(typeof(${kind}Converter<${value}, ${converter}>))`;
+    });
+    return [
+      ...docComment(property.doc, "    "),
+      `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
+      `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
+      ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
+      `    public ${wrapper}<${type.text}> ${names.members.get(declaration.id)!.get(property.name)!} { get; init; }`,
+    ];
+  }
+
   function propertyLines(declaration: ModelDeclaration, property: PropertyModel): string[] {
     const type = typeOf(property.type, property, property.encoding);
     if (!type) return [];
+    if (declaration.patch) return patchLines(declaration, property, type);
 
     /** The enum member for a value of an enum or open set, as C#. */
     const memberOf = (id: string, value: unknown) => {
@@ -247,18 +280,6 @@ export function renderModels(
       code: "unsupported-type",
       format: { kind: what },
       target: target.source,
-    });
-  }
-
-  const mergePatch = model.services
-    .flatMap((service) => service.groups)
-    .flatMap((group) => group.operations)
-    .filter((operation) => operation.body?.contentTypes.includes("application/merge-patch+json"));
-  for (const operation of mergePatch) {
-    reportDiagnostic(program, {
-      code: "unsupported-type",
-      format: { kind: "merge-patch bodies, not generated yet" },
-      target: operation.source,
     });
   }
 

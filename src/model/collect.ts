@@ -1,6 +1,7 @@
 import {
   isErrorModel,
   serializeValueAsJson,
+  type Model,
   type ModelProperty,
   type Namespace,
   type Program,
@@ -10,6 +11,9 @@ import {
   getPatchOptions,
   getServers,
   isBody,
+  isVisible,
+  resolveRequestVisibility,
+  Visibility,
   isOverloadSameEndpoint,
   isSharedRoute,
   resolveAuthentication,
@@ -22,7 +26,14 @@ import {
   type HttpService,
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
-import { documentation, encodingOf, namespacePath, TypeCollector } from "./collect-types.js";
+import {
+  documentation,
+  encodingOf,
+  isExcluded,
+  namespacePath,
+  TypeCollector,
+  type BodyRule,
+} from "./collect-types.js";
 import type {
   ApiModel,
   AuthSchemeModel,
@@ -32,6 +43,7 @@ import type {
   ParameterModel,
   ResponseModel,
   ServiceModel,
+  TypeRef,
 } from "./types.js";
 
 /** Reads a compiled program into the style-neutral model. Problems are reported as diagnostics. */
@@ -138,6 +150,15 @@ function collectOperation(
   const usage = [group, name];
   const body = operation.parameters.body;
   const outsideRequest = outsideBody(operation.parameters.properties);
+  const visibility = resolveRequestVisibility(program, operation.operation, operation.verb);
+  const merge = body?.contentTypes.includes("application/merge-patch+json") ?? false;
+  const request = {
+    outside: outsideRequest,
+    // A merge-patch model is already built for its purpose.
+    visibility: merge ? undefined : visibility,
+  };
+  const requestBody = body && collectBody(program, collector, body, [...usage, "request"], request);
+  if (merge && requestBody?.kind === "single") markPatch(program, collector, requestBody.type);
 
   return {
     ...documentation(program, operation.operation),
@@ -152,10 +173,7 @@ function collectOperation(
     parameters: operation.parameters.parameters.map((parameter) =>
       collectParameter(program, collector, parameter, usage),
     ),
-    body: body && {
-      ...collectBody(program, collector, body, [...usage, "request"], outsideRequest),
-      optional: body.property?.optional ?? false,
-    },
+    body: requestBody && { ...requestBody, optional: body!.property?.optional ?? false },
     responses: operation.responses.map((response): ResponseModel => ({
       ...(response.description && { doc: response.description }),
       status:
@@ -174,13 +192,10 @@ function collectOperation(
         ),
         body:
           content.body &&
-          collectBody(
-            program,
-            collector,
-            content.body,
-            [...usage, "response"],
-            outsideBody(content.properties),
-          ),
+          collectBody(program, collector, content.body, [...usage, "response"], {
+            outside: outsideBody(content.properties),
+            visibility: Visibility.Read,
+          }),
       })),
     })),
     source: operation.operation,
@@ -236,6 +251,62 @@ function collectParameter(
   };
 }
 
+const phases: [Visibility, string][] = [
+  [Visibility.Create, "Create"],
+  [Visibility.Update, "Update"],
+  [Visibility.Delete, "Delete"],
+  [Visibility.Query, "Query"],
+];
+
+/**
+ * Marks a merge-patch model and the models it holds, except through arrays, which a patch
+ * replaces whole.
+ */
+function markPatch(
+  program: Program,
+  collector: TypeCollector,
+  ref: TypeRef,
+  seen: Set<string> = new Set(),
+): void {
+  if (ref.kind === "nullable") return markPatch(program, collector, ref.type, seen);
+  if (ref.kind === "record") return markPatch(program, collector, ref.value, seen);
+  if (ref.kind !== "named" || seen.has(ref.id)) return;
+  seen.add(ref.id);
+  const type = collector.types.get(ref.id);
+  if (type?.kind === "union") {
+    for (const variant of type.variants) markPatch(program, collector, variant.type, seen);
+  }
+  if (type?.kind !== "model") return;
+  if (collector.isPolymorphic(type.source as Model)) {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: "discriminated model in a merge-patch body" },
+      target: type.source,
+    });
+    return;
+  }
+  type.patch = true;
+  for (const property of type.properties) markPatch(program, collector, property.type, seen);
+}
+
+interface BodyContext {
+  outside: ReadonlySet<ModelProperty>;
+  visibility: Visibility | undefined;
+}
+
+function bodyRule(program: Program, context: BodyContext, explicit: boolean): BodyRule {
+  const { outside, visibility } = context;
+  const read = visibility === undefined || visibility === Visibility.Read;
+  const phase = phases.filter(([flag]) => !read && (visibility! & flag) !== 0).map(([, n]) => n);
+  return {
+    phase: phase.join("Or") || undefined,
+    omits: (property) =>
+      // An explicit `@body` is sent as written: nothing inside it moves elsewhere.
+      (!explicit && isExcluded(property, outside)) ||
+      (visibility !== undefined && !isVisible(program, property, visibility)),
+  };
+}
+
 /** The properties that travel outside the body, such as headers, at any depth. */
 function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProperty> {
   const inBody = ["body", "bodyRoot", "bodyProperty", "multipartBody"];
@@ -253,7 +324,7 @@ function collectBody(
   collector: TypeCollector,
   body: HttpPayloadBody,
   usage: string[],
-  excluded: ReadonlySet<ModelProperty>,
+  context: BodyContext,
 ): BodyModel {
   const contentTypes = [...body.contentTypes];
   switch (body.bodyKind) {
@@ -265,9 +336,10 @@ function collectBody(
         contentTypes,
         parts: body.parts.map((part: HttpOperationPart, index) => {
           const partUsage = [...usage, part.name ?? `part${index + 1}`];
+          const inside = { outside: new Set<ModelProperty>(), visibility: context.visibility };
           return {
             name: part.name,
-            body: collectBody(program, collector, part.body, partUsage, new Set()),
+            body: collectBody(program, collector, part.body, partUsage, inside),
             optional: part.optional,
             multi: part.multi,
             headers: part.headers.map((header) =>
@@ -277,13 +349,10 @@ function collectBody(
         }),
       };
     case "single": {
-      // An explicit `@body` is sent as written: nothing inside it moves elsewhere.
       const explicit = body.property !== undefined && isBody(program, body.property);
       return {
         kind: "single",
-        type: explicit
-          ? collector.reference(body.type, usage)
-          : collector.body(body.type, usage, excluded),
+        type: collector.body(body.type, usage, bodyRule(program, context, explicit)),
         contentTypes,
       };
     }

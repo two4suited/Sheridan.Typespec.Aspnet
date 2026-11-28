@@ -349,6 +349,159 @@ public sealed class OpenStringConverter<T> : JsonConverter<T>
         writer.WriteStringValue(value.Value);
 }
 
+/// <summary>A merge-patch property that cannot be cleared: absent, or set to a value.</summary>
+[JsonConverter(typeof(OptionalFactory))]
+public readonly record struct Optional<T>
+{
+    public Optional(T value)
+    {
+        Value = value;
+        IsSet = true;
+    }
+
+    /// <summary>True when the request holds this property.</summary>
+    public bool IsSet { get; }
+
+    public T Value { get; }
+
+    public static implicit operator Optional<T>(T value) => new(value);
+}
+
+/// <summary>A merge-patch property that can be cleared: absent, set, or set to null.</summary>
+[JsonConverter(typeof(OptionalFactory))]
+public readonly record struct OptionalNullable<T>
+{
+    public OptionalNullable(T value)
+    {
+        Value = value;
+        IsSet = true;
+    }
+
+    /// <summary>True when the request holds this property.</summary>
+    public bool IsSet { get; }
+
+    public T Value { get; }
+
+    public static implicit operator OptionalNullable<T>(T value) => new(value);
+}
+
+public sealed class OptionalFactory : JsonConverterFactory
+{
+    public override bool CanConvert(Type typeToConvert) =>
+        typeToConvert.IsGenericType &&
+        (typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>) ||
+            typeToConvert.GetGenericTypeDefinition() == typeof(OptionalNullable<>));
+
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
+    {
+        var converter = typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>)
+            ? typeof(ValueOptionalConverter<>)
+            : typeof(ValueOptionalNullableConverter<>);
+        return (JsonConverter)Activator.CreateInstance(
+            converter.MakeGenericType(typeToConvert.GetGenericArguments()))!;
+    }
+}
+
+internal sealed class ValueOptionalConverter<T> : JsonConverter<Optional<T>>
+{
+    public override bool HandleNull => true;
+
+    public override Optional<T> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? throw new JsonException("This property cannot be set to null.")
+            : new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+
+    public override void Write(
+        Utf8JsonWriter writer, Optional<T> value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value.Value, options);
+}
+
+internal sealed class ValueOptionalNullableConverter<T> : JsonConverter<OptionalNullable<T>>
+{
+    public override bool HandleNull => true;
+
+    public override OptionalNullable<T> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+
+    public override void Write(
+        Utf8JsonWriter writer, OptionalNullable<T> value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value.Value, options);
+}
+
+/// <summary>An <see cref="Optional{T}"/> whose value has its own wire format.</summary>
+public sealed class OptionalConverter<T, TConverter> : JsonConverter<Optional<T>>
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override Optional<T> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? throw new JsonException("This property cannot be set to null.")
+            : new(new TConverter().Read(ref reader, typeof(T), options)!);
+
+    public override void Write(
+        Utf8JsonWriter writer, Optional<T> value, JsonSerializerOptions options) =>
+        new TConverter().Write(writer, value.Value, options);
+}
+
+/// <summary>An <see cref="OptionalNullable{T}"/> whose value has its own wire format.</summary>
+public sealed class OptionalNullableConverter<T, TConverter> : JsonConverter<OptionalNullable<T?>>
+    where T : struct
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override OptionalNullable<T?> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? new(null)
+            : new(new TConverter().Read(ref reader, typeof(T), options));
+
+    public override void Write(
+        Utf8JsonWriter writer, OptionalNullable<T?> value, JsonSerializerOptions options)
+    {
+        if (value.Value is { } present)
+        {
+            new TConverter().Write(writer, present, options);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
+/// <summary>An <see cref="OptionalNullable{T}"/> of a reference type with its own format.</summary>
+public sealed class OptionalNullableReferenceConverter<T, TConverter>
+    : JsonConverter<OptionalNullable<T?>>
+    where T : class
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override OptionalNullable<T?> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? new(null)
+            : new(new TConverter().Read(ref reader, typeof(T), options));
+
+    public override void Write(
+        Utf8JsonWriter writer, OptionalNullable<T?> value, JsonSerializerOptions options)
+    {
+        if (value.Value is { } present)
+        {
+            new TConverter().Write(writer, present, options);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
 public sealed class UnixTimestamp32Converter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(

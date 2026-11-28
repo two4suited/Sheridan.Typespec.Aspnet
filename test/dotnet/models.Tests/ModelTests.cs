@@ -76,6 +76,44 @@ public class ModelTests
     }
 
     [Fact]
+    public void RequestShapesFollowVisibility()
+    {
+        Assert.Null(typeof(ItemCreate).GetProperty("Id"));
+        Assert.NotNull(typeof(ItemCreate).GetProperty("Secret"));
+        Assert.Null(typeof(Item).GetProperty("Secret"));
+        Assert.NotNull(typeof(Item).GetProperty("Id"));
+        // A posted read-only value is ignored, not applied.
+        var posted = JsonSerializer.Deserialize<ItemCreate>("""{"id":"x","name":"n"}""", Options)!;
+        Assert.DoesNotContain("\"id\"", JsonSerializer.Serialize(posted, Options));
+    }
+
+    [Fact]
+    public void MergePatchTellsAbsentSetAndCleared()
+    {
+        T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
+
+        var empty = Read<ItemMergePatchUpdate>("{}");
+        var change = Read<ItemMergePatchUpdate>(
+            """{"name":"n","note":null,"due":"2026-01-02T03:04:05Z","until":null}""");
+
+        Assert.False(empty.Name.IsSet);
+        Assert.False(empty.Note.IsSet);
+        Assert.Equal("{}", JsonSerializer.Serialize(empty, Options));
+        Assert.Equal("n", change.Name.Value);
+        Assert.True(change.Note.IsSet);
+        Assert.Null(change.Note.Value);
+        Assert.Equal(2026, change.Due.Value!.Value.Year);
+        Assert.True(change.Until.IsSet);
+        Assert.Null(change.Until.Value);
+        Assert.Contains("\"until\":null", JsonSerializer.Serialize(change, Options));
+        Assert.Throws<JsonException>(() => Read<ItemMergePatchUpdate>("""{"name":null}"""));
+
+        const string stamps = """{"stamps":["2026-01-02T03:04:05Z"]}""";
+        Assert.Equal(stamps, JsonSerializer.Serialize(Read<ItemMergePatchUpdate>(stamps), Options));
+        Assert.Null(Read<ItemMergePatchUpdate>("""{"stamps":null}""").Stamps.Value);
+    }
+
+    [Fact]
     public void LeavesOutEmptyOptionalsButWritesRequiredNulls()
     {
         var json = JsonSerializer.Serialize(Read(Minimal), Options);

@@ -76,6 +76,29 @@ model Page<T> {
   items: T[];
 }
 
+model Item {
+  @visibility(Lifecycle.Read) id: string;
+  @visibility(Lifecycle.Create) secret?: string;
+  name: string;
+  note?: string | null;
+  due?: utcDateTime;
+  until?: utcDateTime | null;
+  stamps?: utcDateTime[];
+  byKey?: Record<Leaf>;
+}
+
+model Leaf {
+  value: string;
+}
+
+@route("/items")
+interface Items {
+  @get read(): Item;
+  @post create(@body item: Item): Item;
+  @put replace(@body item: Item): Item;
+  @patch update(@body patch: MergePatchUpdate<Item>): Item;
+}
+
 @route("/widgets")
 interface Widgets {
   @get read(): Widget;

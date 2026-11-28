@@ -79,6 +79,10 @@ export interface ModelDeclaration extends DeclarationBase {
    * body, such as in headers.
    */
   omitted?: string[];
+  /** Set with `omitted` for a request shape, such as "Create". */
+  phase?: string;
+  /** True for a merge-patch body, whose properties can be absent, set or cleared. */
+  patch?: boolean;
 }
 
 export interface EnumDeclaration extends DeclarationBase {

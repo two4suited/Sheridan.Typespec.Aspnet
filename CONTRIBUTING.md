@@ -103,7 +103,33 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
    A security problem or a broken build is always fixed first.
 
-5. Comment the review result on the pull request: what was found, fixed, and left.
+5. Comment the review result on the pull request using this layout ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)):
+
+   ```markdown
+   ## Claude Opus review
+
+   **Result: ✅ ready to merge once CI passes.** 3 findings: 2 fixed, 1 not changed.
+
+   | Severity | Found | ✅ Fixed | 📝 Documented | ➖ Not changed |
+   |---|---:|---:|---:|---:|
+   | 🔴 High | 1 | 1 | 0 | 0 |
+   | 🟠 Medium | 1 | 1 | 0 | 0 |
+   | 🟡 Low | 1 | 0 | 0 | 1 |
+
+   ### Findings
+
+   | # | | Opus found | Solution |
+   |--:|:-:|---|---|
+   | 1 | 🔴 | The problem, in one short sentence | ✅ What was changed to fix it |
+   | 2 | 🟠 | Another | 📝 What was documented, and the issue that tracks it |
+   | 3 | 🟡 | Another | ➖ Why it was not changed |
+
+   ### Checks
+
+   - ✅ What was verified, and what was not
+   ```
+
+   One row per finding, most severe first, each with its solution: what was done, not only that it was done. Link the issue for anything deferred.
 6. Merge only when CI passes. The repository's plan does not allow requiring this, so check it yourself.
 7. Delete the branch. GitHub removes the remote one on merge ([ADR 0018](docs/decisions/0018-delete-branches-after-merge.md)).
 
