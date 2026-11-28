@@ -204,7 +204,7 @@ Typed additional properties are read and written through a second member, `__Add
 
 The infrastructure files declare their `using` directives inside the namespace, so a spec type named like a framework type does not hide it there.
 
-String enums still accept comma-separated declared names, because .NET's converter is kept so that OpenAPI lists the values. A test compares property names and enum values with TypeSpec's own OpenAPI output.
+String enums are read by a generated converter that takes only a declared name, exactly as written. ASP.NET Core cannot see those names, so a generated schema transformer lists them in the OpenAPI document, also for items of lists and dictionaries ([ADR 0080](decisions/0080-read-string-enums-with-a-generated-converter.md)). A test compares property names and enum values with TypeSpec's own OpenAPI output.
 
 ## Validation
 
@@ -240,7 +240,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 
 | TypeSpec | C# |
 |---|---|
-| Enum of strings, or a union of string literals | `enum` written as the spec's values; other values and numbers are refused, though .NET combines comma-separated names |
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of types that differ in JSON, such as `string \| int32` | A C# `union` |

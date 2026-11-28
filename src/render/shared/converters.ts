@@ -415,14 +415,67 @@ public sealed class AdditionalValues<T>(
     global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
-/// <summary>Enums written as their names. Numbers are refused.</summary>
-public sealed class StringEnumConverter<TEnum> : JsonStringEnumConverter<TEnum>
+/// <summary>
+/// Enums written as their names. Only a declared name is read, exactly as written: numbers, lists
+/// such as "a,b" and padded names are refused.
+/// </summary>
+public sealed class StringEnumConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum
 {
-    public StringEnumConverter()
-        : base(null, allowIntegerValues: false)
+    private static readonly (string Name, TEnum Value)[] Members =
+        Array.ConvertAll(Enum.GetNames<TEnum>(), member =>
+        {
+            var written = typeof(TEnum).GetField(member)!
+                .GetCustomAttributes(typeof(JsonStringEnumMemberNameAttribute), false);
+            var name = written.Length > 0 ? ((JsonStringEnumMemberNameAttribute)written[0]).Name : member;
+            return (name, Enum.Parse<TEnum>(member));
+        });
+
+    /// <summary>The declared names.</summary>
+    internal static IEnumerable<string> Names => Array.ConvertAll(Members, member => member.Name);
+
+    public override TEnum Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.String ? Value(reader.GetString()!) : throw Unexpected();
+
+    public override TEnum ReadAsPropertyName(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Value(reader.GetString()!);
+
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(Name(value));
+
+    public override void WriteAsPropertyName(
+        Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(Name(value));
+
+    private static TEnum Value(string text)
     {
+        foreach (var member in Members)
+        {
+            if (string.Equals(member.Name, text, StringComparison.Ordinal))
+            {
+                return member.Value;
+            }
+        }
+
+        throw Unexpected();
     }
+
+    private static string Name(TEnum value)
+    {
+        foreach (var member in Members)
+        {
+            if (EqualityComparer<TEnum>.Default.Equals(member.Value, value))
+            {
+                return member.Name;
+            }
+        }
+
+        throw new JsonException($"Not a value of {typeof(TEnum).Name}.");
+    }
+
+    private static JsonException Unexpected() => new($"Expected a value of {typeof(TEnum).Name}.");
 }
 
 /// <summary>Enums written as numbers. Undeclared numbers are refused.</summary>

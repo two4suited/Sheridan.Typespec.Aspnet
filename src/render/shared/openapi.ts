@@ -13,7 +13,9 @@ using global::System.Collections.Generic;
 using global::System.ComponentModel.DataAnnotations;
 using global::System.Linq;
 using global::System.Net.Http;
+using global::System.Text.Json.Nodes;
 using global::System.Text.Json.Serialization;
+using global::System.Text.Json.Serialization.Metadata;
 using global::System.Reflection;
 using global::System.Threading;
 using global::System.Threading.Tasks;
@@ -178,6 +180,30 @@ internal static class OpenApiSetup
             schema.Enum = inner.Enum;
         }
 
+        // OpenAPI cannot see the names an enum's converter reads, so they are listed here. A
+        // property that may be left out lists null too, as ASP.NET Core does for other enums.
+        ListNames(schema, held, context.JsonPropertyInfo is not null);
+
+        // Nor does it describe such an enum inside a list or a dictionary.
+        if (context.JsonTypeInfo is
+            {
+                Kind: JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary,
+                ElementType: { } element,
+            }
+            && IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element))
+        {
+            var item = await context.GetOrCreateSchemaAsync(element, cancellationToken: cancellationToken);
+            ListNames(item, element, true);
+            if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Dictionary)
+            {
+                schema.AdditionalProperties = item;
+            }
+            else
+            {
+                schema.Items = item;
+            }
+        }
+
         var attributes = context.JsonPropertyInfo?.AttributeProvider?
             .GetCustomAttributes(typeof(ValidationAttribute), true);
         if (attributes is not null)
@@ -196,6 +222,31 @@ internal static class OpenApiSetup
             schema.Format = encoded.Format;
         }
 
+    }
+
+    private static bool IsNamedEnum(Type type) =>
+        type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { IsGenericType: true } converter
+        && converter.GetGenericTypeDefinition() == typeof(global::${rootNamespace}.Serialization.StringEnumConverter<>);
+
+    private static void ListNames(OpenApiSchema schema, Type held, bool mayBeNull)
+    {
+        var type = Nullable.GetUnderlyingType(held) ?? held;
+        if (!IsNamedEnum(type))
+        {
+            return;
+        }
+
+        var converter = type.GetCustomAttribute<JsonConverterAttribute>()!.ConverterType!;
+        var names = (IEnumerable<string>)converter
+            .GetProperty("Names", BindingFlags.Static | BindingFlags.NonPublic)!
+            .GetValue(null)!;
+        var values = names.Select(name => (JsonNode)name).ToList();
+        if (mayBeNull && type != held)
+        {
+            values.Add(null!);
+        }
+
+        schema.Enum = values;
     }
 
     private static (JsonSchemaType Type, string Format)? Encoded(string converter) => converter switch

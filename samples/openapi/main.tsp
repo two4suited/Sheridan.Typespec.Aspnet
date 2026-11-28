@@ -22,6 +22,8 @@ model Widget {
   @minValue(1) @maxValue(9) weight?: int32;
   @maxItems(3) parts?: Part[];
   color: Color;
+  colors?: Color[];
+  shades?: Record<Color>;
   made?: utcDateTime;
 }
 
