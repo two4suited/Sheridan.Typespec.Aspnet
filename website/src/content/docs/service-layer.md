@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: startup checks are planned for milestone M2, and endpoints and controllers for M3 and M4.
+Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: endpoints and controllers are planned for milestones M3 and M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
@@ -90,6 +90,23 @@ An `@opExample` comes first, then `@example` on a property or type. Other values
 
 Made-up data does not meet patterns or every constraint, so check it where that matters. A malformed date, time, duration or URL in an example is replaced.
 
+## Registration
+
+The first compile writes `Program.cs` with a line for each service, registering its stub:
+
+```csharp
+builder.Services.AddScoped<global::Demo.IWidgetsService, global::Demo.Api.Services.WidgetsService>();
+```
+
+Change the second type to use your own class. `Program.cs` is yours and is not changed again, so add a line when the spec gains a service. If you forget, the app does not start:
+
+```text
+System.InvalidOperationException: Register an implementation of each service before building the app:
+builder.Services.AddScoped<global::Demo.IPartsService, global::Demo.Api.Services.PartsService>();
+```
+
+`Map<Name>Api()` makes this check. Copy the line above `builder.Build()`.
+
 ## The request
 
 Ask for `IRequestContext` in your service's constructor to see who is calling and what was sent:
@@ -123,6 +140,6 @@ In a test, implement the interface yourself and pass it to the service. Headers 
 
 ## Planned
 
-A streaming success case will hold an `IAsyncEnumerable<T>`. You will register each implementation in `Program.cs`, and startup will fail and print the missing line if you forget. Stubs are not registered yet.
+A streaming success case will hold an `IAsyncEnumerable<T>`.
 
 See [the architecture](/architecture/#service-contract) for the rules.

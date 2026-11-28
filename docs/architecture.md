@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` does nothing yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and maps no routes yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
 
 | Extension | On | Does |
 |---|---|---|
@@ -292,7 +292,7 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
 - Interfaces and results do not depend on HTTP result types.
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
-- Files, multipart bodies and streams are not generated yet, and are reported as errors. Nothing binds, calls or registers a service yet.
+- Files, multipart bodies and streams are not generated yet, and are reported as errors. Nothing binds or calls a service yet.
 
 ### Stubs
 
@@ -304,6 +304,12 @@ Each interface gets a class in the host project, such as `Services/WidgetsServic
 - Made-up data sets required values only and holds one item in each collection. Each model is written once, in a method of the class that holds it. A type is not held inside itself: an optional value is left out and a collection left empty.
 - Where a required value cannot be made, as in a model that must contain itself, the method throws `NotImplementedException`.
 - Made-up data aims to meet lengths (up to 1,000 characters), whole-number lower limits, item counts (up to 10) and the `uuid` and `email` formats. It does not meet patterns or every other constraint, and nothing checks it.
+
+### Registration
+
+The scaffolded `Program.cs` registers each stub for each request (`AddScoped`). The file is written once, so add a line yourself for a service added later ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
+
+`Map<Name>Api()` asks `IServiceProviderIsService` about every interface and throws, listing a registration line for each missing one. The line names the stub or, with `scaffold-host` off, a `Your<Group>Service` placeholder that includes any namespace below the root. A stub whose full name a generated type has gets the suffix `Stub`. A line naming a deprecated interface warns unless warnings are turned off around it. It does not build the services: .NET's scope and build validation, on by default in Development, check their dependencies. A container without `IServiceProviderIsService` is not checked.
 
 ### Request context
 
@@ -339,6 +345,6 @@ Not covered: files written before the manifest existed, and the old project fold
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks |
+| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks, and its scaffolded host is started in Development |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
 | Behaviour of servers | HTTP tests will run against both styles, once servers are generated |

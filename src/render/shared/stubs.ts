@@ -1,6 +1,7 @@
 // The first implementation of each service, written to the host project once (ADR 0033).
 import type { ApiModel, ParameterModel, Sample } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
+import type { ServiceName } from "../../naming/services.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
 import { sampleWriter } from "./samples.js";
 import type { ResultCase, ServiceContract, TypeText } from "./services.js";
@@ -27,6 +28,61 @@ function successes(cases: ResultCase[]) {
   return stated.length > 0 ? stated : found.slice(0, 1);
 }
 
+/** True when the spec marks something deprecated, which developer code may then name. */
+export function hasDeprecations(model: ApiModel): boolean {
+  const groups = model.services.flatMap((service) => service.groups);
+  return (
+    groups.some((group) => [group, ...group.operations].some((item) => item.deprecated)) ||
+    [...model.types.values()].some(
+      (type) =>
+        type.deprecated ||
+        (type.kind === "model" && type.properties.some((property) => property.deprecated)),
+    )
+  );
+}
+
+/** An interface a host must register, and the class a line registering it names. */
+export interface Registration {
+  contract: string;
+  implementation: string;
+}
+
+/**
+ * Where the stub of a service is, below `Services/`, and what it is called. A generated type with
+ * the stub's full name would be ambiguous in the host, so the stub then takes another.
+ */
+function stubName(names: Names, host: string, { file, name }: ServiceName) {
+  const folders = file.split("/").slice(0, -1);
+  const namespace = [host, "Services", ...folders].join(".");
+  const taken = new Set(
+    [...names.types.values(), ...names.services].map((type) => `${type.namespace}.${type.name}`),
+  );
+  const wanted = name.replace(/^I/, "");
+  let free = wanted;
+  for (let number = 1; taken.has(`${namespace}.${free}`); number++) {
+    free = `${wanted}Stub${number > 1 ? number : ""}`;
+  }
+  return { folders, namespace, name: free };
+}
+
+/** What to register: the stubs of the host or, without one, classes of the developer's own. */
+export function registrations(names: Names, host: string, scaffolded = true): Registration[] {
+  return names.services.map((service) => {
+    const stub = stubName(names, host, service);
+    return {
+      contract: `global::${service.namespace}.${service.name}`,
+      implementation: scaffolded
+        ? `global::${stub.namespace}.${stub.name}`
+        : `Your${stub.folders.join("")}${stub.name}`,
+    };
+  });
+}
+
+/** The line of C# that registers a service for each request. */
+export function registrationLine({ contract, implementation }: Registration): string {
+  return `builder.Services.AddScoped<${contract}, ${implementation}>();`;
+}
+
 /**
  * Renders a class implementing each service, as files of the host project. Each method reports
  * that it is not implemented or, with `mocks`, returns sample data.
@@ -39,15 +95,7 @@ export function renderStubs(
   options: { host: string; mocks: boolean },
 ): ProjectFile[] {
   const samples = sampleWriter(model, names, typeOf);
-  const deprecated =
-    contracts.some(({ service, operations }) =>
-      [service.group, ...operations.map((o) => o.operation.operation)].some((o) => o.deprecated),
-    ) ||
-    [...model.types.values()].some(
-      (type) =>
-        type.deprecated ||
-        (type.kind === "model" && type.properties.some((property) => property.deprecated)),
-    );
+  const deprecated = hasDeprecations(model);
 
   /**
    * What an example says of one case: its body and headers, or undefined when it is of another
@@ -143,9 +191,7 @@ export function renderStubs(
   }
 
   return contracts.map(({ service, operations }) => {
-    const relative = service.file.split("/").slice(0, -1);
-    const namespace = [options.host, "Services", ...relative].join(".");
-    const name = service.name.replace(/^I/, "");
+    const { folders: relative, namespace, name } = stubName(names, options.host, service);
     const contract = `global::${service.namespace}.${service.name}`;
     const writer = samples.forClass([name, ...operations.map((o) => o.operation.method)]);
     const methods = operations.map((entry) => {

@@ -1,10 +1,16 @@
-import { csharpFile } from "./writer.js";
+import { registrationLine, type Registration } from "./stubs.js";
+import { csharpFile, stringLiteral } from "./writer.js";
 
 /**
  * The three extensions a host calls (ADR 0033). Everything a later feature needs to register or
  * add to the pipeline goes here, so that the host does not change.
  */
-export function renderApiSetup(rootNamespace: string, api: string, hasServices: boolean): string {
+export function renderApiSetup(
+  rootNamespace: string,
+  api: string,
+  required: Registration[],
+): string {
+  const hasServices = required.length > 0;
   const register = [
     `        global::${rootNamespace}.Serialization.JsonSetup.AddGeneratedJson(services);`,
     ...(hasServices
@@ -16,8 +22,49 @@ export function renderApiSetup(rootNamespace: string, api: string, hasServices: 
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
   );
+  const isService = "global::Microsoft.Extensions.DependencyInjection.IServiceProviderIsService";
   const application = "global::Microsoft.AspNetCore.Builder.WebApplication";
   const services = "global::Microsoft.Extensions.DependencyInjection.IServiceCollection";
+  const map = hasServices
+    ? `    /// <summary>
+    /// Maps the routes of the API, after checking that every service is registered. No routes are
+    /// generated yet.
+    /// </summary>
+    /// <exception cref="global::System.InvalidOperationException">A service is missing.</exception>
+    public static ${application} Map${api}Api(
+        this ${application} app)
+    {
+        RequireServices(app.Services);
+        return app;
+    }
+
+    private static void RequireServices(global::System.IServiceProvider provider)
+    {
+        // A container that cannot say what it holds is trusted.
+        if (provider.GetService(typeof(${isService})) is not ${isService} registered)
+        {
+            return;
+        }
+
+        var missing = new global::System.Collections.Generic.List<string>();
+${required
+  .map(
+    (service) => `        if (!registered.IsService(typeof(${service.contract})))
+        {
+            missing.Add(${stringLiteral(registrationLine(service))});
+        }`,
+  )
+  .join("\n")}
+        if (missing.Count > 0)
+        {
+            throw new global::System.InvalidOperationException(
+                "Register an implementation of each service before building the app:\\n"
+                + string.Join("\\n", missing));
+        }
+    }`
+    : `    /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
+    public static ${application} Map${api}Api(
+        this ${application} app) => app;`;
   return csharpFile(
     rootNamespace,
     `/// <summary>Sets up the generated API in a host.</summary>
@@ -40,9 +87,7 @@ ${register.join("\n")}
         return app;
     }
 
-    /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
-    public static ${application} Map${api}Api(
-        this ${application} app) => app;
+${map}
 
     // A service stub says it has no implementation yet by throwing this.
     private static async global::System.Threading.Tasks.Task NotImplemented(

@@ -1,4 +1,5 @@
 // The project files of the generated library and of the host it is used from (ADR 0030).
+import { registrationLine, type Registration } from "../render/shared/stubs.js";
 import type { ProjectNames } from "./names.js";
 
 export interface ProjectFile {
@@ -51,7 +52,22 @@ ${projects.map((path) => `  <Project Path="${xml(path)}" />`).join("\n")}
   };
 }
 
-function hostFiles(names: ProjectNames, rootNamespace: string, reference: string): ProjectFile[] {
+function hostFiles(
+  names: ProjectNames,
+  rootNamespace: string,
+  reference: string,
+  services: Registration[],
+  deprecated: boolean,
+): ProjectFile[] {
+  const register = services.length
+    ? [
+        "// Replace each stub with your implementation, and add a line for each new service.",
+        // A deprecated interface or stub is named here.
+        ...(deprecated ? ["#pragma warning disable CS0612, CS0618"] : []),
+        ...services.map(registrationLine),
+        ...(deprecated ? ["#pragma warning restore CS0612, CS0618"] : []),
+      ]
+    : ["// Register your implementation of each service interface here."];
   return [
     {
       path: `${names.host}/${names.host}.csproj`,
@@ -74,7 +90,7 @@ function hostFiles(names: ProjectNames, rootNamespace: string, reference: string
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Add${names.api}Api();
-// Register your implementation of each service interface here.
+${register.join("\n")}
 
 var app = builder.Build();
 app.Use${names.api}Api();
@@ -165,10 +181,12 @@ export function scaffoldFiles(
   rootNamespace: string,
   reference: string,
   tests: boolean,
+  services: Registration[],
+  deprecated: boolean,
 ): ProjectFile[] {
   return [
     solution(names, reference, tests),
-    ...hostFiles(names, rootNamespace, projectReference(reference)),
+    ...hostFiles(names, rootNamespace, projectReference(reference), services, deprecated),
     ...(tests ? testFiles(names, rootNamespace) : []),
   ];
 }

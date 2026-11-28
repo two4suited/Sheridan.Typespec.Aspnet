@@ -44,7 +44,7 @@ You need the .NET 11 SDK. Compile the spec first, as the solution refers to the 
 dotnet run --project server/<Name>.Api
 ```
 
-The server starts, but serves no routes yet. Register your service implementations in `Program.cs`, starting from the stubs in `<Name>.Api/Services/`.
+The server starts, but serves no routes yet. Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, rename the project or change the root namespace, correct the project paths and `using` lines in `server/` yourself. A host file you delete is created again.
 
@@ -52,4 +52,4 @@ When the spec drops something, the next compile deletes the generated files for 
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, and call `Add<Name>Api()` when registering services. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()` and register each service when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. See [generated models](/models/) for the JSON settings.

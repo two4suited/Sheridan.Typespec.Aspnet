@@ -14,7 +14,7 @@ import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderServices } from "./render/shared/services.js";
-import { renderStubs } from "./render/shared/stubs.js";
+import { hasDeprecations, registrations, renderStubs } from "./render/shared/stubs.js";
 import { renderValidation } from "./render/shared/validation.js";
 import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { projectNames } from "./scaffold/names.js";
@@ -58,7 +58,11 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   }
   files.push({
     path: `${projects.api}ApiExtensions.cs`,
-    content: renderApiSetup(options.rootNamespace, projects.api, names.services.length > 0),
+    content: renderApiSetup(
+      options.rootNamespace,
+      projects.api,
+      registrations(names, projects.host, options.scaffoldHost),
+    ),
   });
   // Nothing is written when the spec holds something that cannot be generated.
   if (context.program.hasError()) {
@@ -97,7 +101,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     mocks: options.mocks,
   });
   for (const file of [
-    ...scaffoldFiles(projects, options.rootNamespace, reference, options.scaffoldTests),
+    ...scaffoldFiles(
+      projects,
+      options.rootNamespace,
+      reference,
+      options.scaffoldTests,
+      registrations(names, projects.host),
+      hasDeprecations(model),
+    ),
     ...stubs,
   ]) {
     await writeOnce(context.program, resolvePath(host, file.path), file.content);
