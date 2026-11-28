@@ -96,7 +96,8 @@ if (patch.Name.IsSet)
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |
-| `Record<unknown>` | A dictionary of `JsonElement` |
+| `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
+| `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
 | Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says |
 
 Names come from your spec in PascalCase. Use `@friendlyName` to choose one, and see [diagnostics](/diagnostics/) for what cannot be generated.

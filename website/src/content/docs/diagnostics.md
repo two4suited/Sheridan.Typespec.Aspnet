@@ -10,7 +10,7 @@ Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usab
 | `invalid-name` | Error | `project-name` or `root-namespace` is not a C# namespace | Use dot-separated identifiers that are not C# keywords, such as `Acme.Widgets` |
 | `invalid-service-name` | Error | The service namespace cannot be used as a C# namespace | Set [`project-name`](/options/) |
 | `host-inside-generated` | Error | The host folder is inside the emitter output folder, which holds rebuilt files | Set [`host-output-dir`](/options/) to another folder |
-| `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as a union whose cases cannot be told apart, or typed additional properties | Change the type at the reported location |
+| `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as a union whose cases cannot be told apart, or a property redeclared by a derived model | Change the type at the reported location |
 | `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |

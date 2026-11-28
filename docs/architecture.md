@@ -178,12 +178,15 @@ Each model becomes a record in its own file.
 | `Record<T>` | `Dictionary<string, T>` |
 | Deprecated | `[Obsolete]`, except on required properties, which get a comment |
 | Optional without a value | Left out of the JSON |
-| `...Record<unknown>` | A `[JsonExtensionData]` dictionary |
+| `...Record<unknown>` | A `[JsonExtensionData]` dictionary of `JsonElement` |
+| `...Record<T>` | A typed `AdditionalProperties` dictionary ([ADR 0055](decisions/0055-hold-typed-additional-properties-behind-a-json-adapter.md)) |
 | `unknown` | `JsonElement` |
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
+Every property names its JSON name with `[JsonPropertyName]`. Encoded values work at any depth: a converter for the value is wrapped in one for each array or dictionary around it, and an array of `uint8` is written as numbers rather than .NET's base64.
+
+Typed additional properties are read and written through a second member, `__AdditionalJson`, which turns each value into JSON and back with the generated settings. Not generated yet, and reported as errors: a property redeclared by a derived model, a derived model with additional properties of another type, and typed additional properties in a merge-patch body. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
 
 ## JSON setup
 
@@ -226,7 +229,7 @@ A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sen
 | `Optional<T>` | Absent, or set to a value; `null` is refused |
 | `OptionalNullable<T>` | Absent, set, or cleared with `null` |
 
-Numbers written as text cannot be used in a merge-patch body. Unions and discriminated models that would need their own body shape, or appear in a merge patch, are reported as errors.
+Unions and discriminated models that would need their own body shape, or appear in a merge patch, are reported as errors.
 
 ## Enums and unions
 

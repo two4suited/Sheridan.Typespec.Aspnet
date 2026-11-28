@@ -86,6 +86,8 @@ export interface ModelDeclaration extends DeclarationBase {
   properties: PropertyModel[];
   /** Value type of properties beyond the declared ones. */
   additionalProperties?: TypeRef;
+  /** The `@encode` of the scalar the additional properties hold. */
+  additionalEncoding?: EncodingModel;
   /** Property naming the concrete type among those derived from this one. */
   discriminator?: string;
   /** True for `@error` models. */

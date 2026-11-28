@@ -24,6 +24,8 @@ interface CSharpType {
   text: string;
   /** Attributes the property needs, without brackets. */
   attributes: string[];
+  /** For numbers written as text: a converter that does what the attribute does, to compose. */
+  textConverter?: string;
   /** The built-in scalar the type holds directly, for writing default values. */
   scalar?: string;
 }
@@ -97,31 +99,22 @@ export function renderModels(
         if (!item) return undefined;
         const enumerable = options.collectionType === "enumerable";
         const text = enumerable ? `${collections}.IEnumerable<${item.text}>` : `${item.text}[]`;
-        // A converter attribute applies to the whole property, so wrap it for the items.
-        const attributes = item.attributes.map((attribute) => {
-          const converter = /^JsonConverter\(typeof\((.+)\)\)$/.exec(attribute)?.[1];
-          if (!converter) return attribute;
-          if (item.text.endsWith("?") || ref.element.kind === "array") return undefined;
-          const wrapper = enumerable ? "EnumerableItemsConverter" : "ArrayItemsConverter";
-          return `JsonConverter(typeof(${converters}.${wrapper}<${item.text}, ${converter}>))`;
-        });
-        if (attributes.includes(undefined)) {
-          return unsupportedEncoding(property, "nested or nullable array items");
+        const wrapper = enumerable ? "EnumerableItemsConverter" : "ArrayItemsConverter";
+        const collection = collectionOf(item, text, wrapper);
+        // .NET writes an array of bytes as base64 text, where the spec has an array of numbers.
+        if (text === "byte[]" && !collection.attributes.some(converterOf)) {
+          const items =
+            collection.textConverter ??
+            `${converters}.${wrapper}<byte, ${converters}.ByteConverter>`;
+          return { ...collection, attributes: [`JsonConverter(typeof(${items}))`] };
         }
-        return { text, attributes: attributes as string[] };
+        return collection;
       }
       case "record": {
         const value = typeOf(ref.value, property, encoding);
         if (!value) return undefined;
-        if (value.attributes.some((attribute) => attribute.startsWith("JsonConverter"))) {
-          // Only an explicit encoding matters; default date and duration formats fall back.
-          if (encoding) return unsupportedEncoding(property, "dictionary values");
-          return unsupported("dictionary of dates or durations");
-        }
-        return {
-          text: `${collections}.Dictionary<string, ${value.text}>`,
-          attributes: value.attributes,
-        };
+        const text = `${collections}.Dictionary<string, ${value.text}>`;
+        return collectionOf(value, text, "DictionaryValuesConverter");
       }
       case "enumMember": {
         const name = names.types.get(ref.enum)!;
@@ -130,6 +123,32 @@ export function renderModels(
       default:
         return unsupported(ref.kind);
     }
+  }
+
+  /**
+   * A collection of the given items. A converter attribute applies to a whole property, so the
+   * item's converter is wrapped in one for the collection.
+   */
+  function collectionOf(item: CSharpType, text: string, wrapper: string): CSharpType {
+    const wrap = (converter: string) =>
+      `${converters}.${wrapper}<${item.text}, ${valueConverter(item.text, converter)}>`;
+    // The attribute for numbers as text reaches the items of one collection, and no further.
+    const own =
+      item.attributes.map(converterOf).find(Boolean) ??
+      (isCollection(item.text) ? item.textConverter : undefined);
+    return {
+      text,
+      attributes: own ? [`JsonConverter(typeof(${wrap(own)}))`] : item.attributes,
+      ...(item.textConverter && { textConverter: wrap(item.textConverter) }),
+    };
+  }
+
+  /** A converter called by another one is also given nulls, so a nullable type needs its own. */
+  function valueConverter(type: string, converter: string): string {
+    if (!type.endsWith("?")) return converter;
+    const value = type.slice(0, -1);
+    const kind = isReference(value) ? "NullableReferenceItemConverter" : "NullableItemConverter";
+    return `${converters}.${kind}<${value}, ${converter}>`;
   }
 
   function unsupportedEncoding(property: PropertyModel, what: string): undefined {
@@ -153,7 +172,9 @@ export function renderModels(
         encoding ? `${builtin} as ${encoding.name ?? ""} ${encoding.wireType}` : builtin,
       );
     }
+    const asText = mapped.attributes.some((a) => a.startsWith("JsonNumberHandling"));
     return {
+      ...(asText && { textConverter: `${converters}.NumberTextConverter<${mapped.type}>` }),
       text: systemTypes.has(mapped.type) ? `global::System.${mapped.type}` : mapped.type,
       attributes: mapped.attributes.map((attribute) =>
         attribute
@@ -164,27 +185,24 @@ export function renderModels(
     };
   }
 
+  /** The converters that read and write a value, for use inside another converter. */
+  function asConverters(type: CSharpType): string[] {
+    if (type.textConverter) return [type.textConverter];
+    return type.attributes.map((attribute) => converterOf(attribute)!);
+  }
+
   /** A merge-patch property records whether it was sent, apart from its value. */
   function patchLines(
     declaration: ModelDeclaration,
     property: PropertyModel,
     type: CSharpType,
   ): string[] {
-    if (type.attributes.some((a) => !a.startsWith("JsonConverter("))) {
-      unsupportedEncoding(property, "numbers as text in a merge-patch body");
-      return [];
-    }
     const clearable = property.type.kind === "nullable";
     const wrapper = `${converters}.${clearable ? "OptionalNullable" : "Optional"}`;
-    const attributes = type.attributes.map((attribute) => {
-      const converter = /^JsonConverter\(typeof\((.+)\)\)$/.exec(attribute)![1];
+    const attributes = asConverters(type).map((converter) => {
       const value = type.text.replace(/\?$/, "");
       // Clearable values need a different converter for reference types than for value types.
-      const reference =
-        value.endsWith("]") ||
-        value.includes(".IEnumerable<") ||
-        ["string", "global::System.Uri"].includes(value);
-      const kind = clearable && reference ? `${wrapper}Reference` : wrapper;
+      const kind = clearable && isReference(value) ? `${wrapper}Reference` : wrapper;
       return `JsonConverter(typeof(${kind}Converter<${value}, ${converter}>))`;
     });
     return [
@@ -328,6 +346,57 @@ export function renderModels(
     });
   }
 
+  /** The members that hold the properties a model does not name. */
+  function additionalProperties(
+    declaration: ModelDeclaration,
+    typeName: string,
+    ref: TypeRef,
+  ): string[][] {
+    // The naming engine keeps this name free of other properties.
+    const property =
+      typeName === "AdditionalProperties" ? "AdditionalPropertiesValues" : "AdditionalProperties";
+    const extensionData = `    [${json}.Serialization.JsonExtensionData]`;
+    const elements = `${collections}.Dictionary<string, ${json}.JsonElement>`;
+    if (ref.kind === "unknown") {
+      return [[extensionData, `    public ${elements}? ${property} { get; set; }`]];
+    }
+    if (declaration.patch) {
+      refuse("typed additional properties in a merge-patch body", declaration);
+      return [];
+    }
+    const source = { name: property, source: declaration.source } as PropertyModel;
+    const type = typeOf(ref, source, declaration.additionalEncoding);
+    if (!type) return [];
+    const converter = asConverters(type).at(0);
+    const options = converter
+      ? `${converters}.AdditionalJson.With<${valueConverter(type.text, converter)}>.Options`
+      : `${converters}.AdditionalJson.Options`;
+    const values = `${collections}.Dictionary<string, ${type.text}>`;
+    const adapter = `${converters}.AdditionalValues<${type.text}>`;
+    return [
+      [
+        `    private ${adapter} __additional = new(new(), ${options});`,
+        "",
+        `    [${json}.Serialization.JsonIgnore]`,
+        `    public ${values} ${property}`,
+        "    {",
+        "        get => __additional.Values;",
+        `        init => __additional = new(value, ${options});`,
+        "    }",
+      ],
+      [
+        "    /// <summary>The same values as JSON, for the serializer.</summary>",
+        "    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]",
+        extensionData,
+        `    public global::System.Collections.Generic.IDictionary<string, ${json}.JsonElement> __AdditionalJson`,
+        "    {",
+        "        get => __additional;",
+        `        set => __additional = (${adapter})value;`,
+        "    }",
+      ],
+    ];
+  }
+
   const choiceContext: ChoiceContext = {
     program,
     model,
@@ -413,23 +482,12 @@ export function renderModels(
       .filter((lines) => lines.length > 0);
 
     const extra = declaration.additionalProperties;
-    if (extra && extra.kind !== "unknown") {
-      reportDiagnostic(program, {
-        code: "unsupported-type",
-        format: { kind: "additional properties of a specific type" },
-        target: declaration.source,
-      });
-    } else if (extra && !bases_.some((base) => base.additionalProperties)) {
-      // A derived model uses its base's dictionary, if there is one. The naming engine keeps
-      // this name free of other properties.
-      const property =
-        name.name === "AdditionalProperties"
-          ? "AdditionalPropertiesValues"
-          : "AdditionalProperties";
-      members.push([
-        `    [${json}.Serialization.JsonExtensionData]`,
-        `    public ${collections}.Dictionary<string, ${json}.JsonElement>? ${property} { get; set; }`,
-      ]);
+    const inherited = bases_.find((base) => base.additionalProperties)?.additionalProperties;
+    // A derived model uses its base's dictionary, so it cannot hold something else.
+    if (extra && inherited && JSON.stringify(extra) !== JSON.stringify(inherited)) {
+      refuse("additional properties of another type than in a base model", declaration);
+    } else if (extra && !inherited) {
+      members.push(...additionalProperties(declaration, name.name, extra));
     }
 
     if (poly) {
@@ -494,6 +552,28 @@ export function renderModels(
     };
   });
   return [...modelFiles, ...choiceFiles];
+}
+
+/** The converter an attribute names, if it is a converter attribute. */
+function converterOf(attribute: string): string | undefined {
+  return /^JsonConverter\(typeof\((.+)\)\)$/.exec(attribute)?.[1];
+}
+
+/** True for the C# types with converters that are reference types. */
+function isReference(type: string): boolean {
+  return (
+    type.endsWith("]") ||
+    /^global::System\.Collections\.Generic\.(IEnumerable|Dictionary)</.test(type) ||
+    ["string", "global::System.Uri"].includes(type)
+  );
+}
+
+function isCollection(type: string): boolean {
+  const bare = type.replace(/\?$/, "");
+  return (
+    bare.endsWith("[]") ||
+    /^global::System\.Collections\.Generic\.(IEnumerable|Dictionary)</.test(bare)
+  );
 }
 
 function nullable(type: string): string {

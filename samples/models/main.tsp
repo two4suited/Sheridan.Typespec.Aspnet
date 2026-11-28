@@ -99,8 +99,63 @@ interface Items {
   @patch update(@body patch: MergePatchUpdate<Item>): Item;
 }
 
+@encode("base64url")
+scalar Token extends bytes;
+
+@encode(string)
+scalar Big extends int64;
+
+model Encoded {
+  matrix: duration[][];
+  maybe: (utcDateTime | null)[];
+  tokens: (Token | null)[];
+  byDay: Record<utcDateTime>;
+  waits: Record<duration[]>;
+  later: Record<utcDateTime | null>[];
+  bigs: Big[][];
+  counts: Record<Big>;
+  small: uint8[];
+  grid: uint8[][];
+}
+
+model EncodedPatch {
+  big: Big;
+  bigs?: Big[] | null;
+  small?: uint8[];
+}
+
+model Totals {
+  label: string;
+  ...Record<int32>;
+}
+
+model MoreTotals extends Totals {
+  other: int32;
+}
+
+model Moments {
+  label: string;
+  ...Record<utcDateTime>;
+}
+
+model Parts {
+  label: string;
+  ...Record<Leaf>;
+}
+
+model Codes {
+  label: string;
+  ...Record<Big>;
+}
+
 @route("/widgets")
 interface Widgets {
+  @route("/encoded") @get encoded(): Encoded;
+  @route("/totals") @get totals(): MoreTotals;
+  @route("/moments") @get moments(): Moments;
+  @route("/parts") @get parts(): Parts;
+  @route("/codes") @get codes(): Codes;
+  @route("/encoded") @patch patchEncoded(@body patch: MergePatchUpdate<EncodedPatch>): void;
   @get read(): Widget;
   @route("/bag") @get bag(): Bag;
   @route("/derived") @get derived(): Derived;
