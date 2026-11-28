@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "docs-site",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "ASTRO_DEV_BACKGROUND=0",
+        "ASTRO_TELEMETRY_DISABLED=1",
+        "npm",
+        "--prefix",
+        "website",
+        "run",
+        "dev"
+      ],
+      "port": 4321
+    }
+  ]
+}

@@ -84,7 +84,7 @@ npm ci
 npm run build
 ```
 
-`npm run dev` serves it locally. The architecture document, decision records, release notes and the README's option table are copied in at build time ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)); edit them where they are. After changing one while `npm run dev` runs, run `npm run sync`.
+`npm run dev` serves it locally. In the Claude desktop app, the `docs-site` entry in `.claude/launch.json` starts it in the browser pane, after `npm ci`; the entry uses `env`, so it needs macOS or Linux. The architecture document, decision records, release notes and the README's option table are copied in at build time ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)); edit them where they are. After changing one while `npm run dev` runs, run `npm run sync`.
 
 ## Pull requests
 
