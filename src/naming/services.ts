@@ -38,6 +38,17 @@ export interface ServiceName {
   name: string;
   file: string;
   operations: OperationName[];
+  endpoints: EndpointsName;
+}
+
+/** The class mapping the routes of a group, and the names inside it. */
+export interface EndpointsName {
+  name: string;
+  file: string;
+  /** The extension method mapping the group. */
+  map: string;
+  /** The handler for each of `operations`, in order. */
+  handlers: string[];
 }
 
 const statusNames: Record<number, string> = Object.fromEntries(
@@ -157,7 +168,7 @@ export function nameServices(
   claim: (relative: string[], wanted: string, target: Type) => { name: string; file: string },
   describe: (ref: TypeRef) => string,
 ): ServiceName[] {
-  return model.services.flatMap((service) =>
+  const services = model.services.flatMap((service) =>
     service.groups.map((group) => {
       const relative = namespaceOf(group.namespace);
       // Operations outside any namespace have a group without a name.
@@ -189,7 +200,16 @@ export function nameServices(
           cases: caseNames(program, operation, result.name, describe),
         };
       });
-      return { group, namespace: [rootNamespace, ...relative].join("."), name, file, operations };
+      const namespace = [rootNamespace, ...relative].join(".");
+      return { group, namespace, name, file, operations, relative, groupName };
     }),
   );
+  // Claimed last, so that no interface or result depends on the names of the endpoints.
+  return services.map(({ relative, groupName, ...service }): ServiceName => {
+    const claimed = claim(relative, `${groupName}Endpoints`, service.group.source);
+    const map = `Map${claimed.name}`;
+    const handler = chooser(program, [claimed.name, map]);
+    const handlers = service.operations.map((o) => handler(o.method, o.operation.source));
+    return { ...service, endpoints: { ...claimed, map, handlers } };
+  });
 }

@@ -74,3 +74,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0068](0068-write-mock-data-as-csharp-code.md) | Write mock data as C# object code | accepted |
 | [0069](0069-publish-releases-to-npm.md) | Publish releases to npm from the release workflow | accepted |
 | [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted |
+| [0071](0071-dispatch-shared-routes-with-a-matcher-policy.md) | Dispatch shared routes by content type and fixed values | accepted |
+| [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |

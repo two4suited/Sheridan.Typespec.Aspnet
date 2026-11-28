@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, the generated project, and a solution and host with a registered stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, Minimal API route mapping, the generated project, and a solution and host with a registered stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -16,7 +16,7 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 | `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
 | `src/naming/` | C# names, namespaces, collisions | Model |
 | `src/render/shared/` | Writers both styles use, including stubs | Model, naming, and the file type of `scaffold/` |
-| `src/render/minimal/` | Minimal API writers (planned) | Model, naming, shared |
+| `src/render/minimal/` | Minimal API writers | Model, naming, shared |
 | `src/render/controllers/` | Controller writers (planned) | Model, naming, shared |
 | `src/scaffold/` | Project, solution and host files, and writing them once, and the manifest of generated files | Model, naming, and the registration lines of the stub writer |
 
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and maps no routes yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and, in the `minimal` style, maps the routes ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
 
 | Extension | On | Does |
 |---|---|---|
@@ -314,6 +314,12 @@ The scaffolded `Program.cs` registers each stub for each request (`AddScoped`). 
 ### Request context
 
 A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations.
+
+## Routes
+
+Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template. In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler throws `NotImplementedException` until binding and result mapping are generated.
+
+Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## HTTP mapping
 
