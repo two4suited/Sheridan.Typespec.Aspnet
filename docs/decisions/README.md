@@ -37,3 +37,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0031](0031-head-generated-files-with-a-notice.md) | Head generated files with a generated notice and no license | accepted |
 | [0032](0032-generate-models-as-records-with-init-properties.md) | Generate models as records with init properties | accepted |
 | [0033](0033-register-services-in-program-cs.md) | Register service implementations in Program.cs | accepted |
+| [0034](0034-choose-emitter-option-defaults.md) | Choose the emitter option defaults | proposed |
