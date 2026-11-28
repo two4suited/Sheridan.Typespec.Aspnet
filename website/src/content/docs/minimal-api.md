@@ -100,6 +100,18 @@ With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves 
 
 Operations sharing a verb and route appear once. Some details differ from `@typespec/openapi3`, such as the encodings of headers and query values ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)). `@operationId` is ignored.
 
+## Testing
+
+A handler is a public static method. Call it with your own implementation of the service, and assert on the typed result:
+
+```csharp
+var response = await WidgetStoreEndpoints.ReadAsync("9", new MemoryStore(), default);
+
+var missing = Assert.IsType<NotFound<Problem>>(response.Result);
+```
+
+An operation with one kind of result returns it directly, without `.Result`. To test over HTTP, use `WebApplicationFactory<Program>` on your host and replace services with `ConfigureTestServices`. The [`widgets` sample](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/samples/widgets) and its tests show both.
+
 ## Shared routes
 
 Operations may share a verb and route when each pair differs in one of these:

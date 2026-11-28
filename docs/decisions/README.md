@@ -81,3 +81,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | proposed |
 | [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | proposed |
 | [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | proposed |
+| [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | proposed |

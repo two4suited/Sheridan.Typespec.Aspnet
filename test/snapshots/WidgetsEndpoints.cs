@@ -31,7 +31,7 @@ public static class WidgetsEndpoints
         return group;
     }
 
-    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.HttpResults.Ok<global::Demo.Widget[]>> ListAsync(
+    public static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.HttpResults.Ok<global::Demo.Widget[]>> ListAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
         [global::Microsoft.AspNetCore.Mvc.FromServicesAttribute] global::Demo.IWidgetsService service,
         global::System.Threading.CancellationToken cancellationToken)
@@ -46,7 +46,7 @@ public static class WidgetsEndpoints
         };
     }
 
-    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.HttpResults.Ok<global::Demo.Widget>> ReadAsync(
+    public static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.HttpResults.Ok<global::Demo.Widget>> ReadAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] string id,
         [global::Microsoft.AspNetCore.Mvc.FromServicesAttribute] global::Demo.IWidgetsService service,

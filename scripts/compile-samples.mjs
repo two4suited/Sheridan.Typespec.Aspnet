@@ -133,6 +133,14 @@ async function check(sample, mocks) {
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
   await start(join(host, projects[0]));
+  // One sample is tested from end to end through its scaffolded host.
+  if (sample === "widgets") {
+    const project = join(host, projects[0], `${projects[0]}.csproj`);
+    const given = [`-p:HostProject=${project}`, ...(mocks ? ["-p:ExtraConstants=MOCKS"] : [])];
+    run("dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...given]);
+    run("dotnet", ["test", tests, "--no-build", ...given]);
+    return;
+  }
   const stubs = join(host, projects[0], "Services");
   const properties = [
     `-p:GeneratedDir=${output}`,
