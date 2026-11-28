@@ -24,7 +24,10 @@ export default defineConfig({
       ],
       sidebar: [
         { label: "Getting started", items: [{ slug: "quick-start" }, { slug: "options" }] },
-        { label: "Guides", items: [{ slug: "service-layer" }, { slug: "authorization" }] },
+        {
+          label: "Guides",
+          items: [{ slug: "models" }, { slug: "service-layer" }, { slug: "authorization" }],
+        },
         {
           label: "Reference",
           items: [{ slug: "diagnostics" }, { slug: "architecture", label: "Architecture" }],

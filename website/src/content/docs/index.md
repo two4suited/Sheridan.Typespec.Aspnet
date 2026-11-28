@@ -12,6 +12,7 @@ The emitter does not generate a server yet; it writes C# models and JSON convert
 
 - [Quick start](/quick-start/)
 - [Options](/options/)
+- [Generated models](/models/)
 - [Service layer](/service-layer/)
 - [Authorization](/authorization/)
 - [Architecture](/architecture/)
