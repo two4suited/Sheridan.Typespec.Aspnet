@@ -12,6 +12,7 @@ namespace Demo;
 public sealed record Widget
 {
     [global::System.Text.Json.Serialization.JsonPropertyName("id")]
+    [global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
     public required string Id { get; init; }
 
     [global::System.Text.Json.Serialization.JsonPropertyName("size")]

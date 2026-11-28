@@ -36,6 +36,21 @@ export interface EncodingModel {
   wireType: string;
 }
 
+/** Limits a value must meet. Numbers are text, so that large and decimal limits stay exact. */
+export interface Constraints {
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  patternMessage?: string;
+  format?: string;
+  minItems?: number;
+  maxItems?: number;
+  minValue?: string;
+  maxValue?: string;
+  minValueExclusive?: string;
+  maxValueExclusive?: string;
+}
+
 export interface PropertyModel extends Documented {
   name: string;
   /** Name in JSON, after `@encodedName`. */
@@ -44,6 +59,7 @@ export interface PropertyModel extends Documented {
   optional: boolean;
   default?: unknown;
   encoding?: EncodingModel;
+  constraints?: Constraints;
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
   visibility: string[];
   source: Type;
@@ -120,6 +136,7 @@ export interface ParameterModel extends Documented {
   /** For arrays and objects in the query or path: one item per name rather than a joined value. */
   explode: boolean;
   encoding?: EncodingModel;
+  constraints?: Constraints;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
   source: Type;

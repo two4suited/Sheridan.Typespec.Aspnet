@@ -5,6 +5,7 @@ import { assignNames } from "./naming/names.js";
 import { resolveOptions } from "./options.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { renderModels } from "./render/shared/models.js";
+import { renderValidation } from "./render/shared/validation.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.compilerOptions.noEmit) {
@@ -22,6 +23,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       path: "Serialization/Converters.cs",
       content: renderConverters(options.rootNamespace),
     },
+    { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
     ...renderModels(context.program, model, names, options),
   ];
   // Nothing is written when the spec holds something that cannot be generated.

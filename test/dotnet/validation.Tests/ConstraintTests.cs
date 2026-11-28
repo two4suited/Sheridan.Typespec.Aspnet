@@ -1,0 +1,57 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using Xunit;
+
+namespace Validation_Sample.Tests;
+
+public class ConstraintTests
+{
+    private static string[] Invalid<T>(string json)
+    {
+        var value = JsonSerializer.Deserialize<T>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var results = new List<ValidationResult>();
+        Validator.TryValidateObject(value, new ValidationContext(value), results, true);
+        return results.SelectMany(result => result.MemberNames).Distinct().ToArray();
+    }
+
+    [Theory]
+    [InlineData("""{"code":"a"}""", "Code")]
+    [InlineData("""{"code":"abcde"}""", "Code")]
+    [InlineData("""{"word":"Abc"}""", "Word")]
+    [InlineData("""{"id":"nope"}""", "Id")]
+    [InlineData("""{"mail":"nope"}""", "Mail")]
+    [InlineData("""{"count":0}""", "Count")]
+    [InlineData("""{"count":11}""", "Count")]
+    [InlineData("""{"ratio":0}""", "Ratio")]
+    [InlineData("""{"ratio":1}""", "Ratio")]
+    [InlineData("""{"big":9007199254740994}""", "Big")]
+    [InlineData("""{"tags":[]}""", "Tags")]
+    [InlineData("""{"few":["a","b","c"]}""", "Few")]
+    public void ReportsEachBrokenConstraint(string extra, string member)
+    {
+        var json = $"{{\"required\":\"r\",{extra[1..]}";
+
+        Assert.Equal([member], Invalid<Thing>(json));
+    }
+
+    [Fact]
+    public void AcceptsValuesAtTheLimitsAndMissingOnes()
+    {
+        Assert.Empty(Invalid<Thing>(
+            """{"required":"","code":"ab","word":"abc","count":10,"ratio":0.5,"big":9007199254740993,"tags":["t"],"few":["a","b"]}"""));
+        Assert.Empty(Invalid<Thing>("""{"required":"r","code":"😀😀😀😀"}"""));
+        Assert.Empty(Invalid<Thing>("""{"required":"r"}"""));
+    }
+
+    [Fact]
+    public void RefusesNullForARequiredReference() =>
+        Assert.Equal(["Required"], Invalid<Thing>("""{"required":null}"""));
+
+    [Fact]
+    public void ChecksOnlyWhatAMergePatchSends()
+    {
+        Assert.Empty(Invalid<ThingMergePatchUpdate>("{}"));
+        Assert.Empty(Invalid<ThingMergePatchUpdate>("""{"count":null}"""));
+        Assert.Equal(["Count"], Invalid<ThingMergePatchUpdate>("""{"count":11}"""));
+    }
+}

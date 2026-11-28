@@ -349,10 +349,20 @@ public sealed class OpenStringConverter<T> : JsonConverter<T>
         writer.WriteStringValue(value.Value);
 }
 
+/// <summary>Lets validation look inside a merge-patch property.</summary>
+public interface IOptionalValue
+{
+    bool IsSet { get; }
+
+    object? BoxedValue { get; }
+}
+
 /// <summary>A merge-patch property that cannot be cleared: absent, or set to a value.</summary>
 [JsonConverter(typeof(OptionalFactory))]
-public readonly record struct Optional<T>
+public readonly record struct Optional<T> : IOptionalValue
 {
+    object? IOptionalValue.BoxedValue => Value;
+
     public Optional(T value)
     {
         Value = value;
@@ -369,8 +379,10 @@ public readonly record struct Optional<T>
 
 /// <summary>A merge-patch property that can be cleared: absent, set, or set to null.</summary>
 [JsonConverter(typeof(OptionalFactory))]
-public readonly record struct OptionalNullable<T>
+public readonly record struct OptionalNullable<T> : IOptionalValue
 {
+    object? IOptionalValue.BoxedValue => Value;
+
     public OptionalNullable(T value)
     {
         Value = value;

@@ -77,6 +77,7 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   }
   // The converters have a namespace of their own.
   namespaces.add(`${rootNamespace}.Serialization`.toLowerCase());
+  namespaces.add(`${rootNamespace}.Validation`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes].map((name) => name.toLowerCase()),
@@ -89,7 +90,7 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
     const relative = relativeNamespace(model, rootNamespace, type.namespace)
       // A namespace from the spec must not merge with the converters' namespace.
       .map((part, index) =>
-        index === 0 && part === "Serialization" ? "SerializationTypes" : part,
+        index === 0 && (part === "Serialization" || part === "Validation") ? `${part}Types` : part,
       );
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
