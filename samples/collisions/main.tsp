@@ -34,6 +34,7 @@ model CultureInfo {
   @minValue(1) g: int64;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model IRequestContext {
   i: string;
 }
@@ -47,18 +48,22 @@ model ClaimsPrincipal {
 }
 
 // Named like types that the scaffolded host and tests use.
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model WebApplication {
   n: string;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model Assert {
   o: string;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model ServiceCollection {
   p: string;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model JsonSetup {
   h: utcDateTime;
 }

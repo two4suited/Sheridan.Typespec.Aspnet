@@ -61,6 +61,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # The action itself calls a deprecated Node API (actions/download-artifact#484).
+        env:
+          NODE_OPTIONS: --disable-warning=DEP0005
         with:
           name: release
           path: release
@@ -96,6 +99,9 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # The action itself calls a deprecated Node API (actions/download-artifact#484).
+        env:
+          NODE_OPTIONS: --disable-warning=DEP0005
         with:
           name: release
           path: release

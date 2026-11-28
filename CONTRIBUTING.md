@@ -44,8 +44,8 @@ npm run check
 | `npm run test:watch` | Reruns tests on change. Keep `npm run watch` running too, as tests use the built emitter |
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
-| `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
-| `npm run compile:samples` | Emits every sample with and without mocks, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. Build the emitter first |
+| `npm run smoke` | Compiles `samples/placeholder` with the built emitter, failing on warnings |
+| `npm run compile:samples` | Emits every sample with and without mocks, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. Build the emitter first |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
@@ -64,6 +64,8 @@ npm run check
 ## Continuous integration
 
 Pull requests run `npm run check`, `npm run compile:samples`, the release notes check for the current version, and a build of the documentation site. To cover a new kind of output, add a spec folder under `samples/`.
+
+Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. On a model it also covers the model's properties, so do not add properties that need their own warning there. Add any other warning you cannot fix at once to [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109), which stays open. The site build and the workflows do not fail on warnings, so read their logs.
 
 ## Tests
 
