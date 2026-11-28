@@ -43,6 +43,8 @@ Ask the owner before anything that needs their decision.
 
 Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet.
 
+**Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
+
 Milestone N is released as `v0.N.0`; M0 is `v0.0.1` and M7 is `v1.0.0` ([ADR 0059](docs/decisions/0059-release-each-milestone-as-a-minor-version.md)). At the end of a milestone, roll its alphas into that release, and ask the owner before deleting the alpha releases.
 
 During a milestone, make an alpha release of its version after each issue that changes the emitter, and push its tag without asking ([ADR 0049](docs/decisions/0049-release-an-alpha-after-each-issue.md)). Put the version and release notes in the issue's own pull request, so the review covers them. After the merge, tag, check the release, and tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.

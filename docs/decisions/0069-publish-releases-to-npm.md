@@ -31,7 +31,7 @@ Chosen option: "npm, with trusted publishing", because users install the emitter
 * Neutral, because every stable version is published under `latest`. A fix to an older milestone would move `latest` back, so its tag must be corrected by hand.
 * Bad, because pushing a stable tag publishes with no further approval step, so the tag is the approval.
 * Neutral, because npm records no provenance for a private repository.
-* Neutral, because the first publish is made by hand, as a package must exist before npm can trust a workflow. The owner publishes `0.2.0` that way, packed from its tag with `"private": true` removed, so it differs from the GitHub release's package in `package.json`. Earlier versions are not published.
+* Neutral, because the first publish is made by hand, as a package must exist before npm can trust a workflow. The owner publishes `0.2.0` that way, packed from its tag with `"private": true` removed, so it differs from the GitHub release's package in `package.json`. The `0.2.0` alphas were also published by the first publish, against the owner's wish; that does not change the rule. Versions before them are not published.
 * Neutral, because [0025](0025-attach-the-packed-emitter-to-releases.md) still holds.
 
 ### Confirmation
