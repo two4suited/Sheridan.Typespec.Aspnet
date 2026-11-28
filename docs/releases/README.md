@@ -1,8 +1,8 @@
 # Releases
 
-A release is a GitHub release created by pushing a version tag. It holds the release notes and the packed emitter. Nothing is published to NuGet or npm ([ADR 0014](../decisions/0014-release-from-tags-without-registry-publishing.md)).
+A release is created by pushing a version tag. It is a GitHub release, holding the release notes and the packed emitter, and for a stable version the same package is published to [npm](https://www.npmjs.com/package/sheridan-typespec-aspnet) ([ADR 0069](../decisions/0069-publish-releases-to-npm.md)). Nothing is published to NuGet. The npm package is public, although the repository is private, and a published version cannot be replaced.
 
-![Release notes go through a pull request, are reviewed and merged, then a version tag creates a GitHub release with the notes and the packed emitter](../images/release-flow.png)
+![Release notes go through a pull request, are reviewed and merged, then a version tag creates a GitHub release, and a stable one also publishes the package to npm](../images/release-flow.png)
 
 ## Versions and tags
 
@@ -14,7 +14,7 @@ Versions follow [Semantic Versioning](https://semver.org), with one minor versio
 | Tag | `v` followed by that version | `v0.3.0-alpha.1` |
 | Notes file | `docs/releases/<tag>.md` | `docs/releases/v0.3.0-alpha.1.md` |
 
-A version with a label after `-` is marked as a pre-release on GitHub.
+A version with a label after `-` is marked as a pre-release on GitHub, and is not published to npm. Other versions are published to npm under `latest`.
 
 Before 1.0, the middle number follows the milestone, so the release notes say what breaks. From 1.0 on, a breaking change raises `X`.
 
@@ -59,20 +59,46 @@ git tag v0.3.0-alpha.1 origin/main
 git push origin v0.3.0-alpha.1
 ```
 
-The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, and creates the release. It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
+The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, creates the release, and publishes a stable version to npm. It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
 
-If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job.
+If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job. If only publishing to npm fails, correct the cause and use **Re-run failed jobs**, not all jobs. If `npm view sheridan-typespec-aspnet@<version> version` already prints the version, it was published, and there is nothing to re-run.
+
+A fix to an older milestone, such as `v0.2.1` after `v0.3.0`, moves `latest` back to it. Afterwards, the package owner points it at the newest version again:
+
+```bash
+npm dist-tag add sheridan-typespec-aspnet@<newest-version> latest
+```
+
+## Publishing to npm
+
+Never publish an alpha or any other pre-release to npm. The workflow signs in to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no token is stored. The package owner sets it up once, in the package's settings on npmjs.com, under **Trusted Publisher** with GitHub Actions:
+
+| Field | Value |
+|---|---|
+| Organization or user | `two4suited` |
+| Repository | `Sheridan.Typespec.Aspnet` |
+| Workflow filename | `release.yml` |
+| Environment name | Empty |
+| Allowed actions | Allow `npm publish` |
+
+npm checks these only when publishing, and they are case sensitive. A new setting expires unless a publish succeeds within two days, so add it shortly before a release. `repository.url` in `package.json` must match the repository.
 
 ## Installing a release
 
-The repository is private, so downloading needs access to it. With the GitHub CLI:
+Install from npm:
 
 ```bash
-gh release download v0.2.0 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
+npm install --save-dev sheridan-typespec-aspnet
+```
+
+That installs the latest stable version. Pre-releases are not published (the `0.2.0` alphas went up by mistake with the first publish), and `v0.1.0` and earlier are not on npm. For a version that is not on npm, download it from its GitHub release, if it has one, which needs access to the repository:
+
+```bash
+gh release download v0.1.0 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
 ```
 
 ```bash
-npm install --save-dev ./sheridan-typespec-aspnet-0.2.0.tgz
+npm install --save-dev ./typespec-aspnet-0.1.0.tgz
 ```
 
 ## Notes template

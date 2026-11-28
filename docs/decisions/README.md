@@ -17,7 +17,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0011](0011-add-authorization-decorators.md) | Add decorators for roles, policies, claims and scopes | accepted |
 | [0012](0012-require-four-advanced-features-for-1-0.md) | Require versioning, pagination, files and streaming for 1.0 | accepted |
 | [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | accepted |
-| [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | accepted |
+| [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | superseded by 0069 |
 | [0015](0015-build-the-documentation-site-with-astro.md) | Build the documentation site with Astro | accepted |
 | [0016](0016-pin-alloy-to-the-emitter-framework-version.md) | Hold Alloy to the version the emitter framework supports | superseded by 0047 |
 | [0017](0017-keep-the-emitter-package-at-the-repository-root.md) | Keep the emitter package at the repository root | accepted |
@@ -72,3 +72,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0066](0066-delete-only-listed-files-that-are-still-generated.md) | Delete only listed files that are still generated | accepted |
 | [0067](0067-report-unimplemented-operations-by-throwing.md) | Report unimplemented operations by throwing | accepted |
 | [0068](0068-write-mock-data-as-csharp-code.md) | Write mock data as C# object code | accepted |
+| [0069](0069-publish-releases-to-npm.md) | Publish releases to npm from the release workflow | accepted |

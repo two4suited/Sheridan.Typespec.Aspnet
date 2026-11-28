@@ -7,18 +7,14 @@ description: Install the emitter and compile a spec.
 Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project, with a host that serves no routes yet and [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each service.
 :::
 
-You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.
+You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18.
 
 ## Install
 
-Download the packed emitter from a release with the GitHub CLI, then add it to your project. See [installing a release](/releases/#installing-a-release).
+Add the emitter to your project from npm. For pre-releases and versions before `0.2.0`, see [installing a release](/releases/#installing-a-release).
 
 ```bash
-gh release download <tag> --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
-```
-
-```bash
-npm install --save-dev ./sheridan-typespec-aspnet-<version>.tgz
+npm install --save-dev sheridan-typespec-aspnet
 ```
 
 ## Compile

@@ -20,7 +20,7 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
 | Layout | A generated project (rebuilt every compile) and a host project (created once, never overwritten) |
 | Authorization | New decorators for roles, named policies, claims and scopes |
 | Pull requests | Reviewed with Claude Opus, fixed, then merged |
-| Releases | A version tag creates a GitHub release with notes reviewed in a pull request; nothing goes to NuGet or npm for now |
+| Releases | A version tag creates a GitHub release with notes reviewed in a pull request, and a stable one publishes the package to npm; nothing goes to NuGet |
 | Documentation | Site built with Astro |
 | Required for 1.0 | Versioning, pagination, files and multipart, streaming and SSE |
 
@@ -189,7 +189,7 @@ Notes are committed, reviewed with Claude Opus and merged before the tag. Tracke
 Labels: type:feature, area:infra
 Depends on: F4, P2
 
-The tag creates the release from the reviewed notes. No package registry publish. Tracked in [issue 60](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/60).
+The tag creates the release from the reviewed notes, and a stable one publishes the package to npm. Tracked in [issue 60](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/60).
 
 ### P4: Create the documentation site with Astro
 Labels: type:docs, area:infra
@@ -670,7 +670,7 @@ Every unsupported construct reports a diagnostic with a source location.
 Labels: type:docs
 Depends on: H1, H2, H4, H5, A7, P4
 
-Quick start, options, service layer guide, authorization guide, regeneration rules, one sample per style, and a migration note from the alpha emitter. Content goes into the documentation site. Explain how to install from a release of a private repository.
+Quick start, options, service layer guide, authorization guide, regeneration rules, one sample per style, and a migration note from the alpha emitter. Content goes into the documentation site. Explain how to install from npm.
 
 **Done when**
 - [ ] A new user reaches a running server from the quick start alone
@@ -679,7 +679,7 @@ Quick start, options, service layer guide, authorization guide, regeneration rul
 Labels: type:feature, area:infra
 Depends on: R1, R2, R3, R4, A8, P5
 
-Changelog, compatibility policy and a dependency update bot, released through the tag-driven workflow. Nothing is published to NuGet or npm for now.
+Changelog, compatibility policy and a dependency update bot, released through the tag-driven workflow. Stable versions are published to npm; nothing goes to NuGet.
 
 **Done when**
 - [ ] `v1.0.0` is tagged, released with reviewed notes, and installs by the method chosen in the release workflow issue

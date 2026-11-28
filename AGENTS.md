@@ -41,7 +41,9 @@ Ask the owner before anything that needs their decision.
 
 ## Releases
 
-Follow [the release process](docs/releases/README.md). Never publish to NuGet or npm.
+Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet.
+
+**Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 
 Milestone N is released as `v0.N.0`; M0 is `v0.0.1` and M7 is `v1.0.0` ([ADR 0059](docs/decisions/0059-release-each-milestone-as-a-minor-version.md)). At the end of a milestone, roll its alphas into that release, and ask the owner before deleting the alpha releases.
 

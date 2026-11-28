@@ -85,8 +85,6 @@ npm run build
 
 `npm run dev` serves the site locally. Diagrams in `docs/images/` are drawn by `npm run diagrams`; run `npm run sync` afterwards. In the Claude desktop app, the `docs-site` entry in `.claude/launch.json` starts it in the browser pane, after `npm ci`; the entry uses `env`, so it needs macOS or Linux. The architecture document, decision records, release notes and the README's option table are copied in at build time ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)); edit them where they are. After changing one while `npm run dev` runs, run `npm run sync`.
 
-`package.json` sets `"private": true` so the package cannot be published to npm by accident.
-
 ## Pull requests
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
@@ -135,5 +133,5 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
 ## Releases
 
-See [the release process](docs/releases/README.md).
+See [the release process](docs/releases/README.md). A stable version tag publishes the package to npm, so do not run `npm publish` yourself.
 
