@@ -83,6 +83,15 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         target: header.source,
       }),
     );
+    const root = new Set(
+      model.services.flatMap(({ namespace, groups }) =>
+        groups.filter(
+          (group) =>
+            group.kind === "namespace" &&
+            [...group.namespace, group.name].join(".") === namespace.join("."),
+        ),
+      ),
+    );
     const describe = documentationWriter(model, options.rootNamespace, options.openapi);
     const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
@@ -95,7 +104,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         return {
           binding,
           result: respond(found, binding.found, contextName ?? "", service.namespace),
-          describe: (endpoint) => describe(service.group.name, found, binding, endpoint),
+          // As @typespec/openapi3 does, an operation of the service namespace is named alone.
+          describe: (endpoint) =>
+            describe(root.has(service.group) ? "" : service.group.name, found, binding, endpoint),
         };
       }),
     );

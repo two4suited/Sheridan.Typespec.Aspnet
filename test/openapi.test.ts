@@ -136,7 +136,7 @@ describe("OpenAPI in the generated server", () => {
     expect(file("Demo.Generated.csproj")).not.toContain("OpenApi");
     expect(file("DemoApiExtensions.cs")).not.toContain("OpenApi");
     expect(file("Documentation/OpenApi.cs")).toBeUndefined();
-    expect(file("DemoEndpoints.cs")).toContain('WithName(endpoint0, "Demo_read")');
+    expect(file("DemoEndpoints.cs")).toContain('WithName(endpoint0, "read")');
     expect(file("DemoEndpoints.cs")).not.toContain("Documented");
   });
 });

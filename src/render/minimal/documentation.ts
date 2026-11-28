@@ -111,8 +111,12 @@ export function documentationWriter(model: ApiModel, rootNamespace: string, open
       body && !binding.parameters.some((p) => p.source === "body")
         ? `new ${documentation}.DocumentedResponse("body", ${typeOf(contract.parameters[operation.parameters.length].type.replace(/\?$/, ""), true)}, ${stringLiteral(body.contentTypes[0])})`
         : undefined;
+    // ASP.NET Core says a body it reads is "application/json".
+    const types =
+      body && !byHand && body.contentTypes.join() !== "application/json" ? body.contentTypes : [];
     const parts = [
       array("DocumentedResponse", [...responses.values()]),
+      ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),
       ...(byHand ? [`Request: ${byHand}`] : []),
       ...(operation.deprecated ? ["Deprecated: true"] : []),

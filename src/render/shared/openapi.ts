@@ -44,7 +44,8 @@ internal sealed record DocumentedOperation(
     DocumentedResponse[] Responses,
     DocumentedParameter[]? Parameters = null,
     DocumentedResponse? Request = null,
-    bool Deprecated = false);
+    bool Deprecated = false,
+    string[]? SentAs = null);
 
 internal static class OpenApiSetup
 {
@@ -117,6 +118,13 @@ internal static class OpenApiSetup
             };
         }
 
+        if (found.SentAs is { } types
+            && operation.RequestBody is OpenApiRequestBody { Content: { Count: 1 } content } bound)
+        {
+            var only = content.Values.First();
+            bound.Content = types.ToDictionary(type => type, _ => only);
+        }
+
         var responses = new OpenApiResponses();
         foreach (var described in found.Responses)
         {
@@ -150,11 +158,26 @@ internal static class OpenApiSetup
         operation.Responses = responses;
     }
 
-    private static Task Constrain(
+    private static async Task Constrain(
         OpenApiSchema schema,
         OpenApiSchemaTransformerContext context,
         CancellationToken cancellationToken)
     {
+        // A merge-patch property is described as the value it may hold.
+        var held = context.JsonTypeInfo.Type;
+        if (held.IsGenericType && held.Namespace == typeof(global::${rootNamespace}.Serialization.JsonSetup).Namespace
+            && held.Name is "Optional\`1" or "OptionalNullable\`1")
+        {
+            var inner = await context.GetOrCreateSchemaAsync(
+                held.GetGenericArguments()[0], cancellationToken: cancellationToken);
+            schema.Type = inner.Type;
+            schema.Format = inner.Format;
+            schema.Items = inner.Items;
+            schema.Properties = inner.Properties;
+            schema.Required = inner.Required;
+            schema.Enum = inner.Enum;
+        }
+
         var attributes = context.JsonPropertyInfo?.AttributeProvider?
             .GetCustomAttributes(typeof(ValidationAttribute), true);
         if (attributes is not null)
@@ -173,7 +196,6 @@ internal static class OpenApiSetup
             schema.Format = encoded.Format;
         }
 
-        return Task.CompletedTask;
     }
 
     private static (JsonSchemaType Type, string Format)? Encoded(string converter) => converter switch
@@ -200,7 +222,7 @@ internal static class OpenApiSetup
                     schema.MaxLength = text.Maximum < int.MaxValue ? text.Maximum : null;
                     break;
                 case PatternAttribute pattern:
-                    schema.Pattern = pattern.Expression;
+                    schema.Pattern = pattern.Source ?? pattern.Expression;
                     break;
                 case UuidAttribute:
                     schema.Format = "uuid";

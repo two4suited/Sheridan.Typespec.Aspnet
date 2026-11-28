@@ -35,6 +35,7 @@ public sealed class Documents : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddOpenApiApi();
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
+        builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         await using var app = builder.Build();
         app.UseOpenApiApi();
         app.MapOpenApiApi();

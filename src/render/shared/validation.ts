@@ -111,6 +111,10 @@ export function validationAttributes(
         attribute("Pattern", [
           stringLiteral(pattern),
           ...(message ? [`ErrorMessage = ${stringLiteral(message)}`] : []),
+          // The pattern as the spec writes it, when .NET is given another form.
+          ...(pattern === constraints.pattern
+            ? []
+            : [`Source = ${stringLiteral(constraints.pattern!)}`]),
         ]),
       );
     }
@@ -207,6 +211,9 @@ public sealed class PatternAttribute(string pattern)
         TimeSpan.FromSeconds(1)));
 
     public string Expression { get; } = pattern;
+
+    /// <summary>The pattern of the spec, when it differs from <see cref="Expression"/>.</summary>
+    public string? Source { get; set; }
 
     protected override bool Satisfies(object value)
     {

@@ -30,6 +30,15 @@ model Problem {
   message: string;
 }
 
+model Change {
+  @pattern("^[a-z]+$") code?: string;
+  count?: int32;
+}
+
+@route("/changes")
+@patch(#{ implicitOptionality: false })
+op change(@body change: MergePatchUpdate<Change>): void;
+
 @route("/widgets")
 interface Widgets {
   /** Every widget, a page at a time. */
