@@ -9,6 +9,7 @@ namespace ${rootNamespace}.Requests;
 // Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
 using global::System.IO;
+using global::System.Text;
 using global::System.Text.Json;
 using global::System.Text.Json.Serialization;
 using global::System.Threading;
@@ -38,6 +39,22 @@ internal static class Parameters
             ? []
             : text.Split(',', trim ? StringSplitOptions.TrimEntries : StringSplitOptions.None);
 
+    /// <summary>The items of a list of HTTP dates, each of which holds one comma.</summary>
+    public static string[] SplitDates(string text)
+    {
+        var parts = Split(text, false);
+        var dates = new string[(parts.Length + 1) / 2];
+        for (var index = 0; index < dates.Length; index++)
+        {
+            var first = index * 2;
+            dates[index] = first + 1 < parts.Length
+                ? $"{parts[first]},{parts[first + 1]}".Trim()
+                : parts[first];
+        }
+
+        return dates;
+    }
+
     public static string Required(string? text, string name) =>
         text ?? throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
 
@@ -50,7 +67,8 @@ internal static class Parameters
             return null!;
         }
 
-        using var reader = new StreamReader(new MemoryStream(bytes));
+        var charset = request.GetTypedHeaders().ContentType?.Encoding;
+        using var reader = new StreamReader(new MemoryStream(bytes), charset ?? Encoding.UTF8);
         return await reader.ReadToEndAsync(cancellationToken);
     }
 

@@ -85,6 +85,14 @@ interface Echo {
     @cookie visits?: int32,
   ): void;
 
+  @route("/dates")
+  @get
+  dates(
+    @header("x-ats") ats: utcDateTime[],
+    @header("x-since") since?: utcDateTime = utcDateTime.fromISO("2024-05-06T07:08:09Z"),
+    @query count: int32 | null,
+  ): void;
+
   @route("/rest/{+rest}") @get rest(rest: string): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 

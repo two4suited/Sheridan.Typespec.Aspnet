@@ -156,8 +156,13 @@ export function bindingWriter(
   }
 
   /** The default of a value, as the text a request would hold. */
-  function defaultText(value: unknown): string | undefined {
-    return ["string", "number", "boolean"].includes(typeof value) ? String(value) : undefined;
+  function defaultText(value: unknown, encoding: EncodingModel | undefined): string | undefined {
+    if (!["string", "number", "boolean"].includes(typeof value)) return undefined;
+    // The default is given as ISO 8601, whatever the date is encoded as in a header.
+    if (encoding?.name === "rfc7231" && !Number.isNaN(Date.parse(String(value)))) {
+      return new Date(String(value)).toUTCString();
+    }
+    return String(value);
   }
 
   function notApplied(input: ParameterModel) {
@@ -182,7 +187,9 @@ export function bindingWriter(
         ? list
         : `${parameters}.List<${itemType}>(${list}, item => ${item.read("item")})`;
     // The wire text of each item of the default.
-    const items = Array.isArray(input.default) ? input.default.map(defaultText) : undefined;
+    const items = Array.isArray(input.default)
+      ? input.default.map((value) => defaultText(value, input.encoding))
+      : undefined;
     if (input.default !== undefined && (!items || items.includes(undefined))) notApplied(input);
     const fallback =
       items && `new string[] { ${items.map((text) => stringLiteral(text ?? "")).join(", ")} }`;
@@ -209,7 +216,11 @@ export function bindingWriter(
     }
 
     const headers = input.in === "header";
-    const split = (text: string) => `${parameters}.Split(${text}, ${headers})`;
+    // An HTTP date holds a comma of its own.
+    const split = (text: string) =>
+      input.encoding?.name === "rfc7231"
+        ? `${parameters}.SplitDates(${text})`
+        : `${parameters}.Split(${text}, ${headers})`;
     if (input.in === "cookie") {
       const text = `${context}.Request.Cookies[${stringLiteral(input.wireName)}]`;
       const sent = `${parameters}.Required(${text}, ${stringLiteral(input.wireName)})`;
@@ -256,7 +267,8 @@ export function bindingWriter(
       const parameter: HandlerParameter = {
         source: input.in === "path" ? "route" : input.in,
         wireName: input.wireName,
-        type: optional || input.type.kind === "nullable" ? nullable(found.type) : found.type,
+        // A required value must be sent, even when the service may be given null.
+        type: optional ? nullable(found.type) : found.type,
         name,
       };
       if (given === undefined || given === null) return { parameter, value: name };
@@ -265,7 +277,8 @@ export function bindingWriter(
       return { parameter, value: `${name} ?? ${other}` };
     }
 
-    const text = given === undefined || given === null ? undefined : defaultText(given);
+    const text =
+      given === undefined || given === null ? undefined : defaultText(given, input.encoding);
     if (given !== undefined && given !== null && text === undefined) notApplied(input);
     const missing = text === undefined ? undefined : stringLiteral(text);
     if (input.in === "cookie") {

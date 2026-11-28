@@ -208,6 +208,32 @@ public class BindingTests(Server server) : IClassFixture<Server>
         {"name":"n","at":"2024-05-06T07:08:09+00:00","count":2,"session":"s","visits":9}
         """);
 
+    [Fact]
+    public Task ReadsListsOfHttpDatesAndTheirDefaults() => Receives(
+        Request("GET", "/echo/dates?count=1", headers:
+        [
+            ("x-ats", "Mon, 06 May 2024 07:08:09 GMT, Tue, 07 May 2024 07:08:09 GMT"),
+        ]),
+        """
+        {"ats":["2024-05-06T07:08:09+00:00","2024-05-07T07:08:09+00:00"],
+         "since":"2024-05-06T07:08:09+00:00","count":1}
+        """);
+
+    [Fact]
+    public Task RefusesAMissingValueThatMayBeNull() => Refuses(
+        Request("GET", "/echo/dates", headers: [("x-ats", "Mon, 06 May 2024 07:08:09 GMT")]));
+
+    [Fact]
+    public async Task ReadsTextInItsCharacterSet()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/echo/text")
+        {
+            Content = new StringContent("café", Encoding.Latin1, "text/plain"),
+        };
+
+        await Receives(request, """{"note":"café"}""");
+    }
+
     [Theory]
     [InlineData("x-name", "n")]
     [InlineData("Cookie", "session=s")]
