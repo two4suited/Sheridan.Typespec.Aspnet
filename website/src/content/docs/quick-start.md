@@ -46,7 +46,7 @@ dotnet run --project server/<Name>.Api
 
 The server starts, but serves no routes yet. Register your service implementations in `Program.cs`.
 
-If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder or rename the project, correct the project paths in `server/` yourself.
+If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, rename the project or change the root namespace, correct the project paths and `using` lines in `server/` yourself. A host file you delete is created again.
 
 ## Without the host
 

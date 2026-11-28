@@ -57,6 +57,10 @@ try {
       // Each sample scaffolds a fresh host, which must build as it is.
       "--option",
       `sheridan-typespec-aspnet.host-output-dir=${host}`,
+      // One sample also scaffolds the test project, to build and run it.
+      ...(sample === "services"
+        ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"]
+        : []),
     ]);
 
     // An empty folder would compile cleanly and prove nothing.
@@ -74,6 +78,7 @@ try {
 
     const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
     run("dotnet", ["build", join(host, solution), "-warnaserror"]);
+    if (sample === "services") run("dotnet", ["test", join(host, solution), "--no-build"]);
 
     // A sample may have its own .NET tests of the code it generates.
     const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))

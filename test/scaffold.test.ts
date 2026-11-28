@@ -59,4 +59,26 @@ describe("scaffolding", () => {
     expect(await host("Acme.Shop.slnx")).toBeUndefined();
     expect(Object.keys(result.outputs)).toContain("Acme.Shop.Generated/AcmeShopApiExtensions.cs");
   });
+
+  it.each([
+    [{ "host-output-dir": "{project-root}/server" }, "server/Acme.Shop.Api/gen"],
+    [{ "root-namespace": "Program.Api" }, undefined],
+  ])("writes nothing when the host cannot build: %o", async (options, output) => {
+    const [result, diagnostics] = await Emitter.compileAndDiagnose(spec, {
+      compilerOptions: {
+        options: {
+          "sheridan-typespec-aspnet": {
+            ...options,
+            ...(output && {
+              "host-output-dir": "/server",
+              "emitter-output-dir": `/${output}`,
+            }),
+          },
+        },
+      },
+    });
+
+    expect(diagnostics.some((d) => d.severity === "error")).toBe(true);
+    expect(result.outputs).toEqual({});
+  });
 });

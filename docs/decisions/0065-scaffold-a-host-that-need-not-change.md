@@ -8,7 +8,7 @@ decision-makers: Brian Sheridan (pending)
 
 ## Context and Problem Statement
 
-The host project is created once, before the generated setup has all its features. What does the first `Program.cs` call?
+The files of the host project are created before the generated setup has all its features, and are never changed afterwards. What does the first `Program.cs` call?
 
 ## Considered Options
 

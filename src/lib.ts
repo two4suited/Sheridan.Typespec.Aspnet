@@ -98,6 +98,20 @@ export const $lib = createTypeSpecLibrary({
           "The host folder cannot be inside the emitter output folder, which holds rebuilt files. Set host-output-dir to another folder.",
       },
     },
+    "generated-inside-host": {
+      severity: "error",
+      messages: {
+        default:
+          "The emitter output folder cannot be inside the host or test project, which would compile the generated files twice. Set emitter-output-dir or host-output-dir to another folder.",
+      },
+    },
+    "reserved-namespace": {
+      severity: "error",
+      messages: {
+        default:
+          'The root namespace cannot start with "Program", the name of the host\'s entry point. Set project-name or root-namespace.',
+      },
+    },
     "unsupported-type": {
       severity: "error",
       messages: {

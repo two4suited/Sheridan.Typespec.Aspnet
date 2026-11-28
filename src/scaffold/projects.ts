@@ -10,6 +10,10 @@ export interface ProjectFile {
 const xml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
+/** A path as an MSBuild item, where some characters would otherwise be read as syntax. */
+const item = (path: string) =>
+  xml(path.replace(/[%;@$']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`));
+
 /** The project of the generated code, rewritten on every compile. */
 export function generatedProject(names: ProjectNames): ProjectFile {
   return {
@@ -58,7 +62,7 @@ function hostFiles(names: ProjectNames, rootNamespace: string, reference: string
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="${xml(reference)}" />
+    <ProjectReference Include="${item(reference)}" />
   </ItemGroup>
 </Project>
 `,
@@ -104,6 +108,8 @@ function testFiles(names: ProjectNames, rootNamespace: string): ProjectFile[] {
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- The versions are written here, whatever the folders above manage. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -111,7 +117,7 @@ function testFiles(names: ProjectNames, rootNamespace: string): ProjectFile[] {
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../${xml(names.host)}/${xml(names.host)}.csproj" />
+    <ProjectReference Include="../${item(names.host)}/${item(names.host)}.csproj" />
   </ItemGroup>
 </Project>
 `,
@@ -142,6 +148,8 @@ public class SetupTests
   ];
 }
 
+const isRooted = (path: string) => /^([A-Za-z]:|\/)/.test(path);
+
 /**
  * The files of the host folder. Each is written only when it is missing. `reference` is the path of
  * the generated project from the host folder.
@@ -154,8 +162,8 @@ export function scaffoldFiles(
 ): ProjectFile[] {
   return [
     solution(names, reference, tests),
-    // The host project is one folder below the solution.
-    ...hostFiles(names, rootNamespace, `../${reference}`),
+    // The host project is one folder below the solution. Another drive has no relative path.
+    ...hostFiles(names, rootNamespace, isRooted(reference) ? reference : `../${reference}`),
     ...(tests ? testFiles(names, rootNamespace) : []),
   ];
 }
