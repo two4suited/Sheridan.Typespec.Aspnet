@@ -44,19 +44,21 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | superseded by 0048 |
 | [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
 | [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | superseded by 0049 |
-| [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | proposed |
+| [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | accepted |
 | [0042](0042-name-template-instances-by-concatenation.md) | Name template instances by concatenation | accepted |
 | [0043](0043-generate-one-solution-for-several-services.md) | Generate one solution for several services | accepted |
 | [0044](0044-default-to-serviceproject-without-a-namespace.md) | Name the project ServiceProject when there is no service namespace | accepted |
-| [0045](0045-name-inline-types-from-their-use.md) | Name inline types from where they are used | proposed |
-| [0046](0046-map-scalars-to-dotnet-types.md) | Map TypeSpec scalars to .NET types | proposed |
+| [0045](0045-name-inline-types-from-their-use.md) | Name inline types from where they are used | accepted |
+| [0046](0046-map-scalars-to-dotnet-types.md) | Map TypeSpec scalars to .NET types | accepted |
 | [0047](0047-write-csharp-as-text.md) | Write C# as text | accepted |
 | [0048](0048-update-documentation-per-issue-and-per-milestone.md) | Update documentation with each issue, and check it after each milestone | accepted |
 | [0049](0049-release-an-alpha-after-each-issue.md) | Release an alpha after each issue that changes the emitter | accepted |
 | [0050](0050-record-reviews-as-a-summary-and-tables.md) | Record reviews as a summary and tables | superseded by 0052 |
-| [0051](0051-track-presence-in-merge-patch-models.md) | Track presence in merge-patch models with wrapper types | proposed |
+| [0051](0051-track-presence-in-merge-patch-models.md) | Track presence in merge-patch models with wrapper types | accepted |
 | [0052](0052-post-review-findings-with-their-solutions.md) | Post review findings on the pull request with their solutions | accepted |
-| [0053](0053-generate-our-own-validation-attributes.md) | Generate our own validation attributes | proposed |
-| [0054](0054-read-json-names-exactly-and-ignore-unknown-ones.md) | Read JSON property names exactly and ignore unknown ones | proposed |
-| [0055](0055-hold-typed-additional-properties-behind-a-json-adapter.md) | Hold typed additional properties behind a JSON adapter | proposed |
-| [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | proposed |
+| [0053](0053-generate-our-own-validation-attributes.md) | Generate our own validation attributes | accepted |
+| [0054](0054-read-json-names-exactly-and-ignore-unknown-ones.md) | Read JSON property names exactly and ignore unknown ones | accepted |
+| [0055](0055-hold-typed-additional-properties-behind-a-json-adapter.md) | Hold typed additional properties behind a JSON adapter | accepted |
+| [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | accepted |
+| [0057](0057-override-redeclared-properties-of-the-same-type.md) | Override redeclared properties of the same type | accepted |
+| [0058](0058-copy-unions-and-hierarchies-for-requests.md) | Copy unions and hierarchies for requests | accepted |

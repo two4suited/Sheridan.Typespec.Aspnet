@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Track presence in merge-patch models with wrapper types
@@ -47,4 +47,4 @@ Chosen option: "Wrapper structs, `Optional<T>` and `OptionalNullable<T>`", becau
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+Proposed by the agent. The owner accepted it on 2026-11-28.

@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Name inline types from where they are used
@@ -41,4 +41,4 @@ Chosen option: "From the first use, numbering only as a last resort with a warni
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+Proposed by the agent. The owner accepted it on 2026-11-28.

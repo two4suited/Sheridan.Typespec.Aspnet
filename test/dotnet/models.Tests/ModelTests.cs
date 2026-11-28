@@ -295,4 +295,18 @@ public class ModelTests
         Assert.Throws<JsonException>(() =>
             JsonSerializer.Deserialize<Parts>("{\"label\":\"l\",\"a\":null}", Options));
     }
+
+    [Fact]
+    public void OverridesARedeclaredProperty()
+    {
+        const string json = "{\"kind\":\"narrow\"}";
+
+        var value = JsonSerializer.Deserialize<Narrowest>(json, Options)!;
+        Named asBase = value;
+
+        Assert.Equal("narrow", asBase.Kind);
+        Assert.Equal("m", asBase.Note);
+        Assert.Equal("{\"kind\":\"narrow\",\"note\":\"m\"}", JsonSerializer.Serialize(value, Options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Narrowest>("{}", Options));
+    }
 }

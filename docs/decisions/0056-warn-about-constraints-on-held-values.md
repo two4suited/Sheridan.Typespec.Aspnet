@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Warn about constraints on held values
@@ -41,4 +41,4 @@ Chosen option: "Report a warning", because it removes the silent gap now and lea
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+Proposed by the agent. The owner accepted it on 2026-11-28.

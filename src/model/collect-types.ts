@@ -343,11 +343,10 @@ export class TypeCollector {
       if (!type.name && others.length === 1 && others.length < variants.length) {
         return { kind: "nullable", type: this.body(others[0].type, usage, rule) };
       }
-      // Unions are not reshaped, so hidden properties inside one would get through.
-      const hidden = new Set<ModelProperty>();
-      for (const variant of others) this.#lost(variant.type, rule, hidden, new Set());
-      if (hidden.size > 0) {
-        return this.#unsupported(type, "union whose members hide properties in a body");
+      const lost = new Set<ModelProperty>();
+      this.#lost(type, rule, lost, new Set());
+      if (lost.size > 0) {
+        return this.#union(type, usage, { rule, key: this.#shapeKey(rule, lost) });
       }
     }
     if (type.kind !== "Model") return this.reference(type, usage);
@@ -365,24 +364,22 @@ export class TypeCollector {
     const lost = new Set<ModelProperty>();
     this.#lost(model, rule, lost, new Set());
     if (lost.size === 0) return this.reference(model, usage);
-    if (this.isPolymorphic(model)) {
-      return this.#unsupported(model, "discriminated model that hides properties in a body");
-    }
-
     const omitted = [...walkPropertiesInherited(model)]
       .filter((property) => rule.omits(property))
       .map((property) => property.name);
-    const key = `body:${rule.phase}:${[...lost].map((p) => this.#propertyKey(p)).sort()}`;
-    return this.#declare(model, key, (id) => {
+    // A discriminated hierarchy is copied whole: what one of its models loses, they all report.
+    return this.#declare(model, this.#shapeKey(rule, lost), (id) => {
       const name = model.name || undefined;
       const base = model.baseModel && this.body(model.baseModel, usage, rule);
       const extra = this.#additionalValue(model);
       const extraEncoding = extra && typeEncoding(this.program, extra);
       const extraConstraints = extra ? heldConstraints(this.program, extra, true) : [];
-      return {
+      const discriminator = getDiscriminator(this.program, model);
+      const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(base?.kind === "named" && { base: base.id }),
+        ...(discriminator && { discriminator: discriminator.propertyName }),
         properties: this.properties(model, this.#path(name, usage), rule),
         ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
@@ -391,7 +388,16 @@ export class TypeCollector {
         omitted,
         ...(rule.phase && { phase: rule.phase }),
       };
+      if (this.isPolymorphic(model)) {
+        for (const derived of model.derivedModels) this.body(derived, usage, rule);
+      }
+      return declaration;
     });
+  }
+
+  /** Tells apart the body shapes of one type. */
+  #shapeKey(rule: BodyRule, lost: Set<ModelProperty>): string {
+    return `body:${rule.phase}:${[...lost].map((p) => this.#propertyKey(p)).sort()}`;
   }
 
   /** The type of the properties a model does not name, from itself or a dictionary it extends. */
@@ -411,14 +417,16 @@ export class TypeCollector {
 
   /** Finds the properties the model, or a model inside it, would lose. */
   #lost(type: Type, rule: BodyRule, lost: Set<ModelProperty>, seen: Set<Type>): void {
+    if (seen.has(type)) return;
     if (type.kind === "Union") {
+      seen.add(type);
       for (const variant of type.variants.values()) this.#lost(variant.type, rule, lost, seen);
     }
-    if (type.kind !== "Model" || seen.has(type)) return;
+    if (type.kind !== "Model") return;
     seen.add(type);
     if (type.indexer) this.#lost(type.indexer.value, rule, lost, seen);
     if (type.baseModel) this.#lost(type.baseModel, rule, lost, seen);
-    if (getDiscriminator(this.program, type)) {
+    if (this.isPolymorphic(type)) {
       for (const derived of type.derivedModels) this.#lost(derived, rule, lost, seen);
     }
     for (const property of type.properties.values()) {
@@ -490,7 +498,8 @@ export class TypeCollector {
     });
   }
 
-  #union(union: Union, usage: string[]): TypeRef {
+  /** A union, or with `shape` the copy of it whose cases leave out what a body hides. */
+  #union(union: Union, usage: string[], shape?: { rule: BodyRule; key: string }): TypeRef {
     const variants = [...union.variants.values()].filter((variant) => !isNeverType(variant.type));
     const nonNull = variants.filter((variant) => !isNullType(variant.type));
     const nullable = nonNull.length < variants.length;
@@ -501,9 +510,14 @@ export class TypeCollector {
     }
 
     const [discriminated] = getDiscriminatedUnion(this.program, union);
-    const reference = this.#declare(union, "", (id) => ({
+    const path = (name: string | undefined, index: number) => [
+      ...this.#path(union.name, usage),
+      name ?? `variant${index + 1}`,
+    ];
+    const reference = this.#declare(union, shape?.key ?? "", (id) => ({
       ...this.#base(id, union, union.name, union.namespace, usage),
       kind: "union",
+      ...(shape && { omitted: [], ...(shape.rule.phase && { phase: shape.rule.phase }) }),
       ...(discriminated && {
         discriminator: {
           property: discriminated.options.discriminatorPropertyName,
@@ -516,10 +530,9 @@ export class TypeCollector {
         return {
           ...documentation(this.program, variant),
           name,
-          type: this.reference(variant.type, [
-            ...this.#path(union.name, usage),
-            name ?? `variant${index + 1}`,
-          ]),
+          type: shape
+            ? this.body(variant.type, path(name, index), shape.rule)
+            : this.reference(variant.type, path(name, index)),
         };
       }),
     }));

@@ -44,7 +44,11 @@ describe("model files", () => {
       "unsupported-type",
     ],
     ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
-    ["model Base { a?: string; } model Widget extends Base { a: string; }", "unsupported-type"],
+    ["model Base { a?: int32; } model Widget extends Base { a: int32; }", "unsupported-type"],
+    [
+      "model Base { a: string | int32; } model Widget extends Base { a: int32; }",
+      "unsupported-type",
+    ],
     ["model Widget { big: 1e40; }", "unsupported-type"],
     ["union U { uint8[], boolean } model Widget { u: U; }", "unsupported-type"],
   ])("writes nothing for %s", async (code, diagnostic) => {
