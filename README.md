@@ -1,8 +1,15 @@
 # Sheridan.Typespec.Aspnet
 
-A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core servers in C#, as Minimal API or controllers.
+A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in C#. It generates Minimal APIs; controllers are planned.
 
-**Status: early development.** Controllers are not generated yet. The emitter writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and service interfaces with result types for your code to implement, with a context that gives it the request. It also creates a solution with a host project that builds, and a stub implementing each service interface, registered with dependency injection. With the `minimal` style it maps the routes of the spec, binds and validates requests, calls your services and sends their results. Failures get problem details, and an OpenAPI document is served in development. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
+**Status: early development.** From a spec, the emitter writes:
+
+- C# models, enums and unions, with JSON converters, one JSON setup and validation attributes;
+- a service interface with result types for your code to implement, with a context that gives it the request;
+- with the `minimal` style, routes that bind and validate requests, call your services and send their results, with problem details for failures and an OpenAPI document in development;
+- a solution with a host project that builds and runs, and a stub for each service, registered with dependency injection.
+
+Controllers, authentication, versioning, pagination, files and streaming are not generated yet. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
 Install it from npm (links to files and issues here need access to the repository):
 

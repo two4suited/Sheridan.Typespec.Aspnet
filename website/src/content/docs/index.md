@@ -7,13 +7,14 @@ hero: {}
 ---
 
 :::caution[Early development]
-The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and service interfaces with their result types, and creates a host project for your code, with a stub registered for each service. Pages describing generated code describe the design.
+The emitter generates Minimal API servers: models, routes, binding, validation, responses, errors, OpenAPI, service interfaces and a host with stubs. Controllers, authentication and advanced HTTP features are not generated yet.
 :::
 
 - [Quick start](/quick-start/)
 - [Options](/options/)
 - [Generated models](/models/)
 - [Service layer](/service-layer/)
+- [Minimal API](/minimal-api/)
 - [Authorization](/authorization/)
 - [Diagnostics](/diagnostics/)
 - [Architecture](/architecture/)

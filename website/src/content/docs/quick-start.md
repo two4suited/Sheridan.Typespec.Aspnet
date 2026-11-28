@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project, with [routes](/minimal-api/) that call your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each service.
+Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. Controllers and authentication are not generated yet.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18.

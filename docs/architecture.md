@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, Minimal API route mapping, the generated project, and a solution and host with a registered stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes everything for the `minimal` style except authentication and the features of milestone M6. Controllers are not generated yet. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem, and a request that cannot be read with its 4xx problem, after adding the exception handler and status code pages (see [HTTP mapping](#http-mapping)) ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and, in the `minimal` style, maps the routes ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication and controllers, in the table below, are not generated yet. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
@@ -289,7 +289,7 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 ## Service contract
 
 - One interface per TypeSpec interface that has operations; asynchronous methods with `CancellationToken` last.
-- Inputs are plain parameters: path, query, header and cookie values in the order of the spec, then the body ([ADR 0061](decisions/0061-pass-operation-inputs-as-plain-parameters.md)). An optional input is nullable, unless the spec gives it a default, which binding will supply.
+- Inputs are plain parameters: path, query, header and cookie values in the order of the spec, then the body ([ADR 0061](decisions/0061-pass-operation-inputs-as-plain-parameters.md)). An optional input is nullable, unless the spec gives it a default, which binding supplies.
 - Each operation returns a union with one nested case per response ([ADR 0019](decisions/0019-nest-case-types-in-result-unions.md)).
 - A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
 - Interfaces and results do not depend on HTTP result types.
@@ -331,7 +331,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 
 `Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
-![Planned design: a request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
+![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
 - Invalid input returns 400 with problem details.
 - Every switch over a result has a `null` arm that throws.
