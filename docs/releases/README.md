@@ -71,7 +71,7 @@ npm dist-tag add sheridan-typespec-aspnet@<newest-version> latest
 
 ## Publishing to npm
 
-The workflow signs in to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no token is stored. The package owner sets it up once, in the package's settings on npmjs.com, under **Trusted Publisher** with GitHub Actions:
+Never publish an alpha or any other pre-release to npm. The workflow signs in to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no token is stored. The package owner sets it up once, in the package's settings on npmjs.com, under **Trusted Publisher** with GitHub Actions:
 
 | Field | Value |
 |---|---|
@@ -91,7 +91,7 @@ Install from npm:
 npm install --save-dev sheridan-typespec-aspnet
 ```
 
-That installs the latest stable version. Never publish an alpha or any other pre-release to npm; the `0.2.0` alphas went up by mistake with the first publish. `v0.1.0` and earlier are not on npm. For a version that is not on npm, download it from its GitHub release, if it has one, which needs access to the repository:
+That installs the latest stable version. Pre-releases are not published (the `0.2.0` alphas went up by mistake with the first publish), and `v0.1.0` and earlier are not on npm. For a version that is not on npm, download it from its GitHub release, if it has one, which needs access to the repository:
 
 ```bash
 gh release download v0.1.0 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
