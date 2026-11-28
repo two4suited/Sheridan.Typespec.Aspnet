@@ -30,8 +30,10 @@ describe("model files", () => {
   });
 
   it.each([
-    ["model Widget { more: Record<utcDateTime>; }", "unsupported-type"],
-    ["model Widget { a: string; ...Record<int32>; }", "unsupported-type"],
+    [
+      "model Base { ...Record<int32>; a?: int32; } model Widget extends Base { ...Record<int8>; }",
+      "unsupported-type",
+    ],
     ['model Widget { @encode("hex", string) raw: bytes; }', "unsupported-encoding"],
     ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
     ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
@@ -44,6 +46,7 @@ describe("model files", () => {
     ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
     ["model Base { a?: string; } model Widget extends Base { a: string; }", "unsupported-type"],
     ["model Widget { big: 1e40; }", "unsupported-type"],
+    ["union U { uint8[], boolean } model Widget { u: U; }", "unsupported-type"],
   ])("writes nothing for %s", async (code, diagnostic) => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} ${code} op read(): Widget;`,

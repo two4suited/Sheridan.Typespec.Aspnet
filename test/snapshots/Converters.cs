@@ -10,6 +10,7 @@ using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Xml;
@@ -286,6 +287,243 @@ internal static class Items
 
         writer.WriteEndArray();
     }
+}
+
+/// <summary>A number written as text. A plain number is also read.</summary>
+public sealed class NumberTextConverter<T> : JsonConverter<T>
+    where T : struct, INumber<T>
+{
+    // As .NET's own number handling: a whole number has no decimal point or exponent.
+    private static readonly NumberStyles Style =
+        typeof(T) == typeof(float) || typeof(T) == typeof(double) || typeof(T) == typeof(decimal)
+            ? NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint |
+                NumberStyles.AllowExponent
+            : NumberStyles.AllowLeadingSign;
+
+    public override T Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        var element = document.RootElement;
+        var text = element.ValueKind switch
+        {
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.Number => element.GetRawText(),
+            _ => null,
+        };
+
+        return T.TryParse(text, Style, CultureInfo.InvariantCulture, out var value) &&
+            T.IsFinite(value)
+            ? value
+            : throw new JsonException($"Expected a number of type {typeof(T).Name}.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString(null, CultureInfo.InvariantCulture));
+}
+
+/// <summary>A byte written as a number, for arrays that are not base64 text.</summary>
+public sealed class ByteConverter : JsonConverter<byte>
+{
+    public override byte Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetByte(out var value)
+            ? value
+            : throw new JsonException("Expected a number from 0 to 255.");
+
+    public override void Write(Utf8JsonWriter writer, byte value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value);
+}
+
+/// <summary>Applies a value converter to each value of a dictionary.</summary>
+public sealed class DictionaryValuesConverter<TValue, TConverter>
+    : JsonConverter<Dictionary<string, TValue>>
+    where TConverter : JsonConverter<TValue>, new()
+{
+    public override Dictionary<string, TValue> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("Expected an object.");
+        }
+
+        var converter = new TConverter();
+        var values = new Dictionary<string, TValue>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            var key = reader.GetString()!;
+            reader.Read();
+            values[key] = converter.Read(ref reader, typeof(TValue), options)!;
+        }
+
+        return values;
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer, Dictionary<string, TValue> value, JsonSerializerOptions options)
+    {
+        var converter = new TConverter();
+        writer.WriteStartObject();
+        foreach (var (key, item) in value)
+        {
+            writer.WritePropertyName(key);
+            converter.Write(writer, item, options);
+        }
+
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>An item that may be null, with a value converter.</summary>
+public sealed class NullableItemConverter<T, TConverter> : JsonConverter<T?>
+    where T : struct
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override T? Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? null
+            : new TConverter().Read(ref reader, typeof(T), options);
+
+    public override void Write(Utf8JsonWriter writer, T? value, JsonSerializerOptions options)
+    {
+        if (value is { } present)
+        {
+            new TConverter().Write(writer, present, options);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
+/// <summary>An item of a reference type that may be null, with a value converter.</summary>
+public sealed class NullableReferenceItemConverter<T, TConverter> : JsonConverter<T?>
+    where T : class
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override T? Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? null
+            : new TConverter().Read(ref reader, typeof(T), options);
+
+    public override void Write(Utf8JsonWriter writer, T? value, JsonSerializerOptions options)
+    {
+        if (value is { } present)
+        {
+            new TConverter().Write(writer, present, options);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
+/// <summary>The settings for reading and writing additional properties.</summary>
+public static class AdditionalJson
+{
+    public static JsonSerializerOptions Options { get; } = Create();
+
+    private static JsonSerializerOptions Create(params JsonConverter[] converters)
+    {
+        var options = new JsonSerializerOptions();
+        JsonSetup.Configure(options);
+        foreach (var converter in converters)
+        {
+            options.Converters.Add(converter);
+        }
+
+        return options;
+    }
+
+    public static class With<TConverter>
+        where TConverter : JsonConverter, new()
+    {
+        public static JsonSerializerOptions Options { get; } = Create(new TConverter());
+    }
+}
+
+/// <summary>
+/// Typed additional properties, seen by the serializer as JSON. A value that is not of the type
+/// is refused with a <see cref="JsonException"/>.
+/// </summary>
+public sealed class AdditionalValues<T>(
+    Dictionary<string, T> values, JsonSerializerOptions options, bool allowNull = false)
+    : IDictionary<string, JsonElement>
+{
+    public Dictionary<string, T> Values => values;
+
+    public JsonElement this[string key]
+    {
+        get => JsonSerializer.SerializeToElement(values[key], options);
+        set => values[key] = Read(value);
+    }
+
+    public int Count => values.Count;
+
+    public bool IsReadOnly => false;
+
+    public ICollection<string> Keys => values.Keys;
+
+    ICollection<JsonElement> IDictionary<string, JsonElement>.Values =>
+        values.Keys.Select(key => this[key]).ToList();
+
+    public void Add(string key, JsonElement value) => this[key] = value;
+
+    private T Read(JsonElement element)
+    {
+        const string expected = "An additional property does not have the expected type.";
+        try
+        {
+            var value = element.Deserialize<T>(options);
+            return value is null && !allowNull ? throw new JsonException(expected) : value!;
+        }
+        catch (JsonException error)
+        {
+            // Without a path of its own, so that the serializer names the property.
+            throw new JsonException(expected, error);
+        }
+    }
+
+    public void Add(KeyValuePair<string, JsonElement> item) => Add(item.Key, item.Value);
+
+    public void Clear() => values.Clear();
+
+    public bool ContainsKey(string key) => values.ContainsKey(key);
+
+    public bool Contains(KeyValuePair<string, JsonElement> item) => ContainsKey(item.Key);
+
+    public bool Remove(string key) => values.Remove(key);
+
+    public bool Remove(KeyValuePair<string, JsonElement> item) => Remove(item.Key);
+
+    public bool TryGetValue(string key, out JsonElement value)
+    {
+        var found = values.ContainsKey(key);
+        value = found ? this[key] : default;
+        return found;
+    }
+
+    public void CopyTo(KeyValuePair<string, JsonElement>[] array, int arrayIndex)
+    {
+        foreach (var item in this)
+        {
+            array[arrayIndex++] = item;
+        }
+    }
+
+    public IEnumerator<KeyValuePair<string, JsonElement>> GetEnumerator() =>
+        values.Keys.Select(key => KeyValuePair.Create(key, this[key])).GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>Enums written as their names. Numbers are refused.</summary>

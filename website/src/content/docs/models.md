@@ -72,7 +72,7 @@ Property names must match the spec exactly, unknown properties are ignored, and 
 
 ## Validation
 
-Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays and dictionaries are not checked yet.
+Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays, dictionaries and additional properties are not checked yet.
 
 ## Requests and responses
 
@@ -96,7 +96,8 @@ if (patch.Name.IsSet)
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |
-| `Record<unknown>` | A dictionary of `JsonElement` |
+| `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
+| `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
 | Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says |
 
 Names come from your spec in PascalCase. Use `@friendlyName` to choose one, and see [diagnostics](/diagnostics/) for what cannot be generated.

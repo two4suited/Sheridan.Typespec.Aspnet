@@ -58,3 +58,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0052](0052-post-review-findings-with-their-solutions.md) | Post review findings on the pull request with their solutions | accepted |
 | [0053](0053-generate-our-own-validation-attributes.md) | Generate our own validation attributes | proposed |
 | [0054](0054-read-json-names-exactly-and-ignore-unknown-ones.md) | Read JSON property names exactly and ignore unknown ones | proposed |
+| [0055](0055-hold-typed-additional-properties-behind-a-json-adapter.md) | Hold typed additional properties behind a JSON adapter | proposed |

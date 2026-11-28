@@ -176,4 +176,123 @@ public class ModelTests
         Assert.Equal("a", derived.Id);
         Assert.Single(page.Items);
     }
+
+    [Fact]
+    public void EncodesNestedNullableAndDictionaryItems()
+    {
+        const string json =
+            "{\"matrix\":[[\"PT1M\"],[]],\"maybe\":[\"2026-01-02T03:04:05Z\",null]," +
+            "\"tokens\":[\"-_8\",null],\"byDay\":{\"a\":\"2026-01-02T03:04:05Z\"}," +
+            "\"waits\":{\"b\":[\"PT2S\"]},\"later\":[{\"c\":null}]," +
+            "\"bigs\":[[\"9007199254740993\"]],\"counts\":{\"d\":\"5\"},\"small\":[1,255],\"grid\":[[2]]}";
+
+        var value = JsonSerializer.Deserialize<Encoded>(json, Options)!;
+
+        Assert.Equal(TimeSpan.FromMinutes(1), value.Matrix[0][0]);
+        Assert.Null(value.Maybe[1]);
+        Assert.Equal(new byte[] { 0xfb, 0xff }, value.Tokens[0]);
+        Assert.Equal(TimeSpan.FromSeconds(2), value.Waits["b"][0]);
+        Assert.Equal(9007199254740993, value.Bigs[0][0]);
+        Assert.Equal(json, JsonSerializer.Serialize(value, Options));
+    }
+
+    [Theory]
+    [InlineData("\"matrix\":[[60]]")]
+    [InlineData("\"bigs\":[[\"1.5\"]]")]
+    [InlineData("\"bigs\":[[null]]")]
+    [InlineData("\"counts\":{\"a\":\"x\"}")]
+    [InlineData("\"bigs\":[[\"1e3\"]]")]
+    [InlineData("\"small\":\"AQI=\"")]
+    [InlineData("\"byDay\":{\"a\":\"tomorrow\"}")]
+    [InlineData("\"waits\":{\"b\":null,\"c\":[null]}")]
+    public void RefusesABadEncodedItem(string property)
+    {
+        var json = "{\"matrix\":[],\"maybe\":[],\"tokens\":[],\"byDay\":{},\"waits\":{}," +
+            "\"later\":[],\"bigs\":[],\"counts\":{},\"small\":[],\"grid\":[]," +
+            property + "}";
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Encoded>(json, Options));
+    }
+
+    [Fact]
+    public void TypesAdditionalProperties()
+    {
+        const string json = "{\"other\":1,\"label\":\"l\",\"a\":2,\"b\":3}";
+
+        var totals = JsonSerializer.Deserialize<MoreTotals>(json, Options)!;
+
+        Assert.Equal(5, totals.AdditionalProperties.Values.Sum());
+        Assert.Equal(json, JsonSerializer.Serialize(totals, Options));
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<Totals>("{\"label\":\"l\",\"a\":\"2\"}", Options));
+    }
+
+    [Fact]
+    public void EncodesAdditionalProperties()
+    {
+        var moments = new Moments
+        {
+            Label = "l",
+            AdditionalProperties = new() { ["a"] = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) },
+        };
+
+        var json = JsonSerializer.Serialize(moments, Options);
+
+        Assert.Equal("{\"label\":\"l\",\"a\":\"2026-01-02T03:04:05Z\"}", json);
+        var read = JsonSerializer.Deserialize<Moments>(json, Options)!;
+        Assert.Equal(moments.AdditionalProperties, read.AdditionalProperties);
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<Moments>("{\"label\":\"l\",\"a\":\"soon\"}", Options));
+    }
+
+    [Fact]
+    public void ReadsModelsAsAdditionalProperties()
+    {
+        const string json = "{\"label\":\"l\",\"a\":{\"value\":\"v\"}}";
+
+        var parts = JsonSerializer.Deserialize<Parts>(json, Options)!;
+
+        Assert.Equal("v", parts.AdditionalProperties["a"].Value);
+        Assert.Equal(json, JsonSerializer.Serialize(parts, Options));
+    }
+
+    [Fact]
+    public void EncodesNumbersEverywhere()
+    {
+        const string codes = "{\"label\":\"l\",\"a\":\"9007199254740993\"}";
+        var read = JsonSerializer.Deserialize<Codes>(codes, Options)!;
+        Assert.Equal(9007199254740993, read.AdditionalProperties["a"]);
+        Assert.Equal(codes, JsonSerializer.Serialize(read, Options));
+
+        const string patch = "{\"big\":\"7\",\"bigs\":[\"8\"],\"small\":[9]}";
+        var changed = JsonSerializer.Deserialize<EncodedPatchMergePatchUpdate>(patch, Options)!;
+        Assert.Equal(7, changed.Big.Value);
+        Assert.Equal(patch, JsonSerializer.Serialize(changed, Options));
+    }
+
+    [Fact]
+    public void KeepsAdditionalPropertiesInARequestShape()
+    {
+        var request = JsonSerializer.Deserialize<LabelledCreate>("{\"name\":\"n\",\"z\":3}", Options)!;
+
+        Assert.Equal(3, request.AdditionalProperties["z"]);
+    }
+
+    [Theory]
+    [InlineData("{\"label\":\"l\",\"a\":\"x\"}")]
+    [InlineData("{\"label\":\"l\",\"a\":null}")]
+    public void NamesTheAdditionalPropertyThatIsWrong(string json)
+    {
+        var error = Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<Totals>(json, Options));
+
+        Assert.Equal("$.a", error.Path);
+    }
+
+    [Fact]
+    public void RefusesANullModelAsAnAdditionalProperty()
+    {
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<Parts>("{\"label\":\"l\",\"a\":null}", Options));
+    }
 }

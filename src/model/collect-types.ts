@@ -94,11 +94,12 @@ function isPlainRecord(program: Program, model: Model): boolean {
   return isRecordModelType(program, model) && model.properties.size === 0 && !model.baseModel;
 }
 
-/** The scalar a type holds, looking through `T | null` and arrays. */
+/** The scalar a type holds, looking through `T | null`, arrays and dictionaries. */
 function scalarOf(program: Program, type: Type): Scalar | undefined {
   if (type.kind === "Scalar") return type;
-  if (type.kind === "Model" && isArrayModelType(program, type)) {
-    return scalarOf(program, type.indexer.value);
+  if (type.kind === "Model" && type.indexer) {
+    const holds = isArrayModelType(program, type) || isPlainRecord(program, type);
+    if (holds) return scalarOf(program, type.indexer.value);
   }
   if (type.kind === "Union") {
     const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
@@ -109,11 +110,21 @@ function scalarOf(program: Program, type: Type): Scalar | undefined {
 
 /** The `@encode` of a property, or of its scalar type or one that type derives from. */
 export function encodingOf(program: Program, property: ModelProperty): EncodingModel | undefined {
-  let data = getEncode(program, property);
-  for (let scalar = scalarOf(program, property.type); !data && scalar;) {
+  return getEncode(program, property)
+    ? encodingModel(getEncode(program, property))
+    : typeEncoding(program, property.type);
+}
+
+/** The `@encode` of the scalar a type holds, or of one that scalar derives from. */
+export function typeEncoding(program: Program, type: Type): EncodingModel | undefined {
+  let data: ReturnType<typeof getEncode>;
+  for (let scalar = scalarOf(program, type); !data && scalar; scalar = scalar.baseScalar) {
     data = getEncode(program, scalar);
-    scalar = scalar.baseScalar;
   }
+  return encodingModel(data);
+}
+
+function encodingModel(data: ReturnType<typeof getEncode>): EncodingModel | undefined {
   if (!data) return undefined;
   // A custom wire type is written as the built-in scalar it derives from.
   let wire = data.type;
@@ -322,16 +333,27 @@ export class TypeCollector {
     return this.#declare(model, key, (id) => {
       const name = model.name || undefined;
       const base = model.baseModel && this.body(model.baseModel, usage, rule);
+      const extra = this.#additionalValue(model);
+      const extraEncoding = extra && typeEncoding(this.program, extra);
       return {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(base?.kind === "named" && { base: base.id }),
         properties: this.properties(model, this.#path(name, usage), rule),
+        ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
+        ...(extraEncoding && { additionalEncoding: extraEncoding }),
         isError: isErrorModel(this.program, model),
         omitted,
         ...(rule.phase && { phase: rule.phase }),
       };
     });
+  }
+
+  /** The type of the properties a model does not name, from itself or a dictionary it extends. */
+  #additionalValue(model: Model): Type | undefined {
+    const base = model.baseModel;
+    const fromBase = base && isPlainRecord(this.program, base) ? base.indexer!.value : undefined;
+    return model.indexer?.value ?? fromBase;
   }
 
   /** True for a model in a `@discriminator` hierarchy. */
@@ -392,16 +414,18 @@ export class TypeCollector {
       // Extending a dictionary adds additional properties rather than a base type.
       const base = model.baseModel;
       const recordBase = base && isPlainRecord(this.program, base);
-      const extra = model.indexer?.value ?? (recordBase ? base.indexer!.value : undefined);
+      const extra = this.#additionalValue(model);
       const discriminator = getDiscriminator(this.program, model);
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
       const name = model.name || undefined;
+      const extraEncoding = extra && typeEncoding(this.program, extra);
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
         properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
         ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
+        ...(extraEncoding && { additionalEncoding: extraEncoding }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         isError: isErrorModel(this.program, model),
       };
