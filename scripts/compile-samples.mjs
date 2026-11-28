@@ -83,6 +83,8 @@ async function check(sample, mocks) {
     tsp,
     "compile",
     `samples/${sample}`,
+    // A sample suppresses the warnings it causes on purpose, so any other one is a fault.
+    "--warn-as-error",
     "--emit",
     "sheridan-typespec-aspnet",
     "--output-dir",

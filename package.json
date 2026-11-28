@@ -30,7 +30,7 @@
     "lint": "oxlint . --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "smoke": "tsp compile samples/placeholder --emit sheridan-typespec-aspnet --output-dir tsp-output --option sheridan-typespec-aspnet.scaffold-host=false",
+    "smoke": "tsp compile samples/placeholder --warn-as-error --emit sheridan-typespec-aspnet --output-dir tsp-output --option sheridan-typespec-aspnet.scaffold-host=false",
     "typecheck:test": "tsc -p test/tsconfig.json",
     "test": "npm run build && vitest run",
     "test:watch": "vitest",

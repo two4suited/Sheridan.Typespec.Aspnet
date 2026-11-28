@@ -44,7 +44,9 @@ model Old {
   may?: string;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
 model Serialization {
+  #suppress "deprecated" "This sample tests a use of a deprecated type."
   old: Old;
   big?: int64 = 9007199254740993;
 }
@@ -55,6 +57,7 @@ model OpenBase {
 }
 
 model OpenDerived extends OpenBase {
+  #suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
   additionalProperties: string;
   ...Record<unknown>;
 }
@@ -151,6 +154,7 @@ model Narrowest extends Narrowed {
 }
 
 model AdditionalProperties {
+  #suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
   additionalPropertiesValues: string;
   ...Record<string>;
 }

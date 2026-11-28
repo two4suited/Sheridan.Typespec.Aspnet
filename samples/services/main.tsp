@@ -73,6 +73,7 @@ interface Widgets {
 
   @route("/search") @post search(
     text: string,
+    #suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
     @header cancellationToken?: string,
     @query class?: string,
   ):

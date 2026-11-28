@@ -5,10 +5,15 @@ import starlightLinksValidator from "starlight-links-validator";
 
 export default defineConfig({
   integrations: [
+    // Stands in for the sitemap that Starlight adds, which needs the site's address
+    // and warns without it. Remove it, and set `site`, when the site is hosted.
+    { name: "@astrojs/sitemap", hooks: {} },
     starlight({
       title: "Sheridan.Typespec.Aspnet",
       description: "A TypeSpec emitter for ASP.NET Core servers in C#.",
       plugins: [starlightLinksValidator()],
+      // `404.md` is the page. Starlight's own route for it conflicts with it.
+      disable404Route: true,
       customCss: ["./src/styles/typespec.css"],
       components: {
         Hero: "./src/components/Hero.astro",
