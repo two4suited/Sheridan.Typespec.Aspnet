@@ -190,6 +190,7 @@ function collectOperation(
     body: requestBody && {
       ...requestBody,
       optional: body!.property?.optional ?? false,
+      ...(body!.property && withChecks(program, body!.property)),
       ...(body!.property && {
         ...documentation(program, body!.property),
         name: body!.property.name,
@@ -248,6 +249,16 @@ function headerEncoding(program: Program, property: ModelProperty) {
     }
   }
   return {};
+}
+
+/** The constraints on a property, apart from its encoding. */
+function withChecks(program: Program, property: ModelProperty) {
+  const constraints = constraintsOf(program, property);
+  const held = heldConstraints(program, property.type);
+  return {
+    ...(constraints && { constraints }),
+    ...(held.length && { heldConstraints: held }),
+  };
 }
 
 function headerParameter(

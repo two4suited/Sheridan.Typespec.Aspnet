@@ -13,7 +13,7 @@ import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
 import { discriminatorValue, lineage } from "./hierarchy.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
-import { uncheckedConstraints, validationAttributes, holds } from "./validation.js";
+import { uncheckedConstraints, validationAttributes, holds, unreached } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 export interface RenderedFile {
@@ -258,36 +258,6 @@ export function renderModels(
     }
   }
 
-  /** True when a model, or one it holds, has a constraint. */
-  function constrained(ref: TypeRef, seen = new Set<string>()): boolean {
-    if (ref.kind === "nullable") return constrained(ref.type, seen);
-    if (ref.kind === "array") return constrained(ref.element, seen);
-    if (ref.kind === "record") return constrained(ref.value, seen);
-    if (ref.kind !== "named" || seen.has(ref.id)) return false;
-    seen.add(ref.id);
-    const type = model.types.get(ref.id)!;
-    if (type.kind === "union") return type.variants.some((v) => constrained(v.type, seen));
-    if (type.kind !== "model") return false;
-    return (
-      (type.base !== undefined && constrained({ kind: "named", id: type.base }, seen)) ||
-      type.properties.some((p) => p.constraints !== undefined || constrained(p.type, seen))
-    );
-  }
-
-  /** What ASP.NET Core does not look inside, when it holds something to check. */
-  function unreached(ref: TypeRef): string | undefined {
-    if (ref.kind === "nullable" || ref.kind === "array") {
-      return unreached(ref.kind === "array" ? ref.element : ref.type);
-    }
-    if (ref.kind === "record") {
-      return constrained(ref.value) ? "constraints of models in a dictionary" : undefined;
-    }
-    const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
-    return type?.kind === "union" && constrained(ref)
-      ? "constraints of models in a union"
-      : undefined;
-  }
-
   function checks(property: PropertyModel, required: boolean): string[] {
     const namespace = `global::${options.rootNamespace}.Validation`;
     const found = validationAttributes(
@@ -299,7 +269,7 @@ export function renderModels(
       [
         ...uncheckedConstraints(property.constraints ?? {}, holds(model, property.type)),
         ...(property.heldConstraints ?? []),
-        ...[unreached(property.type) ?? []].flat(),
+        ...[unreached(model, property.type) ?? []].flat(),
       ],
       property.source,
     );

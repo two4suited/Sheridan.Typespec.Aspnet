@@ -93,6 +93,28 @@ op search(
   @cookie @pattern("^[a-z]+$") theme?: string,
 ): void;
 
+#deprecated "Use Thing."
+model Old {
+  @maxLength(2) name?: string;
+}
+
+#suppress "deprecated" "This sample uses a deprecated model on purpose."
+@route("/old")
+@post
+op old(@body body: Old): void;
+
+@route("/batch")
+@post
+op batch(@body @maxItems(1) levels: Level[]): void;
+
+@route("/note")
+@post
+op note(@header contentType: "text/plain", @body @maxLength(3) note: string): void;
+
+@route("/count")
+@get
+op count(@cookie @minValue(3) least?: int32, @cookie @pattern("^a, B = c$") mark?: string): void;
+
 @route("/things")
 interface Things {
   @post create(@body thing: Thing): void;

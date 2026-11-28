@@ -242,6 +242,6 @@ describe("validation", () => {
     const written = getFile(outputs, "PartsEndpoints.cs");
     expect(written).toContain("Validation.TextLength(0, 2)] string a");
     expect(written).toContain('"b", new global::Demo.Validation.ItemCountAttribute(0, 1))');
-    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("services.AddValidation();");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("services.AddValidation(");
   });
 });

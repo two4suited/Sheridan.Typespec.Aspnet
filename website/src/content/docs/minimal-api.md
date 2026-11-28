@@ -53,9 +53,9 @@ Objects, nested lists, unions other than strings, other list encodings and other
 
 ## Validation
 
-A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. Handlers check lists and cookies themselves.
+A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. Handlers check lists, cookies and text bodies themselves. Errors are listed by the name of the C# parameter or property.
 
-Constraints on list items, on values in a dictionary or union, and on bodies that are not models are not checked; most of these report [`constraint-not-checked`](/diagnostics/).
+Constraints on list items, and on values in a dictionary or union, are not checked; these report [`constraint-not-checked`](/diagnostics/).
 
 ## Responses
 

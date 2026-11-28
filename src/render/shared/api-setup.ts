@@ -28,7 +28,8 @@ export function renderApiSetup(
   );
   if (endpoints.validate) {
     // Called here, in the assembly whose endpoints take the types to be checked.
-    register.push("        services.AddValidation();");
+    // As deep as JSON is read, so that a deep body is judged rather than a fault.
+    register.push("        services.AddValidation(options => options.MaxDepth = 64);");
   }
   if (endpoints.selector) {
     register.push(

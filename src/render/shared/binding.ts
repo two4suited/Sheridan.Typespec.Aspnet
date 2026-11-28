@@ -5,7 +5,7 @@ import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
-import { holds, uncheckedConstraints, validationAttributes } from "./validation.js";
+import { holds, uncheckedConstraints, unreached, validationAttributes } from "./validation.js";
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
@@ -317,6 +317,7 @@ export function bindingWriter(
   function constrain(
     input: ParameterModel,
     bound: { parameter?: HandlerParameter; value: string },
+    given: { name: string; type: string },
   ): { parameter?: HandlerParameter; value: string } {
     const kind = holds(model, input.type);
     const unchecked = [
@@ -339,9 +340,15 @@ export function bindingWriter(
     if (bound.parameter && kind !== "array") {
       return { ...bound, parameter: { ...bound.parameter, attributes } };
     }
-    const written = attributes.map(construct);
-    const value = `${parameters}.Check(${bound.value}, ${stringLiteral(input.wireName)}, ${written.join(", ")})`;
-    return { ...bound, value };
+    return { ...bound, value: check(bound.value, given, attributes) };
+  }
+
+  /** Checks a value where it is used, naming it as ASP.NET Core names a handler's parameter. */
+  function check(value: string, given: { name: string; type: string }, attributes: string[]) {
+    const name = stringLiteral(given.name.replace(/^@/, ""));
+    // The type is written, as a value that may be left out has none of its own.
+    const list = attributes.map(construct).join(", ");
+    return `${parameters}.Check<${given.type}>(${value}, ${name}, ${list})`;
   }
 
   /** The expression making an attribute written as `Name(arguments, Property = value)`. */
@@ -349,7 +356,9 @@ export function bindingWriter(
     const open = attribute.indexOf("(");
     const type = `${attribute.slice(0, open)}Attribute`;
     const list = attribute.slice(open + 1, -1);
-    const named = list.search(/(?:^|, )[A-Z]\w* = /);
+    // Text in a string is not an argument.
+    const outside = list.replace(/"(?:\\.|[^"\\])*"/g, (text) => "_".repeat(text.length));
+    const named = outside.search(/(?:^|, )[A-Z]\w* = /);
     if (named < 0) return `new ${type}(${list})`;
     const properties = list.slice(named).replace(/^, /, "");
     return `new ${type}(${list.slice(0, named)}) { ${properties} }`;
@@ -385,7 +394,10 @@ export function bindingWriter(
     operation.parameters.forEach((input, index) => {
       const read = bindParameter(input, named.parameters[index], context);
       if (!read) return;
-      const bound = constrain(input, read);
+      const bound = constrain(input, read, {
+        name: named.parameters[index],
+        type: signature[index].type,
+      });
       if (bound.parameter) found.parameters.push(bound.parameter);
       else usesContext = true;
       found.values.push(bound.value);
@@ -395,8 +407,31 @@ export function bindingWriter(
     if (body) {
       const name = named.body!;
       const type = signature[operation.parameters.length].type;
+      const kind = body.kind === "single" ? holds(model, body.type) : "other";
+      const attributes = validationAttributes(
+        body.constraints ?? {},
+        kind,
+        `global::${rootNamespace}.Validation`,
+      );
+      const unchecked = [
+        ...uncheckedConstraints(body.constraints ?? {}, kind),
+        ...(body.heldConstraints ?? []),
+        ...(body.kind === "single" ? [unreached(model, body.type) ?? []].flat() : []),
+      ];
+      for (const constraint of unchecked) {
+        reportDiagnostic(program, {
+          code: "constraint-not-checked",
+          format: { name: constraint },
+          target: operation.source,
+        });
+      }
       if (body.kind === "single" && body.contentTypes.every(isJson)) {
-        found.parameters.push({ source: "body", type, name });
+        found.parameters.push({
+          source: "body",
+          type,
+          name,
+          ...(attributes.length && { attributes }),
+        });
         found.values.push(name);
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
@@ -409,8 +444,10 @@ export function bindingWriter(
           usesContext = true;
           const cancellation = named.cancellation;
           const sent = `await ${parameters}.${method}(${context}.Request, ${body.optional}, ${cancellation})`;
+          const checked = (value: string) =>
+            attributes.length ? check(value, { name, type }, attributes) : value;
           if (method === "Bytes" || held === "string") {
-            found.values.push(sent);
+            found.values.push(checked(sent));
           } else {
             // Other values sent as text are read as parameters are.
             const parsed = reader(body.type, undefined, name, operation.source);
@@ -418,9 +455,11 @@ export function bindingWriter(
               const text = free("text");
               const read = parsed.read(text);
               found.values.push(
-                body.optional
-                  ? `${sent} is { } ${text} ? ${read} : null`
-                  : `${parameters}.With(${sent}, ${text} => ${read})`,
+                checked(
+                  body.optional
+                    ? `${sent} is { } ${text} ? ${read} : null`
+                    : `${parameters}.With(${sent}, ${text} => ${read})`,
+                ),
               );
             }
           }

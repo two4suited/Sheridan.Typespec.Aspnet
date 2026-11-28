@@ -129,6 +129,37 @@ public class HttpTests(Server server) : IClassFixture<Server>
         Rejects(Post("/pets", """{"kind":"cat","lives":10}"""), "lives");
 
     [Theory]
+    [InlineData("/old", """{"name":"abc"}""", "name")]
+    [InlineData("/batch", """[{},{}]""", "levels")]
+    public Task RejectsABrokenBody(string path, string json, string error) =>
+        Rejects(Post(path, json), error);
+
+    [Fact]
+    public Task RejectsBrokenText() => Rejects(
+        new HttpRequestMessage(HttpMethod.Post, "/note")
+        {
+            Content = new StringContent("abcd", Encoding.UTF8, "text/plain"),
+        },
+        "note");
+
+    [Fact]
+    public Task AcceptsADeeplyNestedBody()
+    {
+        var json = string.Concat(Enumerable.Repeat("""{"next":""", 40)) + "{}" + new string('}', 40);
+
+        return Accepts(Post("/nested", $$"""{"deep":{{json}}}"""));
+    }
+
+    [Theory]
+    [InlineData("least=2", "least")]
+    [InlineData("mark=no", "mark")]
+    public Task RejectsABrokenOptionalCookie(string cookie, string error) =>
+        Rejects(Search("/count", ("Cookie", cookie)), error);
+
+    [Fact]
+    public Task AcceptsAbsentCookies() => Accepts(Search("/count"));
+
+    [Theory]
     [InlineData("""{"required":"r"}""")]
     [InlineData("""{"required":"r","code":"ab","count":10,"tags":["a"]}""")]
     public Task AcceptsAValidBody(string json) => Accepts(Post("/things", json));

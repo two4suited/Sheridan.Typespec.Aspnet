@@ -27,7 +27,8 @@ export function generatedProject(names: ProjectNames): ProjectFile {
     <ImplicitUsings>disable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Not everything in a spec has a description. -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Code written by the .NET SDK for these types names deprecated ones. -->
+    <NoWarn>$(NoWarn);CS1591;CS0612;CS0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

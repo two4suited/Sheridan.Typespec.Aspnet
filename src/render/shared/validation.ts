@@ -35,6 +35,35 @@ export function holds(model: ApiModel, ref: TypeRef): Holds {
 
 export type Holds = "string" | "number" | "array" | "other";
 
+/** True when a model, or one it holds, has a constraint. */
+function constrained(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
+  if (ref.kind === "nullable") return constrained(model, ref.type, seen);
+  if (ref.kind === "array") return constrained(model, ref.element, seen);
+  if (ref.kind === "record") return constrained(model, ref.value, seen);
+  if (ref.kind !== "named" || seen.has(ref.id)) return false;
+  seen.add(ref.id);
+  const type = model.types.get(ref.id)!;
+  if (type.kind === "union") return type.variants.some((v) => constrained(model, v.type, seen));
+  if (type.kind !== "model") return false;
+  return (
+    (type.base !== undefined && constrained(model, { kind: "named", id: type.base }, seen)) ||
+    type.properties.some((p) => p.constraints !== undefined || constrained(model, p.type, seen))
+  );
+}
+
+/** What ASP.NET Core does not look inside, when it holds something to check. */
+export function unreached(model: ApiModel, ref: TypeRef): string | undefined {
+  if (ref.kind === "nullable") return unreached(model, ref.type);
+  if (ref.kind === "array") return unreached(model, ref.element);
+  if (ref.kind === "record") {
+    return constrained(model, ref.value) ? "constraints of models in a dictionary" : undefined;
+  }
+  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
+  return type?.kind === "union" && constrained(model, ref)
+    ? "constraints of models in a union"
+    : undefined;
+}
+
 /** The constraints that `validationAttributes` cannot turn into an attribute. */
 export function uncheckedConstraints(
   constraints: Constraints,
