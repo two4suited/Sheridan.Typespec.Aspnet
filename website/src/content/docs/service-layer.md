@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: endpoints and controllers are planned for milestones M3 and M4.
+Interfaces, result types, the request context, a host project, stubs and their registration are generated. Nothing calls your services yet: endpoints and controllers are planned for milestones M3 and M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
@@ -64,11 +64,12 @@ The first compile writes a class for each interface to your host project, such a
 ```csharp
 public global::System.Threading.Tasks.Task<global::Demo.WidgetsReadResult> ReadAsync(
     string id,
+    int? limit,
     global::System.Threading.CancellationToken cancellationToken) =>
     throw new global::System.NotImplementedException();
 ```
 
-`Use<Name>Api()`, which the scaffolded `Program.cs` calls, turns that exception into a `501 Not Implemented` problem response and logs it. This applies to any `NotImplementedException` thrown while handling a request.
+`Use<Name>Api()`, which the scaffolded `Program.cs` calls, turns that exception into a `501 Not Implemented` problem response and logs it. This applies to any `NotImplementedException` thrown after `Use<Name>Api()` in the pipeline, before the response starts.
 
 The file is yours. It is written only when it is missing, so:
 

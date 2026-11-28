@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, and a stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, the generated project, and a solution and host with a registered stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -15,10 +15,10 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 | `src/*.ts` | The library definition, emitter entry point, options, namespace checks and paths | Everything below |
 | `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
 | `src/naming/` | C# names, namespaces, collisions | Model |
-| `src/render/shared/` | Writers both styles use | Model, naming |
+| `src/render/shared/` | Writers both styles use, including stubs | Model, naming, and the file type of `scaffold/` |
 | `src/render/minimal/` | Minimal API writers (planned) | Model, naming, shared |
 | `src/render/controllers/` | Controller writers (planned) | Model, naming, shared |
-| `src/scaffold/` | Project, solution and host files, and writing them once, and the manifest of generated files | Model, naming |
+| `src/scaffold/` | Project, solution and host files, and writing them once, and the manifest of generated files | Model, naming, and the registration lines of the stub writer |
 
 Rules:
 
@@ -83,7 +83,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 - `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
 - The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
 - The emitter output folder cannot be inside the host or test project, which would compile its files twice.
-- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. Each compile warns when the host project, and the `Directory.Build.props` and `.targets` beside it and above it up to the host folder, do not hold the expected reference, or the solution lacks the test project. A reference made another way, such as through an MSBuild property, is not recognised.
+- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` changes, correct the paths yourself. A new project name creates a new solution and host, as their names follow it. Each compile warns when the host project, and the `Directory.Build.props` and `.targets` beside it and above it up to the host folder, do not hold the expected reference, or the solution lacks the test project. A reference made another way, such as through an MSBuild property, is not recognised.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
 - All options and defaults are listed in the [README](../README.md#options); the defaults are [ADR 0034](decisions/0034-choose-emitter-option-defaults.md).
 - Symbolic links are not resolved when checking that the host folder is outside the generated one.
@@ -337,7 +337,7 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 4. A spec with errors changes nothing, and nor does a dry run.
 5. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.
 
-Not covered: files written before the manifest existed, and the old project folder after the project name changes. Delete those yourself. A new service interface gets a new stub file; existing stubs are not changed, so a new operation of an existing interface must be added to its stub by hand.
+Not covered: files written before the manifest existed, and the old generated project, solution and host after the project name changes. Delete those yourself. A new service interface gets a new stub file; existing stubs are not changed, so a new operation of an existing interface must be added to its stub by hand.
 
 ## Testing
 

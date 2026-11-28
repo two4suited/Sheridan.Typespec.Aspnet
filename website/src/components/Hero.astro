@@ -1,5 +1,5 @@
 ---
-// The home page header: name, actions, headline and a spec beside the C# it will produce.
+// The home page header: name, actions, headline and a spec beside the C# it produces.
 import { Code } from "@astrojs/starlight/components";
 
 // The link check only reads Markdown, so these must be kept correct by hand.
@@ -22,9 +22,10 @@ model Widget {
   name: string;
 }`;
 
-const planned = `public union ReadWidgetResult(
-    ReadWidgetResult.Ok,
-    ReadWidgetResult.NotFound)
+// What the emitter writes for it, with long names and comments left out.
+const written = `public union WidgetsReadResult(
+    WidgetsReadResult.Ok,
+    WidgetsReadResult.NotFound)
 {
     public sealed record Ok(Widget Body);
     public sealed record NotFound;
@@ -32,7 +33,7 @@ const planned = `public union ReadWidgetResult(
 
 public interface IWidgetsService
 {
-    Task<ReadWidgetResult> ReadAsync(
+    Task<WidgetsReadResult> ReadAsync(
         string id, CancellationToken cancellationToken);
 }`;
 ---
@@ -52,9 +53,9 @@ public interface IWidgetsService
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="panes">
       <Code code={spec} lang="typespec" title="main.tsp" />
-      <Code code={planned} lang="csharp" title="Widgets.cs" />
+      <Code code={written} lang="csharp" title="Widgets.cs" />
     </div>
-    <figcaption>Planned output. The emitter does not generate this yet.</figcaption>
+    <figcaption>Part of what the emitter writes today, shortened. It serves no routes yet.</figcaption>
   </figure>
 </div>
 
