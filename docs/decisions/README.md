@@ -25,5 +25,10 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0019](0019-nest-case-types-in-result-unions.md) | Nest case types inside their result union | accepted |
 | [0020](0020-shape-service-interfaces-per-api-version.md) | Generate service interfaces and models per API version | accepted |
 | [0021](0021-carry-streams-in-a-result-case.md) | Carry a streaming response in a result union case | accepted |
-| [0022](0022-declare-unions-with-an-own-alloy-component.md) | Declare unions with our own Alloy component | proposed |
-| [0023](0023-nest-results-beyond-six-responses.md) | Nest `Results<>` when an operation has more than six responses | proposed |
+| [0022](0022-declare-unions-with-an-own-alloy-component.md) | Declare unions with our own Alloy component | accepted |
+| [0023](0023-nest-results-beyond-six-responses.md) | Nest `Results<>` when an operation has more than six responses | accepted |
+| [0024](0024-run-pull-request-reviews-from-sessions.md) | Run pull request reviews from agent sessions | accepted |
+| [0025](0025-attach-the-packed-emitter-to-releases.md) | Attach the packed emitter to each release | accepted |
+| [0026](0026-build-the-documentation-site-without-hosting.md) | Build the documentation site without hosting it yet | accepted |
+| [0027](0027-read-json-numbers-strictly.md) | Read JSON numbers strictly | proposed |
+| [0028](0028-generate-classifiers-for-ambiguous-unions.md) | Generate classifiers for unions JSON cannot tell apart | proposed |

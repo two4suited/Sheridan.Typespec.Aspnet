@@ -10,8 +10,9 @@ namespace Generated;
 public sealed record Part([StringLength(2)] string? Code);
 
 public sealed record Widget(
-    [Required, StringLength(5)] string Name,
-    [Range(1, 10)] int Weight,
+    // The property: target is needed for OpenAPI to show the constraint; validation works either way.
+    [property: Required, StringLength(5)] string Name,
+    [property: Range(1, 10)] int Weight,
     Part? Part = null);
 
 public sealed record Error(string Message);
@@ -26,6 +27,16 @@ public union ReadWidgetResult(
     public sealed record NotFound(Error Body);
     public sealed record Conflict(Error Body);
 }
+
+// Generic unions compile, including nested case types.
+public union Lookup<T>(Lookup<T>.Found, Lookup<T>.Missing)
+{
+    public sealed record Found(T Body);
+    public sealed record Missing;
+}
+
+// A value-type case is held as object, so it is boxed.
+public union Count(int, string);
 
 // A union used as a JSON body needs a classifier when its cases are all objects.
 public sealed record Cat(string Name);

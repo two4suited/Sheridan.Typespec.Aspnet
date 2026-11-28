@@ -21,7 +21,8 @@ Chosen option: "Nested, such as `ReadWidgetResult.NotFound`", because the owner 
 
 ### Consequences
 
-* Good, because a response name can repeat across operations without clashing.
+* Good, because case names stay short and match the response, such as `Ok`.
+* Bad, because a case cannot be named `Value` or after its union, so the naming engine must avoid those.
 * Neutral, because this replaces the flat names sketched in the plan.
 
 ### Confirmation

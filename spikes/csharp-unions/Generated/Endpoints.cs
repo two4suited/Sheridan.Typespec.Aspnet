@@ -13,7 +13,9 @@ public static class ApiExtensions
 {
     public static IServiceCollection AddGeneratedApi(this IServiceCollection services)
     {
-        // Must be called from this assembly: calling it only in the host validates nothing here.
+        // The validation source generator only finds types used by endpoints in the assembly that
+        // calls AddValidation(), so the generated assembly calls it. Do not emit [ValidatableType]:
+        // it is ignored in generated files (ASP0037).
         services.AddValidation();
         services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);

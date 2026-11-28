@@ -52,7 +52,26 @@ var schemas = parsed.RootElement.GetProperty("components").GetProperty("schemas"
 Console.WriteLine($"openapi {parsed.RootElement.GetProperty("openapi")}");
 Console.WriteLine($"nested Results statuses: {codes}");
 Console.WriteLine($"union schema: {schemas.GetProperty("Pet")}");
-if (!codes.Contains("422") || !schemas.GetProperty("Pet").TryGetProperty("anyOf", out _)) failures++;
+if (codes != "200,201,202,204,404,409,422") failures++;
+if (!schemas.GetProperty("Pet").TryGetProperty("anyOf", out _)) failures++;
+
+var widget = schemas.GetProperty("Widget").GetProperty("properties");
+var weight = widget.GetProperty("weight");
+Console.WriteLine($"integer schema: {weight}");
+if (weight.GetProperty("type").ToString() != "integer") failures++;
+if (!widget.GetProperty("name").TryGetProperty("maxLength", out _)) failures++;
+
+Lookup<int> lookup = new Lookup<int>.Found(5);
+var generic = lookup switch
+{
+    Lookup<int>.Found found => found.Body,
+    Lookup<int>.Missing => 0,
+    null => -1,
+};
+Count count = 5;
+object? boxed = ((System.Runtime.CompilerServices.IUnion)count).Value;
+Console.WriteLine($"generic union: {generic}; value case held as: {boxed?.GetType().Name} in object");
+if (generic != 5 || boxed is not int) failures++;
 
 await app.StopAsync();
 Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} check(s) failed.");
