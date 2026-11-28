@@ -1,0 +1,84 @@
+import { resolvePath } from "@typespec/compiler";
+import { describe, expect, it } from "vitest";
+import { HttpTester } from "./tester.js";
+
+const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
+const spec = "@service namespace Acme.Shop; op read(): string;";
+
+async function compile(options: Record<string, unknown> = {}, files: Record<string, string> = {}) {
+  const [result, diagnostics] = await Emitter.compileAndDiagnose(
+    { "main.tsp": spec, ...files },
+    { compilerOptions: { options: { "sheridan-typespec-aspnet": options } } },
+  );
+  /** A file of the host folder, or undefined when there is none. */
+  async function host(path: string): Promise<string | undefined> {
+    const { program } = result;
+    try {
+      return (await program.host.readFile(resolvePath(program.projectRoot, "server", path))).text;
+    } catch {
+      return undefined;
+    }
+  }
+  return { result, diagnostics, host };
+}
+
+describe("scaffolding", () => {
+  it("writes a solution that holds the host and the generated project", async () => {
+    const { result, host } = await compile();
+
+    expect(Object.keys(result.outputs)).toContain("Acme.Shop.Generated/Acme.Shop.Generated.csproj");
+    const solution = await host("Acme.Shop.slnx");
+    expect(solution).toContain('<Project Path="Acme.Shop.Api/Acme.Shop.Api.csproj" />');
+    expect(solution).toContain("Acme.Shop.Generated.csproj");
+    expect(solution).not.toContain("Tests");
+    await expect(await host("Acme.Shop.Api/Program.cs")).toMatchFileSnapshot(
+      "snapshots/Program.cs",
+    );
+    expect(await host("Acme.Shop.Api/Acme.Shop.Api.csproj")).toMatch(
+      /ProjectReference Include="\.\.\/\.\.\/.*Acme\.Shop\.Generated\.csproj"/,
+    );
+  });
+
+  it("adds a test project when asked", async () => {
+    const { host } = await compile({ "scaffold-tests": true });
+
+    expect(await host("Acme.Shop.slnx")).toContain("Acme.Shop.Api.Tests.csproj");
+    expect(await host("Acme.Shop.Api.Tests/SetupTests.cs")).toContain("AddAcmeShopApi()");
+  });
+
+  it("leaves a file of the developer as it is", async () => {
+    const { host } = await compile({}, { "server/Acme.Shop.Api/Program.cs": "mine" });
+
+    expect(await host("Acme.Shop.Api/Program.cs")).toBe("mine");
+    expect(await host("Acme.Shop.Api/appsettings.json")).toBeDefined();
+  });
+
+  it("writes no host when scaffolding is off", async () => {
+    const { host, result } = await compile({ "scaffold-host": false });
+
+    expect(await host("Acme.Shop.slnx")).toBeUndefined();
+    expect(Object.keys(result.outputs)).toContain("Acme.Shop.Generated/AcmeShopApiExtensions.cs");
+  });
+
+  it.each([
+    [{ "host-output-dir": "{project-root}/server" }, "server/Acme.Shop.Api/gen"],
+    [{ "root-namespace": "Program.Api" }, undefined],
+  ])("writes nothing when the host cannot build: %o", async (options, output) => {
+    const [result, diagnostics] = await Emitter.compileAndDiagnose(spec, {
+      compilerOptions: {
+        options: {
+          "sheridan-typespec-aspnet": {
+            ...options,
+            ...(output && {
+              "host-output-dir": "/server",
+              "emitter-output-dir": `/${output}`,
+            }),
+          },
+        },
+      },
+    });
+
+    expect(diagnostics.some((d) => d.severity === "error")).toBe(true);
+    expect(result.outputs).toEqual({});
+  });
+});

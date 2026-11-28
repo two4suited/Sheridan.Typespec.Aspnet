@@ -43,7 +43,9 @@ try {
   for (const sample of samples) {
     console.log(`\n== ${sample}`);
     const output = join(root, "tsp-output/samples", sample);
+    const host = join(root, "tsp-output/hosts", sample);
     rmSync(output, { recursive: true, force: true });
+    rmSync(host, { recursive: true, force: true });
     run(process.execPath, [
       tsp,
       "compile",
@@ -52,6 +54,13 @@ try {
       "sheridan-typespec-aspnet",
       "--output-dir",
       output,
+      // Each sample scaffolds a fresh host, which must build as it is.
+      "--option",
+      `sheridan-typespec-aspnet.host-output-dir=${host}`,
+      // One sample also scaffolds the test project, to build and run it.
+      ...(sample === "services"
+        ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"]
+        : []),
     ]);
 
     // An empty folder would compile cleanly and prove nothing.
@@ -66,6 +75,10 @@ try {
     if (unchecked.length > 0) {
       throw new Error(`Add "#nullable enable" to generated files: ${unchecked.join(", ")}`);
     }
+
+    const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
+    run("dotnet", ["build", join(host, solution), "-warnaserror"]);
+    if (sample === "services") run("dotnet", ["test", join(host, solution), "--no-build"]);
 
     // A sample may have its own .NET tests of the code it generates.
     const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))

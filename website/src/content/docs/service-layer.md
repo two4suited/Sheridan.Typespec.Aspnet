@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types and the request context are generated. Nothing calls them yet: endpoints, controllers, the host project and registration are planned for milestones M2 to M4.
+Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: stubs and startup checks are planned for milestone M2, and endpoints and controllers for M3 and M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
@@ -84,13 +84,7 @@ public class WidgetsService(IRequestContext request) : IWidgetsService
 
 `Headers` is a fresh copy each time you read it, so read it once if you need several. Add response headers before the response starts, and not ones that frame it, such as `Content-Length`.
 
-Register it until the generated setup does so for you:
-
-```csharp
-using MyService.Requests; // your root namespace
-
-builder.Services.AddRequestContext();
-```
+The generated `Add<Name>Api()`, which the scaffolded `Program.cs` calls, registers it.
 
 In a test, implement the interface yourself and pass it to the service. Headers declared in the spec arrive as parameters, and are returned in the result.
 

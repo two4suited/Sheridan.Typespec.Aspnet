@@ -6,9 +6,11 @@ describe("emitter", () => {
     const outputs = await emit("@service namespace Demo;");
 
     expect(Object.keys(outputs)).toEqual([
-      "Serialization/Converters.cs",
-      "Serialization/JsonSetup.cs",
-      "Validation/Attributes.cs",
+      "Demo.Generated/Demo.Generated.csproj",
+      "Demo.Generated/Serialization/Converters.cs",
+      "Demo.Generated/Serialization/JsonSetup.cs",
+      "Demo.Generated/Validation/Attributes.cs",
+      "Demo.Generated/DemoApiExtensions.cs",
     ]);
   });
 

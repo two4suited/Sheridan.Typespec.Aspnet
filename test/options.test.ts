@@ -166,7 +166,9 @@ describe("option validation", () => {
       severity: "warning" as const,
     };
     expectDiagnostics(diagnostics, [warning, warning, warning]);
-    expect(Object.keys(result.outputs)).toContain("Serialization/Converters.cs");
+    expect(Object.keys(result.outputs).some((p) => p.endsWith("Serialization/Converters.cs"))).toBe(
+      true,
+    );
   });
 
   it("accepts scaffold-host false on its own", async () => {

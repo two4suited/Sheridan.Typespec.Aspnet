@@ -10,6 +10,8 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `invalid-name` | Error | `project-name` or `root-namespace` is not a C# namespace | Use dot-separated identifiers that are not C# keywords, such as `Acme.Widgets` |
 | `invalid-service-name` | Error | The service namespace cannot be used as a C# namespace | Set [`project-name`](/options/) |
 | `host-inside-generated` | Error | The host folder is inside the emitter output folder, which holds rebuilt files | Set [`host-output-dir`](/options/) to another folder |
+| `generated-inside-host` | Error | The emitter output folder is inside the host or test project folder | Set `emitter-output-dir` or [`host-output-dir`](/options/) to another folder |
+| `reserved-namespace` | Error | The root namespace starts with `Program` | Set [`project-name` or `root-namespace`](/options/) |
 | `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as a union whose cases cannot be told apart, a property redeclared with another type, or a file, multipart or streaming body | Change the type at the reported location |
 | `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |

@@ -114,7 +114,7 @@ describe("service interfaces", () => {
     const { outputs } = await emit("op read(): Widget;");
     const none = await emit("");
 
-    expect(Object.keys(outputs)).toContain("IRequestContext.cs");
-    expect(Object.keys(none.outputs)).not.toContain("IRequestContext.cs");
+    expect(Object.keys(outputs)).toContain("Demo.Generated/IRequestContext.cs");
+    expect(Object.keys(none.outputs)).not.toContain("Demo.Generated/IRequestContext.cs");
   });
 });

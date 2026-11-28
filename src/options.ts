@@ -7,6 +7,7 @@ import {
 } from "@typespec/compiler";
 import { reportDiagnostic, type AspNetEmitterOptions } from "./lib.js";
 import { isNamespaceName } from "./names.js";
+import { projectNames } from "./scaffold/names.js";
 import { isInside } from "./paths.js";
 
 /** Options with every default applied. */
@@ -96,9 +97,22 @@ export function resolveOptions(
 
   if (scaffoldHost) {
     const generated = resolvePath(program.projectRoot, context.emitterOutputDir);
-    if (isInside(generated, resolvePath(program.projectRoot, resolved.hostOutputDir))) {
+    const host = resolvePath(program.projectRoot, resolved.hostOutputDir);
+    if (isInside(generated, host)) {
       valid = false;
       reportDiagnostic(program, { code: "host-inside-generated", target: NoTarget });
+    }
+    // A host or test project compiles every file under it, including generated ones.
+    const names = projectNames(resolved.projectName);
+    const own = resolvePath(generated, names.generated);
+    if ([names.host, names.tests].some((name) => isInside(resolvePath(host, name), own))) {
+      valid = false;
+      reportDiagnostic(program, { code: "generated-inside-host", target: NoTarget });
+    }
+    // The host's entry point is a class of this name.
+    if (resolved.rootNamespace.split(".")[0] === "Program") {
+      valid = false;
+      reportDiagnostic(program, { code: "reserved-namespace", target: NoTarget });
     }
   } else {
     // Only options the user turned on are worth a warning.

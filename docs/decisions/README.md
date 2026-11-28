@@ -68,3 +68,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0062](0062-name-interfaces-for-loose-operations-after-their-namespace.md) | Name interfaces for loose operations after their namespace | accepted |
 | [0063](0063-name-result-unions-and-their-cases.md) | Name result unions and their cases | accepted |
 | [0064](0064-reach-the-request-through-an-injected-context.md) | Reach the request through an injected context | accepted |
+| [0065](0065-scaffold-a-host-that-need-not-change.md) | Scaffold a host that need not change | proposed |

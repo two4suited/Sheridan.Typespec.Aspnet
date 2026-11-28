@@ -46,6 +46,19 @@ model ClaimsPrincipal {
   k: string;
 }
 
+// Named like types that the scaffolded host and tests use.
+model WebApplication {
+  n: string;
+}
+
+model Assert {
+  o: string;
+}
+
+model ServiceCollection {
+  p: string;
+}
+
 model JsonSetup {
   h: utcDateTime;
 }
@@ -77,5 +90,8 @@ interface All {
   @route("/irequestcontext") @get getIRequestContext(): IRequestContext;
   @route("/httpcontext") @get getHttpContext(): HttpContext;
   @route("/claimsprincipal") @get getClaimsPrincipal(): ClaimsPrincipal;
+  @route("/webapplication") @get getWebApplication(): WebApplication;
+  @route("/assert") @get getAssert(): Assert;
+  @route("/servicecollection") @get getServiceCollection(): ServiceCollection;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
 }
