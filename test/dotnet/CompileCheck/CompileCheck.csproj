@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles whatever the emitter wrote to GeneratedDir. Hand-written until the emitter
+    generates its own projects.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="$(GeneratedDir)/**/*.cs" Condition="'$(GeneratedDir)' != ''" />
+  </ItemGroup>
+
+  <Target Name="RequireGeneratedDir" BeforeTargets="CoreCompile">
+    <Error Condition="'$(GeneratedDir)' == ''" Text="Pass -p:GeneratedDir=(folder of emitted C#)." />
+  </Target>
+</Project>
