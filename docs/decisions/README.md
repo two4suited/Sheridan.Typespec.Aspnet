@@ -38,7 +38,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0032](0032-generate-models-as-records-with-init-properties.md) | Generate models as records with init properties | accepted |
 | [0033](0033-register-services-in-program-cs.md) | Register service implementations in Program.cs | accepted |
 | [0034](0034-choose-emitter-option-defaults.md) | Choose the emitter option defaults | accepted |
-| [0035](0035-version-releases-semantically.md) | Version releases semantically | accepted |
+| [0035](0035-version-releases-semantically.md) | Version releases semantically | superseded by 0059 |
 | [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | accepted |
 | [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | accepted |
 | [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | superseded by 0048 |
@@ -62,3 +62,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | accepted |
 | [0057](0057-override-redeclared-properties-of-the-same-type.md) | Override redeclared properties of the same type | accepted |
 | [0058](0058-copy-unions-and-hierarchies-for-requests.md) | Copy unions and hierarchies for requests | accepted |
+| [0059](0059-release-each-milestone-as-a-minor-version.md) | Release each milestone as a minor version | accepted |

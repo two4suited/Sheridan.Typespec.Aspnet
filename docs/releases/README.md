@@ -20,7 +20,23 @@ Before 1.0, a breaking change raises `Y`. From 1.0 on, it raises `X`.
 
 ## When to release
 
-After each issue that changes the emitter, an alpha release is made ([ADR 0049](../decisions/0049-release-an-alpha-after-each-issue.md)). Its version and notes go in the issue's pull request, so one review covers both. Changes only to documentation or the repository need no release. Any release other than an alpha needs the owner's approval first.
+Each milestone is released as one minor version ([ADR 0059](../decisions/0059-release-each-milestone-as-a-minor-version.md)).
+
+| Milestone | Release |
+|---|---|
+| M0 | `v0.0.1` |
+| M1 to M6 | `v0.1.0` to `v0.6.0` |
+| M7 | `v1.0.0` |
+
+While a milestone is in progress, each issue that changes the emitter gets an alpha of its version, such as `v0.2.0-alpha.1` ([ADR 0049](../decisions/0049-release-an-alpha-after-each-issue.md)). Its version and notes go in the issue's pull request, so one review covers both. Changes only to documentation or the repository need no release. Any release other than an alpha needs the owner's approval first.
+
+When a milestone ends:
+
+1. In a release pull request, combine its alphas' notes into the notes of the milestone's version, and remove the alpha notes files.
+2. After the merge, tag and check the release.
+3. With the owner's confirmation, delete the alpha releases on GitHub with `gh release delete <tag>`. Their git tags are kept.
+
+If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
 
 ## Steps
 
