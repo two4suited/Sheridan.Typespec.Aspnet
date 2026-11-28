@@ -1,10 +1,10 @@
 ---
-status: accepted
+status: proposed
 date: 2026-11-27
 decision-makers: Claude (agent)
 ---
 
-# Pin Alloy to the version the emitter framework supports
+# Hold Alloy to the version the emitter framework supports
 
 ## Context and Problem Statement
 
@@ -12,17 +12,19 @@ On 2026-11-27 the newest Alloy packages are 0.26.0, but the newest `@typespec/em
 
 ## Considered Options
 
+* Hold Alloy to 0.25 with a patch range (`~0.25.0`)
 * Pin Alloy 0.25.0 exactly
 * Use Alloy 0.26.0 and override the peer dependency
 * Drop the emitter framework and use Alloy 0.26.0
 
 ## Decision Outcome
 
-Chosen option: "Pin Alloy 0.25.0 exactly", because it is the combination the emitter framework declares as supported.
+Proposed option: "Hold Alloy to 0.25 with a patch range (`~0.25.0`)", because it stays within what the emitter framework declares as supported and lets npm share one copy with other packages. The lockfile fixes the versions contributors install.
 
 ### Consequences
 
-* Good, because installs are consistent and have one `@alloy-js/core`.
+* Good, because contributor installs are fixed by the lockfile, and consumers can deduplicate to one `@alloy-js/core`.
+* Bad, because consumers may get a later 0.25 patch than the one tested here.
 * Bad, because Alloy fixes newer than 0.25.0 are unavailable until the framework moves.
 * Bad, because `@alloy-js/python` and `@alloy-js/typescript` are installed although unused, as the framework requires them as peers.
 
@@ -32,10 +34,15 @@ Chosen option: "Pin Alloy 0.25.0 exactly", because it is the combination the emi
 
 ## Pros and Cons of the Options
 
+### Hold Alloy to 0.25 with a patch range (`~0.25.0`)
+
+* Good, because it satisfies the declared peer ranges and allows deduplication.
+* Bad, because it is one minor version behind.
+
 ### Pin Alloy 0.25.0 exactly
 
-* Good, because it satisfies the declared peer ranges.
-* Bad, because it is one minor version behind.
+* Good, because everyone gets the tested version.
+* Bad, because a project with another Alloy-based package on a later patch can end up with two copies of `@alloy-js/core`.
 
 ### Use Alloy 0.26.0 and override the peer dependency
 

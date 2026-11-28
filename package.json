@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.0.0"
   },
   "main": "dist/src/index.js",
   "exports": {
@@ -18,7 +18,9 @@
   },
   "files": [
     "dist",
-    "lib"
+    "lib",
+    "!dist/**/*.jsx",
+    "!dist/**/*.jsx.map"
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
@@ -37,15 +39,15 @@
     "@typespec/http": "^1.18.0"
   },
   "dependencies": {
-    "@alloy-js/core": "0.25.0",
-    "@alloy-js/csharp": "0.25.0",
-    "@alloy-js/msbuild": "0.25.0",
-    "@alloy-js/python": "0.6.0",
-    "@alloy-js/typescript": "0.25.0",
+    "@alloy-js/core": "~0.25.0",
+    "@alloy-js/csharp": "~0.25.0",
+    "@alloy-js/msbuild": "~0.25.0",
+    "@alloy-js/python": "~0.6.0",
+    "@alloy-js/typescript": "~0.25.0",
     "@typespec/emitter-framework": "0.22.0"
   },
   "devDependencies": {
-    "@alloy-js/cli": "0.25.0",
+    "@alloy-js/cli": "~0.25.0",
     "@types/node": "^22.12.0",
     "@typespec/compiler": "1.18.0",
     "@typespec/http": "1.18.0",

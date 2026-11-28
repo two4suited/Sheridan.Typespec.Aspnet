@@ -4,7 +4,7 @@
 
 | Tool | Version | Used for |
 |---|---|---|
-| Node.js | 22.12 or later | Building and running the emitter |
+| Node.js | 22.12 or later | Building the emitter. Users of the package need 22.0 or later; contributors need 22.12 for oxlint |
 | .NET SDK | 11.0 or later | Building generated code. Not needed yet, as the emitter writes only a placeholder |
 
 Check what you have:
@@ -40,9 +40,9 @@ npm run check
 | `npm run lint` | Runs oxlint, failing on warnings |
 | `npm run format` | Formats with Prettier, including `.tsp` files |
 | `npm run format:check` | Fails if anything is unformatted |
-| `npm run check:deps` | Fails unless exactly one `@alloy-js/core` is installed |
+| `npm run check:deps` | Fails unless the lockfile holds exactly one `@alloy-js/core` |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
-| `npm run check` | All of the checks above, with a build before the smoke test |
+| `npm run check` | Runs `check:deps`, `format:check`, `lint`, `build` and `smoke` |
 
 ## Layout
 
@@ -55,6 +55,6 @@ npm run check
 
 ## Dependency versions
 
-The Alloy packages are pinned to exact versions that match `@typespec/emitter-framework`. Upgrade them together; see [ADR 0016](docs/decisions/0016-pin-alloy-to-the-emitter-framework-version.md).
+The Alloy packages are held to the minor version that matches `@typespec/emitter-framework`. Upgrade them together; see [ADR 0016](docs/decisions/0016-pin-alloy-to-the-emitter-framework-version.md).
 
 `package.json` sets `"private": true` so the package cannot be published to npm by accident.

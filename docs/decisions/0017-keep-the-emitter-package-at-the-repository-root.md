@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 date: 2026-11-27
 decision-makers: Claude (agent)
 ---
@@ -17,7 +17,7 @@ The repository will hold the emitter, samples, decision records and later a docu
 
 ## Decision Outcome
 
-Chosen option: "At the repository root", because there is one package today and this matches a single-package emitter layout with the least setup.
+Proposed option: "At the repository root", because there is one package today and this matches a single-package emitter layout with the least setup.
 
 ### Consequences
 
@@ -39,3 +39,4 @@ Chosen option: "At the repository root", because there is one package today and 
 
 * Good, because further packages fit naturally.
 * Bad, because it adds setup before a second package exists.
+* Bad, because `.gitignore` currently ignores `packages/*`, so that rule would have to change first or the package would be silently left out. Its `out/` rule would likewise hide any folder of that name.
