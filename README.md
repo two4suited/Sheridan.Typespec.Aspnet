@@ -13,13 +13,15 @@ Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accept
 | `style` | `minimal`, `controllers` | `minimal` |
 | `project-name` | C# namespace | Service namespace |
 | `root-namespace` | C# namespace | `project-name` |
-| `host-output-dir` | Absolute path | `{project-root}/server` |
+| `host-output-dir` | Absolute path; use `{project-root}/…`. Must be outside the emitter output folder | `{project-root}/server` |
 | `scaffold-host` | `true`, `false` | `true` |
 | `scaffold-tests` | `true`, `false` | `false` |
 | `mocks` | `true`, `false` | `false` |
 | `openapi` | `true`, `false` | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
 | `skip-format` | `true`, `false` | `false` |
+
+With `scaffold-host: false`, turning on `scaffold-tests`, `mocks` or `host-output-dir` reports a warning. The defaults are recorded in [ADR 0034](docs/decisions/0034-choose-emitter-option-defaults.md).
 
 To work on it, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

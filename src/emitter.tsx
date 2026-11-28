@@ -6,13 +6,7 @@ import type { AspNetEmitterOptions } from "./lib.js";
 import { resolveOptions } from "./options.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
-  if (context.program.compilerOptions.noEmit) {
-    return;
-  }
-
-  resolveOptions(context);
-  // Nothing is written when the options or the spec have errors.
-  if (context.program.hasError()) {
+  if (context.program.compilerOptions.noEmit || !resolveOptions(context)) {
     return;
   }
 

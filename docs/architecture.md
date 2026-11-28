@@ -70,6 +70,8 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 - The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
 - The solution and host project refer to the generated project by relative path. Because they are never edited, each compile checks that reference and reports a diagnostic with the correct path if it no longer matches, for example after `emitter-output-dir` or the project name changes.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
+- All options and defaults are listed in the [README](../README.md#options); the defaults are [ADR 0034](decisions/0034-choose-emitter-option-defaults.md).
+- Symbolic links are not resolved when checking that the host folder is outside the generated one.
 - With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing. The manifest lives in the generated project folder and lists only generated files.
 
 ## Boundary between generated and developer code

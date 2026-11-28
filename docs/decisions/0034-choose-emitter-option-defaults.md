@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Choose the emitter option defaults
@@ -22,8 +22,9 @@ Chosen option: "Scaffold the host and serve OpenAPI; tests and mocks off", becau
 
 ### Consequences
 
-* Good, because `scaffold-host` and `openapi` default to true, and `scaffold-tests`, `mocks` and `skip-format` to false.
-* Neutral, because `collection-type` offers `array` (default) and `enumerable`, as Microsoft's alpha emitter does.
+* Good, because a first compile will give a runnable server once scaffolding exists.
+* Bad, because users who want only generated code must set `scaffold-host: false`.
+* Neutral, because `scaffold-host` and `openapi` default to true; `scaffold-tests`, `mocks` and `skip-format` to false; and `collection-type` to `array`, with `enumerable` as the alternative, as in Microsoft's alpha emitter.
 
 ### Confirmation
 
@@ -48,4 +49,4 @@ Chosen option: "Scaffold the host and serve OpenAPI; tests and mocks off", becau
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+The agent proposed this. The owner accepted it on 2026-11-27.

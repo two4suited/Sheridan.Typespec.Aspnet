@@ -1,6 +1,8 @@
-import type { EmitContext } from "@typespec/compiler";
+import { resolvePath, type EmitContext } from "@typespec/compiler";
 import { expectDiagnosticEmpty, expectDiagnostics } from "@typespec/compiler/testing";
+import { ok } from "node:assert";
 import { describe, expect, it } from "vitest";
+import { isInside } from "../dist/src/paths.js";
 import { resolveOptions } from "../dist/src/options.js";
 import type { AspNetEmitterOptions } from "../src/lib.js";
 import { EmitterTester, Tester } from "./tester.js";
@@ -14,11 +16,13 @@ function withOptions(options: Record<string, unknown>) {
 /** Resolves options against a compiled spec, with a fixed output folder. */
 async function resolve(options: AspNetEmitterOptions, code = service) {
   const { program } = await Tester.compile(code);
-  return resolveOptions({
+  const resolved = resolveOptions({
     program,
     options,
     emitterOutputDir: "/project/tsp-output/typespec-aspnet",
   } as EmitContext<AspNetEmitterOptions>);
+  ok(resolved, "Expected the options to be valid");
+  return { ...resolved, projectRoot: program.projectRoot };
 }
 
 describe("option defaults", () => {
@@ -36,7 +40,7 @@ describe("option defaults", () => {
       collectionType: "array",
       skipFormat: false,
     });
-    expect(resolved.hostOutputDir.endsWith("/server")).toBe(true);
+    expect(resolved.hostOutputDir).toBe(resolvePath(resolved.projectRoot, "server"));
   });
 
   it("lets the root namespace follow the project name", async () => {
@@ -58,32 +62,55 @@ describe("option defaults", () => {
     const resolved = await resolve({}, code);
 
     expect(resolved.projectName).toBeUndefined();
+    expect(resolved.rootNamespace).toBeUndefined();
   });
 });
 
 describe("option validation", () => {
   it.each([
-    ["style", "mvc"],
-    ["collection-type", "list"],
-    ["mocks", "yes"],
-    ["host-output-dir", "relative/folder"],
-  ])("rejects %s = %s", async (option, value) => {
+    ["style", "mvc", "invalid-schema"],
+    ["collection-type", "list", "invalid-schema"],
+    ["mocks", "yes", "invalid-schema"],
+    ["host-output-dir", "relative/folder", "config-path-absolute"],
+  ])("rejects %s = %s", async (option, value, code) => {
     const diagnostics = await EmitterTester.diagnose(service, withOptions({ [option]: value }));
 
-    expect(diagnostics.length).toBeGreaterThan(0);
-    expect(diagnostics.every((d) => d.severity === "error")).toBe(true);
+    expectDiagnostics(diagnostics, { code });
   });
 
-  it.each(["project-name", "root-namespace"])("rejects a bad %s", async (option) => {
-    for (const value of ["", "1Shop", "Acme..Widgets", "Acme-Widgets", "../Shop"]) {
+  const badNames = ["", "1Shop", "Acme..Widgets", "Acme-Widgets", "../Shop", "class", "A.int"];
+
+  it.each(
+    ["project-name", "root-namespace"].flatMap((option) => badNames.map((name) => [option, name])),
+  )("rejects %s = %j", async (option, value) => {
+    const [result, diagnostics] = await EmitterTester.compileAndDiagnose(
+      service,
+      withOptions({ [option]: value }),
+    );
+
+    expectDiagnostics(diagnostics, { code: "typespec-aspnet/invalid-name" });
+    expect(result.outputs).toEqual({});
+  });
+
+  it.each(["namespace `My-Api`", "namespace `class`"])(
+    "rejects a service %s that C# cannot use",
+    async (declaration) => {
       const [result, diagnostics] = await EmitterTester.compileAndDiagnose(
-        service,
-        withOptions({ [option]: value }),
+        `@service ${declaration};`,
       );
 
-      expectDiagnostics(diagnostics, { code: "typespec-aspnet/invalid-name" });
+      expectDiagnostics(diagnostics, { code: "typespec-aspnet/invalid-service-name" });
       expect(result.outputs).toEqual({});
-    }
+    },
+  );
+
+  it("accepts an unusable service name when project-name replaces it", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      "@service namespace `My-Api`;",
+      withOptions({ "project-name": "MyApi" }),
+    );
+
+    expectDiagnosticEmpty(diagnostics);
   });
 
   it("accepts a dotted name with non-ASCII letters", async () => {
@@ -139,5 +166,20 @@ describe("option validation", () => {
     );
 
     expectDiagnosticEmpty(diagnostics);
+  });
+});
+
+describe("isInside", () => {
+  it.each([
+    ["/a/out", "/a/out", true],
+    ["/a/out", "/a/out/server", true],
+    ["/a/out", "/a/OUT/server", true],
+    ["/a/out", "/a/out/..server", true],
+    ["/a/out", "/a/out-server", false],
+    ["/a/out/gen", "/a/out", false],
+    ["C:/out", "c:/out/server", true],
+    ["C:/out", "D:/out/server", false],
+  ])("%s contains %s: %s", (folder, path, expected) => {
+    expect(isInside(folder, path)).toBe(expected);
   });
 });

@@ -85,6 +85,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Option "${"option"}" must be a C# namespace such as "Acme.Widgets", but is "${"value"}".`,
       },
     },
+    "invalid-service-name": {
+      severity: "error",
+      messages: {
+        default: paramMessage`The service namespace "${"value"}" is not a C# namespace. Set the project-name option.`,
+      },
+    },
     "host-inside-generated": {
       severity: "error",
       messages: {

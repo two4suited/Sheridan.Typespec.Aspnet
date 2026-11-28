@@ -1,5 +1,4 @@
 import {
-  getRelativePathFromDirectory,
   listServices,
   NoTarget,
   resolvePath,
@@ -7,6 +6,8 @@ import {
   type Program,
 } from "@typespec/compiler";
 import { reportDiagnostic, type AspNetEmitterOptions } from "./lib.js";
+import { isNamespaceName } from "./names.js";
+import { isInside } from "./paths.js";
 
 /** Options with every default applied. */
 export interface ResolvedOptions {
@@ -23,10 +24,6 @@ export interface ResolvedOptions {
   skipFormat: boolean;
 }
 
-// Dot-separated C# identifiers.
-const namespacePattern =
-  /^[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}]*(\.[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}]*)*$/u;
-
 /** The service namespace, such as "Acme.Widgets", when the spec has exactly one. */
 function serviceName(program: Program): string | undefined {
   const services = listServices(program);
@@ -41,20 +38,20 @@ function serviceName(program: Program): string | undefined {
   return names.join(".") || undefined;
 }
 
-/** True when `path` is `folder` or lies within it. */
-function isInside(folder: string, path: string): boolean {
-  const relative = getRelativePathFromDirectory(folder, path, false);
-  // An absolute result means the two share no root, such as different Windows drives.
-  return relative !== ".." && !relative.startsWith("../") && !/^([a-z]:|\/)/i.test(relative);
-}
-
-/** Applies defaults and reports invalid combinations. */
-export function resolveOptions(context: EmitContext<AspNetEmitterOptions>): ResolvedOptions {
+/**
+ * Applies defaults and reports invalid combinations. Returns undefined when the options cannot be
+ * used, so errors from other emitters or linters do not affect this one.
+ */
+export function resolveOptions(
+  context: EmitContext<AspNetEmitterOptions>,
+): ResolvedOptions | undefined {
   const { program, options } = context;
+  let valid = true;
 
   for (const option of ["project-name", "root-namespace"] as const) {
     const value = options[option];
-    if (value !== undefined && !namespacePattern.test(value)) {
+    if (value !== undefined && !isNamespaceName(value)) {
+      valid = false;
       reportDiagnostic(program, {
         code: "invalid-name",
         format: { option, value },
@@ -64,7 +61,18 @@ export function resolveOptions(context: EmitContext<AspNetEmitterOptions>): Reso
   }
 
   const scaffoldHost = options["scaffold-host"] ?? true;
-  const projectName = options["project-name"] ?? serviceName(program);
+  let projectName = options["project-name"];
+  if (projectName === undefined) {
+    projectName = serviceName(program);
+    if (projectName !== undefined && !isNamespaceName(projectName)) {
+      valid = false;
+      reportDiagnostic(program, {
+        code: "invalid-service-name",
+        format: { value: projectName },
+        target: NoTarget,
+      });
+    }
+  }
   const resolved: ResolvedOptions = {
     style: options.style ?? "minimal",
     projectName,
@@ -81,6 +89,7 @@ export function resolveOptions(context: EmitContext<AspNetEmitterOptions>): Reso
   if (scaffoldHost) {
     const generated = resolvePath(program.projectRoot, context.emitterOutputDir);
     if (isInside(generated, resolvePath(program.projectRoot, resolved.hostOutputDir))) {
+      valid = false;
       reportDiagnostic(program, { code: "host-inside-generated", target: NoTarget });
     }
   } else {
@@ -97,5 +106,5 @@ export function resolveOptions(context: EmitContext<AspNetEmitterOptions>): Reso
     }
   }
 
-  return resolved;
+  return valid ? resolved : undefined;
 }
