@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem, and a request that cannot be read with its 4xx problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and, in the `minimal` style, maps the routes ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem, and a request that cannot be read with its 4xx problem, after adding the exception handler and status code pages (see [HTTP mapping](#http-mapping)) ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` checks that every service is registered and, in the `minimal` style, maps the routes ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
 
 | Extension | On | Does |
 |---|---|---|
@@ -248,7 +248,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
 
-The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`.
+The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; the Minimal API server answers it with 400.
 
 Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 
@@ -324,6 +324,8 @@ Both styles read routes with the shared code in `render/shared/routes.ts`, from 
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## HTTP mapping
+
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
 ![Planned design: a request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
