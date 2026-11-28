@@ -69,4 +69,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0063](0063-name-result-unions-and-their-cases.md) | Name result unions and their cases | accepted |
 | [0064](0064-reach-the-request-through-an-injected-context.md) | Reach the request through an injected context | accepted |
 | [0065](0065-scaffold-a-host-that-need-not-change.md) | Scaffold a host that need not change | accepted |
-| [0066](0066-delete-only-listed-files-that-are-still-generated.md) | Delete only listed files that are still generated | proposed |
+| [0066](0066-delete-only-listed-files-that-are-still-generated.md) | Delete only listed files that are still generated | accepted |
+| [0067](0067-report-unimplemented-operations-by-throwing.md) | Report unimplemented operations by throwing | accepted |
+| [0068](0068-write-mock-data-as-csharp-code.md) | Write mock data as C# object code | accepted |

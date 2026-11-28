@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, and service interfaces with their result unions. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, and a stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings and, when the spec has operations, the request context; `Use<Name>Api()` and `Map<Name>Api()` do nothing yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings, problem details and, when the spec has operations, the request context; `Use<Name>Api()` answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)); `Map<Name>Api()` does nothing yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
 
 | Extension | On | Does |
 |---|---|---|
@@ -294,6 +294,17 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
 - Files, multipart bodies and streams are not generated yet, and are reported as errors. Nothing binds, calls or registers a service yet.
 
+### Stubs
+
+Each interface gets a class in the host project, such as `Services/WidgetsService.cs`, in a folder for each namespace below the root. It is written only when that file is missing, and never with `scaffold-host` off. If you move or rename it, the next compile writes it again, and the build fails if both then declare the class.
+
+- A method throws `NotImplementedException`.
+- With `mocks` on, a method of a stub written then returns the first success case, or a `default` response that is not an error. An operation with neither still throws.
+- Mock data is C# object code ([ADR 0068](decisions/0068-write-mock-data-as-csharp-code.md)). It comes from `@opExample`, then `@example` on the property or type, and is otherwise made up. The success case an example fits is returned. A malformed date, time, duration or URL is replaced, and example values of undeclared additional properties are left out.
+- Made-up data sets required values only and holds one item in each collection. Each model is written once, in a method of the class that holds it. A type is not held inside itself: an optional value is left out and a collection left empty.
+- Where a required value cannot be made, as in a model that must contain itself, the method throws `NotImplementedException`.
+- Made-up data aims to meet lengths (up to 1,000 characters), whole-number lower limits, item counts (up to 10) and the `uuid` and `email` formats. It does not meet patterns or every other constraint, and nothing checks it.
+
 ### Request context
 
 A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations.
@@ -320,7 +331,7 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 4. A spec with errors changes nothing, and nor does a dry run.
 5. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.
 
-Not covered: files written before the manifest existed, and the old project folder after the project name changes. Delete those yourself. New service interfaces will get new stub files, once stubs are generated.
+Not covered: files written before the manifest existed, and the old project folder after the project name changes. Delete those yourself. A new service interface gets a new stub file; existing stubs are not changed, so a new operation of an existing interface must be added to its stub by hand.
 
 ## Testing
 
@@ -328,6 +339,6 @@ Not covered: files written before the manifest existed, and the old project fold
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Every sample is compiled with warnings as errors in CI |
+| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
 | Behaviour of servers | HTTP tests will run against both styles, once servers are generated |

@@ -1,0 +1,10 @@
+<Project>
+  <!-- compile-samples passes the folder of the stubs scaffolded for a sample, to run them too. -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'false' And '$(StubDir)' != ''">
+    <DefineConstants>$(DefineConstants);STUBS;$(ExtraConstants)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' == 'false' And '$(StubDir)' != ''">
+    <Compile Include="$(StubDir)/**/*.cs" LinkBase="Stubs" />
+    <Compile Include="$(MSBuildThisFileDirectory)StubTests.cs" Link="StubTests.cs" />
+  </ItemGroup>
+</Project>

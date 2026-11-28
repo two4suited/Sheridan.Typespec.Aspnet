@@ -14,6 +14,7 @@ import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderServices } from "./render/shared/services.js";
+import { renderStubs } from "./render/shared/stubs.js";
 import { renderValidation } from "./render/shared/validation.js";
 import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { projectNames } from "./scaffold/names.js";
@@ -35,6 +36,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const names = assignNames(context.program, model, options.rootNamespace, [
     `${projects.api}ApiExtensions`,
   ]);
+  const services = renderServices(context.program, model, names, options);
   const files = [
     {
       path: "Serialization/Converters.cs",
@@ -43,7 +45,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     { path: "Serialization/JsonSetup.cs", content: renderJsonSetup(options.rootNamespace) },
     { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
     ...renderModels(context.program, model, names, options),
-    ...renderServices(context.program, model, names, options),
+    ...services.files,
   ];
   if (names.services.length > 0) {
     files.push(
@@ -90,12 +92,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     false,
   );
   await checkReferences(context.program, host, projects, reference, options.scaffoldTests);
-  for (const file of scaffoldFiles(
-    projects,
-    options.rootNamespace,
-    reference,
-    options.scaffoldTests,
-  )) {
+  const stubs = renderStubs(model, names, services.contracts, services.typeOf, {
+    host: projects.host,
+    mocks: options.mocks,
+  });
+  for (const file of [
+    ...scaffoldFiles(projects, options.rootNamespace, reference, options.scaffoldTests),
+    ...stubs,
+  ]) {
     await writeOnce(context.program, resolvePath(host, file.path), file.content);
   }
 }
