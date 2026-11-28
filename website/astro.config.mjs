@@ -9,12 +9,23 @@ export default defineConfig({
       title: "typespec-aspnet",
       description: "A TypeSpec emitter for ASP.NET Core servers in C#.",
       plugins: [starlightLinksValidator()],
+      customCss: ["./src/styles/typespec.css"],
+      components: {
+        Hero: "./src/components/Hero.astro",
+        SiteTitle: "./src/components/SiteTitle.astro",
+        ThemeSelect: "./src/components/ThemeSelect.astro",
+      },
+      social: [
+        {
+          icon: "github",
+          label: "GitHub",
+          href: "https://github.com/two4suited/openapi.gen.serverside",
+        },
+      ],
       sidebar: [
-        { label: "Quick start", slug: "quick-start" },
-        { label: "Options", slug: "options" },
-        { label: "Service layer", slug: "service-layer" },
-        { label: "Authorization", slug: "authorization" },
-        { label: "Architecture", slug: "architecture" },
+        { label: "Getting started", items: [{ slug: "quick-start" }, { slug: "options" }] },
+        { label: "Guides", items: [{ slug: "service-layer" }, { slug: "authorization" }] },
+        { label: "Reference", items: [{ slug: "architecture", label: "Architecture" }] },
         { label: "Releases", items: [{ autogenerate: { directory: "releases" } }] },
         {
           label: "Decision records",

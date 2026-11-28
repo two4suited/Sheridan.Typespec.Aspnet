@@ -11,6 +11,16 @@ Any discussion should be made into an ADR.
 - Add every record to the index in [docs/decisions/README.md](docs/decisions/README.md).
 - Commit the record in the same pull request as the change it explains.
 
+## Documentation
+
+Always update the documentation when adding a feature, in the same pull request ([ADR 0038](docs/decisions/0038-update-documentation-with-every-feature.md)).
+
+- Update whatever the feature changes: the [README](README.md) (including its options table), [the architecture](docs/architecture.md), [CONTRIBUTING](CONTRIBUTING.md), and the site pages in `website/src/content/docs/`.
+- Edit the source documents, not the copies listed in `website/.gitignore`, which each build overwrites ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)).
+- Add a site page for a feature that has none. List it in the sidebar in `website/astro.config.mjs` and in its section in `website/src/components/SiteTitle.astro`.
+- Remove "not available yet" notes once the feature works, and never describe unbuilt behaviour as working.
+- Check with `npm run build` in `website/`, which fails on broken links.
+
 ## Pull requests
 
 Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every change. In short:

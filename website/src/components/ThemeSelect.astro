@@ -1,0 +1,68 @@
+---
+// A light and dark switch in place of Starlight's menu. Until it is used, the system setting
+// applies, which Starlight's ThemeProvider handles before the page is drawn.
+---
+
+<theme-switch>
+  <button type="button" role="switch" aria-checked="true" aria-label="Dark theme">
+    <span class="sun" aria-hidden="true">☀</span>
+    <span class="moon" aria-hidden="true">☾</span>
+  </button>
+</theme-switch>
+
+<style>
+  button {
+    display: flex;
+    gap: 0.125rem;
+    padding: 0.125rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+  span {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    color: var(--sl-color-gray-2);
+    font-size: 0.8125rem;
+    line-height: 1;
+  }
+  :global([data-theme="dark"]) .moon,
+  :global([data-theme="light"]) .sun {
+    background: var(--sl-color-accent);
+    color: #fff;
+  }
+</style>
+
+<script>
+  // The key Starlight reads when a page loads.
+  const storageKey = "starlight-theme";
+  const system = matchMedia("(prefers-color-scheme: light)");
+  const stored = () => localStorage.getItem(storageKey);
+
+  function apply(theme: "light" | "dark") {
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelectorAll("theme-switch button")
+      .forEach((button) => button.setAttribute("aria-checked", String(theme === "dark")));
+  }
+
+  system.addEventListener("change", () => {
+    if (!stored()) apply(system.matches ? "light" : "dark");
+  });
+
+  class ThemeSwitch extends HTMLElement {
+    connectedCallback() {
+      apply(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+      this.querySelector("button")?.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        localStorage.setItem(storageKey, next);
+        apply(next);
+      });
+    }
+  }
+  customElements.define("theme-switch", ThemeSwitch);
+</script>
