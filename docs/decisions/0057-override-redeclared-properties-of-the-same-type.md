@@ -21,7 +21,8 @@ Chosen option: "Override when the C# type is the same", because it covers the co
 
 ### Consequences
 
-* Neutral, because a property the base requires stays required, even when narrowed to a literal.
+* Neutral, because a property the base requires stays required, even when narrowed to a literal, and the base's constraints still apply.
+* Neutral, because the encoding and JSON name must be the same too.
 
 ### Confirmation
 

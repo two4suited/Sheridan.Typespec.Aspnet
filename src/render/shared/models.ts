@@ -41,6 +41,8 @@ interface Member {
   head: string[];
   wireName: string;
   type: string;
+  /** The converter or number handling, which decides how the value is written. */
+  format: string;
   name: string;
   required: boolean;
   /** The initial value, as C#. */
@@ -65,6 +67,7 @@ export function renderModels(
     encoding: EncodingModel | undefined,
   ): CSharpType | undefined {
     const unsupported = (kind: string) => {
+      if (!firstReport(kind, property.source)) return undefined;
       reportDiagnostic(program, {
         code: "unsupported-type",
         format: { kind },
@@ -164,6 +167,7 @@ export function renderModels(
   }
 
   function unsupportedEncoding(property: PropertyModel, what: string): undefined {
+    if (!firstReport(what, property.source)) return undefined;
     reportDiagnostic(program, {
       code: "unsupported-encoding",
       format: { what },
@@ -227,6 +231,7 @@ export function renderModels(
       ],
       wireName: property.wireName,
       type: `${wrapper}<${type.text}>`,
+      format: attributes.join(),
       name: names.members.get(declaration.id)!.get(property.name)!,
       required: false,
     };
@@ -248,18 +253,23 @@ export function renderModels(
       : "other";
   }
 
-  const reported = new Set<unknown>();
+  const reported = new Map<unknown, Set<string>>();
 
-  /** Warns once for each place in the spec, however many body shapes repeat it. */
+  /** True once for each place in the spec, however many body shapes repeat it. */
+  function firstReport(what: string, target: PropertyModel["source"]): boolean {
+    const location = getSourceLocation(target);
+    const place =
+      !location || location.isSynthetic ? target : `${location.file.path}:${location.pos}`;
+    const found = reported.get(place) ?? new Set<string>();
+    reported.set(place, found);
+    if (found.has(what)) return false;
+    found.add(what);
+    return true;
+  }
+
   function reportUnchecked(names: string[], target: PropertyModel["source"]): void {
     for (const name of names) {
-      const location = getSourceLocation(target);
-      const key =
-        !location || location.isSynthetic
-          ? target
-          : `${location.file.path}:${location.pos}:${name}`;
-      if (reported.has(key)) continue;
-      reported.add(key);
+      if (!firstReport(name, target)) continue;
       reportDiagnostic(program, { code: "constraint-not-checked", format: { name }, target });
     }
   }
@@ -363,6 +373,7 @@ export function renderModels(
       ],
       wireName: property.wireName,
       type: text,
+      format: type.attributes.join(),
       name: names.members.get(declaration.id)!.get(property.name)!,
       required,
       ...(useInitial && { initial }),
@@ -379,6 +390,7 @@ export function renderModels(
   }
 
   function refuse(what: string, target: ModelDeclaration | PropertyModel): void {
+    if (!firstReport(what, target.source)) return;
     reportDiagnostic(program, {
       code: "unsupported-type",
       format: { kind: what },
@@ -526,6 +538,9 @@ export function renderModels(
 
   // A redeclared property overrides the base's, which C# allows only for the same type.
   const modifiers = new Map<Member, "virtual " | "override ">();
+  // The members that override one another, by the first of them.
+  const chains = new Map<Member, Member[]>();
+  const firstOf = new Map<Member, Member>();
   // Furthest bases first, so that an override is settled before it is overridden.
   for (const declaration of [...models].sort((a, b) => ancestors(a).length - ancestors(b).length)) {
     for (const [name, member] of built.get(declaration.id)!) {
@@ -533,25 +548,41 @@ export function renderModels(
         .map((type) => built.get(type.id)!.get(name))
         .find((found) => found !== undefined);
       if (!base) continue;
-      if (base.type !== member.type || base.wireName !== member.wireName) {
+      if (
+        base.type !== member.type ||
+        base.format !== member.format ||
+        base.wireName !== member.wireName
+      ) {
         refuse(
-          "a property redeclared with another C# type or JSON name than in a base model",
+          "a property redeclared with another C# type, encoding or JSON name than in a base model",
           declaration.properties.find((property) => property.name === name)!,
         );
         continue;
       }
       if (!modifiers.has(base)) modifiers.set(base, "virtual ");
       modifiers.set(member, "override ");
-      // What the base requires, or marks as obsolete, the override must as well.
+      // What the base requires, the override must as well.
       if (base.required) {
         member.required = true;
         delete member.initial;
       }
-      const obsolete = (line: string) => line.startsWith("    [global::System.Obsolete(");
-      member.head = [
-        ...member.head.filter((line) => !obsolete(line)),
-        ...base.head.filter(obsolete),
-      ];
+      const first = firstOf.get(base) ?? base;
+      firstOf.set(member, first);
+      chains.set(first, [...(chains.get(first) ?? [first]), member]);
+    }
+  }
+
+  // An override is obsolete exactly when its base is, and a required member cannot be.
+  const attribute = "    [global::System.Obsolete(";
+  for (const [first, members] of chains) {
+    const marked = first.head.find((line) => line.startsWith(attribute));
+    const allowed = members.every((member) => !member.required);
+    for (const member of members) {
+      member.head = member.head.flatMap((line) => {
+        if (!line.startsWith(attribute)) return [line];
+        return allowed && marked ? [] : ["    // Deprecated."];
+      });
+      if (allowed && marked) member.head.push(marked);
     }
   }
 

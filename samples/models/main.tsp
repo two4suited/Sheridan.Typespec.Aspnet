@@ -131,6 +131,15 @@ model Named {
   gone?: string;
 }
 
+model Aged {
+  #deprecated "old"
+  count?: int32 = 5;
+}
+
+model Counted extends Aged {
+  count: int32;
+}
+
 model Narrowed extends Named {
   kind: "narrow";
   note?: string = "m";
@@ -185,6 +194,7 @@ interface Widgets {
   @route("/codes") @get codes(): Codes;
   @route("/named") @get named(): AdditionalProperties;
   @route("/narrowed") @get narrowed(): Narrowest;
+  @route("/counted") @get counted(): Counted;
   @route("/labelled") @post label(@body labelled: Labelled): Labelled;
   @route("/encoded") @patch patchEncoded(@body patch: MergePatchUpdate<EncodedPatch>): void;
   @get read(): Widget;

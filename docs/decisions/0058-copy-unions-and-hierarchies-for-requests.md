@@ -22,7 +22,7 @@ Chosen option: "Generate a request copy of the whole union or hierarchy", becaus
 ### Consequences
 
 * Bad, because a copy whose cases can no longer be told apart is still refused.
-* Bad, because merge patches of these are not covered.
+* Bad, because merge patches of `@discriminator` models, derived models and undiscriminated unions of models are not covered.
 
 ### Confirmation
 

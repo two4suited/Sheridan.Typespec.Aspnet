@@ -76,7 +76,7 @@ Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the p
 
 ## Requests and responses
 
-Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. A union or `@discriminator` model that hides properties is copied whole: `PetCreate`, with `DogCreate` and `CatCreate`. In a merge patch, discriminated models and unions of models are reported as errors.
+Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. A union or `@discriminator` model that hides properties is copied whole: `PetCreate`, with `DogCreate` and `CatCreate`. A derived model cannot hide a property its base shows. In a merge patch, `@discriminator` models, derived models and undiscriminated unions of models are reported as errors.
 
 For `MergePatchUpdate<Widget>`, check whether a property was sent before using it:
 
@@ -96,7 +96,7 @@ if (patch.Name.IsSet)
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |
-| A property redeclared by a derived model | An `override`, when the C# type and JSON name stay the same; otherwise an error |
+| A property redeclared by a derived model | An `override`, when the C# type, encoding and JSON name stay the same; otherwise an error |
 | `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
 | `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
 | Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says |

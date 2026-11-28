@@ -102,6 +102,34 @@ describe("model files", () => {
     expect(found).toHaveLength(2);
   });
 
+  it.each([
+    "model B { name: string; } model D extends B { @visibility(Lifecycle.Read) name: string; } @post op make(@body d: D): void;",
+    '@discriminator("kind") model B { kind: string; name: string; } model D extends B { kind: "d"; @visibility(Lifecycle.Read) name: string; } @post op make(@body b: B): void;',
+    "model B { x?: int32; } model D extends B { y: int32; } @patch op change(@body p: MergePatchUpdate<D>): void;",
+    '@encode("unixTimestamp", int32) scalar At extends utcDateTime; model B { at: utcDateTime; } model D extends B { at: At; } op read(): D;',
+  ])("writes nothing for %s", async (code) => {
+    const [result, diagnostics] = await Emitter.compileAndDiagnose(`${service} ${code}`);
+
+    expect(diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+    expect(result.outputs).toEqual({});
+  });
+
+  it("reports a refused redeclaration once", async () => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model B { @visibility(Lifecycle.Read) id: string; a?: int32; }
+      model D extends B { a: int32; }
+      @route("/a") interface A {
+        @get read(): D;
+        @post create(@body d: D): void;
+        @put replace(@body d: D): void;
+      }
+    `);
+
+    expect(diagnostics.filter((d) => d.code === "typespec-aspnet/unsupported-type")).toHaveLength(
+      1,
+    );
+  });
+
   it("keeps large defaults exact and refuses ones that do not fit", async () => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} model Widget {

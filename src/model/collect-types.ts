@@ -367,6 +367,14 @@ export class TypeCollector {
     const omitted = [...walkPropertiesInherited(model)]
       .filter((property) => rule.omits(property))
       .map((property) => property.name);
+    // A copy still has its base's properties, so it cannot hide one that the base keeps.
+    const kept = [...model.properties.values()].find(
+      (property) => rule.omits(property) && this.#baseKeeps(model, property.name, rule),
+    );
+    if (kept) {
+      return this.#unsupported(kept, "property hidden in a body where a base model shows it");
+    }
+
     // A discriminated hierarchy is copied whole: what one of its models loses, they all report.
     return this.#declare(model, this.#shapeKey(rule, lost), (id) => {
       const name = model.name || undefined;
@@ -393,6 +401,15 @@ export class TypeCollector {
       }
       return declaration;
     });
+  }
+
+  /** True when the copy of a base model would have the property. */
+  #baseKeeps(model: Model, name: string, rule: BodyRule): boolean {
+    for (let base = model.baseModel; base; base = base.baseModel) {
+      const property = base.properties.get(name);
+      if (property && !rule.omits(property)) return true;
+    }
+    return false;
   }
 
   /** Tells apart the body shapes of one type. */

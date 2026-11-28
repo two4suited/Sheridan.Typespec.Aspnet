@@ -190,7 +190,7 @@ Each model becomes a record in its own file.
 
 Every property names its JSON name with `[JsonPropertyName]`. Encoded values work at any depth: a converter for the value is wrapped in one for each array or dictionary around it, and a `uint8` array in a property or dictionary is written as numbers rather than .NET's base64 (as a union case it is refused). A `null` additional property is refused unless the type allows it; items of arrays and `Record<T>` properties accept `null`, as .NET does.
 
-Typed additional properties are read and written through a second member, `__AdditionalJson`, which turns each value into JSON and back with the generated settings. A property a derived model redeclares overrides the base's, which is made `virtual`; what the base requires or marks obsolete, the override does too ([ADR 0057](decisions/0057-override-redeclared-properties-of-the-same-type.md)). Not generated, and reported as errors: a redeclared property with another C# type or JSON name, a derived model with additional properties of another type, and typed additional properties in a merge-patch body. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
+Typed additional properties are read and written through a second member, `__AdditionalJson`, which turns each value into JSON and back with the generated settings. A property a derived model redeclares overrides the base's, which is made `virtual`; what the base requires or marks obsolete, the override does too ([ADR 0057](decisions/0057-override-redeclared-properties-of-the-same-type.md)). Not generated, and reported as errors: a redeclared property with another C# type, encoding or JSON name, a derived model with additional properties of another type, and typed additional properties in a merge-patch body. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
 
 ## JSON setup
 
@@ -233,7 +233,7 @@ A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sen
 | `Optional<T>` | Absent, or set to a value; `null` is refused |
 | `OptionalNullable<T>` | Absent, set, or cleared with `null` |
 
-A union or `@discriminator` hierarchy whose models lose properties is copied whole, as `PetCreate` with `DogCreate` and `CatCreate` ([ADR 0058](decisions/0058-copy-unions-and-hierarchies-for-requests.md)). A copy of a union must still be able to tell its cases apart. Discriminated models, and unions that need to tell models apart, cannot appear in a merge patch and are reported as errors ([issue 93](https://github.com/two4suited/openapi.gen.serverside/issues/93)).
+A union or `@discriminator` hierarchy whose models lose properties is copied whole, as `PetCreate` with `DogCreate` and `CatCreate` ([ADR 0058](decisions/0058-copy-unions-and-hierarchies-for-requests.md)). A copy of a union must still be able to tell its cases apart. A derived model cannot hide a property that its base shows. `@discriminator` models, derived models and undiscriminated unions of models cannot appear in a merge patch. These are reported as errors ([issue 93](https://github.com/two4suited/openapi.gen.serverside/issues/93)).
 
 ## Enums and unions
 
