@@ -49,8 +49,10 @@ function handler(name: string, method: string, { binding, result }: Handled): st
   const service = binding.parameters.find((parameter) => parameter.source === "service")!;
   const list = binding.parameters.map((parameter) => `        ${declaration(parameter)}`);
   const values = binding.values.map((value) => `            ${value}`);
+  // Public, so that a handler can be tested on its own. It has no documentation comment, which
+  // would replace what the spec says of the operation in OpenAPI.
   return [
-    `    private static async global::System.Threading.Tasks.Task<${result.type}> ${name}(`,
+    `    public static async global::System.Threading.Tasks.Task<${result.type}> ${name}(`,
     `${list.join(",\n")})`,
     "    {",
     `        var ${binding.result} = await ${service.name}.${method}(`,
@@ -182,9 +184,12 @@ export function renderEndpoints(
       "        return group;",
       "    }",
       "",
+      // The handlers have no documentation comments, whatever a project asks for.
+      "#pragma warning disable CS1591",
       handlers
         .map((name, index) => handler(name, service.operations[index].method, handled[index]))
         .join("\n\n"),
+      "#pragma warning restore CS1591",
       "}",
     ];
     return { path: file, content: csharpFile(service.namespace, body.join("\n")) };

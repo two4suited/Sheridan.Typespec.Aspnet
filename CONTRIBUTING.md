@@ -45,7 +45,7 @@ npm run check
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter, failing on warnings |
-| `npm run compile:samples` | Emits every sample with and without mocks, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. Build the emitter first |
+| `npm run compile:samples` | Emits every sample with and without mocks, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. The `widgets` sample is tested through its scaffolded host, and the `openapi` sample compares the served document with `@typespec/openapi3`. Build the emitter first |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout

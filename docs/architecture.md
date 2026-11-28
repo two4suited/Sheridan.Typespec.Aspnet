@@ -361,4 +361,4 @@ Not covered: files written before the manifest existed, and the old generated pr
 | Rendering | Vitest, with file snapshots |
 | Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks, and its scaffolded host is started in Development |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
-| Behaviour of servers | HTTP tests will run against both styles, once servers are generated |
+| Behaviour of servers | HTTP tests run against the Minimal API server; the `widgets` sample is tested through its scaffolded host. Controllers will share them |
