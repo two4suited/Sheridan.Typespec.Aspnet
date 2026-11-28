@@ -16,5 +16,6 @@ The emitter generates Minimal API servers: models, routes, binding, validation, 
 - [Service layer](/service-layer/)
 - [Minimal API](/minimal-api/)
 - [Authorization](/authorization/)
+- [Example: Petstore](/petstore/)
 - [Diagnostics](/diagnostics/)
 - [Architecture](/architecture/)
