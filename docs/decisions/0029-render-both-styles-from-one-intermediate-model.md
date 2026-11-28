@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Render both styles from one intermediate model
@@ -42,4 +42,4 @@ Chosen option: "Collect into a style-neutral model, then render", because it kee
 
 ## More Information
 
-Proposed by the agent, following the architecture issue. Awaiting the owner.
+The agent proposed this, following the architecture issue. The owner accepted it on 2026-11-27.

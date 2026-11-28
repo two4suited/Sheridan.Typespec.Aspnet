@@ -32,6 +32,8 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0026](0026-build-the-documentation-site-without-hosting.md) | Build the documentation site without hosting it yet | accepted |
 | [0027](0027-read-json-numbers-strictly.md) | Read JSON numbers strictly | accepted |
 | [0028](0028-generate-classifiers-for-ambiguous-unions.md) | Generate classifiers for unions JSON cannot tell apart | accepted |
-| [0029](0029-render-both-styles-from-one-intermediate-model.md) | Render both styles from one intermediate model | proposed |
+| [0029](0029-render-both-styles-from-one-intermediate-model.md) | Render both styles from one intermediate model | accepted |
 | [0030](0030-write-the-host-project-to-its-own-folder.md) | Write the host project to its own folder | accepted |
 | [0031](0031-head-generated-files-with-a-notice.md) | Head generated files with a generated notice and no license | accepted |
+| [0032](0032-generate-models-as-records-with-init-properties.md) | Generate models as records with init properties | accepted |
+| [0033](0033-register-services-in-program-cs.md) | Register service implementations in Program.cs | accepted |

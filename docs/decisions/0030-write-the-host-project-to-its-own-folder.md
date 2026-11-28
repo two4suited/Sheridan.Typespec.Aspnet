@@ -23,7 +23,7 @@ Chosen option: "A separate `host-output-dir` option", because the owner chose it
 ### Consequences
 
 * Good, because service code is not placed in an ignored folder.
-* Neutral, because the default of `server/` in the TypeSpec project folder was added by the agent; the owner has not chosen a default.
+* Neutral, because the default is `server/` in the TypeSpec project folder, proposed by the agent and accepted by the owner.
 
 ### Confirmation
 
