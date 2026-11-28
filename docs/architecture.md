@@ -185,6 +185,19 @@ Each model becomes a record in its own file.
 
 Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
 
+## JSON setup
+
+`Serialization/JsonSetup.cs` is the one place that sets how JSON is read and written. `AddGeneratedJson()` applies it to the HTTP options, which Minimal APIs and OpenAPI use, and to the MVC options for controllers; `JsonSetup.Configure(options)` applies it elsewhere.
+
+| Setting | Value |
+|---|---|
+| Property names | From `[JsonPropertyName]`, matched exactly ([ADR 0054](decisions/0054-read-json-names-exactly-and-ignore-unknown-ones.md)) |
+| Unknown properties | Ignored |
+| Numbers written as text | Refused ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)) |
+| Discriminator position | Anywhere |
+
+String enums still accept comma-separated declared names, because .NET's converter is kept so that OpenAPI lists the values. A test compares property names and enum values with TypeSpec's own OpenAPI output.
+
 ## Validation
 
 Constraints become attributes on model properties, defined in the generated `Validation/Attributes.cs` ([ADR 0053](decisions/0053-generate-our-own-validation-attributes.md)).
@@ -225,7 +238,7 @@ Numbers written as text cannot be used in a merge-patch body. Unions and discrim
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
 
-Reading a discriminated model accepts the discriminator in any position only with `AllowOutOfOrderMetadataProperties`, which the JSON setup will turn on. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`.
+The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`.
 
 Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 

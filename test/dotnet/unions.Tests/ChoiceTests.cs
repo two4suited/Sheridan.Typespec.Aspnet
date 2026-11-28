@@ -6,11 +6,14 @@ namespace Unions.Tests;
 
 public class ChoiceTests
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions Options = Setup();
+
+    private static JsonSerializerOptions Setup()
     {
-        NumberHandling = JsonNumberHandling.Strict,
-        AllowOutOfOrderMetadataProperties = true,
-    };
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Serialization.JsonSetup.Configure(options);
+        return options;
+    }
 
     private static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
 

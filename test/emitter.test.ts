@@ -7,6 +7,7 @@ describe("emitter", () => {
 
     expect(Object.keys(outputs)).toEqual([
       "Serialization/Converters.cs",
+      "Serialization/JsonSetup.cs",
       "Validation/Attributes.cs",
     ]);
   });
