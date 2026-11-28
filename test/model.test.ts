@@ -514,7 +514,7 @@ describe("versioning", () => {
       enum Versions { v1, v2 }
     `);
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/versioning-unsupported" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/versioning-unsupported" });
   });
 });
 
@@ -524,11 +524,11 @@ describe("model diagnostics", () => {
       "@service namespace Demo; model A { value: void; } op read(): A;",
     );
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/unsupported-type" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/unsupported-type" });
   });
 
   it("does not repeat the HTTP library's own diagnostics", async () => {
-    const diagnostics = await HttpTester.emit("typespec-aspnet").diagnose(
+    const diagnostics = await HttpTester.emit("sheridan-typespec-aspnet").diagnose(
       "@service namespace Demo; @get op a(): void; @get op b(): void;",
     );
 
@@ -538,7 +538,7 @@ describe("model diagnostics", () => {
   });
 
   it("reports nothing for an ordinary spec", async () => {
-    const diagnostics = await HttpTester.emit("typespec-aspnet").diagnose(
+    const diagnostics = await HttpTester.emit("sheridan-typespec-aspnet").diagnose(
       "@service namespace Demo; model A { b: string; } op read(): A;",
     );
 
@@ -580,7 +580,9 @@ describe("visibility", () => {
     const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
     collectModel(program);
 
-    expect(program.diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+    expect(program.diagnostics.map((d) => d.code)).toContain(
+      "sheridan-typespec-aspnet/unsupported-type",
+    );
   });
 
   it.each([

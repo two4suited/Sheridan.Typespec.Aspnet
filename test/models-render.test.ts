@@ -4,7 +4,7 @@ import { stringLiteral } from "../dist/src/render/shared/writer.js";
 import { HttpTester } from "./tester.js";
 import { getFile } from "./utils.js";
 
-const Emitter = HttpTester.emit("typespec-aspnet");
+const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
 const service = "@service namespace Demo;";
 
 describe("model files", () => {
@@ -21,7 +21,11 @@ describe("model files", () => {
   it("uses enumerables when asked", async () => {
     const { outputs } = await Emitter.compile(
       `${service} model Widget { tags: string[]; } op read(): Widget;`,
-      { compilerOptions: { options: { "typespec-aspnet": { "collection-type": "enumerable" } } } },
+      {
+        compilerOptions: {
+          options: { "sheridan-typespec-aspnet": { "collection-type": "enumerable" } },
+        },
+      },
     );
 
     expect(getFile(outputs, "Widget.cs")).toContain(
@@ -56,7 +60,7 @@ describe("model files", () => {
       `${service} ${code} op read(): Widget;`,
     );
 
-    expectDiagnostics(diagnostics, { code: `typespec-aspnet/${diagnostic}` });
+    expectDiagnostics(diagnostics, { code: `sheridan-typespec-aspnet/${diagnostic}` });
     expect(result.outputs).toEqual({});
   });
 
@@ -79,7 +83,9 @@ describe("model files", () => {
       `${service} ${code} op read(): Widget;`,
     );
 
-    const found = diagnostics.filter((d) => d.code === "typespec-aspnet/constraint-not-checked");
+    const found = diagnostics.filter(
+      (d) => d.code === "sheridan-typespec-aspnet/constraint-not-checked",
+    );
     expect(found).toHaveLength(count);
   });
 
@@ -98,7 +104,9 @@ describe("model files", () => {
       }
     `);
 
-    const found = diagnostics.filter((d) => d.code === "typespec-aspnet/constraint-not-checked");
+    const found = diagnostics.filter(
+      (d) => d.code === "sheridan-typespec-aspnet/constraint-not-checked",
+    );
     expect(found).toHaveLength(2);
   });
 
@@ -110,7 +118,7 @@ describe("model files", () => {
   ])("writes nothing for %s", async (code) => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(`${service} ${code}`);
 
-    expect(diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
     expect(result.outputs).toEqual({});
   });
 
@@ -125,9 +133,9 @@ describe("model files", () => {
       }
     `);
 
-    expect(diagnostics.filter((d) => d.code === "typespec-aspnet/unsupported-type")).toHaveLength(
-      1,
-    );
+    expect(
+      diagnostics.filter((d) => d.code === "sheridan-typespec-aspnet/unsupported-type"),
+    ).toHaveLength(1);
   });
 
   it("keeps large defaults exact and refuses ones that do not fit", async () => {
@@ -141,7 +149,7 @@ describe("model files", () => {
     );
     const widget = getFile(result.outputs, "Widget.cs");
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/default-not-applied" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
     expect(widget).toContain("= 9007199254740993;");
     expect(widget).toContain("= 18446744073709551615UL;");
     expect(widget).toContain("JsonIgnoreCondition.WhenWritingNull");
@@ -152,7 +160,7 @@ describe("model files", () => {
       `${service} model Widget { tags?: string[] = #["a"]; } op read(): Widget;`,
     );
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/default-not-applied" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
   });
 });
 
@@ -166,7 +174,9 @@ describe("constraints that cannot be checked", () => {
       `${service} model Widget { ${property} } op read(): Widget;`,
     );
 
-    expect(diagnostics.map((d) => d.code)).toContain("typespec-aspnet/constraint-not-checked");
+    expect(diagnostics.map((d) => d.code)).toContain(
+      "sheridan-typespec-aspnet/constraint-not-checked",
+    );
   });
 });
 

@@ -68,11 +68,11 @@ If creating the release fails part way, delete the draft it leaves with `gh rele
 The repository is private, so downloading needs access to it. With the GitHub CLI:
 
 ```bash
-gh release download v0.2.0-alpha.1 --repo two4suited/openapi.gen.serverside --pattern "*.tgz"
+gh release download v0.2.0-alpha.1 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
 ```
 
 ```bash
-npm install --save-dev ./typespec-aspnet-0.2.0-alpha.1.tgz
+npm install --save-dev ./sheridan-typespec-aspnet-0.2.0-alpha.1.tgz
 ```
 
 ## Notes template

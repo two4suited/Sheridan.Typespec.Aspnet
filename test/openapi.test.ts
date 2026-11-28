@@ -71,7 +71,7 @@ describe("agreement with the OpenAPI document", () => {
   it("uses the same property names and enum values in each type", async () => {
     const [{ outputs: document }, { outputs: files }] = await Promise.all([
       OpenApi.compile(spec),
-      HttpTester.emit("typespec-aspnet").compile(spec),
+      HttpTester.emit("sheridan-typespec-aspnet").compile(spec),
     ]);
     const schemas: Record<string, Schema> = JSON.parse(Object.values(document)[0]).components
       .schemas;

@@ -3,7 +3,7 @@ title: Diagnostics
 description: Errors and warnings the emitter reports, and what to do about them.
 ---
 
-Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usable is generated.
+Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, nothing usable is generated.
 
 | Code | Severity | Meaning | What to do |
 |---|---|---|---|

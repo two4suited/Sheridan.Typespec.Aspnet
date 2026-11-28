@@ -14,20 +14,20 @@ You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `
 Download the packed emitter from a release with the GitHub CLI, then add it to your project. See [installing a release](/releases/#installing-a-release).
 
 ```bash
-gh release download <tag> --repo two4suited/openapi.gen.serverside --pattern "*.tgz"
+gh release download <tag> --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
 ```
 
 ```bash
-npm install --save-dev ./typespec-aspnet-<version>.tgz
+npm install --save-dev ./sheridan-typespec-aspnet-<version>.tgz
 ```
 
 ## Compile
 
 ```bash
-npx tsp compile . --emit typespec-aspnet
+npx tsp compile . --emit sheridan-typespec-aspnet
 ```
 
-Output goes to `tsp-output/typespec-aspnet/`. See [Options](/options/) to configure it.
+Output goes to `tsp-output/sheridan-typespec-aspnet/`. See [Options](/options/) to configure it.
 
 ## Use the generated code
 
@@ -36,7 +36,7 @@ Until a project is generated for you, include the files in a .NET 11 project tha
 ```xml
 <ItemGroup>
   <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  <Compile Include="../tsp-output/typespec-aspnet/**/*.cs" />
+  <Compile Include="../tsp-output/sheridan-typespec-aspnet/**/*.cs" />
 </ItemGroup>
 ```
 

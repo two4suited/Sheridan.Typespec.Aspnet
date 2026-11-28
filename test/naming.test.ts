@@ -79,7 +79,7 @@ describe("type names", () => {
     `);
 
     expect(types).toEqual(expect.arrayContaining(["Demo.PageString", "Demo.Pagestring2"]));
-    expect(codes).toEqual(["typespec-aspnet/name-collision"]);
+    expect(codes).toEqual(["sheridan-typespec-aspnet/name-collision"]);
   });
 
   it("renames members that clash with their type or each other", async () => {
@@ -89,7 +89,7 @@ describe("type names", () => {
     `);
 
     expect([...[...names.members.values()][0].values()]).toEqual(["WidgetProperty", "AB", "AB2"]);
-    expect(codes).toEqual(["typespec-aspnet/name-collision"]);
+    expect(codes).toEqual(["sheridan-typespec-aspnet/name-collision"]);
   });
 
   it("avoids namespaces, root namespace parts and common .NET types", async () => {
@@ -109,7 +109,7 @@ describe("type names", () => {
         "Demo.DemoModel",
       ]),
     );
-    expect(codes.every((code) => code === "typespec-aspnet/name-collision")).toBe(true);
+    expect(codes.every((code) => code === "sheridan-typespec-aspnet/name-collision")).toBe(true);
   });
 
   it("avoids record members and keeps inherited names", async () => {
@@ -124,7 +124,7 @@ describe("type names", () => {
       "Name2",
       "EqualsProperty",
     ]);
-    expect(codes).toEqual(["typespec-aspnet/name-collision"]);
+    expect(codes).toEqual(["sheridan-typespec-aspnet/name-collision"]);
   });
 
   it("keeps inline types of template instances apart without numbers", async () => {
@@ -148,7 +148,7 @@ describe("type names", () => {
 
     expect(files.every((file) => file.length <= 203)).toBe(true);
     expect(files).toContain("Con_.cs");
-    expect(codes).toEqual(["typespec-aspnet/name-too-long"]);
+    expect(codes).toEqual(["sheridan-typespec-aspnet/name-too-long"]);
   });
 
   it("lowers leading capitals in parameter names", () => {

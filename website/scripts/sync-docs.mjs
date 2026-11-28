@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const site = fileURLToPath(new URL("..", import.meta.url));
 const root = join(site, "..");
 const content = join(site, "src/content/docs");
-const repository = "https://github.com/two4suited/openapi.gen.serverside";
+const repository = "https://github.com/two4suited/Sheridan.Typespec.Aspnet";
 
 const folder = (path) => readdirSync(join(root, path)).filter((name) => name.endsWith(".md"));
 
