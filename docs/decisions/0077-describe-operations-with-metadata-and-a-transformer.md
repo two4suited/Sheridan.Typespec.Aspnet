@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -47,4 +47,4 @@ Chosen option: "ASP.NET Core's document, completed by generated metadata and tra
 
 ## More Information
 
-[Issue 28](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/28) set the setup and the test. The agent proposed the rest. The owner has not yet accepted it.
+[Issue 28](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/28) set the setup and the test. The agent proposed the rest. The owner accepted it on 2026-11-28.

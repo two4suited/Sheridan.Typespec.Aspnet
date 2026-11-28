@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -41,4 +41,4 @@ Chosen option: "Public static methods", because it works for a test project of a
 
 ## More Information
 
-Proposed by the agent. The owner has not yet accepted it.
+Proposed by the agent. The owner accepted it on 2026-11-28.

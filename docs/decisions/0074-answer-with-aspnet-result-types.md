@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -45,4 +45,4 @@ Chosen option: "ASP.NET Core's types where they fit, with generated code only wh
 
 ## More Information
 
-Proposed by the agent. The owner has not yet accepted it.
+Proposed by the agent. The owner accepted it on 2026-11-28.
