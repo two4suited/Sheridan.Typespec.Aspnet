@@ -55,7 +55,7 @@ export function documentation(program: Program, type: Type): Documented {
 }
 
 /** True when a property, or one it was copied from, is in the set. */
-function isExcluded(property: ModelProperty, excluded: ReadonlySet<ModelProperty>): boolean {
+export function isExcluded(property: ModelProperty, excluded: ReadonlySet<ModelProperty>): boolean {
   for (
     let current: ModelProperty | undefined = property;
     current;
@@ -66,19 +66,11 @@ function isExcluded(property: ModelProperty, excluded: ReadonlySet<ModelProperty
   return false;
 }
 
-/** True when the model, or a model inside it, has a property that is left out. */
-function losesProperties(
-  type: Type,
-  excluded: ReadonlySet<ModelProperty>,
-  seen: Set<Type>,
-): boolean {
-  if (type.kind !== "Model" || seen.has(type)) return false;
-  seen.add(type);
-  if (type.indexer && losesProperties(type.indexer.value, excluded, seen)) return true;
-  if (type.baseModel && losesProperties(type.baseModel, excluded, seen)) return true;
-  return [...type.properties.values()].some(
-    (property) => isExcluded(property, excluded) || losesProperties(property.type, excluded, seen),
-  );
+/** Which properties a request or response body leaves out. */
+export interface BodyRule {
+  omits(property: ModelProperty): boolean;
+  /** The request phase, such as "Create"; undefined for responses. */
+  phase: string | undefined;
 }
 
 /** A dictionary with nothing else declared, whether `Record<T>` or an alias of it. */
@@ -179,20 +171,20 @@ export class TypeCollector {
     }
   }
 
-  /** A model's own properties, leaving out those typed `never` and any excluded ones. */
-  properties(model: Model, usage: string[], excluded?: ReadonlySet<ModelProperty>) {
+  /** A model's own properties, leaving out those typed `never` and any a body rule omits. */
+  properties(model: Model, usage: string[], rule?: BodyRule) {
     const lifecycle = getLifecycleVisibilityEnum(this.program);
     const properties: PropertyModel[] = [];
     for (const property of model.properties.values()) {
-      if (isNeverType(property.type) || (excluded && isExcluded(property, excluded))) continue;
+      if (isNeverType(property.type) || rule?.omits(property)) continue;
       const encoding = encodingOf(this.program, property);
       properties.push({
         ...documentation(this.program, property),
         ...(encoding && { encoding }),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
-        type: excluded
-          ? this.body(property.type, [...usage, property.name], excluded)
+        type: rule
+          ? this.body(property.type, [...usage, property.name], rule)
           : this.reference(property.type, [...usage, property.name]),
         optional: property.optional,
         ...(property.defaultValue && {
@@ -208,38 +200,68 @@ export class TypeCollector {
   }
 
   /**
-   * Like `reference`, but for a request or response body from which some properties are left out
-   * because they travel elsewhere, at any depth. A model that loses properties is declared again in
-   * that shape, keeping its name.
+   * Like `reference`, but for a request or response body, from which some properties are left out
+   * at any depth: ones that travel elsewhere, such as in headers, and ones not visible in this
+   * phase. A model that loses properties is declared again in that shape, keeping its name.
    */
-  body(type: Type, usage: string[], excluded: ReadonlySet<ModelProperty>): TypeRef {
-    if (type.kind !== "Model" || excluded.size === 0) return this.reference(type, usage);
+  body(type: Type, usage: string[], rule: BodyRule): TypeRef {
+    if (type.kind === "Union") {
+      const variants = [...type.variants.values()];
+      const others = variants.filter((variant) => !isNullType(variant.type));
+      if (!type.name && others.length === 1 && others.length < variants.length) {
+        return { kind: "nullable", type: this.body(others[0].type, usage, rule) };
+      }
+    }
+    if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
-      return { kind: "array", element: this.body(type.indexer.value, usage, excluded) };
+      return { kind: "array", element: this.body(type.indexer.value, usage, rule) };
+    }
+    if (isPlainRecord(this.program, type)) {
+      return { kind: "record", value: this.body(type.indexer!.value, usage, rule) };
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
     const model = type.name
       ? type
-      : getEffectiveModelType(this.program, type, (property) => !isExcluded(property, excluded));
-    if (!losesProperties(model, excluded, new Set())) return this.reference(model, usage);
+      : getEffectiveModelType(this.program, type, (property) => !rule.omits(property));
+    const lost = new Set<ModelProperty>();
+    this.#lost(model, rule, lost, new Set());
+    if (lost.size === 0) return this.reference(model, usage);
 
     const omitted = [...walkPropertiesInherited(model)]
-      .filter((property) => isExcluded(property, excluded))
+      .filter((property) => rule.omits(property))
       .map((property) => property.name);
-    const key = `body:${[...excluded].map((property) => this.#propertyKey(property)).sort()}`;
+    const key = `body:${rule.phase}:${[...lost].map((p) => this.#propertyKey(p)).sort()}`;
     return this.#declare(model, key, (id) => {
       const name = model.name || undefined;
-      const base = model.baseModel && this.body(model.baseModel, usage, excluded);
+      const base = model.baseModel && this.body(model.baseModel, usage, rule);
       return {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(base?.kind === "named" && { base: base.id }),
-        properties: this.properties(model, this.#path(name, usage), excluded),
+        properties: this.properties(model, this.#path(name, usage), rule),
         isError: isErrorModel(this.program, model),
         omitted,
+        ...(rule.phase && { phase: rule.phase }),
       };
     });
+  }
+
+  /** Finds the properties the model, or a model inside it, would lose. */
+  #lost(type: Type, rule: BodyRule, lost: Set<ModelProperty>, seen: Set<Type>): void {
+    if (type.kind === "Union") {
+      for (const variant of type.variants.values()) {
+        if (!type.name) this.#lost(variant.type, rule, lost, seen);
+      }
+    }
+    if (type.kind !== "Model" || seen.has(type)) return;
+    seen.add(type);
+    if (type.indexer) this.#lost(type.indexer.value, rule, lost, seen);
+    if (type.baseModel) this.#lost(type.baseModel, rule, lost, seen);
+    for (const property of type.properties.values()) {
+      if (rule.omits(property)) lost.add(property);
+      else this.#lost(property.type, rule, lost, seen);
+    }
   }
 
   #propertyKey(property: ModelProperty): number {

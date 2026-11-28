@@ -52,7 +52,7 @@ How TypeSpec constructs appear:
 | `T \| null` | A nullable reference |
 | A property typed `never` | Left out |
 | Template instances | One declaration each, with their type arguments |
-| Visibility | Lifecycle phases listed on each property; separate request and response types are not built yet |
+| Visibility | Applied to request and response bodies, which get their own shapes where they differ |
 | Headers or parameters mixed into a body, at any depth | A body shape of the model, under the same name, listing what it leaves out. An explicit `@body` is kept as written |
 | `@friendlyName` | Replaces the declared name |
 | An enum member used as a type | A reference to that member |
@@ -183,7 +183,20 @@ Each model becomes a record in its own file.
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: merge-patch bodies, a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+
+## Request and response shapes
+
+Bodies follow TypeSpec lifecycle visibility, so a read-only property cannot be posted. A model that loses properties for a request gets its own record, named for the phase: `WidgetCreate`, `WidgetUpdate`, `WidgetCreateOrUpdate`, `WidgetDelete` or `WidgetQuery`. The response shape keeps the model's name.
+
+A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sent ([ADR 0051](decisions/0051-track-presence-in-merge-patch-models.md)):
+
+| Property type | Meaning |
+|---|---|
+| `Optional<T>` | Absent, or set to a value; `null` is refused |
+| `OptionalNullable<T>` | Absent, set, or cleared with `null` |
+
+Numbers written as text cannot be used in a merge-patch body.
 
 ## Enums and unions
 

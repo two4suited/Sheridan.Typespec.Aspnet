@@ -545,3 +545,42 @@ describe("model diagnostics", () => {
     expectDiagnosticEmpty(diagnostics);
   });
 });
+
+describe("visibility", () => {
+  it("builds a shape for each request phase that differs", async () => {
+    const model = await collect(`
+      model Widget {
+        @visibility(Lifecycle.Read) id: string;
+        @visibility(Lifecycle.Create) secret?: string;
+        name: string;
+      }
+      @route("/w") interface Widgets {
+        @get read(): Widget;
+        @post create(@body w: Widget): Widget;
+        @put replace(@body w: Widget): Widget;
+      }
+    `);
+    const shapes = [...model.types.values()].map((type) => [
+      type.kind === "model" ? type.phase : undefined,
+      (type as ModelDeclaration).properties.map((property) => property.name),
+    ]);
+
+    expect(shapes).toEqual(
+      expect.arrayContaining([
+        [undefined, ["id", "name"]],
+        ["Create", ["secret", "name"]],
+        ["CreateOrUpdate", ["secret", "name"]],
+      ]),
+    );
+  });
+
+  it("marks merge-patch models", async () => {
+    const model = await collect(`
+      model Widget { name: string; part?: { code: string }; }
+      @patch op change(@body w: MergePatchUpdate<Widget>): void;
+    `);
+    const patched = [...model.types.values()].filter((type) => type.kind === "model" && type.patch);
+
+    expect(patched.length).toBe(2);
+  });
+});

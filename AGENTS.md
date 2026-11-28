@@ -34,7 +34,7 @@ Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every chan
 
 1. Branch from `main`, run `npm run check`, and open a pull request.
 2. Have Claude Opus review it from your session.
-3. Fix the findings, record the result on the pull request, and check that CI passes.
+3. Fix the findings, record the result on the pull request in the [review layout](CONTRIBUTING.md#pull-requests) (a result line and tables), and check that CI passes.
 4. Merge, and delete the branch.
 
 Ask the owner before anything that needs their decision.
