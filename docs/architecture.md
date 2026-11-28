@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, their JSON converters and validation attributes. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, and validation attributes. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -12,12 +12,13 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 
 | Folder | Contents | May use |
 |---|---|---|
+| `src/*.ts` | The library definition, emitter entry point, options, namespace checks and paths | Everything below |
 | `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
 | `src/naming/` | C# names, namespaces, collisions | Model |
 | `src/render/shared/` | Writers both styles use | Model, naming |
-| `src/render/minimal/` | Minimal API writers | Model, naming, shared |
-| `src/render/controllers/` | Controller writers | Model, naming, shared |
-| `src/scaffold/` | Host and test projects, manifest, file writing | Model, naming |
+| `src/render/minimal/` | Minimal API writers (planned) | Model, naming, shared |
+| `src/render/controllers/` | Controller writers (planned) | Model, naming, shared |
+| `src/scaffold/` | Host and test projects, manifest, file writing (planned) | Model, naming |
 
 Rules:
 
@@ -51,6 +52,7 @@ How TypeSpec constructs appear:
 | `is`, spread | Properties copied into the model |
 | `T \| null` | A nullable reference |
 | A property typed `never` | Left out |
+| `@encode` and validation constraints | Kept on properties; for additional properties, on the model |
 | Template instances | One declaration each, with their type arguments |
 | Visibility | Applied to request and response bodies, which get their own shapes where they differ |
 | Headers or parameters mixed into a body, at any depth | A body shape of the model, under the same name, listing what it leaves out. An explicit `@body` is kept as written |
@@ -59,7 +61,7 @@ How TypeSpec constructs appear:
 | `@discriminated` unions | The union with its discriminator and envelope |
 | Named array and dictionary models | Plain array and record references; their names are not kept |
 
-Not collected yet: validation constraints, encodings, paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
+Not collected yet: paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
 
 The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
 
@@ -75,6 +77,8 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
   <Name>.Api/                    created once
   <Name>.Api.Tests/              created once, optional
 ```
+
+This is the target layout. Today the model, `Serialization/` and `Validation/` files are written directly in the emitter output folder, and nothing is written to the host folder.
 
 `<Name>` follows [ADR 0004](decisions/0004-derive-csharp-names-from-service-namespace.md).
 
@@ -123,7 +127,7 @@ Every generated file starts with ([ADR 0031](decisions/0031-head-generated-files
 #nullable enable
 ```
 
-No license text is added: generated code belongs to the user.
+Model and enum files also turn off warnings about using deprecated items. No license text is added: generated code belongs to the user.
 
 | Topic | Rule |
 |---|---|
@@ -131,7 +135,7 @@ No license text is added: generated code belongs to the user.
 | Usings | Written explicitly; generated code does not rely on implicit usings |
 | Namespaces | Root namespace, with `V1`, `V2` and so on for versioned services ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
 | Names | See [naming](#naming). PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
-| Version namespaces | From the version enum member names, made valid and PascalCase. Rules for these and for template instances belong to [issue 9](https://github.com/two4suited/openapi.gen.serverside/issues/9) |
+| Version namespaces | From the version enum member names, made valid and PascalCase. Not generated yet: a versioned service is reported as an error |
 | Reserved names | A result case is not named `Value` or after its union |
 | Determinism | The same input gives byte-identical output, with a stable order and no timestamps |
 | Line endings | LF |
@@ -161,7 +165,7 @@ No license text is added: generated code belongs to the user.
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated, and will be reported once models are generated. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings on array items and on route, query and header values are applied by the features that generate them.
+Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query and header values will follow with the service layer.
 
 ## Models
 
@@ -216,7 +220,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
+Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 
@@ -264,11 +268,11 @@ Not generated, and reported as errors: empty or mixed enums, unions whose cases 
 | A type named like a namespace, part of the root namespace or a common .NET type | `...Model`, with a warning |
 | A namespace part named like part of the root | `...Types` |
 | A property named like a record member, such as `Equals` | `...Property` |
-| A property redeclared from a base model | The base's name |
+| A property redeclared from a base model | The base's name; not generated yet, so reported as an error |
 | A name over 200 bytes | Shortened with a hash, with a warning |
 | A file name Windows reserves, such as `Con.cs` | `Con_.cs` |
 
-Enum members and union variants are named with [issue 12](https://github.com/two4suited/openapi.gen.serverside/issues/12), and operations and parameters with the service layer.
+Enum members and union variants take their own names in PascalCase. Operations and parameters are named with the service layer.
 
 ## Service contract
 
@@ -304,5 +308,6 @@ Enum members and union variants are named with [issue 12](https://github.com/two
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Compiled with warnings as errors in CI |
-| Behaviour | HTTP tests run against both styles |
+| Generated C# | Every sample is compiled with warnings as errors in CI |
+| Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
+| Behaviour of servers | HTTP tests will run against both styles, once servers are generated |
