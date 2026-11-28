@@ -3,7 +3,7 @@ title: Generated models
 description: The C# the emitter writes for your TypeSpec models.
 ---
 
-The emitter writes one record per model, in its own file. Enums, unions, discriminated models and merge-patch bodies are not generated yet.
+The emitter writes one record per model, and a type for each enum and union, in their own files. Merge-patch bodies are not generated yet.
 
 ```typespec
 @service
@@ -43,6 +43,17 @@ public sealed record Widget
 The real files write attribute and type names in full, such as `global::System.DateTimeOffset`.
 
 Only models used by an operation are generated.
+
+## Enums and unions
+
+| In TypeSpec | In C# |
+|---|---|
+| `enum Color { Red, Green }` | An `enum`; unknown values are rejected |
+| `"small" \| "large" \| string` | A record struct: `Size.Small`, or any other string |
+| `string \| int32` | `union Id(string, int)` |
+| `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
+| `@discriminated` union | A C# union read by its discriminator |
+| `@discriminator` model | An abstract record with a derived record per value |
 
 ## What to expect
 

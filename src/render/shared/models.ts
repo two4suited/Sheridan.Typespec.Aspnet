@@ -9,6 +9,7 @@ import type {
 } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
+import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
 import { mapScalar } from "./scalars.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -82,7 +83,6 @@ export function renderModels(
             ? scalar(type.builtin, property, encoding)
             : unsupported(`scalar "${type.name}" that derives from no built-in`);
         }
-        if (type.kind !== "model") return unsupported(`${type.kind}, not generated yet`);
         const name = names.types.get(ref.id)!;
         return { text: `global::${name.namespace}.${name.name}`, attributes: [] };
       }
@@ -121,8 +121,12 @@ export function renderModels(
           attributes: value.attributes,
         };
       }
+      case "enumMember": {
+        const name = names.types.get(ref.enum)!;
+        return { text: `global::${name.namespace}.${name.name}`, attributes: [] };
+      }
       default:
-        return unsupported(ref.kind === "enumMember" ? "enum, not generated yet" : ref.kind);
+        return unsupported(ref.kind);
     }
   }
 
@@ -162,10 +166,31 @@ export function renderModels(
     const type = typeOf(property.type, property, property.encoding);
     if (!type) return [];
 
+    /** The enum member for a value of an enum or open set, as C#. */
+    const memberOf = (id: string, value: unknown) => {
+      const name = names.types.get(id);
+      const member = name && memberFor(shapeOf(model.types.get(id)!, name.name), value);
+      return member && `global::${name.namespace}.${name.name}.${member}`;
+    };
+    const held = property.type.kind === "nullable" ? property.type.type : property.type;
+    let only: string | undefined;
+    if (property.type.kind === "enumMember") {
+      const type = model.types.get(property.type.enum);
+      const member = property.type.member;
+      const value =
+        type?.kind === "enum" ? type.members.find((m) => m.name === member)?.value : undefined;
+      only = memberOf(property.type.enum, value);
+    }
     let initial =
+      only ??
+      (property.default !== undefined && held.kind === "named"
+        ? memberOf(held.id, property.default)
+        : undefined);
+    initial ??=
       property.type.kind === "literal"
         ? literal(property.type.text ?? property.type.value, type.scalar)
         : undefined;
+    const constant = property.type.kind === "literal" || property.type.kind === "enumMember";
     // The model's serialized default loses large numbers, so numbers are read from their text.
     const source = (property.source as ModelProperty).defaultValue;
     const written =
@@ -181,7 +206,7 @@ export function renderModels(
       }
     }
     // A value that is always known need not be supplied; otherwise a required one must be.
-    const required = !property.optional && property.type.kind !== "literal";
+    const required = !property.optional && !constant;
     const useInitial = initial !== undefined && !required;
     const text = property.optional && !useInitial ? nullable(type.text) : type.text;
 
@@ -236,18 +261,87 @@ export function renderModels(
     });
   }
 
-  return models.map((declaration) => {
+  const choiceContext: ChoiceContext = {
+    program,
+    model,
+    names,
+    rootNamespace: options.rootNamespace,
+    caseOf(ref) {
+      if (ref.kind === "scalar") {
+        const mapped = mapScalar(ref.name);
+        if (!mapped || mapped.attributes.length) return undefined;
+        const kind =
+          mapped.type === "bool"
+            ? "boolean"
+            : /^(string|byte\[\]|Uri|DateOnly|TimeOnly)$/.test(mapped.type)
+              ? "string"
+              : "number";
+        const type = systemTypes.has(mapped.type) ? `global::System.${mapped.type}` : mapped.type;
+        return { type, kind };
+      }
+      if (ref.kind === "array") {
+        const item = choiceContext.caseOf(ref.element);
+        return item && { type: `${item.type}[]`, kind: "array" };
+      }
+      if (ref.kind !== "named") return undefined;
+      const type = model.types.get(ref.id)!;
+      if (type.kind === "scalar") {
+        return type.builtin
+          ? choiceContext.caseOf({ kind: "scalar", name: type.builtin })
+          : undefined;
+      }
+      const name = names.types.get(ref.id)!;
+      const text = `global::${name.namespace}.${name.name}`;
+      if (type.kind === "model") return { type: text, kind: "object", model: type };
+      const shape = shapeOf(type, name.name);
+      if (!shape || shape.kind === "union") return undefined;
+      return { type: text, kind: shape.kind === "enum" && shape.numeric ? "number" : "string" };
+    },
+  };
+  const choiceFiles = [...model.types.values()]
+    .filter((type) => type.kind === "enum" || type.kind === "union")
+    .flatMap((type) => renderChoice(choiceContext, type) ?? []);
+
+  /** For a model in a discriminated hierarchy: its discriminator and the models it may be. */
+  function polymorphism(declaration: ModelDeclaration) {
+    const root = [declaration, ...ancestors(declaration)].find((type) => type.discriminator);
+    if (!root) return undefined;
+    const property = root.discriminator!;
+    const valueOf = (type: ModelDeclaration): string | undefined => {
+      const ref = type.properties.find((p) => p.name === property)?.type;
+      if (ref?.kind === "literal") return String(ref.value);
+      if (ref?.kind !== "enumMember") return undefined;
+      const of = model.types.get(ref.enum);
+      const member =
+        of?.kind === "enum" ? of.members.find((m) => m.name === ref.member) : undefined;
+      return member && String(member.value);
+    };
+    const within = models.filter(
+      (type) => type === declaration || ancestors(type).includes(declaration),
+    );
+    const listed = within.flatMap((type) => {
+      const value = type === root ? undefined : valueOf(type);
+      return value === undefined ? [] : [{ type, value }];
+    });
+    if (within.some((type) => type !== root && !bases.has(type.id) && !valueOf(type))) {
+      refuse("a discriminated model without a discriminator value", declaration);
+    }
+    return { root, property, listed, value: valueOf(declaration) };
+  }
+
+  const modelFiles = models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
     const bases_ = ancestors(declaration);
     const fromBase = new Set(bases_.flatMap((base) => base.properties.map((p) => p.name)));
-    if (declaration.discriminator) {
-      refuse("discriminated models, not generated yet", declaration);
-    }
-    for (const property of declaration.properties.filter((p) => fromBase.has(p.name))) {
+    const poly = polymorphism(declaration);
+    for (const property of declaration.properties.filter(
+      (p) => fromBase.has(p.name) && p.name !== poly?.property,
+    )) {
       refuse("a property redeclared by a derived model", property);
     }
     const members = declaration.properties
-      .filter((property) => !fromBase.has(property.name))
+      // The discriminator is written by the serializer, not as an ordinary property.
+      .filter((property) => !fromBase.has(property.name) && property.name !== poly?.property)
       .map((property) => propertyLines(declaration, property))
       .filter((lines) => lines.length > 0);
 
@@ -271,15 +365,41 @@ export function renderModels(
       ]);
     }
 
+    if (poly) {
+      const member = names.members.get(poly.root.id)!.get(poly.property) ?? "Kind";
+      const ignore = `    [${json}.Serialization.JsonIgnore]`;
+      if (poly.root === declaration) {
+        members.unshift([ignore, `    public abstract string ${member} { get; }`]);
+      } else if (poly.value !== undefined) {
+        members.unshift([
+          ignore,
+          `    public override string ${member} => ${stringLiteral(poly.value)};`,
+        ]);
+      }
+    }
     const base = declaration.base ? names.types.get(declaration.base) : undefined;
     const lines = [
       ...docComment(declaration.doc),
       ...(declaration.deprecated
         ? [`[global::System.Obsolete(${stringLiteral(declaration.deprecated)})]`]
         : []),
-      `public ${bases.has(declaration.id) ? "" : "sealed "}record ${name.name}${
-        base ? ` : global::${base.namespace}.${base.name}` : ""
-      }`,
+      ...(poly?.listed.length
+        ? [
+            `[${json}.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = ${stringLiteral(poly.property)})]`,
+            ...poly.listed.map(
+              ({ type, value }) =>
+                `[${json}.Serialization.JsonDerivedType(typeof(global::${names.types.get(type.id)!.namespace}.${names.types.get(type.id)!.name}), ${stringLiteral(value)})]`,
+            ),
+          ]
+        : []),
+      // Records in a discriminated hierarchy cannot be sealed, so that they can name themselves.
+      `public ${
+        poly?.root === declaration
+          ? "abstract "
+          : bases.has(declaration.id) || poly
+            ? ""
+            : "sealed "
+      }record ${name.name}${base ? ` : global::${base.namespace}.${base.name}` : ""}`,
       "{",
       members.map((member) => member.join("\n")).join("\n\n"),
       "}",
@@ -289,6 +409,7 @@ export function renderModels(
       content: csharpFile(name.namespace, lines.filter((line) => line !== "").join("\n")),
     };
   });
+  return [...modelFiles, ...choiceFiles];
 }
 
 function nullable(type: string): string {

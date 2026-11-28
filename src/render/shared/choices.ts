@@ -1,0 +1,316 @@
+// Enums and unions: types whose value is one of several choices.
+import type { Program } from "@typespec/compiler";
+import { reportDiagnostic } from "../../lib.js";
+import type {
+  ApiModel,
+  ModelDeclaration,
+  TypeDeclaration,
+  TypeRef,
+  UnionDeclaration,
+} from "../../model/types.js";
+import { pascalCase } from "../../naming/identifiers.js";
+import type { Names } from "../../naming/names.js";
+import { csharpFile, docComment, stringLiteral } from "./writer.js";
+
+const json = "global::System.Text.Json";
+const attribute = `${json}.Serialization`;
+
+export interface Choice {
+  /** C# member name. */
+  name: string;
+  value: string | number;
+  doc?: string;
+}
+
+/**
+ * How a union or enum is generated: a closed enum, an open set of strings, or a C# union.
+ */
+export type Shape =
+  | { kind: "enum"; numeric: boolean; choices: Choice[] }
+  | { kind: "open"; choices: Choice[] }
+  | { kind: "union" };
+
+function choices(
+  typeName: string,
+  members: { name: string | undefined; value: string | number; doc?: string }[],
+): Choice[] {
+  const used = new Set<string>();
+  return members.map((member) => {
+    let name = pascalCase(member.name ?? String(member.value));
+    // A member cannot take its type's name.
+    if (name === typeName) name = `${name}Value`;
+    let unique = name;
+    for (let number = 2; used.has(unique); number++) unique = `${name}${number}`;
+    used.add(unique);
+    return { name: unique, value: member.value, ...(member.doc && { doc: member.doc }) };
+  });
+}
+
+/** Decides how an enum or union is written, or undefined when it cannot be. */
+export function shapeOf(type: TypeDeclaration, typeName: string): Shape | undefined {
+  if (type.kind === "enum") {
+    const values = type.members.map((member) => member.value);
+    const numeric = values.every((value) => Number.isSafeInteger(value));
+    const text = values.every((value) => typeof value === "string");
+    if (values.length === 0 || new Set(values).size !== values.length || !(numeric || text)) {
+      return undefined;
+    }
+    return { kind: "enum", numeric, choices: choices(typeName, type.members) };
+  }
+  if (type.kind !== "union") return undefined;
+  if (type.discriminator) return { kind: "union" };
+
+  const literals = type.variants.flatMap((variant) =>
+    variant.type.kind === "literal" && typeof variant.type.value !== "boolean"
+      ? [{ name: variant.name, value: variant.type.value, doc: variant.doc }]
+      : [],
+  );
+  const others = type.variants.filter((variant) => variant.type.kind !== "literal");
+  const text = literals.every((literal) => typeof literal.value === "string");
+  const numeric = literals.every((literal) => Number.isSafeInteger(literal.value));
+  if (literals.length === type.variants.length && literals.length > 0 && (text || numeric)) {
+    return { kind: "enum", numeric, choices: choices(typeName, literals) };
+  }
+  // `"a" | "b" | string`: known values, with any other allowed.
+  const open = others.length === 1 && others[0].type.kind === "scalar" ? others[0].type : undefined;
+  if (literals.length > 0 && text && open?.name === "string") {
+    return { kind: "open", choices: choices(typeName, literals) };
+  }
+  return literals.length === 0 ? { kind: "union" } : undefined;
+}
+
+/** The member of an enum or open set holding a value. */
+export function memberFor(shape: Shape | undefined, value: unknown): string | undefined {
+  if (!shape || shape.kind === "union") return undefined;
+  return shape.choices.find((choice) => choice.value === value)?.name;
+}
+
+export interface UnionCase {
+  type: string;
+  /** The discriminator value, for `@discriminated` unions. */
+  tag?: string;
+  /** What the case looks like in JSON. */
+  kind: "string" | "number" | "boolean" | "array" | "object";
+  model?: ModelDeclaration;
+}
+
+export interface ChoiceContext {
+  program: Program;
+  model: ApiModel;
+  names: Names;
+  rootNamespace: string;
+  /** The C# type of a union case, or undefined when it cannot be a case. */
+  caseOf(ref: TypeRef): Omit<UnionCase, "tag"> | undefined;
+}
+
+/** Renders one enum or union file, or reports why it cannot be generated. */
+export function renderChoice(
+  context: ChoiceContext,
+  type: TypeDeclaration,
+): { path: string; content: string } | undefined {
+  const name = context.names.types.get(type.id)!;
+  const refuse = (what: string) => {
+    reportDiagnostic(context.program, {
+      code: "unsupported-type",
+      format: { kind: what },
+      target: type.source,
+    });
+    return undefined;
+  };
+  const shape = shapeOf(type, name.name);
+  if (!shape) return refuse(`${type.kind} with this mix of values`);
+
+  const serialization = `global::${context.rootNamespace}.Serialization`;
+  const self = `global::${name.namespace}.${name.name}`;
+  const obsolete = type.deprecated
+    ? [`[global::System.Obsolete(${stringLiteral(type.deprecated)})]`]
+    : [];
+  const head = [...docComment(type.doc), ...obsolete];
+  let lines: string[];
+
+  if (shape.kind === "enum") {
+    const converter = shape.numeric ? "NumberEnumConverter" : "StringEnumConverter";
+    lines = [
+      ...head,
+      `[${attribute}.JsonConverter(typeof(${serialization}.${converter}<${self}>))]`,
+      `public enum ${name.name}${shape.numeric ? " : long" : ""}`,
+      "{",
+      shape.choices
+        .map((choice) =>
+          [
+            ...docComment(choice.doc, "    "),
+            shape.numeric
+              ? `    ${choice.name} = ${choice.value},`
+              : `    [${attribute}.JsonStringEnumMemberName(${stringLiteral(String(choice.value))})]\n    ${choice.name},`,
+          ].join("\n"),
+        )
+        .join("\n\n"),
+      "}",
+    ];
+  } else if (shape.kind === "open") {
+    lines = [
+      ...head,
+      `[${attribute}.JsonConverter(typeof(${serialization}.OpenStringConverter<${self}>))]`,
+      `public readonly record struct ${name.name}(string Value) : ${serialization}.IOpenString<${self}>`,
+      "{",
+      ...shape.choices.map(
+        (choice) =>
+          `${docComment(choice.doc, "    ")
+            .map((line) => `${line}\n`)
+            .join(
+              "",
+            )}    public static ${self} ${choice.name === "Value" || choice.name === "From" ? `${choice.name}Value` : choice.name} => new(${stringLiteral(String(choice.value))});`,
+      ),
+      "",
+      `    public static ${self} From(string value) => new(value);`,
+      "}",
+    ];
+  } else {
+    const union = type as UnionDeclaration;
+    const cases: UnionCase[] = [];
+    for (const variant of union.variants) {
+      const found = context.caseOf(variant.type);
+      if (!found) return refuse("union with a case of this type");
+      cases.push({ ...found, ...(union.discriminator && { tag: variant.name }) });
+    }
+    if (new Set(cases.map((c) => c.type)).size !== cases.length) {
+      return refuse("union whose cases share a C# type");
+    }
+    const declaration = `public union ${name.name}(${cases.map((c) => c.type).join(", ")});`;
+    if (union.discriminator) {
+      const { property, envelope, envelopeProperty } = union.discriminator;
+      if (cases.some((c) => c.tag === undefined)) return refuse("union with a default variant");
+      if (envelope === "none" && cases.some((c) => c.kind !== "object")) {
+        return refuse("union without an envelope that holds more than models");
+      }
+      const converter = `${name.name}JsonConverter`;
+      lines = [
+        ...head,
+        `[${attribute}.JsonConverter(typeof(${converter}))]`,
+        declaration,
+        "",
+        discriminatedConverter(converter, self, cases, property, envelope, envelopeProperty),
+      ];
+    } else {
+      const objects = cases.filter((c) => c.kind === "object");
+      const kinds = cases.filter((c) => c.kind !== "object").map((c) => c.kind);
+      if (new Set(kinds).size !== kinds.length) {
+        return refuse("union whose cases look the same in JSON");
+      }
+      if (objects.length < 2) {
+        lines = [...head, declaration];
+      } else {
+        // Each object needs a required property that no other has, to be recognized by.
+        const wire = (c: UnionCase) => c.model?.properties.map((p) => p.wireName) ?? [];
+        const marks = objects.map((c) =>
+          c.model?.properties.find(
+            (p) => !p.optional && objects.every((o) => o === c || !wire(o).includes(p.wireName)),
+          ),
+        );
+        if (kinds.length > 0 || marks.includes(undefined)) {
+          return refuse("union of objects that cannot be told apart; add a discriminator");
+        }
+        const classifier = `${name.name}Classifier`;
+        lines = [
+          ...head,
+          `[${attribute}.JsonUnion(TypeClassifier = typeof(${classifier}))]`,
+          declaration,
+          "",
+          `public sealed class ${classifier} : ${attribute}.JsonTypeClassifierFactory<${self}>`,
+          "{",
+          `    public override ${json}.Serialization.JsonTypeClassifier CreateJsonClassifier(`,
+          `        ${json}.Serialization.JsonTypeClassifierContext context,`,
+          `        ${json}.JsonSerializerOptions options) =>`,
+          `        static (ref ${json}.Utf8JsonReader reader) =>`,
+          "        {",
+          "            var copy = reader;",
+          `            using var document = ${json}.JsonDocument.ParseValue(ref copy);`,
+          ...objects.map(
+            (c, i) =>
+              `            if (document.RootElement.TryGetProperty(${stringLiteral(marks[i]!.wireName)}, out _)) return typeof(${c.type});`,
+          ),
+          `            throw new ${json}.JsonException(${stringLiteral(`The value is none of the cases of ${name.name}.`)});`,
+          "        };",
+          "}",
+        ];
+      }
+    }
+  }
+  return { path: name.file, content: csharpFile(name.namespace, lines.join("\n")) };
+}
+
+function discriminatedConverter(
+  converter: string,
+  self: string,
+  cases: UnionCase[],
+  property: string,
+  envelope: "object" | "none",
+  envelopeProperty: string,
+): string {
+  const tagName = stringLiteral(property);
+  const wrapped = envelope === "object";
+  const source = wrapped ? `Property(root, ${stringLiteral(envelopeProperty)})` : "root";
+  return `internal sealed class ${converter} : ${attribute}.JsonConverter<${self}>
+{
+    public override ${self} Read(
+        ref ${json}.Utf8JsonReader reader, global::System.Type typeToConvert, ${json}.JsonSerializerOptions options)
+    {
+        using var document = ${json}.JsonDocument.ParseValue(ref reader);
+        var root = document.RootElement;
+        var tag = Property(root, ${tagName});
+        var name = tag.ValueKind == ${json}.JsonValueKind.String ? tag.GetString() : null;
+        return name switch
+        {
+${cases.map((c) => `            ${stringLiteral(c.tag!)} => Case<${c.type}>(${source}, options),`).join("\n")}
+            _ => throw new ${json}.JsonException("Unknown or missing discriminator."),
+        };
+    }
+
+    public override void Write(
+        ${json}.Utf8JsonWriter writer, ${self} value, ${json}.JsonSerializerOptions options)
+    {
+        switch (value)
+        {
+${cases
+  .map(
+    (c, i) => `            case ${c.type} case${i}:
+                Write(writer, ${stringLiteral(c.tag!)}, case${i}, options);
+                break;`,
+  )
+  .join("\n")}
+            default:
+                throw new ${json}.JsonException("The union holds no value.");
+        }
+    }
+
+    private static void Write<TCase>(
+        ${json}.Utf8JsonWriter writer, string tag, TCase value, ${json}.JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteString(${tagName}, tag);
+${
+  wrapped
+    ? `        writer.WritePropertyName(${stringLiteral(envelopeProperty)});
+        ${json}.JsonSerializer.Serialize(writer, value, options);`
+    : `        var body = ${json}.JsonSerializer.SerializeToElement(value, options);
+        foreach (var member in body.EnumerateObject())
+        {
+            if (member.Name != ${tagName})
+            {
+                member.WriteTo(writer);
+            }
+        }`
+}
+        writer.WriteEndObject();
+    }
+
+    private static ${json}.JsonElement Property(${json}.JsonElement root, string name) =>
+        root.ValueKind == ${json}.JsonValueKind.Object && root.TryGetProperty(name, out var found)
+            ? found
+            : throw new ${json}.JsonException($"Expected an object with \\"{name}\\".");
+
+    private static TCase Case<TCase>(${json}.JsonElement element, ${json}.JsonSerializerOptions options) =>
+        ${json}.JsonSerializer.Deserialize<TCase>(element, options)
+            ?? throw new ${json}.JsonException("The value of the union is null.");
+}`;
+}

@@ -176,6 +176,61 @@ internal static class Items
     }
 }
 
+/// <summary>Enums written as their names. Numbers are refused.</summary>
+public sealed class StringEnumConverter<TEnum> : JsonStringEnumConverter<TEnum>
+    where TEnum : struct, Enum
+{
+    public StringEnumConverter()
+        : base(null, allowIntegerValues: false)
+    {
+    }
+}
+
+/// <summary>Enums written as numbers. Undeclared numbers are refused.</summary>
+public sealed class NumberEnumConverter<TEnum> : JsonConverter<TEnum>
+    where TEnum : struct, Enum
+{
+    public override TEnum Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var number))
+        {
+            var value = (TEnum)Enum.ToObject(typeof(TEnum), number);
+            if (Enum.IsDefined(value))
+            {
+                return value;
+            }
+        }
+
+        throw new JsonException($"Expected a value of {typeof(TEnum).Name}.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+}
+
+/// <summary>A string with known values that also allows others.</summary>
+public interface IOpenString<TSelf>
+    where TSelf : IOpenString<TSelf>
+{
+    string Value { get; }
+
+    static abstract TSelf From(string value);
+}
+
+public sealed class OpenStringConverter<T> : JsonConverter<T>
+    where T : IOpenString<T>
+{
+    public override T Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.String
+            ? T.From(reader.GetString()!)
+            : throw new JsonException("Expected a string.");
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.Value);
+}
+
 public sealed class UnixTimestamp32Converter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(

@@ -32,9 +32,16 @@ describe("model files", () => {
   it.each([
     ["model Widget { more: Record<utcDateTime>; }", "unsupported-type"],
     ["model Widget { a: string; ...Record<int32>; }", "unsupported-type"],
-    ["enum Color { Red } model Widget { color: Color; }", "unsupported-type"],
     ['model Widget { @encode("hex", string) raw: bytes; }', "unsupported-encoding"],
-    ['@discriminator("kind") model Widget { kind: string; }', "unsupported-type"],
+    ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
+    ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
+    ['union U { "a", int32 } model Widget { u: U; }', "unsupported-type"],
+    ["union U { int32, float64 } model Widget { u: U; }", "unsupported-type"],
+    [
+      "model A { x?: string; } model B { y?: string; } union U { A, B } model Widget { u: U; }",
+      "unsupported-type",
+    ],
+    ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
     ["model Base { a?: string; } model Widget extends Base { a: string; }", "unsupported-type"],
     ["model Widget { big: 1e40; }", "unsupported-type"],
   ])("writes nothing for %s", async (code, diagnostic) => {
