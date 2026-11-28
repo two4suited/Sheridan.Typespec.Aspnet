@@ -432,3 +432,6 @@ tsp-output/
 
 # Release notes are source files, despite the Visual Studio "releases" rule above.
 !docs/releases/
+# The same template rules (logs, out, publish and so on) must not hide documentation site sources.
+!website/src/**/
+!website/public/**/

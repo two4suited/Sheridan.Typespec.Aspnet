@@ -1,0 +1,96 @@
+// Copies repository documents into the site, so each is written in one place.
+// The output is ignored by git.
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, posix } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const site = fileURLToPath(new URL("..", import.meta.url));
+const root = join(site, "..");
+const content = join(site, "src/content/docs");
+const repository = "https://github.com/two4suited/openapi.gen.serverside";
+
+const folder = (path) => readdirSync(join(root, path)).filter((name) => name.endsWith(".md"));
+
+// Repository path of each copied document, mapped to its page.
+const pages = new Map([["docs/architecture.md", "architecture"]]);
+for (const section of ["decisions", "releases"]) {
+  for (const name of folder(`docs/${section}`)) {
+    const page = name === "README.md" ? `${section}/index` : `${section}/${name.slice(0, -3)}`;
+    pages.set(`docs/${section}/${name}`, page);
+  }
+}
+pages.set("README.md", "options");
+
+/** The site address of a page. Starlight drops dots from file names in addresses. */
+function address(page) {
+  return `/${page.replace(/(^|\/)index$/, "").replaceAll(".", "")}/`.replace("//", "/");
+}
+
+/** The address to use for a relative link found in the repository document `source`. */
+function resolve(source, link, isImage) {
+  const [path, anchor] = link.split("#");
+  const target = path.startsWith("/")
+    ? posix.normalize(path.slice(1))
+    : posix.normalize(posix.join(posix.dirname(source), path));
+  // The README is only partly copied, so links to it keep pointing at its options.
+  const page = pages.get(target);
+  if (page === "options") return address(page);
+  const url = page ? address(page) : `${repository}/${isImage ? "raw" : "blob"}/main/${target}`;
+  return anchor ? `${url}#${anchor}` : url;
+}
+
+// A fenced block or inline code, which must stay as written, or else an inline link or image.
+const codeOrLink =
+  /(^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\2[`~]*[ \t]*$|(`+)(?:(?!\3)[^\n])+\3)|(!?)(\[(?:`[^`\n]*`|[^\]\n])*\])\(([^)\s]+)\)/gm;
+
+/**
+ * Points relative links at the site page for the target, or at the repository. Reference-style,
+ * titled and angle-bracket links are left alone, and the link check then fails on them.
+ */
+function rewriteLinks(source, text) {
+  return text.replace(codeOrLink, (match, code, fence, ticks, bang, label, link) => {
+    if (code || /^([a-z][a-z0-9+.-]*:|#)/i.test(link)) return match;
+    return `${bang}${label}(${resolve(source, link, bang === "!")})`;
+  });
+}
+
+function write(page, title, body) {
+  const path = join(content, `${page}.md`);
+  mkdirSync(dirname(path), { recursive: true });
+  const order = page.endsWith("/index") ? "sidebar:\n  order: 0\n  label: Overview\n" : "";
+  writeFileSync(path, `---\ntitle: ${JSON.stringify(title)}\n${order}---\n\n${body.trim()}\n`);
+}
+
+for (const generated of ["decisions", "releases", "architecture.md", "options.md"]) {
+  rmSync(join(content, generated), { recursive: true, force: true });
+}
+
+for (const [source, page] of pages) {
+  const text = readFileSync(join(root, source), "utf8").replaceAll("\r\n", "\n");
+  if (page === "options") {
+    const section = text.split(/^## /m).find((part) => part.startsWith("Options\n"));
+    if (!section) {
+      throw new Error('README.md has no "## Options" section.');
+    }
+    // The section ends with a pointer for contributors, which the site does not need.
+    const options = section.slice("Options\n".length).split("\nTo work on it")[0];
+    write(page, "Options", rewriteLinks(source, options));
+    continue;
+  }
+  // Front matter is replaced; the first heading becomes the page title.
+  const frontMatter = text.match(/^---\n([\s\S]*?)\n---\n/);
+  const body = frontMatter ? text.slice(frontMatter[0].length) : text;
+  // Release notes are used as release bodies, so they have no heading: the file name is the title.
+  const version = source.match(/releases\/(v[^/]+)\.md$/)?.[1];
+  const heading = version ? ["", version] : body.match(/^# (.+)$/m);
+  if (!heading) {
+    throw new Error(`${source} has no title.`);
+  }
+  const status = frontMatter?.[1].match(/^status: (\S+)$/m)?.[1];
+  const number = source.match(/decisions\/(\d{4})-/)?.[1];
+  const title = (number ? `${number}: ` : "") + heading[1].replaceAll("`", "");
+  const note = status ? `Status: **${status}**\n\n` : "";
+  const content = heading[0] ? body.replace(heading[0], "") : body;
+  write(page, title, note + rewriteLinks(source, content));
+}
+console.log(`Copied ${pages.size} documents.`);

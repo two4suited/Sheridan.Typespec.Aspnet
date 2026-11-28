@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Version releases semantically
@@ -42,4 +42,4 @@ The release workflow rejects other tag forms. Added by [issue 60](https://github
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+The agent proposed this. The owner accepted it on 2026-11-27.
