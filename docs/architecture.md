@@ -78,17 +78,15 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
   <Name>.Api.Tests/              created once, optional
 ```
 
-This is the target layout. Today the model, `Serialization/` and `Validation/` files are written directly in the emitter output folder, and nothing is written to the host folder.
-
 `<Name>` follows [ADR 0004](decisions/0004-derive-csharp-names-from-service-namespace.md).
 
 - `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
 - The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
-- The solution and host project refer to the generated project by relative path. Because they are never edited, each compile checks that reference and reports a diagnostic with the correct path if it no longer matches, for example after `emitter-output-dir` or the project name changes.
+- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. A check that reports this is planned.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
 - All options and defaults are listed in the [README](../README.md#options); the defaults are [ADR 0034](decisions/0034-choose-emitter-option-defaults.md).
 - Symbolic links are not resolved when checking that the host folder is outside the generated one.
-- With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing. The manifest lives in the generated project folder and lists only generated files.
+- With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing. A manifest of generated files is planned.
 
 ## Boundary between generated and developer code
 
@@ -103,7 +101,7 @@ This is the target layout. Today the model, `Serialization/` and `Validation/` f
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions:
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase. Today `Add<Name>Api()` registers the JSON settings and, when the spec has operations, the request context; `Use<Name>Api()` and `Map<Name>Api()` do nothing yet ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). The table is what they will do:
 
 | Extension | On | Does |
 |---|---|---|

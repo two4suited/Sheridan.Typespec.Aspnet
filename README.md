@@ -2,13 +2,13 @@
 
 A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core servers in C#, as Minimal API or controllers.
 
-**Status: early development.** The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and a service interface with result types for your code to implement, with a context that gives it the request. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
+**Status: early development.** The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and a service interface with result types for your code to implement, with a context that gives it the request. It also creates a solution with a host project that builds. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
 ![Planned design: TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
 
 ## Options
 
-Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All are checked. Today only `project-name`, `root-namespace` (which set the C# namespace) and `collection-type` change the output; the others take effect when the matching features exist.
+Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All are checked. Today `project-name`, `root-namespace`, `collection-type`, `host-output-dir`, `scaffold-host` and `scaffold-tests` change the output; the others take effect when the matching features exist.
 
 | Option | Values | Default |
 |---|---|---|

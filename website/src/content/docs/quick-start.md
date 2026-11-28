@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, with no server around them.
+Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project with a host that serves no routes yet.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.
@@ -27,17 +27,27 @@ npm install --save-dev ./sheridan-typespec-aspnet-<version>.tgz
 npx tsp compile . --emit sheridan-typespec-aspnet
 ```
 
-Output goes to `tsp-output/sheridan-typespec-aspnet/`. See [Options](/options/) to configure it.
+This writes two things:
 
-## Use the generated code
+| Folder | Contents | Rewritten on compile |
+|---|---|---|
+| `tsp-output/sheridan-typespec-aspnet/<Name>.Generated/` | The generated library | Yes |
+| `server/` | `<Name>.slnx` and the `<Name>.Api` host project | No: each file is created only when missing |
 
-Until a project is generated for you, include the files in a .NET 11 project that has nullable reference types and references ASP.NET Core:
+`<Name>` is your service namespace, or `project-name`. See [Options](/options/) to change the folders, to add a test project with `scaffold-tests`, or to turn the host off with `scaffold-host`.
 
-```xml
-<ItemGroup>
-  <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  <Compile Include="../tsp-output/sheridan-typespec-aspnet/**/*.cs" />
-</ItemGroup>
+## Build and run
+
+You need the .NET 11 SDK. Compile the spec first, as the solution refers to the generated project:
+
+```bash
+dotnet run --project server/<Name>.Api
 ```
 
-A web project (`Microsoft.NET.Sdk.Web`) already has the reference. Then see [generated models](/models/) for the JSON settings to use.
+The server starts, but serves no routes yet. Register your service implementations in `Program.cs`.
+
+If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder or rename the project, correct the project paths in `server/` yourself.
+
+## Without the host
+
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, and call `Add<Name>Api()` when registering services. See [generated models](/models/) for the JSON settings.

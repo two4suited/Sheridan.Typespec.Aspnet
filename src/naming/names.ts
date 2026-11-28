@@ -70,7 +70,12 @@ export interface Names {
  * Chooses C# names. The result depends only on the model, so it is the same on every run. A name
  * is numbered only when nothing better is free, and that is always reported.
  */
-export function assignNames(program: Program, model: ApiModel, rootNamespace: string): Names {
+export function assignNames(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  setupNames: string[] = [],
+): Names {
   const declarations = [...model.types.values()].filter((type) => type.kind !== "scalar");
   const types = new Map<TypeId, TypeName>();
   // Compared without case, because file names on macOS and Windows ignore it. A type cannot
@@ -95,7 +100,9 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   namespaces.add(`${rootNamespace}.Requests`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
-    [...rootNamespace.split("."), ...frameworkTypes].map((name) => name.toLowerCase()),
+    [...rootNamespace.split("."), ...frameworkTypes, ...setupNames].map((name) =>
+      name.toLowerCase(),
+    ),
   );
 
   // Types written by name choose first, so a derived or inline type never takes their name.

@@ -45,7 +45,7 @@ npm run check
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
-| `npm run compile:samples` | Emits every sample, then builds and tests the C# with warnings as errors. Build the emitter first |
+| `npm run compile:samples` | Emits every sample, builds its scaffolded solution, then builds and tests the C# with warnings as errors. Build the emitter first |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout

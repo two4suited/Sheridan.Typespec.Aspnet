@@ -7,9 +7,13 @@ export async function emit(code: string): Promise<Record<string, string>> {
   return outputs;
 }
 
-/** Returns one emitted file, listing what was emitted when it is missing. */
+/**
+ * Returns one file of the generated project, listing what was emitted when it is missing. The path
+ * is relative to the project's folder.
+ */
 export function getFile(outputs: Record<string, string>, path: string): string {
-  const content = outputs[path];
+  const content =
+    outputs[Object.keys(outputs).find((key) => key.replace(/^[^/]+\.Generated\//, "") === path)!];
   ok(
     content !== undefined,
     `Expected "${path}" to be emitted. Emitted: ${Object.keys(outputs).join(", ") || "nothing"}`,

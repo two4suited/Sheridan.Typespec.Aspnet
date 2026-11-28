@@ -17,7 +17,12 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Compile Include="$(GeneratedDir)/**/*.cs" Condition="'$(GeneratedDir)' != ''" />
+    <!-- Building the scaffolded solution leaves output beside the generated files. -->
+    <Compile
+      Include="$(GeneratedDir)/**/*.cs"
+      Exclude="$(GeneratedDir)/**/bin/**;$(GeneratedDir)/**/obj/**"
+      Condition="'$(GeneratedDir)' != ''"
+    />
   </ItemGroup>
 
   <Target Name="RequireGeneratedDir" BeforeTargets="CoreCompile">

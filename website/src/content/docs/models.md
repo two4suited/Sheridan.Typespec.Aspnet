@@ -62,7 +62,7 @@ Read and write the models with the generated settings, or names, numbers and dis
 ```csharp
 using MyService.Serialization; // your root namespace
 
-builder.Services.AddGeneratedJson();
+builder.Services.AddGeneratedJson(); // done by Add<Name>Api() in a scaffolded host
 
 // Or for your own options:
 JsonSetup.Configure(options);
