@@ -60,6 +60,8 @@ export interface PropertyModel extends Documented {
   default?: unknown;
   encoding?: EncodingModel;
   constraints?: Constraints;
+  /** Constraints on what an array or dictionary property holds. */
+  heldConstraints?: string[];
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
   visibility: string[];
   source: Type;
@@ -88,6 +90,8 @@ export interface ModelDeclaration extends DeclarationBase {
   additionalProperties?: TypeRef;
   /** The `@encode` of the scalar the additional properties hold. */
   additionalEncoding?: EncodingModel;
+  /** Constraints on those values, at any depth. */
+  additionalConstraints?: string[];
   /** Property naming the concrete type among those derived from this one. */
   discriminator?: string;
   /** True for `@error` models. */

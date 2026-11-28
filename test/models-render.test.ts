@@ -56,6 +56,21 @@ describe("model files", () => {
     expect(result.outputs).toEqual({});
   });
 
+  it.each([
+    ["@maxLength(2) scalar Short extends string; model Widget { a: Short[]; }", 1],
+    ["@maxLength(2) scalar Short extends string; model Widget { a?: Record<Short[]> | null; }", 1],
+    ["@maxItems(2) model Few is Array<string>; model Widget { a: Few[]; }", 1],
+    ["@minValue(1) scalar One extends int32; model Widget { x?: int32; ...Record<One>; }", 1],
+    ["@maxItems(2) model Few is Array<string>; model Widget { a: Few; }", 0],
+  ])("warns about unchecked values in %s", async (code, count) => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(
+      `${service} ${code} op read(): Widget;`,
+    );
+
+    const found = diagnostics.filter((d) => d.code === "typespec-aspnet/constraint-not-checked");
+    expect(found).toHaveLength(count);
+  });
+
   it("keeps large defaults exact and refuses ones that do not fit", async () => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} model Widget {

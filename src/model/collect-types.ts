@@ -141,10 +141,35 @@ function isBuiltin(scalar: Scalar): boolean {
  * nearest declaration of each wins.
  */
 export function constraintsOf(program: Program, property: ModelProperty): Constraints | undefined {
-  const found: Constraints = {};
-  const targets: (ModelProperty | Scalar)[] = [property];
-  let type = property.type;
-  // `T | null`, possibly nested, as a merge patch builds it.
+  return constraintsOn(program, [property], withoutNull(property.type));
+}
+
+/**
+ * The names of the constraints on what an array or dictionary holds, at any depth. With `held`,
+ * the type is itself such a value, as additional properties are. Nothing checks these.
+ */
+export function heldConstraints(program: Program, type: Type, held = false): string[] {
+  const names = new Set<string>();
+  const seen = new Set<Type>();
+  for (let current: Type | undefined = withoutNull(type); current && !seen.has(current);) {
+    seen.add(current);
+    if (held) {
+      for (const name of Object.keys(constraintsOn(program, [], current) ?? {})) {
+        if (name !== "patternMessage") names.add(name);
+      }
+    }
+    const holds: boolean =
+      current.kind === "Model" &&
+      !!current.indexer &&
+      (isArrayModelType(program, current) || isPlainRecord(program, current));
+    current = holds ? withoutNull((current as Model).indexer!.value) : undefined;
+    held = true;
+  }
+  return [...names];
+}
+
+/** `T` for `T | null`, possibly nested, as a merge patch builds it. */
+function withoutNull(type: Type): Type {
   while (type.kind === "Union") {
     const others: UnionVariant[] = [...type.variants.values()].filter(
       (variant) => !isNullType(variant.type),
@@ -152,6 +177,15 @@ export function constraintsOf(program: Program, property: ModelProperty): Constr
     if (others.length !== 1) break;
     type = others[0].type;
   }
+  return type;
+}
+
+function constraintsOn(
+  program: Program,
+  targets: (ModelProperty | Scalar)[],
+  type: Type,
+): Constraints | undefined {
+  const found: Constraints = {};
   for (let scalar = type.kind === "Scalar" ? type : undefined; scalar; scalar = scalar.baseScalar) {
     targets.push(scalar);
   }
@@ -266,8 +300,10 @@ export class TypeCollector {
       if (isNeverType(property.type) || rule?.omits(property)) continue;
       const encoding = encodingOf(this.program, property);
       const constraints = constraintsOf(this.program, property);
+      const held = heldConstraints(this.program, property.type);
       properties.push({
         ...(constraints && { constraints }),
+        ...(held.length > 0 && { heldConstraints: held }),
         ...documentation(this.program, property),
         ...(encoding && { encoding }),
         name: property.name,
@@ -335,6 +371,7 @@ export class TypeCollector {
       const base = model.baseModel && this.body(model.baseModel, usage, rule);
       const extra = this.#additionalValue(model);
       const extraEncoding = extra && typeEncoding(this.program, extra);
+      const extraConstraints = extra ? heldConstraints(this.program, extra, true) : [];
       return {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
@@ -342,6 +379,7 @@ export class TypeCollector {
         properties: this.properties(model, this.#path(name, usage), rule),
         ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
+        ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         isError: isErrorModel(this.program, model),
         omitted,
         ...(rule.phase && { phase: rule.phase }),
@@ -419,6 +457,7 @@ export class TypeCollector {
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
       const name = model.name || undefined;
       const extraEncoding = extra && typeEncoding(this.program, extra);
+      const extraConstraints = extra ? heldConstraints(this.program, extra, true) : [];
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
@@ -426,6 +465,7 @@ export class TypeCollector {
         properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
         ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
+        ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         isError: isErrorModel(this.program, model),
       };
