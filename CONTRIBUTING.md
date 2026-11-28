@@ -35,26 +35,25 @@ npm run check
 
 | Script | What it does |
 |---|---|
-| `npm run build` | Cleans `dist/` and builds with the Alloy compiler |
+| `npm run build` | Cleans `dist/` and compiles with TypeScript |
 | `npm run watch` | Rebuilds on change |
 | `npm run lint` | Runs oxlint, failing on warnings |
 | `npm run format` | Formats with Prettier, including `.tsp` files |
 | `npm run format:check` | Fails if anything is unformatted |
-| `npm run check:deps` | Fails unless the lockfile holds exactly one `@alloy-js/core` |
 | `npm test` | Builds, then runs the tests in `test/` |
 | `npm run test:watch` | Reruns tests on change. Keep `npm run watch` running too, as tests use the built emitter |
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
 | `npm run compile:samples` | Emits every sample, then builds and tests the C# with warnings as errors. Build the emitter first |
-| `npm run check` | Runs `check:deps`, `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
+| `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `test/` | Tests and the helpers in `tester.ts` and `utils.ts`. Expected files live in `test/snapshots/` |
-| `src/` | Emitter source. `lib.ts` defines the library, `emitter.tsx` is the entry point |
+| `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "typespec-aspnet"` |
 | `samples/` | Specs compiled by CI. A matching `test/dotnet/<sample>.Tests` project tests the generated code |
 | `website/` | The documentation site |
@@ -86,12 +85,14 @@ npm run build
 
 `npm run dev` serves the site locally. Diagrams in `docs/images/` are drawn by `npm run diagrams`; run `npm run sync` afterwards. In the Claude desktop app, the `docs-site` entry in `.claude/launch.json` starts it in the browser pane, after `npm ci`; the entry uses `env`, so it needs macOS or Linux. The architecture document, decision records, release notes and the README's option table are copied in at build time ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)); edit them where they are. After changing one while `npm run dev` runs, run `npm run sync`.
 
+`package.json` sets `"private": true` so the package cannot be published to npm by accident.
+
 ## Pull requests
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
 1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
-2. Update the documentation for any new or changed feature ([ADR 0038](docs/decisions/0038-update-documentation-with-every-feature.md)). Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
+2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)).
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)):
 
@@ -110,8 +111,3 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
 See [the release process](docs/releases/README.md).
 
-## Dependency versions
-
-The Alloy packages are held to the minor version that matches `@typespec/emitter-framework`. Upgrade them together; see [ADR 0016](docs/decisions/0016-pin-alloy-to-the-emitter-framework-version.md).
-
-`package.json` sets `"private": true` so the package cannot be published to npm by accident.

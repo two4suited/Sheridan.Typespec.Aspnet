@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes only the JSON converters. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models and their JSON converters. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -14,15 +14,16 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 |---|---|---|
 | `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
 | `src/naming/` | C# names, namespaces, collisions | Model |
-| `src/render/shared/` | Components both styles use | Model, naming, Alloy |
-| `src/render/minimal/` | Minimal API components | Model, naming, Alloy, shared |
-| `src/render/controllers/` | Controller components | Model, naming, Alloy, shared |
+| `src/render/shared/` | Writers both styles use | Model, naming |
+| `src/render/minimal/` | Minimal API writers | Model, naming, shared |
+| `src/render/controllers/` | Controller writers | Model, naming, shared |
 | `src/scaffold/` | Host and test projects, manifest, file writing | Model, naming |
 
 Rules:
 
 - Only `src/model/` reads the TypeSpec program. Renderers read the model.
-- The model holds no C# text and no Alloy types.
+- The model holds no C# text.
+- Renderers write C# as text, with generated and framework types written in full ([ADR 0047](decisions/0047-write-csharp-as-text.md)).
 - A style renderer never imports the other style. Anything both need moves to `shared/`.
 - Switching `style` changes no model, result, or service interface.
 
@@ -161,6 +162,28 @@ No license text is added: generated code belongs to the user.
 | Numbers and booleans as `string` | Quoted values |
 
 Other combinations cannot be generated, and will be reported once models are generated. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings on array items and on route, query and header values are applied by the features that generate them.
+
+## Models
+
+Each model becomes a record in its own file.
+
+| TypeSpec | C# |
+|---|---|
+| Required property | `required` init property |
+| Optional property | Nullable init property |
+| Optional property with a default | The type itself, with the default as its initial value |
+| Literal type | The underlying type, preset to the literal |
+| `T \| null` | `T?`, still required unless optional |
+| Arrays | `T[]`, or `IEnumerable<T>` with `collection-type: enumerable` |
+| `Record<T>` | `Dictionary<string, T>` |
+| Deprecated | `[Obsolete]`, except on required properties, which get a comment |
+| Optional without a value | Left out of the JSON |
+| `...Record<unknown>` | A `[JsonExtensionData]` dictionary |
+| `unknown` | `JsonElement` |
+| `extends` | Record inheritance; only records with no derived models are `sealed` |
+| `never` properties | Left out |
+
+Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: enums and unions, discriminated models, merge-patch bodies, a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
 
 ## Naming
 

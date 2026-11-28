@@ -6,10 +6,6 @@ Throwaway code answering the questions in [issue 5](https://github.com/two4suite
 dotnet run --project spikes/csharp-unions/Host
 ```
 
-```bash
-node spikes/csharp-unions/alloy-union.mjs
-```
-
 `Host` calls the generated code over HTTP and exits non-zero if a check fails. The files in `Generated/` are hand-written to look like emitter output. CI does not run the spike.
 
 ## Findings
@@ -18,7 +14,7 @@ node spikes/csharp-unions/alloy-union.mjs
 
 | Question | Answer | Evidence |
 |---|---|---|
-| Can Alloy C# emit `union`? | Not built in. A small component on `core.Declaration` works, with nested case types and cross-namespace references ([ADR 0022](../../docs/decisions/0022-declare-unions-with-an-own-alloy-component.md)). | Rendered here; output compiled once |
+| Can Alloy C# emit `union`? | Not built in. A small component on `core.Declaration` works, with nested case types and cross-namespace references ([ADR 0022](../../docs/decisions/0022-declare-unions-with-an-own-alloy-component.md)). | Tried once; the script was removed with Alloy ([ADR 0047](../../docs/decisions/0047-write-csharp-as-text.md)) |
 | Case naming and placement | Nested is chosen ([ADR 0019](../../docs/decisions/0019-nest-case-types-in-result-unions.md)); flat also compiles. A nested case cannot be named `Value` (CS0102) or the same as its union. | Nested checked here; the rest tried once |
 | Generic operations | A generic union with nested cases compiles. How the emitter names template instances is for the naming engine. | Checked here |
 | Exhaustive `switch` | A missing case raises warning CS8509. With all cases handled but no `null` arm, a `default` union throws `SwitchExpressionException`. | Tried once |

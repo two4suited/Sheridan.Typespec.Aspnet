@@ -13,7 +13,7 @@ Any discussion should be made into an ADR.
 
 ## Documentation
 
-Always update the documentation when adding a feature, in the same pull request ([ADR 0038](docs/decisions/0038-update-documentation-with-every-feature.md)).
+Update the documentation with each issue, in the same pull request ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)). If an issue's documentation was not updated then, it must be updated when its milestone ends.
 
 - Update whatever the feature changes: the [README](README.md) (including its options table), [the architecture](docs/architecture.md), [CONTRIBUTING](CONTRIBUTING.md), and the site pages in `website/src/content/docs/`.
 - Edit the source documents, not the copies listed in `website/.gitignore`, which each build overwrites ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)).
@@ -21,6 +21,12 @@ Always update the documentation when adding a feature, in the same pull request 
 - Remove "not available yet" notes once the feature works, and never describe unbuilt behaviour as working.
 - Diagrams are drawn by `website/scripts/diagrams.mjs`. When behaviour they show changes, edit it, run `npm run diagrams` in `website/`, and commit the PNG files.
 - Check with `npm run build` in `website/`, which fails on broken links.
+
+**At the end of each milestone**, before calling it done:
+
+- Go through every issue closed in the milestone and check that the documentation covers what it changed.
+- Read the README, CONTRIBUTING, the architecture and every site page for statements that are no longer true.
+- Fix the gaps in a pull request, and say what was found.
 
 ## Pull requests
 
@@ -37,4 +43,4 @@ Ask the owner before anything that needs their decision.
 
 Follow [the release process](docs/releases/README.md). Never publish to NuGet or npm.
 
-You may decide when to make an alpha release and push its tag without asking ([ADR 0040](docs/decisions/0040-let-the-agent-decide-when-to-release-alphas.md)). The release notes still go through a reviewed pull request, and you tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.
+Make an alpha release after each issue that changes the emitter, and push its tag without asking ([ADR 0049](docs/decisions/0049-release-an-alpha-after-each-issue.md)). Put the version and release notes in the issue's own pull request, so the review covers them. After the merge, tag, check the release, and tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.

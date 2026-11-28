@@ -10,10 +10,12 @@ Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usab
 | `invalid-name` | Error | `project-name` or `root-namespace` is not a C# namespace | Use dot-separated identifiers that are not C# keywords, such as `Acme.Widgets` |
 | `invalid-service-name` | Error | The service namespace cannot be used as a C# namespace | Set [`project-name`](/options/) |
 | `host-inside-generated` | Error | The host folder is inside the emitter output folder, which holds rebuilt files | Set [`host-output-dir`](/options/) to another folder |
-| `unsupported-type` | Error | The spec uses a type that cannot be generated, such as `void` as a property type | Change the type at the reported location |
+| `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as an enum, a union, a discriminated model, a merge-patch body or typed additional properties | Change the type at the reported location |
 | `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |
 | `name-collision` | Warning | A C# name is already used, by another type, property, namespace or common .NET type, so a different one is used | Rename one, or use `@friendlyName` |
 | `name-too-long` | Warning | A name is too long for a file name, so it is shortened | Use `@friendlyName` |
+| `unsupported-encoding` | Error | An `@encode` combination has no converter, or is used where one cannot apply | Use a supported encoding |
+| `default-not-applied` | Warning | A default value has a type C# cannot write as a literal | Set the value in your service |
 | `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |

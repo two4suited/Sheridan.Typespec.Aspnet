@@ -1,6 +1,6 @@
 {
   "name": "typespec-aspnet",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "TypeSpec emitter that generates ASP.NET Core servers in C#",
   "license": "MIT",
   "private": true,
@@ -18,24 +18,21 @@
   },
   "files": [
     "dist",
-    "lib",
-    "!dist/**/*.jsx",
-    "!dist/**/*.jsx.map"
+    "lib"
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "npm run clean && alloy build",
-    "watch": "alloy build --watch",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch",
     "lint": "oxlint . --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:deps": "node scripts/check-single-alloy.mjs",
     "smoke": "tsp compile samples/placeholder --emit typespec-aspnet --output-dir tsp-output",
     "typecheck:test": "tsc -p test/tsconfig.json",
     "test": "npm run build && vitest run",
     "test:watch": "vitest",
     "test:update": "npm run build && vitest run --update",
-    "check": "npm run check:deps && npm run format:check && npm run lint && npm run test && npm run typecheck:test && npm run smoke",
+    "check": "npm run format:check && npm run lint && npm run test && npm run typecheck:test && npm run smoke",
     "prepack": "npm run build",
     "compile:samples": "node scripts/compile-samples.mjs"
   },
@@ -43,16 +40,7 @@
     "@typespec/compiler": "^1.18.0",
     "@typespec/http": "^1.18.0"
   },
-  "dependencies": {
-    "@alloy-js/core": "~0.25.0",
-    "@alloy-js/csharp": "~0.25.0",
-    "@alloy-js/msbuild": "~0.25.0",
-    "@alloy-js/python": "~0.6.0",
-    "@alloy-js/typescript": "~0.25.0",
-    "@typespec/emitter-framework": "0.22.0"
-  },
   "devDependencies": {
-    "@alloy-js/cli": "~0.25.0",
     "@types/node": "^22.12.0",
     "@typespec/compiler": "1.18.0",
     "@typespec/http": "1.18.0",

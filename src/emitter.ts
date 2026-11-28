@@ -1,0 +1,37 @@
+import { emitFile, resolvePath, type EmitContext } from "@typespec/compiler";
+import type { AspNetEmitterOptions } from "./lib.js";
+import { collectModel } from "./model/collect.js";
+import { assignNames } from "./naming/names.js";
+import { resolveOptions } from "./options.js";
+import { renderConverters } from "./render/shared/converters.js";
+import { renderModels } from "./render/shared/models.js";
+
+export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
+  if (context.program.compilerOptions.noEmit) {
+    return;
+  }
+  const options = resolveOptions(context);
+  if (!options) {
+    return;
+  }
+
+  const model = collectModel(context.program);
+  const names = assignNames(context.program, model, options.rootNamespace);
+  const files = [
+    {
+      path: "Serialization/Converters.cs",
+      content: renderConverters(options.rootNamespace),
+    },
+    ...renderModels(context.program, model, names, options),
+  ];
+  // Nothing is written when the spec holds something that cannot be generated.
+  if (context.program.hasError()) {
+    return;
+  }
+  for (const file of files) {
+    await emitFile(context.program, {
+      path: resolvePath(context.emitterOutputDir, file.path),
+      content: file.content,
+    });
+  }
+}

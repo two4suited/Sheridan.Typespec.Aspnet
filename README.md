@@ -2,13 +2,13 @@
 
 A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core servers in C#, as Minimal API or controllers.
 
-**Status: early development.** The emitter does not generate a server yet; it writes only the JSON converters that models will use. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/openapi.gen.serverside/issues).
+**Status: early development.** The emitter does not generate a server yet; it writes C# models and their JSON converters. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/openapi.gen.serverside/issues).
 
 ![Planned design: TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
 
 ## Options
 
-Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accepted and checked now, but have no effect on output until the matching features exist.
+Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. All are checked. Today only `project-name`, `root-namespace` (which set the C# namespace) and `collection-type` change the output; the others take effect when the matching features exist.
 
 | Option | Values | Default |
 |---|---|---|
