@@ -145,26 +145,33 @@ export function constraintsOf(program: Program, property: ModelProperty): Constr
 }
 
 /**
- * The names of the constraints on what an array or dictionary holds, at any depth. With `held`,
- * the type is itself such a value, as additional properties are. Nothing checks these.
+ * The names of the constraints on what an array, dictionary or union holds, at any depth. With
+ * `held`, the type is itself such a value, as additional properties are. Nothing checks these.
  */
 export function heldConstraints(program: Program, type: Type, held = false): string[] {
   const names = new Set<string>();
   const seen = new Set<Type>();
-  for (let current: Type | undefined = withoutNull(type); current && !seen.has(current);) {
+  function walk(type: Type, held: boolean): void {
+    const current = withoutNull(type);
+    if (seen.has(current)) return;
     seen.add(current);
+    if (current.kind === "Union") {
+      for (const variant of current.variants.values()) walk(variant.type, true);
+      return;
+    }
     if (held) {
-      for (const name of Object.keys(constraintsOn(program, [], current) ?? {})) {
+      for (const [name, value] of Object.entries(constraintsOn(program, [], current) ?? {})) {
+        // Other formats are not checked anywhere.
+        if (name === "format" && value !== "uuid" && value !== "email") continue;
         if (name !== "patternMessage") names.add(name);
       }
     }
-    const holds: boolean =
-      current.kind === "Model" &&
-      !!current.indexer &&
-      (isArrayModelType(program, current) || isPlainRecord(program, current));
-    current = holds ? withoutNull((current as Model).indexer!.value) : undefined;
-    held = true;
+    if (current.kind !== "Model" || !current.indexer) return;
+    if (isArrayModelType(program, current) || isPlainRecord(program, current)) {
+      walk(current.indexer.value, true);
+    }
   }
+  walk(type, held);
   return [...names];
 }
 

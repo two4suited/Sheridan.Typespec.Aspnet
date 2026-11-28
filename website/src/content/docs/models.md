@@ -72,7 +72,7 @@ Property names must match the spec exactly, unknown properties are ignored, and 
 
 ## Validation
 
-Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays, dictionaries and additional properties are not checked yet; you get a warning for each.
+Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays, dictionaries, unions and additional properties are not checked yet; you get a warning for each.
 
 ## Requests and responses
 
