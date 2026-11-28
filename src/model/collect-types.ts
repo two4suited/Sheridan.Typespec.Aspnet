@@ -329,6 +329,7 @@ export class TypeCollector {
       ...documentation(this.program, type),
       id,
       name: getFriendlyName(this.program, type) ?? name,
+      ...(getFriendlyName(this.program, type) !== undefined && { friendlyName: true }),
       namespace: namespacePath(namespace),
       templateArguments: args.map((argument) => this.#templateArgument(argument, usage)),
       usage,

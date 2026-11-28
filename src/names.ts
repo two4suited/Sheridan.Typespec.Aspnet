@@ -13,6 +13,11 @@ const keywords = new Set(
   ).split(" "),
 );
 
+/** True when `value` is a reserved C# keyword. */
+export function isKeyword(value: string): boolean {
+  return keywords.has(value);
+}
+
 /** True when `value` can be used as a C# namespace, such as "Acme.Widgets". */
 export function isNamespaceName(value: string): boolean {
   return value.split(".").every((part) => identifier.test(part) && !keywords.has(part));

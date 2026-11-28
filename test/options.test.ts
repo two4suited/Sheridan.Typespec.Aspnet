@@ -55,14 +55,21 @@ describe("option defaults", () => {
     expect(resolved.rootNamespace).toBe("Contoso.Shop");
   });
 
-  it.each([
-    ["no service", "namespace Demo;"],
-    ["two services", "@service namespace A {} @service namespace B {}"],
-  ])("leaves the name undefined with %s", async (_, code) => {
-    const resolved = await resolve({}, code);
+  it("uses ServiceProject when there is no service namespace", async () => {
+    const [, diagnostics] = await EmitterTester.compileAndDiagnose("namespace Demo;");
 
-    expect(resolved.projectName).toBeUndefined();
-    expect(resolved.rootNamespace).toBeUndefined();
+    expectDiagnostics(diagnostics, { code: "typespec-aspnet/default-project-name" });
+  });
+
+  it("requires a project name for several services", async () => {
+    const code = "@service namespace A {} @service namespace B {}";
+
+    expectDiagnostics(await EmitterTester.diagnose(code), {
+      code: "typespec-aspnet/project-name-required",
+    });
+    expectDiagnosticEmpty(
+      await EmitterTester.diagnose(code, withOptions({ "project-name": "Shop" })),
+    );
   });
 });
 

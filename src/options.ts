@@ -12,9 +12,8 @@ import { isInside } from "./paths.js";
 /** Options with every default applied. */
 export interface ResolvedOptions {
   style: "minimal" | "controllers";
-  /** Undefined when not set and the spec does not have exactly one named service. */
-  projectName: string | undefined;
-  rootNamespace: string | undefined;
+  projectName: string;
+  rootNamespace: string;
   hostOutputDir: string;
   scaffoldHost: boolean;
   scaffoldTests: boolean;
@@ -24,7 +23,7 @@ export interface ResolvedOptions {
   skipFormat: boolean;
 }
 
-/** The service namespace, such as "Acme.Widgets", when the spec has exactly one. */
+/** The service namespace, such as "Acme.Widgets", when the spec declares exactly one. */
 function serviceName(program: Program): string | undefined {
   const services = listServices(program);
   if (services.length !== 1) {
@@ -63,16 +62,25 @@ export function resolveOptions(
   const scaffoldHost = options["scaffold-host"] ?? true;
   let projectName = options["project-name"];
   if (projectName === undefined) {
-    projectName = serviceName(program);
-    if (projectName !== undefined && !isNamespaceName(projectName)) {
+    if (listServices(program).length > 1) {
+      // Several services share one solution, which no single service can name.
       valid = false;
-      reportDiagnostic(program, {
-        code: "invalid-service-name",
-        format: { value: projectName },
-        target: NoTarget,
-      });
+      reportDiagnostic(program, { code: "project-name-required", target: NoTarget });
+    } else {
+      projectName = serviceName(program);
+      if (projectName === undefined) {
+        reportDiagnostic(program, { code: "default-project-name", target: NoTarget });
+      } else if (!isNamespaceName(projectName)) {
+        valid = false;
+        reportDiagnostic(program, {
+          code: "invalid-service-name",
+          format: { value: projectName },
+          target: NoTarget,
+        });
+      }
     }
   }
+  projectName ??= "ServiceProject";
   const resolved: ResolvedOptions = {
     style: options.style ?? "minimal",
     projectName,

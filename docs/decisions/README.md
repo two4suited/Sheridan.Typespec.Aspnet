@@ -45,3 +45,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
 | [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | accepted |
 | [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | proposed |
+| [0042](0042-name-template-instances-by-concatenation.md) | Name template instances by concatenation | accepted |
+| [0043](0043-generate-one-solution-for-several-services.md) | Generate one solution for several services | accepted |
+| [0044](0044-default-to-serviceproject-without-a-namespace.md) | Name the project ServiceProject when there is no service namespace | accepted |
+| [0045](0045-name-inline-types-from-their-use.md) | Name inline types from where they are used | proposed |

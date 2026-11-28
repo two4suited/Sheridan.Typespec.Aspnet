@@ -110,6 +110,25 @@ export const $lib = createTypeSpecLibrary({
         default: "Versioned services cannot be generated yet.",
       },
     },
+    "project-name-required": {
+      severity: "error",
+      messages: {
+        default: "The spec declares several services. Set the project-name option to name them.",
+      },
+    },
+    "default-project-name": {
+      severity: "warning",
+      messages: {
+        default:
+          'The spec declares no service namespace, so the project is named "ServiceProject". Set the project-name option to choose another.',
+      },
+    },
+    "name-collision": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`The C# name "${"name"}" is already used, so "${"used"}" is used instead. Rename one in the spec or use @friendlyName.`,
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {

@@ -13,7 +13,7 @@ Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accept
 | Option | Values | Default |
 |---|---|---|
 | `style` | `minimal`, `controllers` | `minimal` |
-| `project-name` | C# namespace | Service namespace |
+| `project-name` | C# namespace | Service namespace; `ServiceProject` without one; required with several services |
 | `root-namespace` | C# namespace | `project-name` |
 | `host-output-dir` | Absolute path; use `{project-root}/…`. Must be outside the emitter output folder | `{project-root}/server` |
 | `scaffold-host` | `true`, `false` | `true` |
