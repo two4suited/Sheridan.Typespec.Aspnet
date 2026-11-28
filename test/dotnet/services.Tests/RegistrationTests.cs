@@ -30,9 +30,10 @@ public class RegistrationTests
         builder.Services.AddServicesApi();
         foreach (var type in typeof(RegistrationTests).Assembly.GetTypes())
         {
-            if (type.Namespace?.StartsWith("Services.Api.Services") == true && type.IsClass)
+            // The classes of the sample's stubs, all of which are in this namespace.
+            if (type.Namespace == "Services.Api.Services" && type.IsClass && !type.IsNested)
             {
-                builder.Services.AddScoped(type.GetInterfaces()[0], type);
+                builder.Services.AddScoped(Assert.Single(type.GetInterfaces()), type);
             }
         }
 

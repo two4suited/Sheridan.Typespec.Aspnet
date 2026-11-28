@@ -309,7 +309,7 @@ Each interface gets a class in the host project, such as `Services/WidgetsServic
 
 The scaffolded `Program.cs` registers each stub for each request (`AddScoped`). The file is written once, so add a line yourself for a service added later ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-`Map<Name>Api()` asks `IServiceProviderIsService` about every interface and throws, listing a registration line for each missing one. The line names the stub or, with `scaffold-host` off, a `Your<Group>Service` placeholder. It does not build the services: .NET's scope and build validation, on by default in Development, check their dependencies. A container without `IServiceProviderIsService` is not checked.
+`Map<Name>Api()` asks `IServiceProviderIsService` about every interface and throws, listing a registration line for each missing one. The line names the stub or, with `scaffold-host` off, a `Your<Group>Service` placeholder that includes any namespace below the root. A stub whose full name a generated type has gets the suffix `Stub`. A line naming a deprecated interface warns unless warnings are turned off around it. It does not build the services: .NET's scope and build validation, on by default in Development, check their dependencies. A container without `IServiceProviderIsService` is not checked.
 
 ### Request context
 

@@ -162,6 +162,28 @@ describe("service registration", () => {
     expect(setup).toContain("global::Demo.IWidgetsService, YourWidgetsService>();");
   });
 
+  it("renames a stub that a generated type would clash with", async () => {
+    const clash = `
+      namespace Api.Services { model WidgetsService { name: string; } }
+      interface Widgets { read(): Api.Services.WidgetsService; }
+    `;
+    const { program } = await generated(clash);
+    const { stub } = await compile(clash);
+
+    expect(program).toContain("global::Demo.Api.Services.WidgetsServiceStub>();");
+    expect(await stub("WidgetsServiceStub.cs")).toContain("class WidgetsServiceStub :");
+  });
+
+  it("tells placeholders of the same name apart", async () => {
+    const { setup } = await generated(
+      'namespace A { interface Parts { read(): Widget; } } namespace B { interface Parts { @route("/b") read(): Widget; } }',
+      { "scaffold-host": false },
+    );
+
+    expect(setup).toContain("YourAPartsService>();");
+    expect(setup).toContain("YourBPartsService>();");
+  });
+
   it("checks nothing when there are no services", async () => {
     const { setup, program } = await generated("");
 

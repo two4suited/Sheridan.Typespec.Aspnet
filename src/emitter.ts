@@ -61,7 +61,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     content: renderApiSetup(
       options.rootNamespace,
       projects.api,
-      registrations(names.services, options.scaffoldHost ? projects.host : undefined),
+      registrations(names, projects.host, options.scaffoldHost),
     ),
   });
   // Nothing is written when the spec holds something that cannot be generated.
@@ -106,7 +106,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       options.rootNamespace,
       reference,
       options.scaffoldTests,
-      registrations(names.services, projects.host),
+      registrations(names, projects.host),
       hasDeprecations(model),
     ),
     ...stubs,

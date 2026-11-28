@@ -47,20 +47,33 @@ export interface Registration {
   implementation: string;
 }
 
-/** Where the stub of a service is, below `Services/`, and what it is called. */
-function stubName({ file, name }: ServiceName) {
-  return { folders: file.split("/").slice(0, -1), name: name.replace(/^I/, "") };
+/**
+ * Where the stub of a service is, below `Services/`, and what it is called. A generated type with
+ * the stub's full name would be ambiguous in the host, so the stub then takes another.
+ */
+function stubName(names: Names, host: string, { file, name }: ServiceName) {
+  const folders = file.split("/").slice(0, -1);
+  const namespace = [host, "Services", ...folders].join(".");
+  const taken = new Set(
+    [...names.types.values(), ...names.services].map((type) => `${type.namespace}.${type.name}`),
+  );
+  const wanted = name.replace(/^I/, "");
+  let free = wanted;
+  for (let number = 1; taken.has(`${namespace}.${free}`); number++) {
+    free = `${wanted}Stub${number > 1 ? number : ""}`;
+  }
+  return { folders, namespace, name: free };
 }
 
 /** What to register: the stubs of the host or, without one, classes of the developer's own. */
-export function registrations(services: ServiceName[], host?: string): Registration[] {
-  return services.map((service) => {
-    const { folders, name } = stubName(service);
+export function registrations(names: Names, host: string, scaffolded = true): Registration[] {
+  return names.services.map((service) => {
+    const stub = stubName(names, host, service);
     return {
       contract: `global::${service.namespace}.${service.name}`,
-      implementation: host
-        ? `global::${[host, "Services", ...folders, name].join(".")}`
-        : `Your${name}`,
+      implementation: scaffolded
+        ? `global::${stub.namespace}.${stub.name}`
+        : `Your${stub.folders.join("")}${stub.name}`,
     };
   });
 }
@@ -178,8 +191,7 @@ export function renderStubs(
   }
 
   return contracts.map(({ service, operations }) => {
-    const { folders: relative, name } = stubName(service);
-    const namespace = [options.host, "Services", ...relative].join(".");
+    const { folders: relative, namespace, name } = stubName(names, options.host, service);
     const contract = `global::${service.namespace}.${service.name}`;
     const writer = samples.forClass([name, ...operations.map((o) => o.operation.method)]);
     const methods = operations.map((entry) => {

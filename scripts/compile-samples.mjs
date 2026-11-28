@@ -98,7 +98,8 @@ async function check(sample, mocks) {
 
   // An empty folder would compile cleanly and prove nothing.
   const emitted = existsSync(output)
-    ? readdirSync(output, { recursive: true }).filter((file) => file.endsWith(".cs"))
+    ? readdirSync(output, { recursive: true }) // An editor may restore a new project at once, writing files of its own.
+        .filter((file) => file.endsWith(".cs") && !/(^|[\\/])(bin|obj)[\\/]/.test(file))
     : [];
   if (emitted.length === 0) {
     throw new Error(`Sample "${sample}" emitted no C# files.`);
