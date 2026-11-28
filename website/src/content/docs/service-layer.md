@@ -3,11 +3,11 @@ title: Service layer
 description: Where your code goes.
 ---
 
-:::note[Partly available]
-Interfaces, result types, the request context, a host project, stubs and their registration are generated. [Minimal API](/minimal-api/) handlers call them and send their results; controllers are planned for milestone M4.
+:::note
+[Minimal API](/minimal-api/) handlers call your services and send their results. Controllers are planned for milestone M4.
 :::
 
-![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
+![A request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
 
 The emitter writes one interface per TypeSpec interface, and a result type per operation:
 
