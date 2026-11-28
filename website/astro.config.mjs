@@ -6,7 +6,7 @@ import starlightLinksValidator from "starlight-links-validator";
 export default defineConfig({
   integrations: [
     starlight({
-      title: "typespec-aspnet",
+      title: "Sheridan.Typespec.Aspnet",
       description: "A TypeSpec emitter for ASP.NET Core servers in C#.",
       plugins: [starlightLinksValidator()],
       customCss: ["./src/styles/typespec.css"],
@@ -19,7 +19,7 @@ export default defineConfig({
         {
           icon: "github",
           label: "GitHub",
-          href: "https://github.com/two4suited/openapi.gen.serverside",
+          href: "https://github.com/two4suited/Sheridan.Typespec.Aspnet",
         },
       ],
       sidebar: [

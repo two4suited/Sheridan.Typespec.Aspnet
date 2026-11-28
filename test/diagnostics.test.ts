@@ -11,7 +11,7 @@ describe("diagnostics", () => {
 
   it("rejects an unknown emitter option", async () => {
     const diagnostics = await EmitterTester.diagnose("namespace Demo;", {
-      compilerOptions: { options: { "typespec-aspnet": { nope: true } } },
+      compilerOptions: { options: { "sheridan-typespec-aspnet": { nope: true } } },
     });
 
     expectDiagnostics(diagnostics, { code: "invalid-schema" });

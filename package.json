@@ -1,6 +1,6 @@
 {
-  "name": "typespec-aspnet",
-  "version": "0.1.0",
+  "name": "sheridan-typespec-aspnet",
+  "version": "0.2.0-alpha.1",
   "description": "TypeSpec emitter that generates ASP.NET Core servers in C#",
   "license": "MIT",
   "private": true,
@@ -27,7 +27,7 @@
     "lint": "oxlint . --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "smoke": "tsp compile samples/placeholder --emit typespec-aspnet --output-dir tsp-output",
+    "smoke": "tsp compile samples/placeholder --emit sheridan-typespec-aspnet --output-dir tsp-output",
     "typecheck:test": "tsc -p test/tsconfig.json",
     "test": "npm run build && vitest run",
     "test:watch": "vitest",

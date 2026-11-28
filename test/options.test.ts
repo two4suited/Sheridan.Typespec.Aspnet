@@ -10,7 +10,7 @@ import { EmitterTester, Tester } from "./tester.js";
 const service = "@service namespace Acme.Widgets;";
 
 function withOptions(options: Record<string, unknown>) {
-  return { compilerOptions: { options: { "typespec-aspnet": options } } };
+  return { compilerOptions: { options: { "sheridan-typespec-aspnet": options } } };
 }
 
 /** Resolves options against a compiled spec, with a fixed output folder. */
@@ -19,7 +19,7 @@ async function resolve(options: AspNetEmitterOptions, code = service) {
   const resolved = resolveOptions({
     program,
     options,
-    emitterOutputDir: "/project/tsp-output/typespec-aspnet",
+    emitterOutputDir: "/project/tsp-output/sheridan-typespec-aspnet",
   } as EmitContext<AspNetEmitterOptions>);
   ok(resolved, "Expected the options to be valid");
   return { ...resolved, projectRoot: program.projectRoot };
@@ -58,14 +58,14 @@ describe("option defaults", () => {
   it("uses ServiceProject when there is no service namespace", async () => {
     const [, diagnostics] = await EmitterTester.compileAndDiagnose("namespace Demo;");
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/default-project-name" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-project-name" });
   });
 
   it("requires a project name for several services", async () => {
     const code = "@service namespace A {} @service namespace B {}";
 
     expectDiagnostics(await EmitterTester.diagnose(code), {
-      code: "typespec-aspnet/project-name-required",
+      code: "sheridan-typespec-aspnet/project-name-required",
     });
     expectDiagnosticEmpty(
       await EmitterTester.diagnose(code, withOptions({ "project-name": "Shop" })),
@@ -95,7 +95,7 @@ describe("option validation", () => {
       withOptions({ [option]: value }),
     );
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/invalid-name" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/invalid-name" });
     expect(result.outputs).toEqual({});
   });
 
@@ -106,7 +106,7 @@ describe("option validation", () => {
         `@service ${declaration};`,
       );
 
-      expectDiagnostics(diagnostics, { code: "typespec-aspnet/invalid-service-name" });
+      expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/invalid-service-name" });
       expect(result.outputs).toEqual({});
     },
   );
@@ -138,7 +138,7 @@ describe("option validation", () => {
       }),
     );
 
-    expectDiagnostics(diagnostics, { code: "typespec-aspnet/host-inside-generated" });
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/host-inside-generated" });
   });
 
   it("allows a host folder beside the generated output", async () => {
@@ -161,7 +161,10 @@ describe("option validation", () => {
       }),
     );
 
-    const warning = { code: "typespec-aspnet/requires-host", severity: "warning" as const };
+    const warning = {
+      code: "sheridan-typespec-aspnet/requires-host",
+      severity: "warning" as const,
+    };
     expectDiagnostics(diagnostics, [warning, warning, warning]);
     expect(Object.keys(result.outputs)).toContain("Serialization/Converters.cs");
   });

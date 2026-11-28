@@ -1,5 +1,5 @@
 ---
-title: typespec-aspnet
+title: Sheridan.Typespec.Aspnet
 description: A TypeSpec emitter for ASP.NET Core servers in C#.
 template: splash
 # Turns on the home page header, drawn by src/components/Hero.astro.

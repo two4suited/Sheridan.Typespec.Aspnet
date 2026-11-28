@@ -77,7 +77,7 @@ const optionsSchema: JSONSchemaType<AspNetEmitterOptions> = {
 };
 
 export const $lib = createTypeSpecLibrary({
-  name: "typespec-aspnet",
+  name: "sheridan-typespec-aspnet",
   diagnostics: {
     "invalid-name": {
       severity: "error",

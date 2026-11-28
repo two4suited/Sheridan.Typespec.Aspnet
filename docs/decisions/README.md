@@ -4,7 +4,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-publish-as-typespec-aspnet.md) | Publish the emitter as `typespec-aspnet` | accepted |
+| [0001](0001-publish-as-typespec-aspnet.md) | Publish the emitter as `typespec-aspnet` | superseded by 0060 |
 | [0002](0002-use-aspnet-decorator-namespace.md) | Declare our decorators in the `AspNet` namespace | accepted |
 | [0003](0003-license-under-mit.md) | License the project under MIT | accepted |
 | [0004](0004-derive-csharp-names-from-service-namespace.md) | Derive default C# names from the service namespace | accepted |
@@ -63,3 +63,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0057](0057-override-redeclared-properties-of-the-same-type.md) | Override redeclared properties of the same type | accepted |
 | [0058](0058-copy-unions-and-hierarchies-for-requests.md) | Copy unions and hierarchies for requests | accepted |
 | [0059](0059-release-each-milestone-as-a-minor-version.md) | Release each milestone as a minor version | accepted |
+| [0060](0060-rename-the-project-to-sheridan-typespec-aspnet.md) | Rename the project to Sheridan.Typespec.Aspnet | accepted |

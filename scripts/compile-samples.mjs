@@ -37,7 +37,7 @@ try {
       "compile",
       `samples/${sample}`,
       "--emit",
-      "typespec-aspnet",
+      "sheridan-typespec-aspnet",
       "--output-dir",
       output,
     ]);
