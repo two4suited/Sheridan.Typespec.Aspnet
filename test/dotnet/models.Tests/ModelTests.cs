@@ -76,6 +76,15 @@ public class ModelTests
     }
 
     [Fact]
+    public void LeavesOutEmptyOptionalsButWritesRequiredNulls()
+    {
+        var json = JsonSerializer.Serialize(Read(Minimal), Options);
+
+        Assert.Contains("\"nullable\":null", json);
+        Assert.DoesNotContain("\"seen\"", json);
+    }
+
+    [Fact]
     public void KeepsAdditionalProperties()
     {
         var bag = JsonSerializer.Deserialize<Bag>("{\"fixed\":\"f\",\"more\":2}", Options)!;

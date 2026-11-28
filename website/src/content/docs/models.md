@@ -3,7 +3,7 @@ title: Generated models
 description: The C# the emitter writes for your TypeSpec models.
 ---
 
-The emitter writes one record per model, in its own file. Enums and unions are not generated yet.
+The emitter writes one record per model, in its own file. Enums, unions, discriminated models and merge-patch bodies are not generated yet.
 
 ```typespec
 @service
@@ -49,7 +49,7 @@ Only models used by an operation are generated.
 | In TypeSpec | In C# |
 |---|---|
 | A required property | A `required` property: reading JSON without it fails |
-| An optional property | A nullable property, or its default value |
+| An optional property | A nullable property, left out of JSON when empty, or its default value |
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |

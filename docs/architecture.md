@@ -176,12 +176,14 @@ Each model becomes a record in its own file.
 | `T \| null` | `T?`, still required unless optional |
 | Arrays | `T[]`, or `IEnumerable<T>` with `collection-type: enumerable` |
 | `Record<T>` | `Dictionary<string, T>` |
+| Deprecated | `[Obsolete]`, except on required properties, which get a comment |
+| Optional without a value | Left out of the JSON |
 | `...Record<unknown>` | A `[JsonExtensionData]` dictionary |
 | `unknown` | `JsonElement` |
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: enums and unions, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A property redeclared by a derived model is declared only by its base.
+Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: enums and unions, discriminated models, merge-patch bodies, a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
 
 ## Naming
 

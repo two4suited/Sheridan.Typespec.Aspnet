@@ -36,6 +36,29 @@ model Widget {
   kind: "widget";
 }
 
+#deprecated "use Widget"
+model Old {
+  #deprecated "gone"
+  must: string;
+  #deprecated "gone"
+  may?: string;
+}
+
+model Serialization {
+  old: Old;
+  big?: int64 = 9007199254740993;
+}
+
+model OpenBase {
+  a: string;
+  ...Record<unknown>;
+}
+
+model OpenDerived extends OpenBase {
+  additionalProperties: string;
+  ...Record<unknown>;
+}
+
 model Bag {
   fixed: string;
   ...Record<unknown>;
@@ -55,6 +78,6 @@ model Page<T> {
 
 @route("/widgets")
 interface Widgets {
-  @get read(): Widget | Bag | Derived | Page<Widget>;
+  @get read(): Widget | Bag | Derived | Page<Widget> | Serialization | OpenDerived;
   @post create(@body widget: Widget): void;
 }

@@ -34,6 +34,9 @@ describe("model files", () => {
     ["model Widget { a: string; ...Record<int32>; }", "unsupported-type"],
     ["enum Color { Red } model Widget { color: Color; }", "unsupported-type"],
     ['model Widget { @encode("hex", string) raw: bytes; }', "unsupported-encoding"],
+    ['@discriminator("kind") model Widget { kind: string; }', "unsupported-type"],
+    ["model Base { a?: string; } model Widget extends Base { a: string; }", "unsupported-type"],
+    ["model Widget { big: 1e40; }", "unsupported-type"],
   ])("writes nothing for %s", async (code, diagnostic) => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} ${code} op read(): Widget;`,
@@ -41,6 +44,23 @@ describe("model files", () => {
 
     expectDiagnostics(diagnostics, { code: `typespec-aspnet/${diagnostic}` });
     expect(result.outputs).toEqual({});
+  });
+
+  it("keeps large defaults exact and refuses ones that do not fit", async () => {
+    const [result, diagnostics] = await Emitter.compileAndDiagnose(
+      `${service} model Widget {
+        a?: int64 = 9007199254740993;
+        b?: uint64 = 18446744073709551615;
+        c?: decimal = 1e29;
+        d?: int32;
+      } op read(): Widget;`,
+    );
+    const widget = getFile(result.outputs, "Widget.cs");
+
+    expectDiagnostics(diagnostics, { code: "typespec-aspnet/default-not-applied" });
+    expect(widget).toContain("= 9007199254740993;");
+    expect(widget).toContain("= 18446744073709551615UL;");
+    expect(widget).toContain("JsonIgnoreCondition.WhenWritingNull");
   });
 
   it("warns about a default it cannot write", async () => {

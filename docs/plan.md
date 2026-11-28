@@ -1,3 +1,5 @@
+> Historical: this is the plan as first agreed. Decisions since, such as writing C# as text, are in [the decision records](decisions/README.md).
+
 # Project plan: TypeSpec emitter for ASP.NET Core servers
 
 Researched 2026-11-27. The [GitHub issues](https://github.com/two4suited/openapi.gen.serverside/issues) are the live copy; this document records the plan they were created from.

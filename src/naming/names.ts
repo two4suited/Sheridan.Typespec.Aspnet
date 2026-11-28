@@ -75,6 +75,8 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
   }
+  // The converters have a namespace of their own.
+  namespaces.add(`${rootNamespace}.Serialization`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes].map((name) => name.toLowerCase()),
@@ -84,7 +86,11 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   const rank = (type: TypeDeclaration) =>
     type.name === undefined ? 2 : type.kind === "model" && type.omitted ? 1 : 0;
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
-    const relative = relativeNamespace(model, rootNamespace, type.namespace);
+    const relative = relativeNamespace(model, rootNamespace, type.namespace)
+      // A namespace from the spec must not merge with the converters' namespace.
+      .map((part, index) =>
+        index === 0 && part === "Serialization" ? "SerializationTypes" : part,
+      );
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
     const candidates = typeCandidates(model, type).map(shorten);
@@ -139,6 +145,11 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
     }
     const typeName = types.get(type.id)!.name;
     const used = new Set(inherited.values());
+    // The dictionary of additional properties, here or in a base, keeps its own name.
+    for (let current: ModelDeclaration | undefined = type; current;) {
+      if (current.additionalProperties) used.add("AdditionalProperties");
+      current = current.base ? (model.types.get(current.base) as ModelDeclaration) : undefined;
+    }
     const names = new Map<string, string>();
     members.set(type.id, names);
     for (const property of type.properties) {

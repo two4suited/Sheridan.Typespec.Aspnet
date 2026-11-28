@@ -1,4 +1,4 @@
-import type { Program } from "@typespec/compiler";
+import type { ModelProperty, Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type {
   ApiModel,
@@ -61,10 +61,14 @@ export function renderModels(
       case "unknown":
         return { text: `${json}.JsonElement`, attributes: [] };
       case "literal": {
+        // A number too large to hold exactly is typed by what it is, or refused.
+        if (ref.text !== undefined && numberLiteral(ref.text, "int64") === undefined) {
+          return unsupported(`number literal ${ref.text}`);
+        }
         const kind = typeof ref.value;
         if (kind === "string") return { text: "string", attributes: [], scalar: "string" };
         if (kind === "boolean") return { text: "bool", attributes: [], scalar: "boolean" };
-        const whole = Number.isInteger(ref.value);
+        const whole = ref.text !== undefined || Number.isInteger(ref.value);
         return {
           text: whole ? "long" : "double",
           attributes: [],
@@ -159,9 +163,15 @@ export function renderModels(
     if (!type) return [];
 
     let initial =
-      property.type.kind === "literal" ? literal(property.type.value, type.scalar) : undefined;
-    if (property.default !== undefined && !initial) {
-      initial = literal(property.default, type.scalar);
+      property.type.kind === "literal"
+        ? literal(property.type.text ?? property.type.value, type.scalar)
+        : undefined;
+    // The model's serialized default loses large numbers, so numbers are read from their text.
+    const source = (property.source as ModelProperty).defaultValue;
+    const written =
+      source?.valueKind === "NumericValue" ? source.value.toString() : property.default;
+    if (written !== undefined && !initial) {
+      initial = literal(written, type.scalar);
       if (initial === undefined) {
         reportDiagnostic(program, {
           code: "default-not-applied",
@@ -177,8 +187,17 @@ export function renderModels(
 
     return [
       ...docComment(property.doc, "    "),
+      // C# does not allow a required member to be marked obsolete.
       ...(property.deprecated
-        ? [`    [global::System.Obsolete(${stringLiteral(property.deprecated)})]`]
+        ? required
+          ? [`    // Deprecated: ${property.deprecated.replace(/\s+/g, " ")}`]
+          : [`    [global::System.Obsolete(${stringLiteral(property.deprecated)})]`]
+        : []),
+      // An optional property with no value is left out rather than written as null.
+      ...(property.optional && !useInitial
+        ? [
+            `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingNull)]`,
+          ]
         : []),
       `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
       ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
@@ -188,20 +207,45 @@ export function renderModels(
     ];
   }
 
-  /** Wire names declared by a model's bases, which a derived model inherits. */
-  function inherited(declaration: ModelDeclaration): Set<string> {
-    const found = new Set<string>();
-    for (let id = declaration.base; id;) {
-      const base = model.types.get(id) as ModelDeclaration;
-      for (const property of base.properties) found.add(property.name);
-      id = base.base;
+  /** A model's bases, nearest first. */
+  function ancestors(declaration: ModelDeclaration): ModelDeclaration[] {
+    const found: ModelDeclaration[] = [];
+    for (let id = declaration.base; id; id = found.at(-1)!.base) {
+      found.push(model.types.get(id) as ModelDeclaration);
     }
     return found;
   }
 
+  function refuse(what: string, target: ModelDeclaration | PropertyModel): void {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: what },
+      target: target.source,
+    });
+  }
+
+  const mergePatch = model.services
+    .flatMap((service) => service.groups)
+    .flatMap((group) => group.operations)
+    .filter((operation) => operation.body?.contentTypes.includes("application/merge-patch+json"));
+  for (const operation of mergePatch) {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: "merge-patch bodies, not generated yet" },
+      target: operation.source,
+    });
+  }
+
   return models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
-    const fromBase = inherited(declaration);
+    const bases_ = ancestors(declaration);
+    const fromBase = new Set(bases_.flatMap((base) => base.properties.map((p) => p.name)));
+    if (declaration.discriminator) {
+      refuse("discriminated models, not generated yet", declaration);
+    }
+    for (const property of declaration.properties.filter((p) => fromBase.has(p.name))) {
+      refuse("a property redeclared by a derived model", property);
+    }
     const members = declaration.properties
       .filter((property) => !fromBase.has(property.name))
       .map((property) => propertyLines(declaration, property))
@@ -214,10 +258,13 @@ export function renderModels(
         format: { kind: "additional properties of a specific type" },
         target: declaration.source,
       });
-    } else if (extra) {
-      const taken = new Set(names.members.get(declaration.id)!.values());
-      let property = "AdditionalProperties";
-      while (taken.has(property) || property === name.name) property += "Values";
+    } else if (extra && !bases_.some((base) => base.additionalProperties)) {
+      // A derived model uses its base's dictionary, if there is one. The naming engine keeps
+      // this name free of other properties.
+      const property =
+        name.name === "AdditionalProperties"
+          ? "AdditionalPropertiesValues"
+          : "AdditionalProperties";
       members.push([
         `    [${json}.Serialization.JsonExtensionData]`,
         `    public ${collections}.Dictionary<string, ${json}.JsonElement>? ${property} { get; set; }`,
@@ -252,15 +299,46 @@ function nullable(type: string): string {
 function literal(value: unknown, scalar: string | undefined): string | undefined {
   if (value === null) return "null";
   if (typeof value === "string") {
-    return scalar === "string" ? stringLiteral(value) : undefined;
+    if (scalar === "string") return stringLiteral(value);
+    // Numbers arrive as their text, so that large ones stay exact.
+    return scalar && /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(value)
+      ? numberLiteral(value, scalar)
+      : undefined;
   }
   if (typeof value === "boolean") return scalar === "boolean" ? String(value) : undefined;
-  if (typeof value !== "number" || scalar === undefined) return undefined;
+  return typeof value === "number" && scalar ? numberLiteral(String(value), scalar) : undefined;
+}
+
+const wholeRanges: Record<string, [bigint, bigint, string]> = {
+  sbyte: [-(2n ** 7n), 2n ** 7n - 1n, ""],
+  short: [-(2n ** 15n), 2n ** 15n - 1n, ""],
+  int: [-(2n ** 31n), 2n ** 31n - 1n, ""],
+  long: [-(2n ** 63n), 2n ** 63n - 1n, "L"],
+  byte: [0n, 2n ** 8n - 1n, ""],
+  ushort: [0n, 2n ** 16n - 1n, ""],
+  uint: [0n, 2n ** 32n - 1n, "U"],
+  ulong: [0n, 2n ** 64n - 1n, "UL"],
+};
+
+// The largest magnitudes C# accepts in a literal of each type.
+const limits: Record<string, [number, string]> = {
+  float: [3.4028234e38, "F"],
+  double: [Number.MAX_VALUE, "D"],
+  decimal: [7.9e28, "M"],
+};
+
+/** A C# literal for a number written in decimal, when it fits the scalar. */
+function numberLiteral(text: string, scalar: string): string | undefined {
   const mapped = mapScalar(scalar)?.type;
-  const suffix: Record<string, string> = { float: "F", double: "D", decimal: "M" };
-  if (mapped && mapped in suffix) return `${value}${suffix[mapped]}`;
-  const whole = ["sbyte", "short", "int", "long", "byte", "ushort", "uint", "ulong"];
-  return mapped && whole.includes(mapped) && Number.isSafeInteger(value)
-    ? String(value)
-    : undefined;
+  if (!mapped) return undefined;
+  if (Object.hasOwn(wholeRanges, mapped)) {
+    if (!/^-?\d+$/.test(text)) return undefined;
+    const [low, high, suffix] = wholeRanges[mapped];
+    const value = BigInt(text);
+    return value >= low && value <= high ? `${text}${mapped === "long" ? "" : suffix}` : undefined;
+  }
+  if (!Object.hasOwn(limits, mapped)) return undefined;
+  const [limit, suffix] = limits[mapped];
+  const value = Number(text);
+  return Number.isFinite(value) && Math.abs(value) <= limit ? `${text}${suffix}` : undefined;
 }
