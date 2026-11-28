@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Scaffold a host that need not change
@@ -42,4 +42,4 @@ Chosen option: "The three extensions from the start, empty where nothing exists 
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+Proposed by the agent. The owner accepted it on 2026-11-28.

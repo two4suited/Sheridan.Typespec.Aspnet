@@ -48,6 +48,8 @@ The server starts, but serves no routes yet. Register your service implementatio
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, rename the project or change the root namespace, correct the project paths and `using` lines in `server/` yourself. A host file you delete is created again.
 
+When the spec drops something, the next compile deletes the generated files for it. Files you add are not deleted, so keep your code out of the generated folder anyway. After renaming the project, delete the old `<Name>.Generated` folder yourself.
+
 ## Without the host
 
 With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, and call `Add<Name>Api()` when registering services. See [generated models](/models/) for the JSON settings.

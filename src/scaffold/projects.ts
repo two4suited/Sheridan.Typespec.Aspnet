@@ -62,7 +62,7 @@ function hostFiles(names: ProjectNames, rootNamespace: string, reference: string
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="${item(reference)}" />
+    <ProjectReference Include="${reference}" />
   </ItemGroup>
 </Project>
 `,
@@ -150,6 +150,12 @@ public class SetupTests
 
 const isRooted = (path: string) => /^([A-Za-z]:|\/)/.test(path);
 
+/** The path the host project refers to the generated project by, as written in its file. */
+export function projectReference(reference: string): string {
+  // The host project is one folder below the solution. Another drive has no relative path.
+  return item(isRooted(reference) ? reference : `../${reference}`);
+}
+
 /**
  * The files of the host folder. Each is written only when it is missing. `reference` is the path of
  * the generated project from the host folder.
@@ -162,8 +168,7 @@ export function scaffoldFiles(
 ): ProjectFile[] {
   return [
     solution(names, reference, tests),
-    // The host project is one folder below the solution. Another drive has no relative path.
-    ...hostFiles(names, rootNamespace, isRooted(reference) ? reference : `../${reference}`),
+    ...hostFiles(names, rootNamespace, projectReference(reference)),
     ...(tests ? testFiles(names, rootNamespace) : []),
   ];
 }
