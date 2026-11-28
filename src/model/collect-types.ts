@@ -289,9 +289,13 @@ export class TypeCollector {
       };
       // Derived models travel wherever this one does, even if nothing else names them.
       if (discriminator) {
-        for (const derived of model.derivedModels) {
-          this.reference(derived, usage);
-        }
+        const include = (type: Model) => {
+          for (const derived of type.derivedModels) {
+            this.reference(derived, usage);
+            include(derived);
+          }
+        };
+        include(model);
       }
       return declaration;
     });

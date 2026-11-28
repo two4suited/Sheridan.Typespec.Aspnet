@@ -183,7 +183,23 @@ Each model becomes a record in its own file.
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: enums and unions, discriminated models, merge-patch bodies, a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: merge-patch bodies, a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+
+## Enums and unions
+
+| TypeSpec | C# |
+|---|---|
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; other values and numbers are refused, though .NET combines comma-separated names |
+| Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
+| `"a" \| "b" \| string` | A record struct with known values that accepts any string |
+| Union of types that differ in JSON, such as `string \| int32` | A C# `union` |
+| Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
+| `@discriminated` union | A C# `union` with a converter for its envelope |
+| `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
+
+Reading a discriminated model accepts the discriminator in any position only with `AllowOutOfOrderMetadataProperties`, which the JSON setup will turn on. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`.
+
+Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 
 ## Naming
 
