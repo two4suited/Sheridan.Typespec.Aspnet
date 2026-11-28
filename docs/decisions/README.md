@@ -41,7 +41,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0035](0035-version-releases-semantically.md) | Version releases semantically | accepted |
 | [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | accepted |
 | [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | accepted |
-| [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | accepted |
+| [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | superseded by 0048 |
 | [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
 | [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | accepted |
 | [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | proposed |
@@ -51,3 +51,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0045](0045-name-inline-types-from-their-use.md) | Name inline types from where they are used | proposed |
 | [0046](0046-map-scalars-to-dotnet-types.md) | Map TypeSpec scalars to .NET types | proposed |
 | [0047](0047-write-csharp-as-text.md) | Write C# as text | accepted |
+| [0048](0048-update-documentation-per-issue-and-per-milestone.md) | Update documentation with each issue, and check it after each milestone | accepted |

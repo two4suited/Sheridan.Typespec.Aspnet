@@ -92,7 +92,7 @@ npm run build
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
 1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
-2. Update the documentation for any new or changed feature ([ADR 0038](docs/decisions/0038-update-documentation-with-every-feature.md)). Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
+2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)).
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)):
 

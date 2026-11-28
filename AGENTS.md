@@ -13,7 +13,14 @@ Any discussion should be made into an ADR.
 
 ## Documentation
 
-Always update the documentation when adding a feature, in the same pull request ([ADR 0038](docs/decisions/0038-update-documentation-with-every-feature.md)).
+Update the documentation with each issue, in the same pull request ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)). If an issue's documentation was not updated then, it must be updated when its milestone ends.
+
+**At the end of each milestone**, before calling it done:
+
+- Go through every issue closed in the milestone and check that the documentation covers what it changed.
+- Read the README, CONTRIBUTING, the architecture and every site page for statements that are no longer true.
+- Fix the gaps in a pull request, and say what was found.
+
 
 - Update whatever the feature changes: the [README](README.md) (including its options table), [the architecture](docs/architecture.md), [CONTRIBUTING](CONTRIBUTING.md), and the site pages in `website/src/content/docs/`.
 - Edit the source documents, not the copies listed in `website/.gitignore`, which each build overwrites ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)).
