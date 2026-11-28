@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note[Partly available]
-Routes, binding and responses work. Validation, complete problem details and OpenAPI are still to come in milestone M3. Controllers are planned for milestone M4.
+Routes, binding, validation and responses work. Complete problem details and OpenAPI are still to come in milestone M3. Controllers are planned for milestone M4.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
@@ -49,7 +49,13 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
 
-Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors. Constraints on parameters are not checked yet.
+Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors.
+
+## Validation
+
+A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. Handlers check lists, cookies and text bodies themselves. Errors are listed by the name of the C# parameter or property.
+
+Constraints on list items, and on values in a dictionary or union, are not checked; these report [`constraint-not-checked`](/diagnostics/).
 
 ## Responses
 

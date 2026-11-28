@@ -31,10 +31,17 @@ const attributes: Partial<Record<Source, string>> = {
   service: "FromServices",
 };
 
-function declaration({ source, wireName, type, name }: HandlerParameter): string {
+function declaration({
+  source,
+  wireName,
+  type,
+  name,
+  attributes: checks,
+}: HandlerParameter): string {
   const attribute = attributes[source];
   const named = wireName === undefined ? "" : `(Name = ${stringLiteral(wireName)})`;
-  return `${attribute ? `[${mvc}.${attribute}Attribute${named}] ` : ""}${type} ${name}`;
+  const constraints = (checks ?? []).map((check) => `[${check}] `).join("");
+  return `${attribute ? `[${mvc}.${attribute}Attribute${named}] ` : ""}${constraints}${type} ${name}`;
 }
 
 /** A handler that binds the inputs of an operation, calls its service and maps the result. */

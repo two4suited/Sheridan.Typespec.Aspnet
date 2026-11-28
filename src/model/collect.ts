@@ -33,6 +33,7 @@ import {
   constraintsOf,
   documentation,
   encodingOf,
+  heldConstraints,
   isExcluded,
   namespacePath,
   scalarOf,
@@ -189,6 +190,7 @@ function collectOperation(
     body: requestBody && {
       ...requestBody,
       optional: body!.property?.optional ?? false,
+      ...(body!.property && withChecks(program, body!.property)),
       ...(body!.property && {
         ...documentation(program, body!.property),
         name: body!.property.name,
@@ -230,7 +232,12 @@ function collectOperation(
 function withEncoding(program: Program, property: ModelProperty) {
   const encoding = encodingOf(program, property);
   const constraints = constraintsOf(program, property);
-  return { ...(encoding && { encoding }), ...(constraints && { constraints }) };
+  const held = heldConstraints(program, property.type);
+  return {
+    ...(encoding && { encoding }),
+    ...(constraints && { constraints }),
+    ...(held.length && { heldConstraints: held }),
+  };
 }
 
 /** A date and time in a header is an HTTP date unless the spec says otherwise. */
@@ -242,6 +249,16 @@ function headerEncoding(program: Program, property: ModelProperty) {
     }
   }
   return {};
+}
+
+/** The constraints on a property, apart from its encoding. */
+function withChecks(program: Program, property: ModelProperty) {
+  const constraints = constraintsOf(program, property);
+  const held = heldConstraints(program, property.type);
+  return {
+    ...(constraints && { constraints }),
+    ...(held.length && { heldConstraints: held }),
+  };
 }
 
 function headerParameter(

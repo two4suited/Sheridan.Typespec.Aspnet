@@ -161,6 +161,8 @@ export interface ParameterModel extends Documented {
   explode: boolean;
   encoding?: EncodingModel;
   constraints?: Constraints;
+  /** Constraints on what an array parameter holds. */
+  heldConstraints?: string[];
   example?: Sample;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
@@ -230,7 +232,15 @@ export interface OperationModel extends Documented {
   implicitOptionality: boolean;
   parameters: ParameterModel[];
   /** `name` is the TypeSpec name of the body parameter, when the spec declares one. */
-  body: (BodyModel & { optional: boolean; name?: string; doc?: string }) | undefined;
+  body:
+    | (BodyModel & {
+        optional: boolean;
+        name?: string;
+        doc?: string;
+        constraints?: Constraints;
+        heldConstraints?: string[];
+      })
+    | undefined;
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];

@@ -125,6 +125,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
             )
           : [],
         selector,
+        validate: routing !== undefined && names.services.length > 0,
       },
     ),
   });
