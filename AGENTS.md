@@ -43,4 +43,4 @@ Ask the owner before anything that needs their decision.
 
 Follow [the release process](docs/releases/README.md). Never publish to NuGet or npm.
 
-You may decide when to make an alpha release and push its tag without asking ([ADR 0040](docs/decisions/0040-let-the-agent-decide-when-to-release-alphas.md)). The release notes still go through a reviewed pull request, and you tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.
+Make an alpha release after each issue that changes the emitter, and push its tag without asking ([ADR 0049](docs/decisions/0049-release-an-alpha-after-each-issue.md)). Put the version and release notes in the issue's own pull request, so the review covers them. After the merge, tag, check the release, and tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.
