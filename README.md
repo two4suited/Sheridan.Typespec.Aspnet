@@ -23,6 +23,8 @@ Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accept
 
 With `scaffold-host: false`, turning on `scaffold-tests`, `mocks` or `host-output-dir` reports a warning. The defaults are recorded in [ADR 0034](docs/decisions/0034-choose-emitter-option-defaults.md).
 
+Errors and warnings are listed in [diagnostics](website/src/content/docs/diagnostics.md).
+
 To work on it, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

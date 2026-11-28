@@ -13,6 +13,8 @@ const folder = (path) => readdirSync(join(root, path)).filter((name) => name.end
 
 // Repository path of each copied document, mapped to its page.
 const pages = new Map([["docs/architecture.md", "architecture"]]);
+// Written for the site, so it is linked to but not copied.
+const sitePages = new Map([["website/src/content/docs/diagnostics.md", "diagnostics"]]);
 for (const section of ["decisions", "releases"]) {
   for (const name of folder(`docs/${section}`)) {
     const page = name === "README.md" ? `${section}/index` : `${section}/${name.slice(0, -3)}`;
@@ -33,7 +35,7 @@ function resolve(source, link, isImage) {
     ? posix.normalize(path.slice(1))
     : posix.normalize(posix.join(posix.dirname(source), path));
   // The README is only partly copied, so links to it keep pointing at its options.
-  const page = pages.get(target);
+  const page = pages.get(target) ?? sitePages.get(target);
   if (page === "options") return address(page);
   const url = page ? address(page) : `${repository}/${isImage ? "raw" : "blob"}/main/${target}`;
   return anchor ? `${url}#${anchor}` : url;
