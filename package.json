@@ -1,6 +1,6 @@
 {
   "name": "sheridan-typespec-aspnet",
-  "version": "0.2.0-alpha.7",
+  "version": "0.2.0",
   "description": "TypeSpec emitter that generates ASP.NET Core servers in C#",
   "license": "MIT",
   "private": true,

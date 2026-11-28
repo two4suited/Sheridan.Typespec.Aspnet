@@ -10,9 +10,9 @@ Versions follow [Semantic Versioning](https://semver.org), with one minor versio
 
 | Item | Form | Example |
 |---|---|---|
-| Version in `package.json` | `X.Y.Z` or `X.Y.Z-label.N` | `0.2.0-alpha.1` |
-| Tag | `v` followed by that version | `v0.2.0-alpha.1` |
-| Notes file | `docs/releases/<tag>.md` | `docs/releases/v0.2.0-alpha.1.md` |
+| Version in `package.json` | `X.Y.Z` or `X.Y.Z-label.N` | `0.3.0-alpha.1` |
+| Tag | `v` followed by that version | `v0.3.0-alpha.1` |
+| Notes file | `docs/releases/<tag>.md` | `docs/releases/v0.3.0-alpha.1.md` |
 
 A version with a label after `-` is marked as a pre-release on GitHub.
 
@@ -28,7 +28,7 @@ Each milestone is released as one minor version ([ADR 0059](../decisions/0059-re
 | M1 to M6 | `v0.1.0` to `v0.6.0` |
 | M7 | `v1.0.0` |
 
-While a milestone is in progress, each issue that changes the emitter gets an alpha of its version, such as `v0.2.0-alpha.1` ([ADR 0049](../decisions/0049-release-an-alpha-after-each-issue.md)). Its version and notes go in the issue's pull request, so one review covers both. Changes only to documentation or the repository need no release. Any release other than an alpha needs the owner's approval first.
+While a milestone is in progress, each issue that changes the emitter gets an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0049](../decisions/0049-release-an-alpha-after-each-issue.md)). Its version and notes go in the issue's pull request, so one review covers both. Changes only to documentation or the repository need no release. Any release other than an alpha needs the owner's approval first.
 
 When a milestone ends:
 
@@ -52,11 +52,11 @@ git fetch origin
 ```
 
 ```bash
-git tag v0.2.0-alpha.1 origin/main
+git tag v0.3.0-alpha.1 origin/main
 ```
 
 ```bash
-git push origin v0.2.0-alpha.1
+git push origin v0.3.0-alpha.1
 ```
 
 The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, and creates the release. It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
@@ -68,11 +68,11 @@ If creating the release fails part way, delete the draft it leaves with `gh rele
 The repository is private, so downloading needs access to it. With the GitHub CLI:
 
 ```bash
-gh release download v0.2.0-alpha.1 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
+gh release download v0.2.0 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"
 ```
 
 ```bash
-npm install --save-dev ./sheridan-typespec-aspnet-0.2.0-alpha.1.tgz
+npm install --save-dev ./sheridan-typespec-aspnet-0.2.0.tgz
 ```
 
 ## Notes template
