@@ -50,7 +50,10 @@ interface Widgets {
         @body error: Problem;
       };
 
-  @post create(@body widget: Widget):
+  @post create(
+    /** The new widget. */
+    @body widget: Widget,
+  ):
     | {
         @statusCode status: 201;
         @header location: url;
@@ -94,3 +97,15 @@ namespace Parts {
 }
 
 @route("/health") @get op health(): void;
+
+@route("/maybe")
+@get
+op maybe(): {
+  /** What was found, if anything. */
+  @body found?: Widget;
+
+  /** When it was read. */
+  @header("x-read") read: utcDateTime;
+
+  @header("x-note") note?: string;
+};

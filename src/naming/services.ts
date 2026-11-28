@@ -118,13 +118,21 @@ function caseNames(
     for (const content of response.contents) {
       const key = JSON.stringify([
         content.body?.kind === "single" ? content.body.type : content.body?.kind,
-        content.headers.map((header) => [header.name, header.type, header.optional]),
+        content.bodyOptional ?? false,
+        content.headers.map((h) => [h.name, h.wireName, h.type, h.optional]),
       ]);
       if (!different.has(key)) different.set(key, content);
     }
-    return [...different.values()].map((content) => {
-      const status = statusName(response.status);
-      const wanted = different.size > 1 ? `${status}${bodyName(describe, content)}` : status;
+    const status = statusName(response.status);
+    const contents = [...different.values()];
+    const byBody = contents.map((content) =>
+      contents.length > 1 ? `${status}${bodyName(describe, content)}` : status,
+    );
+    return contents.map((content, index) => {
+      // Contents with the same body differ in their headers, which then name them.
+      const shared = byBody.filter((name) => name === byBody[index]).length > 1;
+      const headersName = content.headers.map((header) => pascalCase(header.name)).join("And");
+      const wanted = shared && headersName ? `${byBody[index]}With${headersName}` : byBody[index];
       const name = choose(wanted, operation.source);
       const own = [name, "Body", "StatusCode", ...recordMembers];
       const members = chooser(program);

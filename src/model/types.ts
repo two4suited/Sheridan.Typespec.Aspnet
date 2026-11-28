@@ -171,6 +171,9 @@ export interface ResponseContentModel {
   headers: ParameterModel[];
   /** Undefined when the response has no body. */
   body: BodyModel | undefined;
+  /** True when the body may be left out. */
+  bodyOptional?: boolean;
+  bodyDoc?: string;
 }
 
 export interface ResponseModel extends Documented {
@@ -210,7 +213,7 @@ export interface OperationModel extends Documented {
   implicitOptionality: boolean;
   parameters: ParameterModel[];
   /** `name` is the TypeSpec name of the body parameter, when the spec declares one. */
-  body: (BodyModel & { optional: boolean; name?: string }) | undefined;
+  body: (BodyModel & { optional: boolean; name?: string; doc?: string }) | undefined;
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];

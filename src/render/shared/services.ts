@@ -90,7 +90,9 @@ export function renderServices(
       if (typeof status !== "number") members.push({ type: "int", name: "StatusCode" });
       if (found.content.body) {
         const type = bodyType(found.content.body, target);
-        if (type) members.push({ type, name: "Body" });
+        const { bodyOptional: optional, bodyDoc: doc } = found.content;
+        if (type)
+          members.push({ type: optional ? nullable(type) : type, name: "Body", optional, doc });
       }
       found.content.headers.forEach((header, index) => {
         const type = typeOf(header.type, header.source);
@@ -99,6 +101,7 @@ export function renderServices(
           type: header.optional ? nullable(type) : type,
           name: found.headers[index],
           optional: header.optional,
+          doc: header.doc,
         });
       });
       // Optional values come last, so that they can be left out.
@@ -108,6 +111,7 @@ export function renderServices(
         .join(", ");
       return [
         ...docComment(found.response.doc, "    "),
+        ...paramComments(members),
         `    public sealed record ${found.name}${list ? `(${list})` : ""};`,
       ].join("\n");
     });
@@ -141,15 +145,17 @@ export function renderServices(
       parameters.push({
         type: source.body.optional ? nullable(type) : type,
         name: operation.body!,
-        doc: undefined,
+        doc: source.body.doc,
       });
     }
-    parameters.push({ type: cancellationType, name: operation.cancellation, doc: undefined });
+    parameters.push({
+      type: cancellationType,
+      name: operation.cancellation,
+      doc: undefined,
+    });
     return [
       ...docComment(source.doc, "    "),
-      ...parameters.flatMap((parameter) =>
-        paramComment(parameter.name.replace(/^@/, ""), parameter.doc),
-      ),
+      ...paramComments(parameters),
       ...(source.deprecated
         ? [`    [global::System.Obsolete(${stringLiteral(source.deprecated)})]`]
         : []),
@@ -176,14 +182,19 @@ export function renderServices(
   });
 }
 
-/** XML documentation of one parameter, or nothing when there is no text. */
-function paramComment(name: string, doc: string | undefined): string[] {
-  if (!doc) return [];
-  const text = docComment(doc, "    ")
-    .slice(1, -1)
-    .map((line) => line.replace(/^\s*\/\/\/ ?/, ""))
-    .join(" ");
-  return [`    /// <param name="${name}">${text}</param>`];
+/**
+ * XML documentation of parameters. C# warns unless either all of them or none are described, so
+ * one description brings an entry for each.
+ */
+function paramComments(parameters: { name: string; doc?: string }[]): string[] {
+  if (parameters.every((parameter) => !parameter.doc)) return [];
+  return parameters.map(({ name, doc }) => {
+    const text = docComment(doc, "    ")
+      .slice(1, -1)
+      .map((line) => line.replace(/^\s*\/\/\/ ?/, ""))
+      .join(" ");
+    return `    /// <param name="${name.replace(/^@/, "")}">${text}</param>`;
+  });
 }
 
 function nullable(type: string): string {

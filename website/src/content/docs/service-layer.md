@@ -49,7 +49,7 @@ Each response in the spec is one case, so a `switch` that leaves one out gets a 
 
 | In TypeSpec | In C# |
 |---|---|
-| An interface `Widgets` | `IWidgetsService` |
+| An interface `Widgets` with operations | `IWidgetsService`; `@friendlyName` changes the name |
 | Operations in a namespace, outside an interface | An interface named after the namespace |
 | Parameters and the body | Method parameters, then `CancellationToken` |
 | A status range or default response | A case with a `StatusCode` for you to set |

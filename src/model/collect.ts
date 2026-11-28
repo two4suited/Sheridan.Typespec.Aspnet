@@ -1,4 +1,5 @@
 import {
+  getFriendlyName,
   isErrorModel,
   serializeValueAsJson,
   type Model,
@@ -81,7 +82,7 @@ function collectService(
       const container = operation.container;
       group = {
         ...documentation(program, container),
-        name: container.name,
+        name: getFriendlyName(program, container) ?? container.name,
         namespace: namespacePath(container.namespace),
         kind: container.kind === "Interface" ? "interface" : "namespace",
         operations: [],
@@ -147,7 +148,7 @@ function collectOperation(
   operation: HttpOperation,
   group: string,
 ): Omit<OperationModel, "auth"> {
-  const name = operation.operation.name;
+  const name = getFriendlyName(program, operation.operation) ?? operation.operation.name;
   const usage = [group, name];
   const body = operation.parameters.body;
   const outsideRequest = outsideBody(operation.parameters.properties);
@@ -177,7 +178,10 @@ function collectOperation(
     body: requestBody && {
       ...requestBody,
       optional: body!.property?.optional ?? false,
-      ...(body!.property && { name: body!.property.name }),
+      ...(body!.property && {
+        ...documentation(program, body!.property),
+        name: body!.property.name,
+      }),
     },
     responses: operation.responses.map((response): ResponseModel => ({
       ...(response.description && { doc: response.description }),
@@ -195,6 +199,10 @@ function collectOperation(
         headers: Object.entries(content.headers ?? {}).map(([wireName, property]) =>
           headerParameter(program, collector, wireName, property, [...usage, "response"]),
         ),
+        ...(content.body?.property?.optional && { bodyOptional: true }),
+        ...(content.body?.property && {
+          bodyDoc: documentation(program, content.body.property).doc,
+        }),
         body:
           content.body &&
           collectBody(program, collector, content.body, [...usage, "response"], {

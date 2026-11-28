@@ -201,9 +201,12 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
       return !taken.has(key) && !namespaces.has(key) && !reserved.has(name.toLowerCase());
     };
     const short = shorten(wanted);
+    if (short !== wanted) {
+      reportDiagnostic(program, { code: "name-too-long", format: { used: short }, target });
+    }
     let name = short;
     for (let number = 2; !free(name); number++) name = `${short}${number}`;
-    if (name !== wanted) {
+    if (name !== short) {
       reportDiagnostic(program, {
         code: "name-collision",
         format: { name: wanted, used: name },

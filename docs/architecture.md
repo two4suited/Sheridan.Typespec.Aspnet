@@ -276,18 +276,18 @@ Enum members and union variants take their own names in PascalCase.
 
 | Service item | Name |
 |---|---|
-| Interface | `I<Group>Service`, where the group is a TypeSpec interface, or the namespace of operations declared outside one ([ADR 0062](decisions/0062-name-interfaces-for-loose-operations-after-their-namespace.md)) |
+| Interface | `I<Group>Service`, where the group is a TypeSpec interface, or the namespace of operations declared outside one ([ADR 0062](decisions/0062-name-interfaces-for-loose-operations-after-their-namespace.md)). An interface for the namespace `A.B` is declared in `A`. `@friendlyName` names a group or operation |
 | Method | The operation's name with `Async` |
 | Result | `<Group><Operation>Result` |
 | Parameter | The input's name in camelCase; the body takes its declared name, or `body` |
-| Result case | The status, such as `Ok`, `NotFound`, `ClientError` for 400 to 499, or `Default`; the body's type is added when one status has several bodies |
+| Result case | The status, such as `Ok`, `NotFound`, `ClientError` for 400 to 499, or `Default`; when one status has several contents, the body's type is added, then `With<Headers>` if still shared |
 | Case member | `StatusCode`, `Body`, then headers by name; a header named like one of these gets `Header` |
 
 A name already taken is numbered, with a `name-collision` warning. Types in the spec choose their names first.
 
 ## Service contract
 
-- One interface per TypeSpec interface; asynchronous methods with `CancellationToken` last.
+- One interface per TypeSpec interface that has operations; asynchronous methods with `CancellationToken` last.
 - Inputs are plain parameters: path, query, header and cookie values in the order of the spec, then the body ([ADR 0061](decisions/0061-pass-operation-inputs-as-plain-parameters.md)). An optional input is nullable, unless the spec gives it a default, which binding will supply.
 - Each operation returns a union with one nested case per response ([ADR 0019](decisions/0019-nest-case-types-in-result-unions.md)).
 - A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).

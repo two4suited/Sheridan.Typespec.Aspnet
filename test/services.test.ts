@@ -83,4 +83,30 @@ describe("service interfaces", () => {
     ]);
     expect(result.outputs).toEqual({});
   });
+
+  it("describes every parameter once one is described", async () => {
+    const { outputs } = await emit(`
+      /** Reads. */
+      op read(@path id: string, /** Count. */ @query n?: int32): Widget;
+    `);
+
+    const written = getFile(outputs, "IDemoService.cs");
+    expect(written).toContain('<param name="id"></param>');
+    expect(written).toContain('<param name="n">Count.</param>');
+    expect(written).toContain('<param name="cancellationToken"></param>');
+  });
+
+  it("uses friendly names, optional bodies and headers to name cases", async () => {
+    const { outputs, found } = await emit(`
+      @friendlyName("Store") interface Things {
+        @friendlyName("fetch") @get read(): { @body body?: Widget } | { @body body: Widget; @header etag: string };
+      }
+    `);
+
+    const written = getFile(outputs, "StoreFetchResult.cs");
+    expect(written).toContain("OkWidget(global::Demo.Widget? Body = null)");
+    expect(written).toContain("OkWidgetWithEtag(global::Demo.Widget Body, string Etag)");
+    expect(found).not.toContain("name-collision");
+    expect(getFile(outputs, "IStoreService.cs")).toContain("FetchAsync(");
+  });
 });
