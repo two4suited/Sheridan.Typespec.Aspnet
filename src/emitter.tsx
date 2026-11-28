@@ -3,9 +3,10 @@ import { SourceFile } from "@alloy-js/csharp";
 import type { EmitContext } from "@typespec/compiler";
 import { writeOutput } from "@typespec/emitter-framework";
 import type { AspNetEmitterOptions } from "./lib.js";
+import { resolveOptions } from "./options.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
-  if (context.program.compilerOptions.noEmit) {
+  if (context.program.compilerOptions.noEmit || !resolveOptions(context)) {
     return;
   }
 
