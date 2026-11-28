@@ -6,6 +6,7 @@ import { resolveOptions } from "./options.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
+import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderServices } from "./render/shared/services.js";
 import { renderValidation } from "./render/shared/validation.js";
 
@@ -30,6 +31,15 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     ...renderModels(context.program, model, names, options),
     ...renderServices(context.program, model, names, options),
   ];
+  if (names.services.length > 0) {
+    files.push(
+      { path: "IRequestContext.cs", content: renderRequestContext(options.rootNamespace) },
+      {
+        path: "Requests/HttpRequestContext.cs",
+        content: renderHttpRequestContext(options.rootNamespace),
+      },
+    );
+  }
   // Nothing is written when the spec holds something that cannot be generated.
   if (context.program.hasError()) {
     return;

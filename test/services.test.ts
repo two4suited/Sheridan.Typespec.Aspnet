@@ -109,4 +109,12 @@ describe("service interfaces", () => {
     expect(found).not.toContain("name-collision");
     expect(getFile(outputs, "IStoreService.cs")).toContain("FetchAsync(");
   });
+
+  it("writes the request context only with services", async () => {
+    const { outputs } = await emit("op read(): Widget;");
+    const none = await emit("");
+
+    expect(Object.keys(outputs)).toContain("IRequestContext.cs");
+    expect(Object.keys(none.outputs)).not.toContain("IRequestContext.cs");
+  });
 });

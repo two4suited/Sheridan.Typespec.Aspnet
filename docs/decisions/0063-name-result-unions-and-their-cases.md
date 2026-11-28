@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Name result unions and their cases
@@ -44,4 +44,4 @@ Chosen option: "`<Group><Operation>Result`, cases by status", because names are 
 
 ## More Information
 
-Proposed by the agent. Awaiting the owner.
+Proposed by the agent. The owner accepted it on 2026-11-28.

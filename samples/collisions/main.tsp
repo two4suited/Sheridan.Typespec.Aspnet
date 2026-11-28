@@ -34,6 +34,18 @@ model CultureInfo {
   @minValue(1) g: int64;
 }
 
+model IRequestContext {
+  i: string;
+}
+
+model HttpContext {
+  j: string;
+}
+
+model ClaimsPrincipal {
+  k: string;
+}
+
 model JsonSetup {
   h: utcDateTime;
 }
@@ -47,5 +59,8 @@ interface All {
   @route("/jsonexception") @get getJsonException(): JsonException;
   @route("/regex") @get getRegex(): Regex;
   @route("/cultureinfo") @get getCultureInfo(): CultureInfo;
+  @route("/irequestcontext") @get getIRequestContext(): IRequestContext;
+  @route("/httpcontext") @get getHttpContext(): HttpContext;
+  @route("/claimsprincipal") @get getClaimsPrincipal(): ClaimsPrincipal;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
 }
