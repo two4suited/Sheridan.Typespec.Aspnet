@@ -1,0 +1,66 @@
+# Releases
+
+A release is a GitHub release created by pushing a version tag. It holds the release notes and the packed emitter. Nothing is published to NuGet or npm ([ADR 0014](../decisions/0014-release-from-tags-without-registry-publishing.md)).
+
+## Versions and tags
+
+Versions follow [Semantic Versioning](https://semver.org) ([ADR 0035](../decisions/0035-version-releases-semantically.md)).
+
+| Item | Form | Example |
+|---|---|---|
+| Version in `package.json` | `X.Y.Z` or `X.Y.Z-label.N` | `0.2.0-alpha.1` |
+| Tag | `v` followed by that version | `v0.2.0-alpha.1` |
+| Notes file | `docs/releases/<tag>.md` | `docs/releases/v0.2.0-alpha.1.md` |
+
+A version with a label after `-` is marked as a pre-release on GitHub.
+
+Before 1.0, a breaking change raises `Y`. From 1.0 on, it raises `X`.
+
+## Steps
+
+1. Open a pull request that sets the version (`npm version <version> --no-git-tag-version`) and adds the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
+2. Have Claude Opus review the notes against the changes merged since the last release.
+3. Fix the findings and merge.
+4. Tag the merge commit on `main` and push the tag:
+
+```bash
+git fetch origin
+```
+
+```bash
+git tag v0.2.0-alpha.1 origin/main
+```
+
+```bash
+git push origin v0.2.0-alpha.1
+```
+
+The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, and creates the release. It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
+
+If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job.
+
+## Installing a release
+
+The repository is private, so downloading needs access to it. With the GitHub CLI:
+
+```bash
+gh release download v0.2.0-alpha.1 --repo two4suited/openapi.gen.serverside --pattern "*.tgz"
+```
+
+```bash
+npm install --save-dev ./typespec-aspnet-0.2.0-alpha.1.tgz
+```
+
+## Notes template
+
+Keep all four headings. Write "None." under one with nothing to say.
+
+```markdown
+## Highlights
+
+## Changes
+
+## Breaking changes
+
+## Known issues
+```

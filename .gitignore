@@ -429,3 +429,6 @@ FodyWeavers.xsd
 dist/
 tsp-output/
 *.tgz
+
+# Release notes are source files, despite the Visual Studio "releases" rule above.
+!docs/releases/
