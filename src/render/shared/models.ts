@@ -1,4 +1,4 @@
-import type { ModelProperty, Program } from "@typespec/compiler";
+import { getSourceLocation, type ModelProperty, type Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type {
   ApiModel,
@@ -231,16 +231,32 @@ export function renderModels(
       : "other";
   }
 
+  const reported = new Set<unknown>();
+
+  /** Warns once for each place in the spec, however many body shapes repeat it. */
+  function reportUnchecked(names: string[], target: PropertyModel["source"]): void {
+    for (const name of names) {
+      const location = getSourceLocation(target);
+      const key =
+        !location || location.isSynthetic
+          ? target
+          : `${location.file.path}:${location.pos}:${name}`;
+      if (reported.has(key)) continue;
+      reported.add(key);
+      reportDiagnostic(program, { code: "constraint-not-checked", format: { name }, target });
+    }
+  }
+
   function checks(property: PropertyModel, required: boolean): string[] {
     const namespace = `global::${options.rootNamespace}.Validation`;
     const found = validationAttributes(property.constraints ?? {}, holds(property.type), namespace);
-    for (const name of uncheckedConstraints(property.constraints ?? {}, holds(property.type))) {
-      reportDiagnostic(program, {
-        code: "constraint-not-checked",
-        format: { name },
-        target: property.source,
-      });
-    }
+    reportUnchecked(
+      [
+        ...uncheckedConstraints(property.constraints ?? {}, holds(property.type)),
+        ...(property.heldConstraints ?? []),
+      ],
+      property.source,
+    );
     // JSON can still send null for a reference that C# says is never null.
     const kind = holds(property.type);
     const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
@@ -364,6 +380,7 @@ export function renderModels(
       refuse("typed additional properties in a merge-patch body", declaration);
       return [];
     }
+    reportUnchecked(declaration.additionalConstraints ?? [], declaration.source);
     const source = { name: property, source: declaration.source } as PropertyModel;
     const type = typeOf(ref, source, declaration.additionalEncoding);
     if (!type) return [];
