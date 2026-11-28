@@ -30,8 +30,9 @@ public interface IRequestContext
     global::System.Net.IPAddress? ClientAddress { get; }
 
     /// <summary>
-    /// Adds a value to a response header. A header that the spec declares for a response is set
-    /// from the result, not from here.
+    /// Adds a value to a response header, before the response starts. A header that the spec
+    /// declares for a response is set from the result, not from here. Do not set headers that
+    /// frame the response, such as Content-Length.
     /// </summary>
     void AddResponseHeader(string name, string value);
 }
@@ -47,26 +48,25 @@ export function renderHttpRequestContext(rootNamespace: string): string {
 namespace ${rootNamespace}.Requests;
 
 // Inside the namespace, so that a type in the spec cannot hide these.
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using global::System;
+using global::System.Collections.Generic;
+using global::System.Linq;
+using global::System.Net;
+using global::System.Security.Claims;
+using global::Microsoft.AspNetCore.Http;
+using global::Microsoft.Extensions.DependencyInjection;
+using global::Microsoft.Extensions.DependencyInjection.Extensions;
 
 internal sealed class HttpRequestContext(IHttpContextAccessor accessor) : global::${rootNamespace}.IRequestContext
 {
-    private IReadOnlyDictionary<string, IReadOnlyList<string>>? headers;
-
     private HttpContext Current =>
         accessor.HttpContext ?? throw new InvalidOperationException("No request is being served.");
 
     public ClaimsPrincipal User => Current.User;
 
+    // Read each time, so that nothing of one request can be seen in another.
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Headers =>
-        headers ??= Current.Request.Headers.ToDictionary(
+        Current.Request.Headers.ToDictionary(
             header => header.Key,
             header => (IReadOnlyList<string>)header.Value.Select(value => value ?? "").ToArray(),
             StringComparer.OrdinalIgnoreCase);

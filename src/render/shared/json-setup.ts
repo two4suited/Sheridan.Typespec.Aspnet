@@ -7,9 +7,9 @@ export function renderJsonSetup(rootNamespace: string): string {
 namespace ${rootNamespace}.Serialization;
 
 // Inside the namespace, so that a type in the spec cannot hide these.
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.DependencyInjection;
+using global::System.Text.Json;
+using global::System.Text.Json.Serialization;
+using global::Microsoft.Extensions.DependencyInjection;
 
 public static class JsonSetup
 {
@@ -33,7 +33,7 @@ public static class JsonSetup
     {
         // OpenAPI generation reads the first of these, also when controllers are used.
         services.ConfigureHttpJsonOptions(options => Configure(options.SerializerOptions));
-        services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(
+        services.Configure<global::Microsoft.AspNetCore.Mvc.JsonOptions>(
             options => Configure(options.JsonSerializerOptions));
         return services;
     }

@@ -151,4 +151,21 @@ public class ServiceTests
 
         Assert.Throws<InvalidOperationException>(() => request.Method);
     }
+
+    [Fact]
+    public void ShowsOnlyTheCurrentRequestToALongLivedHolder()
+    {
+        using var provider = new ServiceCollection().AddRequestContext().BuildServiceProvider();
+        var accessor = provider.GetRequiredService<IHttpContextAccessor>();
+        using var scope = provider.CreateScope();
+        var held = scope.ServiceProvider.GetRequiredService<IRequestContext>();
+
+        // The server may use one context object for one request after another.
+        var http = new DefaultHttpContext();
+        accessor.HttpContext = http;
+        http.Request.Headers["x-user"] = "ann";
+        Assert.Equal("ann", held.Headers["x-user"][0]);
+        http.Request.Headers["x-user"] = "bob";
+        Assert.Equal("bob", held.Headers["x-user"][0]);
+    }
 }
