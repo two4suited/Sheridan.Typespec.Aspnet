@@ -1,7 +1,10 @@
 import {
   getDeprecated,
+  getDiscriminatedUnion,
   getDiscriminator,
   getDoc,
+  getEffectiveModelType,
+  getFriendlyName,
   getLifecycleVisibilityEnum,
   getVisibilityForClass,
   isArrayModelType,
@@ -14,6 +17,9 @@ import {
   isVoidType,
   resolveEncodedName,
   serializeValueAsJson,
+  walkPropertiesInherited,
+  type Enum,
+  type IndeterminateEntity,
   type Model,
   type ModelProperty,
   type Namespace,
@@ -21,6 +27,7 @@ import {
   type Scalar,
   type Type,
   type Union,
+  type Value,
 } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
 import type { Documented, PropertyModel, TypeDeclaration, TypeId, TypeRef } from "./types.js";
@@ -39,11 +46,45 @@ export function documentation(program: Program, type: Type): Documented {
   return { ...(doc && { doc }), ...(deprecated && { deprecated }) };
 }
 
+/** True when a property, or one it was copied from, is in the set. */
+function isExcluded(property: ModelProperty, excluded: ReadonlySet<ModelProperty>): boolean {
+  for (
+    let current: ModelProperty | undefined = property;
+    current;
+    current = current.sourceProperty
+  ) {
+    if (excluded.has(current)) return true;
+  }
+  return false;
+}
+
+/** True when the model, or a model inside it, has a property that is left out. */
+function losesProperties(
+  type: Type,
+  excluded: ReadonlySet<ModelProperty>,
+  seen: Set<Type>,
+): boolean {
+  if (type.kind !== "Model" || seen.has(type)) return false;
+  seen.add(type);
+  if (type.indexer && losesProperties(type.indexer.value, excluded, seen)) return true;
+  if (type.baseModel && losesProperties(type.baseModel, excluded, seen)) return true;
+  return [...type.properties.values()].some(
+    (property) => isExcluded(property, excluded) || losesProperties(property.type, excluded, seen),
+  );
+}
+
+/** A dictionary with nothing else declared, whether `Record<T>` or an alias of it. */
+function isPlainRecord(program: Program, model: Model): boolean {
+  return isRecordModelType(program, model) && model.properties.size === 0 && !model.baseModel;
+}
+
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
 export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
+  #count = 0;
   /** Declared types, keyed by the TypeSpec type and then by which properties were kept. */
   readonly #ids = new Map<Type, Map<string, TypeId>>();
+  readonly #propertyKeys = new Map<ModelProperty, number>();
 
   constructor(private readonly program: Program) {}
 
@@ -59,25 +100,26 @@ export class TypeCollector {
       case "Union":
         return this.#union(type, usage);
       case "Enum":
-        return this.#declare(type, "", (id) => ({
-          ...this.#base(id, type, type.name, type.namespace, usage),
-          kind: "enum",
-          members: [...type.members.values()].map((member) => ({
-            ...documentation(this.program, member),
-            name: member.name,
-            value: member.value ?? member.name,
-          })),
-        }));
+        return this.#enum(type, usage);
       case "ModelProperty":
         return this.reference(type.type, usage);
-      case "EnumMember":
-        return { kind: "literal", value: type.value ?? type.name };
+      case "EnumMember": {
+        const reference = this.#enum(type.enum, usage);
+        return reference.kind === "named"
+          ? { kind: "enumMember", enum: reference.id, member: type.name }
+          : reference;
+      }
       case "UnionVariant":
         return this.reference(type.type, usage);
       case "String":
-      case "Number":
       case "Boolean":
         return { kind: "literal", value: type.value };
+      case "Number":
+        return {
+          kind: "literal",
+          value: type.value,
+          ...(String(type.value) !== type.valueAsString && { text: type.valueAsString }),
+        };
       case "StringTemplate":
         if (type.stringValue !== undefined) {
           return { kind: "literal", value: type.stringValue };
@@ -91,21 +133,26 @@ export class TypeCollector {
           ),
         };
       default:
-        return this.#unsupported(type, isVoidType(type) ? "void" : type.kind);
+        return this.#unsupported(
+          type,
+          isVoidType(type) ? "void" : isNeverType(type) ? "never" : type.kind,
+        );
     }
   }
 
-  /** A model's own properties, leaving out those typed `never`. */
-  properties(model: Model, usage: string[], keep?: (property: ModelProperty) => boolean) {
+  /** A model's own properties, leaving out those typed `never` and any excluded ones. */
+  properties(model: Model, usage: string[], excluded?: ReadonlySet<ModelProperty>) {
     const lifecycle = getLifecycleVisibilityEnum(this.program);
     const properties: PropertyModel[] = [];
     for (const property of model.properties.values()) {
-      if (isNeverType(property.type) || (keep && !keep(property))) continue;
+      if (isNeverType(property.type) || (excluded && isExcluded(property, excluded))) continue;
       properties.push({
         ...documentation(this.program, property),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
-        type: this.reference(property.type, [...usage, property.name]),
+        type: excluded
+          ? this.body(property.type, [...usage, property.name], excluded)
+          : this.reference(property.type, [...usage, property.name]),
         optional: property.optional,
         ...(property.defaultValue && {
           default: serializeValueAsJson(this.program, property.defaultValue, property),
@@ -120,16 +167,55 @@ export class TypeCollector {
   }
 
   /**
-   * Declares the body part of a model whose other properties travel outside the body, such as in
-   * headers. The result is distinct from the full model.
+   * Like `reference`, but for a request or response body from which some properties are left out
+   * because they travel elsewhere, at any depth. A model that loses properties is declared again in
+   * that shape, keeping its name.
    */
-  bodyOnly(model: Model, usage: string[], keep: (property: ModelProperty) => boolean): TypeRef {
-    const kept = [...model.properties.values()].filter(keep).map((property) => property.name);
-    return this.#declare(model, `body:${kept.join(",")}`, (id) => ({
-      ...this.#base(id, model, undefined, model.namespace, usage),
-      kind: "model",
-      properties: this.properties(model, usage, keep),
-      isError: isErrorModel(this.program, model),
+  body(type: Type, usage: string[], excluded: ReadonlySet<ModelProperty>): TypeRef {
+    if (type.kind !== "Model" || excluded.size === 0) return this.reference(type, usage);
+    if (isArrayModelType(this.program, type)) {
+      return { kind: "array", element: this.body(type.indexer.value, usage, excluded) };
+    }
+
+    // The HTTP library describes a body with parts removed as an unnamed copy of the model.
+    const model = type.name
+      ? type
+      : getEffectiveModelType(this.program, type, (property) => !isExcluded(property, excluded));
+    if (!losesProperties(model, excluded, new Set())) return this.reference(model, usage);
+
+    const omitted = [...walkPropertiesInherited(model)]
+      .filter((property) => isExcluded(property, excluded))
+      .map((property) => property.name);
+    const key = `body:${[...excluded].map((property) => this.#propertyKey(property)).sort()}`;
+    return this.#declare(model, key, (id) => {
+      const name = model.name || undefined;
+      const base = model.baseModel && this.body(model.baseModel, usage, excluded);
+      return {
+        ...this.#base(id, model, name, model.namespace, usage),
+        kind: "model",
+        ...(base?.kind === "named" && { base: base.id }),
+        properties: this.properties(model, this.#path(name, usage), excluded),
+        isError: isErrorModel(this.program, model),
+        omitted,
+      };
+    });
+  }
+
+  #propertyKey(property: ModelProperty): number {
+    let key = this.#propertyKeys.get(property);
+    if (key === undefined) this.#propertyKeys.set(property, (key = this.#propertyKeys.size));
+    return key;
+  }
+
+  #enum(type: Enum, usage: string[]): TypeRef {
+    return this.#declare(type, "", (id) => ({
+      ...this.#base(id, type, type.name, type.namespace, usage),
+      kind: "enum",
+      members: [...type.members.values()].map((member) => ({
+        ...documentation(this.program, member),
+        name: member.name,
+        value: member.value ?? member.name,
+      })),
     }));
   }
 
@@ -139,22 +225,23 @@ export class TypeCollector {
       return { kind: "array", element: this.reference(model.indexer.value, usage) };
     }
     // A record with nothing else declared is a dictionary.
-    if (isRecordModelType(this.program, model) && model.properties.size === 0 && !model.baseModel) {
-      return { kind: "record", value: this.reference(model.indexer.value, usage) };
+    if (isPlainRecord(this.program, model)) {
+      return { kind: "record", value: this.reference(model.indexer!.value, usage) };
     }
 
     return this.#declare(model, "", (id) => {
-      // `extends Record<T>` adds a dictionary rather than a base type.
+      // Extending a dictionary adds additional properties rather than a base type.
       const base = model.baseModel;
-      const recordBase = base && isRecordModelType(this.program, base) && base.name === "Record";
-      const extra = model.indexer?.value ?? (recordBase ? base.indexer?.value : undefined);
+      const recordBase = base && isPlainRecord(this.program, base);
+      const extra = model.indexer?.value ?? (recordBase ? base.indexer!.value : undefined);
       const discriminator = getDiscriminator(this.program, model);
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
+      const name = model.name || undefined;
       const declaration: TypeDeclaration = {
-        ...this.#base(id, model, model.name || undefined, model.namespace, usage),
+        ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
-        properties: this.properties(model, this.#path(model.name, usage)),
+        properties: this.properties(model, this.#path(name, usage)),
         ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         isError: isErrorModel(this.program, model),
@@ -170,7 +257,7 @@ export class TypeCollector {
   }
 
   #union(union: Union, usage: string[]): TypeRef {
-    const variants = [...union.variants.values()];
+    const variants = [...union.variants.values()].filter((variant) => !isNeverType(variant.type));
     const nonNull = variants.filter((variant) => !isNullType(variant.type));
     const nullable = nonNull.length < variants.length;
     if (nullable && nonNull.length === 0) return { kind: "null" };
@@ -179,9 +266,17 @@ export class TypeCollector {
       return { kind: "nullable", type: this.reference(nonNull[0].type, usage) };
     }
 
+    const [discriminated] = getDiscriminatedUnion(this.program, union);
     const reference = this.#declare(union, "", (id) => ({
       ...this.#base(id, union, union.name, union.namespace, usage),
       kind: "union",
+      ...(discriminated && {
+        discriminator: {
+          property: discriminated.options.discriminatorPropertyName,
+          envelope: discriminated.options.envelope,
+          envelopeProperty: discriminated.options.envelopePropertyName,
+        },
+      }),
       variants: nonNull.map((variant, index) => {
         const name = typeof variant.name === "string" ? variant.name : undefined;
         return {
@@ -206,6 +301,7 @@ export class TypeCollector {
       return {
         ...this.#base(id, scalar, scalar.name, scalar.namespace, usage),
         kind: "scalar",
+        ...(scalar.baseScalar && { base: this.reference(scalar.baseScalar, usage) }),
         builtin: builtin?.name,
       };
     });
@@ -232,16 +328,20 @@ export class TypeCollector {
     return {
       ...documentation(this.program, type),
       id,
-      name,
+      name: getFriendlyName(this.program, type) ?? name,
       namespace: namespacePath(namespace),
-      templateArguments: args.flatMap((argument) =>
-        // Value arguments are not types and do not take part in naming.
-        "entityKind" in argument && argument.entityKind === "Type"
-          ? [this.reference(argument, usage)]
-          : [],
-      ),
+      templateArguments: args.map((argument) => this.#templateArgument(argument, usage)),
       usage,
       source: type,
+    };
+  }
+
+  #templateArgument(argument: Type | Value | IndeterminateEntity, usage: string[]) {
+    if (argument.entityKind === "Type") return this.reference(argument, usage);
+    if (argument.entityKind === "Indeterminate") return this.reference(argument.type, usage);
+    return {
+      kind: "value" as const,
+      value: serializeValueAsJson(this.program, argument, argument.type),
     };
   }
 
@@ -252,9 +352,7 @@ export class TypeCollector {
     const existing = variants.get(variant);
     if (existing) return { kind: "named", id: existing };
 
-    let count = 0;
-    for (const ids of this.#ids.values()) count += ids.size;
-    const id = `t${count + 1}`;
+    const id = `t${++this.#count}`;
     variants.set(variant, id);
     // Hold the place so the table lists types in the order first used.
     this.types.set(id, undefined as unknown as TypeDeclaration);

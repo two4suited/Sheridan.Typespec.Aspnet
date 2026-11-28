@@ -104,6 +104,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`This type cannot be generated: ${"kind"}.`,
       },
     },
+    "versioning-unsupported": {
+      severity: "error",
+      messages: {
+        default: "Versioned services cannot be generated yet.",
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {

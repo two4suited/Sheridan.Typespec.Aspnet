@@ -64,9 +64,13 @@ How TypeSpec constructs appear:
 | A property typed `never` | Left out |
 | Template instances | One declaration each, with their type arguments |
 | Visibility | Lifecycle phases listed on each property; separate request and response types are not built yet |
-| Headers or parameters mixed into a body | A body-only model without them |
+| Headers or parameters mixed into a body, at any depth | A body shape of the model, under the same name, listing what it leaves out. An explicit `@body` is kept as written |
+| `@friendlyName` | Replaces the declared name |
+| An enum member used as a type | A reference to that member |
+| `@discriminated` unions | The union with its discriminator and envelope |
+| Named array and dictionary models | Plain array and record references; their names are not kept |
 
-Not collected yet: validation constraints, encodings, paging, streaming and API versions. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
+Not collected yet: validation constraints, encodings, paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
 
 The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
 

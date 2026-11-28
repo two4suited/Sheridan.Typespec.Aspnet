@@ -57,6 +57,7 @@
     "@typespec/compiler": "1.18.0",
     "@typespec/http": "1.18.0",
     "@typespec/prettier-plugin-typespec": "^1.18.0",
+    "@typespec/versioning": "^0.88.0",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",

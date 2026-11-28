@@ -2,26 +2,26 @@ import {
   isErrorModel,
   serializeValueAsJson,
   type ModelProperty,
+  type Namespace,
   type Program,
 } from "@typespec/compiler";
 import {
   getAllHttpServices,
+  getPatchOptions,
   getServers,
-  isBodyIgnore,
-  isCookieParam,
-  isHeader,
+  isBody,
   isOverloadSameEndpoint,
-  isPathParam,
-  isQueryParam,
-  isStatusCode,
+  isSharedRoute,
   resolveAuthentication,
   type HttpAuth,
   type HttpOperation,
   type HttpOperationParameter,
   type HttpOperationPart,
   type HttpPayloadBody,
+  type HttpProperty,
   type HttpService,
 } from "@typespec/http";
+import { reportDiagnostic } from "../lib.js";
 import { documentation, namespacePath, TypeCollector } from "./collect-types.js";
 import type {
   ApiModel,
@@ -51,12 +51,17 @@ function collectService(
   collector: TypeCollector,
   service: HttpService,
 ): ServiceModel {
+  // Generating a versioned service as one would silently merge its versions.
+  if (isVersioned(service.namespace)) {
+    reportDiagnostic(program, { code: "versioning-unsupported", target: service.namespace });
+  }
   const authentication = resolveAuthentication(service);
   const groups = new Map<HttpOperation["container"], GroupModel>();
 
   for (const operation of service.operations) {
     // An overload on the same route is another signature for one endpoint, not another endpoint.
-    if (operation.overloading && isOverloadSameEndpoint(operation as never)) continue;
+    const { overloading } = operation;
+    if (overloading && isOverloadSameEndpoint({ ...operation, overloading })) continue;
 
     let group = groups.get(operation.container);
     if (!group) {
@@ -97,6 +102,13 @@ function collectService(
   };
 }
 
+function isVersioned(namespace: Namespace): boolean {
+  for (let current: Namespace | undefined = namespace; current; current = current.namespace) {
+    if (current.decorators.some((applied) => applied.decorator.name === "$versioned")) return true;
+  }
+  return false;
+}
+
 function collectScheme(auth: HttpAuth): AuthSchemeModel {
   return {
     id: auth.id,
@@ -125,6 +137,7 @@ function collectOperation(
   const name = operation.operation.name;
   const usage = [group, name];
   const body = operation.parameters.body;
+  const outsideRequest = outsideBody(operation.parameters.properties);
 
   return {
     ...documentation(program, operation.operation),
@@ -132,11 +145,15 @@ function collectOperation(
     verb: operation.verb,
     path: operation.path,
     uriTemplate: operation.uriTemplate,
+    sharedRoute: isSharedRoute(program, operation.operation),
+    implicitOptionality:
+      operation.verb === "patch" &&
+      Boolean(getPatchOptions(program, operation.operation)?.implicitOptionality),
     parameters: operation.parameters.parameters.map((parameter) =>
       collectParameter(program, collector, parameter, usage),
     ),
     body: body && {
-      ...collectBody(program, collector, body, [...usage, "request"]),
+      ...collectBody(program, collector, body, [...usage, "request"], outsideRequest),
       optional: body.property?.optional ?? false,
     },
     responses: operation.responses.map((response): ResponseModel => ({
@@ -147,12 +164,23 @@ function collectOperation(
           : typeof response.statusCodes === "number"
             ? response.statusCodes
             : { start: response.statusCodes.start, end: response.statusCodes.end },
-      isError: response.type.kind === "Model" && isErrorModel(program, response.type),
+      isError: [
+        response.type,
+        ...response.responses.map((content) => content.body && bodyType(content.body)),
+      ].some((type) => type !== undefined && isErrorModel(program, type)),
       contents: response.responses.map((content) => ({
         headers: Object.entries(content.headers ?? {}).map(([wireName, property]) =>
           headerParameter(program, collector, wireName, property, [...usage, "response"]),
         ),
-        body: content.body && collectBody(program, collector, content.body, [...usage, "response"]),
+        body:
+          content.body &&
+          collectBody(
+            program,
+            collector,
+            content.body,
+            [...usage, "response"],
+            outsideBody(content.properties),
+          ),
       })),
     })),
     source: operation.operation,
@@ -196,8 +224,21 @@ function collectParameter(
       default: serializeValueAsJson(program, property.defaultValue, property),
     }),
     explode: "explode" in parameter ? Boolean(parameter.explode) : false,
+    ...("allowReserved" in parameter && parameter.allowReserved && { allowReserved: true }),
     source: property,
   };
+}
+
+/** The properties that travel outside the body, such as headers, at any depth. */
+function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProperty> {
+  const inBody = ["body", "bodyRoot", "bodyProperty", "multipartBody"];
+  return new Set(
+    properties.filter((item) => !inBody.includes(item.kind)).map((item) => item.property),
+  );
+}
+
+function bodyType(body: HttpPayloadBody) {
+  return body.bodyKind === "multipart" ? undefined : body.type;
 }
 
 function collectBody(
@@ -205,6 +246,7 @@ function collectBody(
   collector: TypeCollector,
   body: HttpPayloadBody,
   usage: string[],
+  excluded: ReadonlySet<ModelProperty>,
 ): BodyModel {
   const contentTypes = [...body.contentTypes];
   switch (body.bodyKind) {
@@ -214,30 +256,29 @@ function collectBody(
       return {
         kind: "multipart",
         contentTypes,
-        parts: body.parts.map((part: HttpOperationPart, index) => ({
-          name: part.name,
-          body: collectBody(program, collector, part.body, [
-            ...usage,
-            part.name ?? `part${index + 1}`,
-          ]),
-          optional: part.optional,
-          multi: part.multi,
-        })),
+        parts: body.parts.map((part: HttpOperationPart, index) => {
+          const partUsage = [...usage, part.name ?? `part${index + 1}`];
+          return {
+            name: part.name,
+            body: collectBody(program, collector, part.body, partUsage, new Set()),
+            optional: part.optional,
+            multi: part.multi,
+            headers: part.headers.map((header) =>
+              headerParameter(program, collector, header.options.name, header.property, partUsage),
+            ),
+          };
+        }),
       };
     case "single": {
-      const type = body.type;
-      // Headers and the like can be declared alongside body properties; keep only the body.
-      const reference =
-        body.containsMetadataAnnotations && type.kind === "Model"
-          ? collector.bodyOnly(type, usage, (property) => !isOutsideBody(program, property))
-          : collector.reference(type, usage);
-      return { kind: "single", type: reference, contentTypes };
+      // An explicit `@body` is sent as written: nothing inside it moves elsewhere.
+      const explicit = body.property !== undefined && isBody(program, body.property);
+      return {
+        kind: "single",
+        type: explicit
+          ? collector.reference(body.type, usage)
+          : collector.body(body.type, usage, excluded),
+        contentTypes,
+      };
     }
   }
-}
-
-function isOutsideBody(program: Program, property: ModelProperty): boolean {
-  return [isHeader, isQueryParam, isPathParam, isCookieParam, isStatusCode, isBodyIgnore].some(
-    (test) => test(program, property),
-  );
 }

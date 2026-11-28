@@ -20,7 +20,10 @@ export type TypeRef =
   | { kind: "record"; value: TypeRef }
   | { kind: "tuple"; elements: TypeRef[] }
   | { kind: "nullable"; type: TypeRef }
-  | { kind: "literal"; value: string | number | boolean }
+  /** `text` holds the digits of a number too large or precise for `value`. */
+  | { kind: "literal"; value: string | number | boolean; text?: string }
+  /** One member of an enum, used as a type. */
+  | { kind: "enumMember"; enum: TypeId; member: string }
   | { kind: "null" }
   /** The spec says `unknown`. */
   | { kind: "unknown" };
@@ -42,8 +45,8 @@ interface DeclarationBase extends Documented {
   /** Undefined for types written inline. */
   name: string | undefined;
   namespace: string[];
-  /** Arguments of a template instance such as `Page<Widget>`. */
-  templateArguments: TypeRef[];
+  /** Arguments of a template instance such as `Page<Widget>`, including values. */
+  templateArguments: (TypeRef | { kind: "value"; value: unknown })[];
   /** Where the type was first used, for naming inline types, such as ["Widgets", "read"]. */
   usage: string[];
   source: Type;
@@ -60,6 +63,11 @@ export interface ModelDeclaration extends DeclarationBase {
   discriminator?: string;
   /** True for `@error` models. */
   isError: boolean;
+  /**
+   * Set on a model's body shape: the names of properties left out because they travel outside the
+   * body, such as in headers.
+   */
+  omitted?: string[];
 }
 
 export interface EnumDeclaration extends DeclarationBase {
@@ -70,11 +78,15 @@ export interface EnumDeclaration extends DeclarationBase {
 export interface UnionDeclaration extends DeclarationBase {
   kind: "union";
   variants: (Documented & { name: string | undefined; type: TypeRef })[];
+  /** Set for `@discriminated` unions. */
+  discriminator?: { property: string; envelope: "object" | "none"; envelopeProperty: string };
 }
 
 export interface ScalarDeclaration extends DeclarationBase {
   kind: "scalar";
-  /** The built-in scalar this derives from, when it derives from one. */
+  /** The scalar this derives from directly. */
+  base?: TypeRef;
+  /** The built-in scalar at the root of the chain, when there is one. */
   builtin: string | undefined;
 }
 
@@ -92,6 +104,8 @@ export interface ParameterModel extends Documented {
   default?: unknown;
   /** For arrays and objects in the query or path: one item per name rather than a joined value. */
   explode: boolean;
+  /** Path parameters whose reserved characters, such as "/", are not escaped. */
+  allowReserved?: boolean;
   source: Type;
 }
 
@@ -102,6 +116,7 @@ export interface PartModel {
   optional: boolean;
   /** True when the part may repeat. */
   multi: boolean;
+  headers: ParameterModel[];
 }
 
 export type BodyModel =
@@ -146,6 +161,10 @@ export interface OperationModel extends Documented {
   /** Route, such as "/widgets/{id}". */
   path: string;
   uriTemplate: string;
+  /** True when other operations share this verb and route, and must be told apart. */
+  sharedRoute: boolean;
+  /** For PATCH: true when every property is treated as optional. */
+  implicitOptionality: boolean;
   parameters: ParameterModel[];
   body: (BodyModel & { optional: boolean }) | undefined;
   responses: ResponseModel[];
@@ -164,7 +183,7 @@ export interface GroupModel extends Documented {
 }
 
 export interface ServiceModel extends Documented {
-  /** Empty for operations outside any named namespace. */
+  /** Empty for operations outside any named namespace, whose group then has an empty name. */
   namespace: string[];
   servers: { url: string; description?: string }[];
   authSchemes: AuthSchemeModel[];

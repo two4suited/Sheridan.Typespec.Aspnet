@@ -6,7 +6,7 @@ const packageRoot = resolvePath(fileURLToPath(import.meta.url), "../..");
 
 /** Compiles specs with this library and its HTTP dependency available. */
 export const Tester = createTester(packageRoot, {
-  libraries: ["@typespec/http", "typespec-aspnet"],
+  libraries: ["@typespec/http", "@typespec/versioning", "typespec-aspnet"],
 });
 
 /** Compiles specs and runs the built emitter. */
