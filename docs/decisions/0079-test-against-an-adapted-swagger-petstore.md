@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -51,4 +51,4 @@ Chosen option: "A hand-adapted copy of the current conversion, as a sample", bec
 
 ## More Information
 
-Proposed by the agent.
+Proposed by the agent. The owner accepted it on 2026-11-28.
