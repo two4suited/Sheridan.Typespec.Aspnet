@@ -4,7 +4,7 @@
 
 | Tool | Version | Used for |
 |---|---|---|
-| Node.js | 22.12 or later | Building the emitter. Users of the package need 22.0 or later; contributors need 22.12 for oxlint and Vitest |
+| Node.js | 22.12 or later, on 22, 24, or 26 and up | Building the emitter. Users of the package need 22.0 or later; contributors need 22.12 for oxlint and Vitest, which does not support Node 23 or 25 |
 | .NET SDK | 11.0 or later | Building generated code. Not needed yet, as the emitter writes only a placeholder |
 
 Check what you have:
@@ -43,6 +43,7 @@ npm run check
 | `npm run check:deps` | Fails unless the lockfile holds exactly one `@alloy-js/core` |
 | `npm test` | Builds, then runs the tests in `test/` |
 | `npm run test:watch` | Reruns tests on change. Keep `npm run watch` running too, as tests use the built emitter |
+| `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
 | `npm run check` | Runs `check:deps`, `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
@@ -61,7 +62,9 @@ npm run check
 
 Tests compile a spec in memory and check the emitted files and diagnostics. Use `emit` and `getFile` for output, and `EmitterTester.diagnose` for diagnostics.
 
-To accept changed snapshots, run `npx vitest run --update` after a build, then review the diff.
+Tests stop with an error if the build is older than the source.
+
+To accept changed snapshots, run `npm run test:update`, then review the diff. A missing snapshot is written on the first local run, and fails when `CI=true`.
 
 ## Dependency versions
 

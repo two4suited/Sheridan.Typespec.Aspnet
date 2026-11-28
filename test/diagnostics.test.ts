@@ -3,7 +3,7 @@ import { describe, it } from "vitest";
 import { EmitterTester } from "./tester.js";
 
 describe("diagnostics", () => {
-  it("reports an error in the spec", async () => {
+  it("surfaces compiler errors", async () => {
     const diagnostics = await EmitterTester.diagnose("model Widget { owner: Missing; }");
 
     expectDiagnostics(diagnostics, { code: "invalid-ref" });
