@@ -12,7 +12,7 @@ import type { ResolvedOptions } from "../../options.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
 import { mapScalar } from "./scalars.js";
-import { validationAttributes } from "./validation.js";
+import { uncheckedConstraints, validationAttributes } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 export interface RenderedFile {
@@ -216,9 +216,22 @@ export function renderModels(
   function checks(property: PropertyModel, required: boolean): string[] {
     const namespace = `global::${options.rootNamespace}.Validation`;
     const found = validationAttributes(property.constraints ?? {}, holds(property.type), namespace);
+    for (const name of uncheckedConstraints(property.constraints ?? {}, holds(property.type))) {
+      reportDiagnostic(program, {
+        code: "constraint-not-checked",
+        format: { name },
+        target: property.source,
+      });
+    }
     // JSON can still send null for a reference that C# says is never null.
     const kind = holds(property.type);
-    if (required && property.type.kind !== "nullable" && (kind === "string" || kind === "array")) {
+    const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
+    const reference =
+      kind === "string" ||
+      kind === "array" ||
+      property.type.kind === "record" ||
+      target?.kind === "model";
+    if (required && reference) {
       found.unshift(
         "global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)",
       );

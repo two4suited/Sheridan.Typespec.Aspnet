@@ -57,7 +57,7 @@ Only models used by an operation are generated.
 
 ## Validation
 
-Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`. Constraints inside arrays and dictionaries are not checked yet.
+Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays and dictionaries are not checked yet.
 
 ## Requests and responses
 

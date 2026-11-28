@@ -147,6 +147,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`The default value of "${"name"}" cannot be written in C# and is left out.`,
       },
     },
+    "constraint-not-checked": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`The constraint "${"name"}" cannot be checked here and is left out.`,
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {

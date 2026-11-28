@@ -18,4 +18,5 @@ Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usab
 | `name-too-long` | Warning | A name is too long for a file name, so it is shortened | Use `@friendlyName` |
 | `unsupported-encoding` | Error | An `@encode` combination has no converter, or is used where one cannot apply | Use a supported encoding |
 | `default-not-applied` | Warning | A default value has a type C# cannot write as a literal | Set the value in your service |
+| `constraint-not-checked` | Warning | A constraint applies to a type it cannot be checked on, such as a date range, or a pattern .NET cannot run | Check it in your service, or change the pattern |
 | `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |

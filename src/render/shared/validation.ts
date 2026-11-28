@@ -1,6 +1,44 @@
 import type { Constraints } from "../../model/types.js";
 import { stringLiteral } from "./writer.js";
 
+// Syntax JavaScript accepts that the .NET engine rejects or reads differently.
+const javaScriptOnly = /\\u\{|\[\^?\]|\\[pP]\{[^}]*=/;
+
+/** Rewrites `$` so that, as in JavaScript, it does not match before a final line break. */
+export function dotNetPattern(pattern: string): string | undefined {
+  if (javaScriptOnly.test(pattern)) return undefined;
+  let inClass = false;
+  return pattern.replace(/\\[\s\S]|\[|\]|\$/g, (token) => {
+    if (token === "[") inClass = true;
+    else if (token === "]") inClass = false;
+    else if (token === "$" && !inClass) return "(?![\\s\\S])";
+    return token;
+  });
+}
+
+/** The constraints that `validationAttributes` cannot turn into an attribute. */
+export function uncheckedConstraints(
+  constraints: Constraints,
+  holds: "string" | "number" | "array" | "other",
+): string[] {
+  const applies: Record<string, string> = {
+    minLength: "string",
+    maxLength: "string",
+    pattern: "string",
+    minItems: "array",
+    maxItems: "array",
+    minValue: "number",
+    maxValue: "number",
+    minValueExclusive: "number",
+    maxValueExclusive: "number",
+  };
+  return Object.keys(constraints).filter(
+    (name) =>
+      (Object.hasOwn(applies, name) && applies[name] !== holds) ||
+      (name === "pattern" && dotNetPattern(constraints.pattern!) === undefined),
+  );
+}
+
 /** The validation attributes a property needs, without brackets. */
 export function validationAttributes(
   constraints: Constraints,
@@ -11,16 +49,19 @@ export function validationAttributes(
   const found: string[] = [];
   const bounds = (name: string, min: number | undefined, max: number | undefined) => {
     if (min === undefined && max === undefined) return;
-    found.push(attribute(name, [String(min ?? 0), String(max ?? 2147483647)]));
+    // Nothing .NET holds is longer than the largest int, so larger limits mean the same.
+    const limit = (value: number) => String(Math.min(value, 2147483647));
+    found.push(attribute(name, [limit(min ?? 0), limit(max ?? 2147483647)]));
   };
 
   if (holds === "string") {
     bounds("TextLength", constraints.minLength, constraints.maxLength);
-    if (constraints.pattern !== undefined) {
+    const pattern = constraints.pattern && dotNetPattern(constraints.pattern);
+    if (pattern !== undefined) {
       const message = constraints.patternMessage;
       found.push(
         attribute("Pattern", [
-          stringLiteral(constraints.pattern),
+          stringLiteral(pattern),
           ...(message ? [`ErrorMessage = ${stringLiteral(message)}`] : []),
         ]),
       );
@@ -106,8 +147,15 @@ public sealed class TextLengthAttribute(int minimum, int maximum)
 public sealed class PatternAttribute(string pattern)
     : ConstraintAttribute("The {0} field does not match the pattern.")
 {
-    private readonly Regex _pattern =
-        new(pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    // Built when first used. ECMAScript mode keeps \\d and \\w to ASCII, as the spec means them,
+    // but cannot read Unicode categories.
+    private readonly Lazy<Regex> _pattern = new(() => new Regex(
+        pattern,
+        RegexOptions.CultureInvariant |
+            (pattern.Contains("\\\\p", StringComparison.OrdinalIgnoreCase)
+                ? RegexOptions.None
+                : RegexOptions.ECMAScript),
+        TimeSpan.FromSeconds(1)));
 
     public string Expression { get; } = pattern;
 
@@ -115,7 +163,7 @@ public sealed class PatternAttribute(string pattern)
     {
         try
         {
-            return value is string text && _pattern.IsMatch(text);
+            return value is string text && _pattern.Value.IsMatch(text);
         }
         catch (RegexMatchTimeoutException)
         {
@@ -184,7 +232,14 @@ public sealed class NumberRangeAttribute()
         }
 
         var invariant = CultureInfo.InvariantCulture;
-        if (value is float or double)
+        if (value is float single)
+        {
+            // A float is compared as a float, so that a value equal to the limit is equal.
+            return !float.IsNaN(single) &&
+                allowed(single.CompareTo(float.Parse(limit, invariant)));
+        }
+
+        if (value is double)
         {
             var number = Convert.ToDouble(value, invariant);
             return !double.IsNaN(number) &&

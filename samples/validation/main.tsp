@@ -23,7 +23,24 @@ model Thing {
   @minItems(1) tags?: string[];
   few?: Few;
   required: string;
+  @pattern("^a$") exact?: string;
+  @pattern("^\\d+$") digits?: string;
+  @maxValue(0.1) single?: float32;
+  @maxLength(3000000000) huge?: string;
+  inner?: Inner;
+  nul?: Code | null;
 }
+
+model Inner {
+  name: string;
+}
+
+model Owner {
+  inner: Inner;
+}
+
+@route("/owners")
+op own(@body owner: Owner): void;
 
 @route("/things")
 interface Things {

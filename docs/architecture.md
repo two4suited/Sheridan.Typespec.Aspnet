@@ -198,7 +198,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-Constraints on array items and dictionary values are not checked yet. Merge-patch properties are checked only when sent.
+Constraints on array items and dictionary values are not checked yet, and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 
