@@ -38,6 +38,7 @@ export default defineConfig({
             { slug: "authorization" },
           ],
         },
+        { label: "Examples", items: [{ slug: "petstore" }] },
         {
           label: "Reference",
           items: [{ slug: "diagnostics" }, { slug: "architecture", label: "Architecture" }],
