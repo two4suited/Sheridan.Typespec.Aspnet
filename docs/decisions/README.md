@@ -53,5 +53,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0047](0047-write-csharp-as-text.md) | Write C# as text | accepted |
 | [0048](0048-update-documentation-per-issue-and-per-milestone.md) | Update documentation with each issue, and check it after each milestone | accepted |
 | [0049](0049-release-an-alpha-after-each-issue.md) | Release an alpha after each issue that changes the emitter | accepted |
-| [0050](0050-record-reviews-as-a-summary-and-tables.md) | Record reviews as a summary and tables | accepted |
+| [0050](0050-record-reviews-as-a-summary-and-tables.md) | Record reviews as a summary and tables | superseded by 0052 |
 | [0051](0051-track-presence-in-merge-patch-models.md) | Track presence in merge-patch models with wrapper types | proposed |
+| [0052](0052-post-review-findings-with-their-solutions.md) | Post review findings on the pull request with their solutions | accepted |
