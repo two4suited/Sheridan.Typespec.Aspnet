@@ -44,3 +44,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | accepted |
 | [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
 | [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | accepted |
+| [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | proposed |

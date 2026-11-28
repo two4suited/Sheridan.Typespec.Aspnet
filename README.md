@@ -4,6 +4,8 @@ A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core server
 
 **Status: early development.** The emitter currently writes only a placeholder file. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/openapi.gen.serverside/issues).
 
+![Planned design: TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
+
 ## Options
 
 Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accepted and checked now, but have no effect on output until the matching features exist.

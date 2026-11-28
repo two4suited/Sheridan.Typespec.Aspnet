@@ -1,6 +1,14 @@
 // Copies repository documents into the site, so each is written in one place.
 // The output is ignored by git.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,6 +43,11 @@ function resolve(source, link, isImage) {
     ? posix.normalize(path.slice(1))
     : posix.normalize(posix.join(posix.dirname(source), path));
   // The README is only partly copied, so links to it keep pointing at its options.
+  // Diagrams are served by the site itself, since the repository is private.
+  if (isImage && target.startsWith("docs/images/")) {
+    if (!existsSync(join(root, target))) throw new Error(`${source} shows missing ${target}.`);
+    return target.slice("docs".length);
+  }
   const page = pages.get(target) ?? sitePages.get(target);
   if (page === "options") return address(page);
   const url = page ? address(page) : `${repository}/${isImage ? "raw" : "blob"}/main/${target}`;
@@ -66,6 +79,9 @@ function write(page, title, body) {
 for (const generated of ["decisions", "releases", "architecture.md", "options.md"]) {
   rmSync(join(content, generated), { recursive: true, force: true });
 }
+
+rmSync(join(site, "public/images"), { recursive: true, force: true });
+cpSync(join(root, "docs/images"), join(site, "public/images"), { recursive: true });
 
 for (const [source, page] of pages) {
   const text = readFileSync(join(root, source), "utf8").replaceAll("\r\n", "\n");
