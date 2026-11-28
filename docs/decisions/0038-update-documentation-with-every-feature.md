@@ -22,7 +22,7 @@ Chosen option: "In the same pull request as the feature", because the owner requ
 ### Consequences
 
 * Good, because the site describes what the emitter does.
-* Neutral, because issue 52 still covers writing the full guides.
+* Neutral, because [issue 52](https://github.com/two4suited/openapi.gen.serverside/issues/52) still covers writing the full guides.
 
 ### Confirmation
 

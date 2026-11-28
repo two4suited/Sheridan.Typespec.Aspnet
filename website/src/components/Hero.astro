@@ -2,6 +2,10 @@
 // The home page header: name, actions, headline and a spec beside the C# it will produce.
 import { Code } from "@astrojs/starlight/components";
 
+// The link check only reads Markdown, so these must be kept correct by hand.
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const { title } = Astro.locals.starlightRoute.entry.data;
+
 const spec = `import "@typespec/http";
 
 using Http;
@@ -34,10 +38,10 @@ public interface IWidgetsService
 ---
 
 <div class="hero-home">
-  <h1 id="_top" data-page-title translate="no">typespec-aspnet</h1>
+  <h1 id="_top" data-page-title translate="no">{title}</h1>
   <p class="actions">
-    <a class="primary" href="/quick-start/">Quick start</a>
-    <a href="/options/">Options</a>
+    <a class="primary" href={`${base}/quick-start/`}>Quick start</a>
+    <a href={`${base}/options/`}>Options</a>
   </p>
   <p class="headline">Generate servers</p>
   <p class="tagline">
@@ -48,7 +52,7 @@ public interface IWidgetsService
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="panes">
       <Code code={spec} lang="typespec" title="main.tsp" />
-      <Code code={planned} lang="csharp" title="IWidgetsService.cs" />
+      <Code code={planned} lang="csharp" title="Widgets.cs" />
     </div>
     <figcaption>Planned output. The emitter does not generate this yet.</figcaption>
   </figure>
@@ -96,12 +100,29 @@ public interface IWidgetsService
   .headline {
     margin-top: 3rem;
     padding-bottom: 0.1em;
-    background: linear-gradient(127deg, #6dc2b1 -18%, #9ac6e5 19%, #3579d8 57%, #b145bd 97%);
-    background-clip: text;
-    color: transparent;
+    /* Solid unless the browser can clip a gradient to the text. */
+    color: var(--sl-color-text-accent);
     font-size: clamp(2.5rem, 10vw, 6rem);
     font-weight: 600;
     line-height: 1.15;
+  }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .headline {
+      background-image: linear-gradient(
+        127deg,
+        #6dc2b1 -18%,
+        #9ac6e5 19%,
+        #3579d8 57%,
+        #b145bd 97%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    /* Darker stops keep at least 3:1 contrast on white. */
+    :global([data-theme="light"]) .headline {
+      background-image: linear-gradient(127deg, #1f7a70, #1f6fb8 30%, #2f5fc4 60%, #9c2fa8);
+    }
   }
   .tagline {
     max-width: 36rem;

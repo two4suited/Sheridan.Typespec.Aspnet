@@ -1,5 +1,7 @@
 ---
-// The site name followed by the main sections, as in the TypeSpec docs' top bar.
+// The site name followed by the main sections, as in the TypeSpec docs' top bar. The link check
+// only reads Markdown, so these addresses must be kept correct by hand.
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const links = [
   { label: "Docs", href: "/quick-start/", section: ["quick-start", "options", "service-layer", "authorization"] },
   { label: "Architecture", href: "/architecture/", section: ["architecture"] },
@@ -15,7 +17,7 @@ const current = id.split("/")[0];
   <nav aria-label="Sections">
     {
       links.map((link) => (
-        <a href={link.href} aria-current={link.section.includes(current) ? "true" : undefined}>
+        <a href={`${base}${link.href}`} aria-current={link.section.includes(current) ? "true" : undefined}>
           {link.label}
         </a>
       ))

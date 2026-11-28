@@ -22,6 +22,8 @@ Chosen option: "Follow the TypeSpec docs' layout and colours, with our own name"
 ### Consequences
 
 * Good, because navigation, colours and the home page feel consistent with TypeSpec.
+* Bad, because the light and dark switch cannot return to following the system setting once used, as Starlight's menu could.
+* Bad, because the home page has no section links or theme switch on a phone; its two buttons lead into the site.
 * Neutral, because their name and logo are not used, so the site does not pass as theirs.
 
 ### Confirmation
