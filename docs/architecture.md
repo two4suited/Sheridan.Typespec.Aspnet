@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes everything for the `minimal` style except authentication and the features of milestone M6. Controllers are not generated yet. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Controllers are not generated yet. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
