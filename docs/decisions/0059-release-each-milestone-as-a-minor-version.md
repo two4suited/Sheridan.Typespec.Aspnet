@@ -28,7 +28,7 @@ Chosen option: "A minor version per milestone, with alphas in between", because 
 
 ### Confirmation
 
-The release workflow rejects other tag forms. Added by [issue 95](https://github.com/two4suited/openapi.gen.serverside/issues/95).
+The release workflow rejects tags that are not semantic versions; which version a milestone gets is checked in review. Added by [issue 95](https://github.com/two4suited/openapi.gen.serverside/issues/95).
 
 ## Pros and Cons of the Options
 

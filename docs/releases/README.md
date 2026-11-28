@@ -6,7 +6,7 @@ A release is a GitHub release created by pushing a version tag. It holds the rel
 
 ## Versions and tags
 
-Versions follow [Semantic Versioning](https://semver.org) ([ADR 0035](../decisions/0035-version-releases-semantically.md)).
+Versions follow [Semantic Versioning](https://semver.org), with one minor version for each milestone ([ADR 0059](../decisions/0059-release-each-milestone-as-a-minor-version.md)).
 
 | Item | Form | Example |
 |---|---|---|
@@ -16,7 +16,7 @@ Versions follow [Semantic Versioning](https://semver.org) ([ADR 0035](../decisio
 
 A version with a label after `-` is marked as a pre-release on GitHub.
 
-Before 1.0, a breaking change raises `Y`. From 1.0 on, it raises `X`.
+Before 1.0, the middle number follows the milestone, so the release notes say what breaks. From 1.0 on, a breaking change raises `X`.
 
 ## When to release
 
@@ -37,6 +37,8 @@ When a milestone ends:
 3. With the owner's confirmation, delete the alpha releases on GitHub with `gh release delete <tag>`. Their git tags are kept.
 
 If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
+
+`v0.0.1` is the one release made by hand, from the code first tagged `v0.1.0-alpha.1`: the workflow cannot build it, as that code has another version. Its package was packed from that code with the version changed, and the release created with `gh release create v0.0.1 --target <commit> --notes-file docs/releases/v0.0.1.md --latest=false`. The tag this creates starts a workflow run that fails, which is expected.
 
 ## Steps
 
