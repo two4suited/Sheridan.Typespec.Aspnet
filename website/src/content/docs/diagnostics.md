@@ -1,0 +1,15 @@
+---
+title: Diagnostics
+description: Errors and warnings the emitter reports, and what to do about them.
+---
+
+Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usable is generated.
+
+| Code | Severity | Meaning | What to do |
+|---|---|---|---|
+| `invalid-name` | Error | `project-name` or `root-namespace` is not a C# namespace | Use dot-separated identifiers that are not C# keywords, such as `Acme.Widgets` |
+| `invalid-service-name` | Error | The service namespace cannot be used as a C# namespace | Set [`project-name`](/options/) |
+| `host-inside-generated` | Error | The host folder is inside the emitter output folder, which holds rebuilt files | Set [`host-output-dir`](/options/) to another folder |
+| `unsupported-type` | Error | The spec uses a type that cannot be generated, such as `void` as a property type | Change the type at the reported location |
+| `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
+| `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |

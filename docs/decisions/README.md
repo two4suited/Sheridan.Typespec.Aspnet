@@ -43,3 +43,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | accepted |
 | [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | accepted |
 | [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
+| [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | accepted |

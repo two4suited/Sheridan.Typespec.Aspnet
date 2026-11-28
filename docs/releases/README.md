@@ -16,6 +16,10 @@ A version with a label after `-` is marked as a pre-release on GitHub.
 
 Before 1.0, a breaking change raises `Y`. From 1.0 on, it raises `X`.
 
+## When to release
+
+The agent working on the project may decide when to make an alpha release, such as when a milestone adds something worth trying ([ADR 0040](../decisions/0040-let-the-agent-decide-when-to-release-alphas.md)). Any other release needs the owner's approval first.
+
 ## Steps
 
 1. Open a pull request that sets the version (`npm version <version> --no-git-tag-version`) and adds the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
