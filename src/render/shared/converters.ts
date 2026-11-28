@@ -17,7 +17,7 @@ public sealed class ${name} : JsonConverter<TimeSpan>
     }
 
     public override void Write(Utf8JsonWriter writer, TimeSpan value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(${whole ? `(long)Math.Round(value.Total${unit})` : `value.Total${unit}`});
+        writer.WriteNumberValue(${whole ? `(long)Math.Round(value.Total${unit}, MidpointRounding.AwayFromZero)` : `value.Total${unit}`});
 }
 `;
 
@@ -62,7 +62,76 @@ internal static class Converting
     public static bool IsBadValue(Exception error) =>
         error is FormatException or OverflowException or ArgumentException or InvalidOperationException;
 }
-${text("Iso8601DurationConverter", "TimeSpan", "XmlConvert.ToTimeSpan(text)", "XmlConvert.ToString(value)", "an ISO 8601 duration")}${duration("SecondsDurationConverter", false, "Seconds")}${duration("WholeSecondsDurationConverter", true, "Seconds")}${duration("MillisecondsDurationConverter", false, "Milliseconds")}${duration("WholeMillisecondsDurationConverter", true, "Milliseconds")}${text("Rfc7231DateTimeConverter", "DateTimeOffset", 'DateTimeOffset.ParseExact(text, "r", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)', 'value.ToString("r", CultureInfo.InvariantCulture)', "an RFC 7231 date")}${text("Base64UrlConverter", "byte[]", "Base64Url.DecodeFromChars(text)", "Base64Url.EncodeToString(value)", "base64url text")}${text("StringBooleanConverter", "bool", "bool.Parse(text)", 'value ? "true" : "false"', '\\"true\\" or \\"false\\"')}
+${text("Iso8601DurationConverter", "TimeSpan", "XmlConvert.ToTimeSpan(text)", "XmlConvert.ToString(value)", "an ISO 8601 duration")}${duration("SecondsDurationConverter", false, "Seconds")}${duration("WholeSecondsDurationConverter", true, "Seconds")}${duration("MillisecondsDurationConverter", false, "Milliseconds")}${duration("WholeMillisecondsDurationConverter", true, "Milliseconds")}${text("Rfc7231DateTimeConverter", "DateTimeOffset", 'DateTimeOffset.ParseExact(text, "r", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)', 'value.ToString("r", CultureInfo.InvariantCulture)', "an RFC 7231 date")}${text("Base64UrlConverter", "byte[]", "Base64Url.DecodeFromChars(text)", "Base64Url.EncodeToString(value)", "base64url text")}${text("StringBooleanConverter", "bool", 'text == "true" || (text == "false" ? false : throw new FormatException())', 'value ? "true" : "false"', '\\"true\\" or \\"false\\"')}
+/// <summary>RFC 3339 with "Z" or an offset. Values are written in UTC.</summary>
+public sealed class UtcDateTimeConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Rfc3339.Read(ref reader).ToUniversalTime();
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(
+            value.UtcDateTime.ToString(
+                "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture));
+}
+
+/// <summary>RFC 3339 with "Z" or an offset, which is kept.</summary>
+public sealed class OffsetDateTimeConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Rfc3339.Read(ref reader);
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(
+            value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
+}
+
+internal static class Rfc3339
+{
+    private static readonly string[] Formats =
+    [
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz",
+    ];
+
+    public static DateTimeOffset Read(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType == JsonTokenType.String &&
+            DateTimeOffset.TryParseExact(
+                reader.GetString(), Formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var value))
+        {
+            return value;
+        }
+
+        throw new JsonException("Expected an RFC 3339 date and time with an offset.");
+    }
+}
+
+public sealed class UnixTimestamp32Converter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        try
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(reader.GetInt32());
+        }
+        catch (Exception error) when (Converting.IsBadValue(error))
+        {
+            throw new JsonException("Expected a Unix time in seconds.", error);
+        }
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(checked((int)value.ToUnixTimeSeconds()));
+}
+
 public sealed class UnixTimestampConverter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(

@@ -42,6 +42,8 @@ const numbers = new Set(
   ),
 );
 
+const utcConverter = "UtcDateTimeConverter";
+const offsetConverter = "OffsetDateTimeConverter";
 const converter = (name: string) => `JsonConverter(typeof(${name}))`;
 const wholeNumber = (wireType: string) => /^(u?int\d+|safeint|integer)$/.test(wireType);
 
@@ -60,12 +62,15 @@ function encodingAttributes(name: string, encoding: EncodingModel): string[] | u
     case "utcDateTime":
     case "offsetDateTime":
     case "unixTimestamp32":
-      if (format === "rfc3339" && wireType === "string") return [];
+      if (format === "rfc3339" && wireType === "string") {
+        return [converter(name === "offsetDateTime" ? offsetConverter : utcConverter)];
+      }
       if (format === "rfc7231" && wireType === "string") {
         return [converter("Rfc7231DateTimeConverter")];
       }
       if (format === "unixTimestamp" && wholeNumber(wireType)) {
-        return [converter("UnixTimestampConverter")];
+        const small = wireType === "int32" ? "32" : "";
+        return [converter(`UnixTimestamp${small}Converter`)];
       }
       return undefined;
     case "duration": {
@@ -90,9 +95,16 @@ function encodingAttributes(name: string, encoding: EncodingModel): string[] | u
 export function mapScalar(name: string, encoding?: EncodingModel): CSharpScalar | undefined {
   const type = Object.hasOwn(types, name) ? types[name] : undefined;
   if (!type) return undefined;
-  // Durations are ISO 8601 unless the spec says otherwise, which is not what .NET writes.
+  // .NET's own formats differ from the spec's: it writes durations as clock times, and reads
+  // dates without an offset as local time. So these have a converter even without `@encode`.
+  const defaults: Record<string, string> = {
+    duration: "ISO8601",
+    utcDateTime: "rfc3339",
+    offsetDateTime: "rfc3339",
+  };
   const effective =
-    encoding ?? (name === "duration" ? { name: "ISO8601", wireType: "string" } : undefined);
+    encoding ??
+    (Object.hasOwn(defaults, name) ? { name: defaults[name], wireType: "string" } : undefined);
   if (!effective) return { type, attributes: [] };
   const attributes = encodingAttributes(name, effective);
   return attributes && { type, attributes };

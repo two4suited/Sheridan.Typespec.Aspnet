@@ -73,7 +73,7 @@ public sealed class WholeSecondsDurationConverter : JsonConverter<TimeSpan>
     }
 
     public override void Write(Utf8JsonWriter writer, TimeSpan value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue((long)Math.Round(value.TotalSeconds));
+        writer.WriteNumberValue((long)Math.Round(value.TotalSeconds, MidpointRounding.AwayFromZero));
 }
 
 public sealed class MillisecondsDurationConverter : JsonConverter<TimeSpan>
@@ -111,7 +111,7 @@ public sealed class WholeMillisecondsDurationConverter : JsonConverter<TimeSpan>
     }
 
     public override void Write(Utf8JsonWriter writer, TimeSpan value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue((long)Math.Round(value.TotalMilliseconds));
+        writer.WriteNumberValue((long)Math.Round(value.TotalMilliseconds, MidpointRounding.AwayFromZero));
 }
 
 public sealed class Rfc7231DateTimeConverter : JsonConverter<DateTimeOffset>
@@ -162,7 +162,7 @@ public sealed class StringBooleanConverter : JsonConverter<bool>
         try
         {
             var text = reader.GetString() ?? throw new JsonException("Expected \"true\" or \"false\".");
-            return bool.Parse(text);
+            return text == "true" || (text == "false" ? false : throw new FormatException());
         }
         catch (Exception error) when (Converting.IsBadValue(error))
         {
@@ -172,6 +172,75 @@ public sealed class StringBooleanConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value ? "true" : "false");
+}
+
+/// <summary>RFC 3339 with "Z" or an offset. Values are written in UTC.</summary>
+public sealed class UtcDateTimeConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Rfc3339.Read(ref reader).ToUniversalTime();
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(
+            value.UtcDateTime.ToString(
+                "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture));
+}
+
+/// <summary>RFC 3339 with "Z" or an offset, which is kept.</summary>
+public sealed class OffsetDateTimeConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Rfc3339.Read(ref reader);
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(
+            value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
+}
+
+internal static class Rfc3339
+{
+    private static readonly string[] Formats =
+    [
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz",
+    ];
+
+    public static DateTimeOffset Read(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType == JsonTokenType.String &&
+            DateTimeOffset.TryParseExact(
+                reader.GetString(), Formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var value))
+        {
+            return value;
+        }
+
+        throw new JsonException("Expected an RFC 3339 date and time with an offset.");
+    }
+}
+
+public sealed class UnixTimestamp32Converter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        try
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(reader.GetInt32());
+        }
+        catch (Exception error) when (Converting.IsBadValue(error))
+        {
+            throw new JsonException("Expected a Unix time in seconds.", error);
+        }
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(checked((int)value.ToUnixTimeSeconds()));
 }
 
 public sealed class UnixTimestampConverter : JsonConverter<DateTimeOffset>

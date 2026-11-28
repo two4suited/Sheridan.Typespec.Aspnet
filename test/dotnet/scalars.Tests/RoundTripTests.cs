@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Scalars.Tests;
 
-// The attributes here are the ones src/render/shared/scalars.ts puts on generated properties.
+// Exercises the converters that src/render/shared/scalars.ts names on generated properties.
 public class RoundTripTests
 {
     private static readonly JsonSerializerOptions Options =
@@ -43,7 +43,6 @@ public class RoundTripTests
         RoundTrips(79228162514264337593543950335m, "79228162514264337593543950335");
         RoundTrips(new DateOnly(2026, 1, 2), "\"2026-01-02\"");
         RoundTrips(new TimeOnly(3, 4, 5), "\"03:04:05\"");
-        RoundTrips(Moment, "\"2026-01-02T03:04:05+00:00\"");
         RoundTrips(new Uri("https://example.com/a"), "\"https://example.com/a\"");
     }
 
@@ -60,6 +59,26 @@ public class RoundTripTests
         RoundTrips(Moment, "1767323045", new UnixTimestampConverter());
         RoundTrips<byte[]>([251, 255], "\"-_8\"", new Base64UrlConverter());
         RoundTrips(false, "\"false\"", new StringBooleanConverter());
+        RoundTrips(true, "\"true\"", new StringBooleanConverter());
+        RoundTrips(Moment, "\"2026-01-02T03:04:05Z\"", new UtcDateTimeConverter());
+        RoundTrips(Moment, "1767323045", new UnixTimestamp32Converter());
+    }
+
+    private sealed record Dates(
+        [property: JsonConverter(typeof(UtcDateTimeConverter))] DateTimeOffset Utc,
+        [property: JsonConverter(typeof(OffsetDateTimeConverter))] DateTimeOffset? Local);
+
+    [Fact]
+    public void DateOffsetsAreKeptOrConvertedToUtc()
+    {
+        var local = new DateTimeOffset(2026, 1, 2, 8, 4, 5, TimeSpan.FromHours(5));
+        var json = JsonSerializer.Serialize(new Dates(local, local), Options);
+        Assert.Equal(
+            "{\"utc\":\"2026-01-02T03:04:05Z\",\"local\":\"2026-01-02T08:04:05\\u002B05:00\"}",
+            json);
+        var read = JsonSerializer.Deserialize<Dates>(json, Options)!;
+        Assert.Equal(TimeSpan.Zero, read.Utc.Offset);
+        Assert.Equal(TimeSpan.FromHours(5), read.Local!.Value.Offset);
     }
 
     private sealed record Quoted(
@@ -82,6 +101,10 @@ public class RoundTripTests
     public static TheoryData<JsonConverter, Type, string> BadValues => new()
     {
         { new Iso8601DurationConverter(), typeof(TimeSpan), "\"soon\"" },
+        { new UtcDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02T03:04:05\"" },
+        { new OffsetDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02\"" },
+        { new UnixTimestamp32Converter(), typeof(DateTimeOffset), "4102444800" },
+        { new StringBooleanConverter(), typeof(bool), "\" TRUE \"" },
         { new Iso8601DurationConverter(), typeof(TimeSpan), "5" },
         { new SecondsDurationConverter(), typeof(TimeSpan), "1e300" },
         { new WholeSecondsDurationConverter(), typeof(TimeSpan), "1.5" },

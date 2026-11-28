@@ -149,18 +149,18 @@ No license text is added: generated code belongs to the user.
 | `decimal`, `decimal128`, `numeric` | `decimal` |
 | `string`, `boolean`, `bytes`, `url` | `string`, `bool`, `byte[]`, `Uri` |
 | `plainDate`, `plainTime` | `DateOnly`, `TimeOnly` |
-| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset` |
+| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset`, read and written as RFC 3339 with an offset; `utcDateTime` is written in UTC |
 | `duration` | `TimeSpan`, as ISO 8601 text by default |
 
 | Encoding | Written as |
 |---|---|
-| `rfc3339` | The default .NET format |
+| `rfc3339` | The default for date and time types |
 | `rfc7231`, `unixTimestamp` | HTTP date text; whole seconds |
-| `ISO8601`, `seconds`, `milliseconds` | Duration text, or a number; whole-number wire types are rounded |
+| `ISO8601`, `seconds`, `milliseconds` | Duration text, or a number; whole-number wire types round halves away from zero |
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither. Encodings on array items and on route, query and header values are applied by the features that generate them.
+Other combinations cannot be generated, and will be reported once models are generated. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings on array items and on route, query and header values are applied by the features that generate them.
 
 ## Naming
 

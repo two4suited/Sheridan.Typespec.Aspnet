@@ -10,7 +10,6 @@ describe("mapScalar", () => {
     ["int32", "int"],
     ["safeint", "long"],
     ["numeric", "decimal"],
-    ["utcDateTime", "DateTimeOffset"],
     ["url", "Uri"],
   ])("maps %s to %s", (scalar, type) => {
     expect(mapScalar(scalar)).toEqual({ type, attributes: [] });
@@ -49,11 +48,20 @@ describe("mapScalar", () => {
 
   it("only names converters that are generated", () => {
     const generated = renderConverters("Demo");
-    const durations = ["seconds", "milliseconds"].flatMap((name) =>
-      ["int32", "float64"].map((wireType) => mapScalar("duration", { name, wireType })),
+    const scalars = ["utcDateTime", "offsetDateTime", "unixTimestamp32", "duration", "bytes"];
+    const formats = ["rfc3339", "rfc7231", "unixTimestamp", "ISO8601", "seconds", "milliseconds"];
+    const encodings = [...formats, "base64", "base64url", undefined].flatMap((name) =>
+      ["string", "int32", "int64", "float64"].map((wireType) => ({ name, wireType })),
     );
-    for (const mapped of durations) {
-      const name = /typeof\((\w+)\)/.exec(mapped!.attributes[0])![1];
+    const named = [...scalars, "boolean"].flatMap((scalar) =>
+      [undefined, ...encodings].flatMap(
+        (encoding) => mapScalar(scalar, encoding)?.attributes ?? [],
+      ),
+    );
+
+    expect(named.length).toBeGreaterThan(20);
+    for (const attribute of named) {
+      const name = /typeof\((\w+)\)/.exec(attribute)![1];
       expect(generated).toContain(`class ${name} `);
     }
   });
@@ -80,6 +88,32 @@ describe("encodings in the model", () => {
       { name: "unixTimestamp", wireType: "int32" },
       undefined,
     ]);
-    expect(model.services[0].groups[0].operations[0].parameters[0].encoding).toBeDefined();
+    expect(model.services[0].groups[0].operations[0].parameters[0].encoding).toEqual({
+      name: "rfc7231",
+      wireType: "string",
+    });
+  });
+
+  it("reads it through nullables, arrays and custom wire types", async () => {
+    const { program } = await HttpTester.compile(`@service namespace Demo;
+      @encode("rfc7231") scalar HttpDate extends utcDateTime;
+      scalar Count extends int32;
+      model Widget {
+        a: HttpDate | null;
+        b: HttpDate[];
+        @encode("seconds", Count) c: duration;
+      }
+      op read(): Widget;
+    `);
+    const widget = [...collectModel(program).types.values()].find(
+      (t) => t.name === "Widget",
+    ) as ModelDeclaration;
+    const date = { name: "rfc7231", wireType: "string" };
+
+    expect(widget.properties.map((p) => p.encoding)).toEqual([
+      date,
+      date,
+      { name: "seconds", wireType: "int32" },
+    ]);
   });
 });
