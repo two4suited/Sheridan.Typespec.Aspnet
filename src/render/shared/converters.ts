@@ -50,15 +50,15 @@ public sealed class ${name} : JsonConverter<${type}>
 namespace ${rootNamespace}.Serialization;
 
 // Inside the namespace, so that a type in the spec cannot hide these.
-using System;
-using System.Buffers.Text;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-using System.Numerics;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Xml;
+using global::System;
+using global::System.Buffers.Text;
+using global::System.Collections.Generic;
+using global::System.Globalization;
+using global::System.Linq;
+using global::System.Numerics;
+using global::System.Text.Json;
+using global::System.Text.Json.Serialization;
+using global::System.Xml;
 
 internal static class Converting
 {
@@ -412,7 +412,7 @@ public sealed class AdditionalValues<T>(
     public IEnumerator<KeyValuePair<string, JsonElement>> GetEnumerator() =>
         values.Keys.Select(key => KeyValuePair.Create(key, this[key])).GetEnumerator();
 
-    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>Enums written as their names. Numbers are refused.</summary>

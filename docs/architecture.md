@@ -295,6 +295,10 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
 - Files, multipart bodies and streams are not generated yet, and are reported as errors. Nothing binds, calls or registers a service yet.
 
+### Request context
+
+A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations.
+
 ## HTTP mapping
 
 ![Planned design: a request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)

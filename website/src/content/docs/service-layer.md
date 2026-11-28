@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces and result types are generated. Nothing calls them yet: endpoints, controllers, the host project and registration are planned for milestones M2 to M4.
+Interfaces, result types and the request context are generated. Nothing calls them yet: endpoints, controllers, the host project and registration are planned for milestones M2 to M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)
@@ -56,6 +56,43 @@ Each response in the spec is one case, so a `switch` that leaves one out gets a 
 | Response headers | Properties of the case; optional ones come last |
 
 Files, multipart bodies and streams are reported as errors for now.
+
+## The request
+
+Ask for `IRequestContext` in your service's constructor to see who is calling and what was sent:
+
+```csharp
+public class WidgetsService(IRequestContext request) : IWidgetsService
+{
+    public Task<WidgetsReadResult> ReadAsync(
+        string id, int? limit, CancellationToken cancellationToken)
+    {
+        var user = request.User.Identity?.Name;
+        request.Headers.TryGetValue("x-tenant", out var tenant);
+        request.AddResponseHeader("x-trace", request.TraceIdentifier);
+        // ...
+    }
+}
+```
+
+| Member | Gives |
+|---|---|
+| `User` | The caller, as a `ClaimsPrincipal` |
+| `Headers` | Request headers, by name without regard to case |
+| `TraceIdentifier`, `Method`, `Path`, `ClientAddress` | Details of the request |
+| `AddResponseHeader` | A response header the spec does not declare |
+
+`Headers` is a fresh copy each time you read it, so read it once if you need several. Add response headers before the response starts, and not ones that frame it, such as `Content-Length`.
+
+Register it until the generated setup does so for you:
+
+```csharp
+using MyService.Requests; // your root namespace
+
+builder.Services.AddRequestContext();
+```
+
+In a test, implement the interface yourself and pass it to the service. Headers declared in the spec arrive as parameters, and are returned in the result.
 
 ## Planned
 

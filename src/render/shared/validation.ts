@@ -93,14 +93,14 @@ export function renderValidation(rootNamespace: string): string {
 namespace ${rootNamespace}.Validation;
 
 // Inside the namespace, so that a type in the spec cannot hide these.
-using System;
-using System.Collections;
-using System.ComponentModel.DataAnnotations;
-using System.Globalization;
-using System.Linq;
-using System.Numerics;
-using System.Text.RegularExpressions;
-using ${rootNamespace}.Serialization;
+using global::System;
+using global::System.Collections;
+using global::System.ComponentModel.DataAnnotations;
+using global::System.Globalization;
+using global::System.Linq;
+using global::System.Numerics;
+using global::System.Text.RegularExpressions;
+using global::${rootNamespace}.Serialization;
 
 /// <summary>A constraint from the spec. A missing or null value is not judged.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]

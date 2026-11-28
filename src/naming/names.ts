@@ -15,10 +15,13 @@ import { nameServices, type ServiceName } from "./services.js";
 const frameworkTypes = (
   "Action Array Attribute Boolean Byte CancellationToken Char Console Convert DateOnly " +
   "DateTime DateTimeOffset Decimal Dictionary Double Enum Environment Exception Func Guid " +
-  "IAsyncEnumerable IEnumerable IReadOnlyList Int16 Int32 Int64 JsonSetup List Math Microsoft " +
-  "Nullable " +
+  "IAsyncEnumerable IEnumerable IReadOnlyList Int16 Int32 Int64 IRequestContext JsonSetup List " +
+  "Math Microsoft Nullable " +
   "Object Single String System Task TimeOnly TimeSpan Type Uri Value ValueTask"
 ).split(" ");
+
+// Namespaces below the root that hold the emitter's own code.
+const ownNamespaces = ["Serialization", "Validation", "Requests"];
 
 // Names a record already has, which a property cannot take.
 const recordMembers = new Set(
@@ -89,6 +92,7 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   // The converters have a namespace of their own.
   namespaces.add(`${rootNamespace}.Serialization`.toLowerCase());
   namespaces.add(`${rootNamespace}.Validation`.toLowerCase());
+  namespaces.add(`${rootNamespace}.Requests`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes].map((name) => name.toLowerCase()),
@@ -236,9 +240,9 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
 
 /** The namespace parts below the root of a type or interface from a namespace of the spec. */
 function namespaceOf(model: ApiModel, rootNamespace: string, namespace: string[]): string[] {
-  // A namespace from the spec must not merge with the converters' namespace.
+  // A namespace from the spec must not merge with one of the emitter's own.
   return relativeNamespace(model, rootNamespace, namespace).map((part, index) =>
-    index === 0 && (part === "Serialization" || part === "Validation") ? `${part}Types` : part,
+    index === 0 && ownNamespaces.includes(part) ? `${part}Types` : part,
   );
 }
 

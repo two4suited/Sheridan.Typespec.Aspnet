@@ -1,6 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Services.Requests;
 using Xunit;
 
 namespace Services.Tests;
@@ -78,5 +84,88 @@ public class ServiceTests
             WidgetsCreateResult.Default other => other.StatusCode,
         };
         Assert.Equal(422, code);
+    }
+
+    // What a developer writes to test a service that needs the request.
+    private sealed class FakeRequest : IRequestContext
+    {
+        public ClaimsPrincipal User { get; init; } = new();
+
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> Headers { get; init; } =
+            new Dictionary<string, IReadOnlyList<string>>();
+
+        public string TraceIdentifier => "trace";
+
+        public string Method => "GET";
+
+        public string Path => "/";
+
+        public IPAddress? ClientAddress => null;
+
+        public List<(string, string)> Added { get; } = [];
+
+        public void AddResponseHeader(string name, string value) => Added.Add((name, value));
+    }
+
+    [Fact]
+    public void CanBeFaked()
+    {
+        var fake = new FakeRequest();
+
+        ((IRequestContext)fake).AddResponseHeader("x-a", "1");
+
+        Assert.Equal(("x-a", "1"), Assert.Single(fake.Added));
+    }
+
+    [Fact]
+    public void ReadsTheCurrentRequestForEachScope()
+    {
+        using var provider = new ServiceCollection().AddRequestContext().BuildServiceProvider(true);
+        var http = new DefaultHttpContext { TraceIdentifier = "t1" };
+        http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "ann")], "test"));
+        http.Request.Method = "POST";
+        http.Request.PathBase = "/api";
+        http.Request.Path = "/widgets";
+        http.Request.Headers.Append("X-Tenant", new[] { "a", "b" });
+        http.Connection.RemoteIpAddress = IPAddress.Loopback;
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = http;
+
+        using var scope = provider.CreateScope();
+        var request = scope.ServiceProvider.GetRequiredService<IRequestContext>();
+        request.AddResponseHeader("x-trace", request.TraceIdentifier);
+
+        Assert.Equal("ann", request.User.FindFirst("sub")!.Value);
+        Assert.Equal("POST", request.Method);
+        Assert.Equal("/api/widgets", request.Path);
+        Assert.Equal(new[] { "a", "b" }, request.Headers["x-tenant"]);
+        Assert.Equal(IPAddress.Loopback, request.ClientAddress);
+        Assert.Equal("t1", http.Response.Headers["x-trace"]);
+    }
+
+    [Fact]
+    public void RefusesToReadOutsideARequest()
+    {
+        using var provider = new ServiceCollection().AddRequestContext().BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var request = scope.ServiceProvider.GetRequiredService<IRequestContext>();
+
+        Assert.Throws<InvalidOperationException>(() => request.Method);
+    }
+
+    [Fact]
+    public void ShowsOnlyTheCurrentRequestToALongLivedHolder()
+    {
+        using var provider = new ServiceCollection().AddRequestContext().BuildServiceProvider();
+        var accessor = provider.GetRequiredService<IHttpContextAccessor>();
+        using var scope = provider.CreateScope();
+        var held = scope.ServiceProvider.GetRequiredService<IRequestContext>();
+
+        // The server may use one context object for one request after another.
+        var http = new DefaultHttpContext();
+        accessor.HttpContext = http;
+        http.Request.Headers["x-user"] = "ann";
+        Assert.Equal("ann", held.Headers["x-user"][0]);
+        http.Request.Headers["x-user"] = "bob";
+        Assert.Equal("bob", held.Headers["x-user"][0]);
     }
 }

@@ -34,8 +34,33 @@ model CultureInfo {
   @minValue(1) g: int64;
 }
 
+model IRequestContext {
+  i: string;
+}
+
+model HttpContext {
+  j: string;
+}
+
+model ClaimsPrincipal {
+  k: string;
+}
+
 model JsonSetup {
   h: utcDateTime;
+}
+
+// Namespaces named like the ones that generated code uses.
+namespace System {
+  model Gadget {
+    l: utcDateTime;
+  }
+}
+
+namespace Microsoft {
+  model Gizmo {
+    m: string;
+  }
 }
 
 @route("/all")
@@ -47,5 +72,10 @@ interface All {
   @route("/jsonexception") @get getJsonException(): JsonException;
   @route("/regex") @get getRegex(): Regex;
   @route("/cultureinfo") @get getCultureInfo(): CultureInfo;
+  @route("/gadget") @get getGadget(): System.Gadget;
+  @route("/gizmo") @get getGizmo(): Microsoft.Gizmo;
+  @route("/irequestcontext") @get getIRequestContext(): IRequestContext;
+  @route("/httpcontext") @get getHttpContext(): HttpContext;
+  @route("/claimsprincipal") @get getClaimsPrincipal(): ClaimsPrincipal;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
 }

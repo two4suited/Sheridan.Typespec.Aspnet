@@ -66,4 +66,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0060](0060-rename-the-project-to-sheridan-typespec-aspnet.md) | Rename the project to Sheridan.Typespec.Aspnet | accepted |
 | [0061](0061-pass-operation-inputs-as-plain-parameters.md) | Pass operation inputs as plain parameters | accepted |
 | [0062](0062-name-interfaces-for-loose-operations-after-their-namespace.md) | Name interfaces for loose operations after their namespace | accepted |
-| [0063](0063-name-result-unions-and-their-cases.md) | Name result unions and their cases | proposed |
+| [0063](0063-name-result-unions-and-their-cases.md) | Name result unions and their cases | accepted |
+| [0064](0064-reach-the-request-through-an-injected-context.md) | Reach the request through an injected context | accepted |
