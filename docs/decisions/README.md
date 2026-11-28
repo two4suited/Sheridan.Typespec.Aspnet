@@ -40,3 +40,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0034](0034-choose-emitter-option-defaults.md) | Choose the emitter option defaults | accepted |
 | [0035](0035-version-releases-semantically.md) | Version releases semantically | proposed |
 | [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | proposed |
+| [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | proposed |

@@ -57,6 +57,7 @@ npm run check
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.tsx` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "typespec-aspnet"` |
 | `samples/` | Specs used to try the emitter |
+| `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
 | `docs/decisions/` | [Architecture decision records](docs/decisions/README.md) |
@@ -72,6 +73,18 @@ Tests compile a spec in memory and check the emitted files and diagnostics. Use 
 Tests stop with an error if the build is older than the source.
 
 To accept changed snapshots, run `npm run test:update`, then review the diff. A missing snapshot is written on the first local run, and fails when `CI=true`.
+
+## Documentation site
+
+The site is in `website/` and has its own dependencies. It is built and link-checked, not hosted ([ADR 0026](docs/decisions/0026-build-the-documentation-site-without-hosting.md)). It needs Node.js 22.23.4 or later.
+
+```bash
+cd website
+npm ci
+npm run build
+```
+
+`npm run dev` serves it locally. The architecture document, decision records, release notes and the README's option table are copied in at build time ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)); edit them where they are. After changing one while `npm run dev` runs, run `npm run sync`.
 
 ## Pull requests
 

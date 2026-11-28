@@ -1,0 +1,7 @@
+.astro/
+dist/
+# Copied from the repository by scripts/sync-docs.mjs.
+src/content/docs/architecture.md
+src/content/docs/options.md
+src/content/docs/decisions/
+src/content/docs/releases/
