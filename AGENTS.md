@@ -10,3 +10,18 @@ Any discussion should be made into an ADR.
 - When a decision changes, add a new record and mark the old one as superseded.
 - Add every record to the index in [docs/decisions/README.md](docs/decisions/README.md).
 - Commit the record in the same pull request as the change it explains.
+
+## Pull requests
+
+Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every change. In short:
+
+1. Branch from `main`, run `npm run check`, and open a pull request.
+2. Have Claude Opus review it from your session.
+3. Fix the findings, record the result on the pull request, and check that CI passes.
+4. Merge, and delete the branch.
+
+Ask the owner before anything that needs their decision, and before pushing a tag.
+
+## Releases
+
+Follow [the release process](docs/releases/README.md). Never publish to NuGet or npm.

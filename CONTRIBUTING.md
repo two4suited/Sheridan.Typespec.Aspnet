@@ -73,6 +73,30 @@ Tests stop with an error if the build is older than the source.
 
 To accept changed snapshots, run `npm run test:update`, then review the diff. A missing snapshot is written on the first local run, and fails when `CI=true`.
 
+## Pull requests
+
+Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
+
+1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
+2. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
+3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)).
+4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)):
+
+   | Severity | Before merging |
+   |---|---|
+   | Must fix, high, should fix, medium | Fix it, or open an issue for it and say why it can wait |
+   | Low, nit | Fix it, or say that it is not being fixed |
+
+   A security problem or a broken build is always fixed first.
+
+5. Comment the review result on the pull request: what was found, fixed, and left.
+6. Merge only when CI passes. The repository's plan does not allow requiring this, so check it yourself.
+7. Delete the branch. GitHub removes the remote one on merge ([ADR 0018](docs/decisions/0018-delete-branches-after-merge.md)).
+
+## Releases
+
+See [the release process](docs/releases/README.md).
+
 ## Dependency versions
 
 The Alloy packages are held to the minor version that matches `@typespec/emitter-framework`. Upgrade them together; see [ADR 0016](docs/decisions/0016-pin-alloy-to-the-emitter-framework-version.md).
