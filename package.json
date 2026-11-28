@@ -1,0 +1,57 @@
+{
+  "name": "typespec-aspnet",
+  "version": "0.1.0",
+  "description": "TypeSpec emitter that generates ASP.NET Core servers in C#",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "main": "dist/src/index.js",
+  "exports": {
+    ".": {
+      "typespec": "./lib/main.tsp",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "lib"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && alloy build",
+    "watch": "alloy build --watch",
+    "lint": "oxlint . --deny-warnings",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:deps": "node scripts/check-single-alloy.mjs",
+    "smoke": "tsp compile samples/placeholder --emit typespec-aspnet --output-dir tsp-output",
+    "check": "npm run check:deps && npm run format:check && npm run lint && npm run build && npm run smoke",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@typespec/compiler": "^1.18.0",
+    "@typespec/http": "^1.18.0"
+  },
+  "dependencies": {
+    "@alloy-js/core": "0.25.0",
+    "@alloy-js/csharp": "0.25.0",
+    "@alloy-js/msbuild": "0.25.0",
+    "@alloy-js/python": "0.6.0",
+    "@alloy-js/typescript": "0.25.0",
+    "@typespec/emitter-framework": "0.22.0"
+  },
+  "devDependencies": {
+    "@alloy-js/cli": "0.25.0",
+    "@types/node": "^22.12.0",
+    "@typespec/compiler": "1.18.0",
+    "@typespec/http": "1.18.0",
+    "@typespec/prettier-plugin-typespec": "^1.18.0",
+    "oxlint": "^1.95.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  }
+}

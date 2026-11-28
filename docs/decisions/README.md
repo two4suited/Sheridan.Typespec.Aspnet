@@ -19,3 +19,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | accepted |
 | [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | accepted |
 | [0015](0015-build-the-documentation-site-with-astro.md) | Build the documentation site with Astro | accepted |
+| [0016](0016-pin-alloy-to-the-emitter-framework-version.md) | Pin Alloy to the version the emitter framework supports | accepted |
+| [0017](0017-keep-the-emitter-package-at-the-repository-root.md) | Keep the emitter package at the repository root | accepted |
