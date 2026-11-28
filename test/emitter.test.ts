@@ -6,6 +6,7 @@ describe("emitter", () => {
     const outputs = await emit("@service namespace Demo;");
 
     expect(Object.keys(outputs)).toEqual([
+      "Demo.Generated/.sheridan-typespec-aspnet-manifest.json",
       "Demo.Generated/Demo.Generated.csproj",
       "Demo.Generated/Serialization/Converters.cs",
       "Demo.Generated/Serialization/JsonSetup.cs",

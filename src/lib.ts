@@ -112,6 +112,30 @@ export const $lib = createTypeSpecLibrary({
           'The root namespace cannot start with "Program", the name of the host\'s entry point. Set project-name or root-namespace.',
       },
     },
+    "manifest-unreadable": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`The manifest "${"path"}" cannot be read, so no old generated file is deleted. Delete files the spec no longer produces yourself.`,
+      },
+    },
+    "stale-file-kept": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`"${"path"}" is no longer generated, but it was changed or is reached through a link, so it is left. Delete it yourself.`,
+      },
+    },
+    "host-reference-stale": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`"${"path"}" does not refer to the generated project. Its project reference should be "${"expected"}".`,
+      },
+    },
+    "solution-missing-project": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
+      },
+    },
     "unsupported-type": {
       severity: "error",
       messages: {

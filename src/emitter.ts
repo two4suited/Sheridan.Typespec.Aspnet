@@ -15,8 +15,10 @@ import { renderModels } from "./render/shared/models.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderServices } from "./render/shared/services.js";
 import { renderValidation } from "./render/shared/validation.js";
+import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { projectNames } from "./scaffold/names.js";
 import { generatedProject, scaffoldFiles } from "./scaffold/projects.js";
+import { checkReferences } from "./scaffold/references.js";
 import { writeOnce } from "./scaffold/write.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
@@ -61,13 +63,19 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     return;
   }
   const project = generatedProject(projects);
+  const folder = resolvePath(context.emitterOutputDir, projects.generated);
   const generated = [
-    project,
-    ...files.map((file) => ({ ...file, path: `${projects.generated}/${file.path}` })),
+    { ...project, path: project.path.slice(projects.generated.length + 1) },
+    ...files,
   ];
+  const paths = generated.map((file) => file.path);
+  // Deleted first, so that a file renamed only in letter case is not deleted after it is written.
+  await deleteStale(context.program, folder, paths);
+  // The manifest comes before the files, so that an interrupted compile leaves none unlisted.
+  generated.unshift({ path: manifestName, content: renderManifest(paths) });
   for (const file of generated) {
     await emitFile(context.program, {
-      path: resolvePath(context.emitterOutputDir, file.path),
+      path: resolvePath(folder, file.path),
       content: file.content,
     });
   }
@@ -81,6 +89,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     resolvePath(root, context.emitterOutputDir, project.path),
     false,
   );
+  await checkReferences(context.program, host, projects, reference, options.scaffoldTests);
   for (const file of scaffoldFiles(
     projects,
     options.rootNamespace,

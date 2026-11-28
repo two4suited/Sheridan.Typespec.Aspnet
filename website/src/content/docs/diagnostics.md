@@ -12,6 +12,10 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `host-inside-generated` | Error | The host folder is inside the emitter output folder, which holds rebuilt files | Set [`host-output-dir`](/options/) to another folder |
 | `generated-inside-host` | Error | The emitter output folder is inside the host or test project folder | Set `emitter-output-dir` or [`host-output-dir`](/options/) to another folder |
 | `reserved-namespace` | Error | The root namespace starts with `Program` | Set [`project-name` or `root-namespace`](/options/) |
+| `manifest-unreadable` | Warning | The list of generated files cannot be read, so old ones are not deleted | Delete files the spec no longer produces |
+| `stale-file-kept` | Warning | A file that is no longer generated was changed, or is reached through a link | Delete it yourself |
+| `host-reference-stale` | Warning | Your host project does not refer to the generated project | Use the reference path in the message |
+| `solution-missing-project` | Warning | The solution lacks the test project | Add the project in the message to it |
 | `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as a union whose cases cannot be told apart, a property redeclared with another type, or a file, multipart or streaming body | Change the type at the reported location |
 | `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |

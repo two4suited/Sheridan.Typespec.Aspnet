@@ -18,7 +18,7 @@ Minimal API and controllers are two consumers of **one** intermediate model ([AD
 | `src/render/shared/` | Writers both styles use | Model, naming |
 | `src/render/minimal/` | Minimal API writers (planned) | Model, naming, shared |
 | `src/render/controllers/` | Controller writers (planned) | Model, naming, shared |
-| `src/scaffold/` | Project, solution and host files, and writing them once; a manifest is planned | Model, naming |
+| `src/scaffold/` | Project, solution and host files, and writing them once, and the manifest of generated files | Model, naming |
 
 Rules:
 
@@ -83,11 +83,11 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 - `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
 - The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
 - The emitter output folder cannot be inside the host or test project, which would compile its files twice.
-- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. A check that reports this is planned.
+- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. Each compile warns when the host project does not hold the expected reference, or the solution lacks the test project.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
 - All options and defaults are listed in the [README](../README.md#options); the defaults are [ADR 0034](decisions/0034-choose-emitter-option-defaults.md).
 - Symbolic links are not resolved when checking that the host folder is outside the generated one.
-- With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing. A manifest of generated files is planned.
+- With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing.
 
 ## Boundary between generated and developer code
 
@@ -314,12 +314,13 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 
 ## Regeneration
 
-Steps 1, 2 and 4 are planned; step 3 works today. A host file you delete is created again.
+1. The emitter lists the files of the generated project in `.sheridan-typespec-aspnet-manifest.json` in that project's folder.
+2. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it still starts with the generated notice and no link leads to it; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
+3. Deletion happens before writing, so a file renamed only in letter case survives, and the new manifest is written before the files, so an interrupted compile leaves none unlisted.
+4. A spec with errors changes nothing, and nor does a dry run.
+5. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.
 
-1. The emitter records every file it writes to the generated project in a manifest, `.sheridan-typespec-aspnet-manifest.json`.
-2. On the next compile it deletes only files listed there that are no longer produced.
-3. A host file is written only when it does not exist. It is never changed or deleted.
-4. A new service interface gets a new stub file; existing files are left alone.
+Not covered: files written before the manifest existed, and the old project folder after the project name changes. Delete those yourself. New service interfaces will get new stub files, once stubs are generated.
 
 ## Testing
 
