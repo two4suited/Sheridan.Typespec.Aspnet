@@ -196,7 +196,7 @@ A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sen
 | `Optional<T>` | Absent, or set to a value; `null` is refused |
 | `OptionalNullable<T>` | Absent, set, or cleared with `null` |
 
-Numbers written as text cannot be used in a merge-patch body.
+Numbers written as text cannot be used in a merge-patch body. Unions and discriminated models that would need their own body shape, or appear in a merge patch, are reported as errors.
 
 ## Enums and unions
 

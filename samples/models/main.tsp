@@ -83,6 +83,12 @@ model Item {
   note?: string | null;
   due?: utcDateTime;
   until?: utcDateTime | null;
+  stamps?: utcDateTime[];
+  byKey?: Record<Leaf>;
+}
+
+model Leaf {
+  value: string;
 }
 
 @route("/items")

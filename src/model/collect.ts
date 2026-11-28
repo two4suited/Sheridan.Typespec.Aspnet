@@ -1,6 +1,7 @@
 import {
   isErrorModel,
   serializeValueAsJson,
+  type Model,
   type ModelProperty,
   type Namespace,
   type Program,
@@ -157,7 +158,7 @@ function collectOperation(
     visibility: merge ? undefined : visibility,
   };
   const requestBody = body && collectBody(program, collector, body, [...usage, "request"], request);
-  if (merge && requestBody?.kind === "single") markPatch(collector, requestBody.type);
+  if (merge && requestBody?.kind === "single") markPatch(program, collector, requestBody.type);
 
   return {
     ...documentation(program, operation.operation),
@@ -257,14 +258,35 @@ const phases: [Visibility, string][] = [
   [Visibility.Query, "Query"],
 ];
 
-/** Marks a merge-patch model, and the models its properties hold directly. */
-function markPatch(collector: TypeCollector, ref: TypeRef): void {
-  if (ref.kind === "nullable") return markPatch(collector, ref.type);
-  if (ref.kind !== "named") return;
+/**
+ * Marks a merge-patch model and the models it holds, except through arrays, which a patch
+ * replaces whole.
+ */
+function markPatch(
+  program: Program,
+  collector: TypeCollector,
+  ref: TypeRef,
+  seen: Set<string> = new Set(),
+): void {
+  if (ref.kind === "nullable") return markPatch(program, collector, ref.type, seen);
+  if (ref.kind === "record") return markPatch(program, collector, ref.value, seen);
+  if (ref.kind !== "named" || seen.has(ref.id)) return;
+  seen.add(ref.id);
   const type = collector.types.get(ref.id);
-  if (type?.kind !== "model" || type.patch) return;
+  if (type?.kind === "union") {
+    for (const variant of type.variants) markPatch(program, collector, variant.type, seen);
+  }
+  if (type?.kind !== "model") return;
+  if (collector.isPolymorphic(type.source as Model)) {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: "discriminated model in a merge-patch body" },
+      target: type.source,
+    });
+    return;
+  }
   type.patch = true;
-  for (const property of type.properties) markPatch(collector, property.type);
+  for (const property of type.properties) markPatch(program, collector, property.type, seen);
 }
 
 interface BodyContext {

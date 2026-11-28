@@ -219,7 +219,7 @@ function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
   if (type.kind !== "model" || !type.omitted) return [name];
   // A request shape says which request it is for.
   return type.phase
-    ? [`${name}${type.phase}`, `${name}Body`, fromUse]
+    ? [`${name}${type.phase}`, `${name}${type.phase}Request`, fromUse]
     : [name, `${name}Body`, fromUse];
 }
 

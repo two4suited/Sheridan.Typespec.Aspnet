@@ -178,7 +178,13 @@ export function renderModels(
     const attributes = type.attributes.map((attribute) => {
       const converter = /^JsonConverter\(typeof\((.+)\)\)$/.exec(attribute)![1];
       const value = type.text.replace(/\?$/, "");
-      return `JsonConverter(typeof(${wrapper}Converter<${value}, ${converter}>))`;
+      // Clearable values need a different converter for reference types than for value types.
+      const reference =
+        value.endsWith("]") ||
+        value.includes(".IEnumerable<") ||
+        ["string", "global::System.Uri"].includes(value);
+      const kind = clearable && reference ? `${wrapper}Reference` : wrapper;
+      return `JsonConverter(typeof(${kind}Converter<${value}, ${converter}>))`;
     });
     return [
       ...docComment(property.doc, "    "),

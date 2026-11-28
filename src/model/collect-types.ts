@@ -211,6 +211,12 @@ export class TypeCollector {
       if (!type.name && others.length === 1 && others.length < variants.length) {
         return { kind: "nullable", type: this.body(others[0].type, usage, rule) };
       }
+      // Unions are not reshaped, so hidden properties inside one would get through.
+      const hidden = new Set<ModelProperty>();
+      for (const variant of others) this.#lost(variant.type, rule, hidden, new Set());
+      if (hidden.size > 0) {
+        return this.#unsupported(type, "union whose members hide properties in a body");
+      }
     }
     if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
@@ -227,6 +233,9 @@ export class TypeCollector {
     const lost = new Set<ModelProperty>();
     this.#lost(model, rule, lost, new Set());
     if (lost.size === 0) return this.reference(model, usage);
+    if (this.isPolymorphic(model)) {
+      return this.#unsupported(model, "discriminated model that hides properties in a body");
+    }
 
     const omitted = [...walkPropertiesInherited(model)]
       .filter((property) => rule.omits(property))
@@ -247,17 +256,26 @@ export class TypeCollector {
     });
   }
 
+  /** True for a model in a `@discriminator` hierarchy. */
+  isPolymorphic(model: Model): boolean {
+    for (let current: Model | undefined = model; current; current = current.baseModel) {
+      if (getDiscriminator(this.program, current)) return true;
+    }
+    return false;
+  }
+
   /** Finds the properties the model, or a model inside it, would lose. */
   #lost(type: Type, rule: BodyRule, lost: Set<ModelProperty>, seen: Set<Type>): void {
     if (type.kind === "Union") {
-      for (const variant of type.variants.values()) {
-        if (!type.name) this.#lost(variant.type, rule, lost, seen);
-      }
+      for (const variant of type.variants.values()) this.#lost(variant.type, rule, lost, seen);
     }
     if (type.kind !== "Model" || seen.has(type)) return;
     seen.add(type);
     if (type.indexer) this.#lost(type.indexer.value, rule, lost, seen);
     if (type.baseModel) this.#lost(type.baseModel, rule, lost, seen);
+    if (getDiscriminator(this.program, type)) {
+      for (const derived of type.derivedModels) this.#lost(derived, rule, lost, seen);
+    }
     for (const property of type.properties.values()) {
       if (rule.omits(property)) lost.add(property);
       else this.#lost(property.type, rule, lost, seen);

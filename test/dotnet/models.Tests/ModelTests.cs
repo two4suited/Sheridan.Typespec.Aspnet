@@ -107,6 +107,10 @@ public class ModelTests
         Assert.Null(change.Until.Value);
         Assert.Contains("\"until\":null", JsonSerializer.Serialize(change, Options));
         Assert.Throws<JsonException>(() => Read<ItemMergePatchUpdate>("""{"name":null}"""));
+
+        const string stamps = """{"stamps":["2026-01-02T03:04:05Z"]}""";
+        Assert.Equal(stamps, JsonSerializer.Serialize(Read<ItemMergePatchUpdate>(stamps), Options));
+        Assert.Null(Read<ItemMergePatchUpdate>("""{"stamps":null}""").Stamps.Value);
     }
 
     [Fact]

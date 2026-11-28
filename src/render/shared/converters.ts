@@ -363,6 +363,34 @@ public sealed class OptionalNullableConverter<T, TConverter> : JsonConverter<Opt
     }
 }
 
+/// <summary>An <see cref="OptionalNullable{T}"/> of a reference type with its own format.</summary>
+public sealed class OptionalNullableReferenceConverter<T, TConverter>
+    : JsonConverter<OptionalNullable<T?>>
+    where T : class
+    where TConverter : JsonConverter<T>, new()
+{
+    public override bool HandleNull => true;
+
+    public override OptionalNullable<T?> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Null
+            ? new(null)
+            : new(new TConverter().Read(ref reader, typeof(T), options));
+
+    public override void Write(
+        Utf8JsonWriter writer, OptionalNullable<T?> value, JsonSerializerOptions options)
+    {
+        if (value.Value is { } present)
+        {
+            new TConverter().Write(writer, present, options);
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+    }
+}
+
 public sealed class UnixTimestamp32Converter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(

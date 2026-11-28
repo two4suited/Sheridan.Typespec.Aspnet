@@ -574,6 +574,17 @@ describe("visibility", () => {
     );
   });
 
+  it.each([
+    "model Inner { @visibility(Lifecycle.Read) id: string; } model W { c: Inner | string; } @post op make(@body w: W): void;",
+    '@discriminator("type") model Pet { type: string; @visibility(Lifecycle.Read) id: string; } model Cat extends Pet { type: "cat"; } @post op make(@body p: Pet): void;',
+    '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+  ])("refuses a body shape it cannot protect: %s", async (code) => {
+    const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
+    collectModel(program);
+
+    expect(program.diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+  });
+
   it("marks merge-patch models", async () => {
     const model = await collect(`
       model Widget { name: string; part?: { code: string }; }
