@@ -8,7 +8,7 @@ A [TypeSpec](https://typespec.io) emitter that will generate ASP.NET Core server
 
 ## Options
 
-Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. They are accepted and checked now, but have no effect on output until the matching features exist.
+Set these under `options: typespec-aspnet:` in `tspconfig.yaml`. All are checked. Today only `project-name`, `root-namespace` (which set the C# namespace) and `collection-type` change the output; the others take effect when the matching features exist.
 
 | Option | Values | Default |
 |---|---|---|
