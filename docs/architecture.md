@@ -40,16 +40,35 @@ Rules:
 
 ## Intermediate model
 
+Defined in `src/model/types.ts` and filled by `collectModel`.
+
 | Item | Holds |
 |---|---|
-| Service | Name, namespace, versions, servers, authentication |
-| Version | One complete set of groups and types per API version |
-| Group | A TypeSpec interface, its route prefix and operations |
-| Operation | Verb, route, parameters, request body, responses, auth requirements, paging, streaming, docs |
-| Response | Status or range, content types, headers, payload type |
-| Type | Scalars, models, enums, unions, visibility variants and constraints |
+| Service | Namespace, servers, authentication schemes, groups |
+| Group | A TypeSpec interface, or the operations declared directly in a namespace |
+| Operation | Verb, route, parameters, request body, responses, authentication alternatives, docs |
+| Response | Status, range or default, whether it is an error, headers and body per content type |
+| Body | A single value, a file, or multipart parts |
+| Type | A table of models, enums, unions and custom scalars, referred to by id |
 
-The model is plain data, except that each item keeps a reference to its TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
+How TypeSpec constructs appear:
+
+| TypeSpec | Model |
+|---|---|
+| `T[]`, `is Array<T>` | An array reference |
+| `Record<T>` with nothing else | A record reference |
+| `...Record<T>`, `extends Record<T>` | `additionalProperties` on the model |
+| `extends` | `base` on the derived model, which declares only its own properties |
+| `is`, spread | Properties copied into the model |
+| `T \| null` | A nullable reference |
+| A property typed `never` | Left out |
+| Template instances | One declaration each, with their type arguments |
+| Visibility | Lifecycle phases listed on each property; separate request and response types are not built yet |
+| Headers or parameters mixed into a body | A body-only model without them |
+
+Not collected yet: validation constraints, encodings, paging, streaming and API versions. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
+
+The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
 
 ## Output layout
 

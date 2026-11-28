@@ -98,6 +98,12 @@ export const $lib = createTypeSpecLibrary({
           "The host folder cannot be inside the emitter output folder, which holds rebuilt files. Set host-output-dir to another folder.",
       },
     },
+    "unsupported-type": {
+      severity: "error",
+      messages: {
+        default: paramMessage`This type cannot be generated: ${"kind"}.`,
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {

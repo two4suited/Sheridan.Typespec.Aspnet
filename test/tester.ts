@@ -11,3 +11,6 @@ export const Tester = createTester(packageRoot, {
 
 /** Compiles specs and runs the built emitter. */
 export const EmitterTester = Tester.emit("typespec-aspnet");
+
+/** A tester for HTTP specs: imports the library and opens its namespace. */
+export const HttpTester = Tester.import("@typespec/http").using("Http");
