@@ -4,6 +4,7 @@ import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
 import { resolveOptions } from "./options.js";
 import { renderConverters } from "./render/shared/converters.js";
+import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { renderValidation } from "./render/shared/validation.js";
 
@@ -23,6 +24,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       path: "Serialization/Converters.cs",
       content: renderConverters(options.rootNamespace),
     },
+    { path: "Serialization/JsonSetup.cs", content: renderJsonSetup(options.rootNamespace) },
     { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
     ...renderModels(context.program, model, names, options),
   ];

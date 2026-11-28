@@ -1,13 +1,21 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Models.Tests;
 
 public class ModelTests
 {
-    private static readonly JsonSerializerOptions Options =
-        new(JsonSerializerDefaults.Web) { NumberHandling = JsonNumberHandling.Strict };
+    private static readonly JsonSerializerOptions Options = Setup();
+
+    private static JsonSerializerOptions Setup()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Serialization.JsonSetup.Configure(options);
+        return options;
+    }
 
     private const string Minimal = """
         {"id":"a","count":1,"nullable":null,"tags":[],"anything":{"x":1},"many":[{"y":[true]}],
@@ -111,6 +119,34 @@ public class ModelTests
         const string stamps = """{"stamps":["2026-01-02T03:04:05Z"]}""";
         Assert.Equal(stamps, JsonSerializer.Serialize(Read<ItemMergePatchUpdate>(stamps), Options));
         Assert.Null(Read<ItemMergePatchUpdate>("""{"stamps":null}""").Stamps.Value);
+    }
+
+    [Fact]
+    public void MatchesNamesExactlyAndRefusesNumbersAsText()
+    {
+        Assert.Throws<JsonException>(() => Read(Minimal.Replace("\"id\"", "\"Id\"")));
+        Assert.Throws<JsonException>(() => Read(Minimal.Replace("\"count\":1", "\"count\":\"1\"")));
+        Read(Minimal.Replace("\"id\"", "\"extra\":true,\"id\""));
+    }
+
+    [Fact]
+    public void AppliesToBothServerStyles()
+    {
+        var services = new ServiceCollection();
+        Serialization.JsonSetup.AddGeneratedJson(services);
+        using var provider = services.BuildServiceProvider();
+
+        var http = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>();
+        var mvc = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>();
+
+        foreach (var options in new[] { http.Value.SerializerOptions, mvc.Value.JsonSerializerOptions })
+        {
+            Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
+            Assert.False(options.PropertyNameCaseInsensitive);
+            Assert.Equal(JsonNumberHandling.Strict, options.NumberHandling);
+            Assert.True(options.AllowOutOfOrderMetadataProperties);
+            Assert.Equal(JsonUnmappedMemberHandling.Skip, options.UnmappedMemberHandling);
+        }
     }
 
     [Fact]

@@ -13,7 +13,8 @@ import { pascalCase } from "./identifiers.js";
 const frameworkTypes = (
   "Action Array Attribute Boolean Byte CancellationToken Char Console Convert DateOnly " +
   "DateTime DateTimeOffset Decimal Dictionary Double Enum Environment Exception Func Guid " +
-  "IAsyncEnumerable IEnumerable IReadOnlyList Int16 Int32 Int64 List Math Microsoft Nullable " +
+  "IAsyncEnumerable IEnumerable IReadOnlyList Int16 Int32 Int64 JsonSetup List Math Microsoft " +
+  "Nullable " +
   "Object Single String System Task TimeOnly TimeSpan Type Uri Value ValueTask"
 ).split(" ");
 
