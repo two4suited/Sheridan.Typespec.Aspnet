@@ -62,7 +62,58 @@ model Hound extends Pet {
   tricks: int32;
 }
 
+@discriminator("type")
+model Shape {
+  kind: string;
+}
+
+model Round extends Shape {
+  type: "round";
+}
+
+@discriminator("kind")
+model Animalia {
+  kind: string;
+}
+
+model Mammal extends Animalia {
+  fur: boolean;
+}
+
+model Fox extends Mammal {
+  kind: "fox";
+}
+
+model BaseThing {
+  id: string;
+}
+
+model Barker extends BaseThing {
+  bark: string;
+}
+
+model Liver {
+  id: string;
+  lives: int32;
+}
+
+union Beast {
+  Liver,
+  Barker,
+}
+
+union Open {
+  "ToString",
+  "Value",
+  "From",
+  string,
+}
+
 model Holder {
+  shape?: Shape;
+  animalia?: Animalia;
+  beast?: Beast;
+  open?: Open = "Value";
   color?: Color = Color.DarkRed;
   fixed: Color.Red;
   priority?: Priority = Priority.High;

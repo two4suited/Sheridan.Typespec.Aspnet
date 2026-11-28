@@ -189,7 +189,7 @@ Every property names its JSON name with `[JsonPropertyName]`. Not generated yet,
 
 | TypeSpec | C# |
 |---|---|
-| Enum of strings, or a union of string literals | `enum` written as the spec's values; other values and numbers are refused |
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; other values and numbers are refused, though .NET combines comma-separated names |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of types that differ in JSON, such as `string \| int32` | A C# `union` |

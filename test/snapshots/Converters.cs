@@ -316,8 +316,15 @@ public sealed class NumberEnumConverter<TEnum> : JsonConverter<TEnum>
         throw new JsonException($"Expected a value of {typeof(TEnum).Name}.");
     }
 
-    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
+    {
+        if (!Enum.IsDefined(value))
+        {
+            throw new JsonException($"Not a value of {typeof(TEnum).Name}.");
+        }
+
         writer.WriteNumberValue(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+    }
 }
 
 /// <summary>A string with known values that also allows others.</summary>

@@ -30,15 +30,30 @@ export type Shape =
   | { kind: "open"; choices: Choice[] }
   | { kind: "union" };
 
+// Names every record struct already has, plus the two this emitter adds to open sets.
+const openMembers = [
+  "Clone",
+  "Deconstruct",
+  "EqualityContract",
+  "Equals",
+  "From",
+  "GetHashCode",
+  "GetType",
+  "PrintMembers",
+  "ToString",
+  "Value",
+];
+
 function choices(
   typeName: string,
   members: { name: string | undefined; value: string | number; doc?: string }[],
+  reserved: string[] = [],
 ): Choice[] {
-  const used = new Set<string>();
+  const used = new Set<string>(reserved);
   return members.map((member) => {
     let name = pascalCase(member.name ?? String(member.value));
     // A member cannot take its type's name.
-    if (name === typeName) name = `${name}Value`;
+    if (name === typeName || reserved.includes(name)) name = `${name}Value`;
     let unique = name;
     for (let number = 2; used.has(unique); number++) unique = `${name}${number}`;
     used.add(unique);
@@ -74,7 +89,7 @@ export function shapeOf(type: TypeDeclaration, typeName: string): Shape | undefi
   // `"a" | "b" | string`: known values, with any other allowed.
   const open = others.length === 1 && others[0].type.kind === "scalar" ? others[0].type : undefined;
   if (literals.length > 0 && text && open?.name === "string") {
-    return { kind: "open", choices: choices(typeName, literals) };
+    return { kind: "open", choices: choices(typeName, literals, openMembers) };
   }
   return literals.length === 0 ? { kind: "union" } : undefined;
 }
@@ -159,7 +174,7 @@ export function renderChoice(
             .map((line) => `${line}\n`)
             .join(
               "",
-            )}    public static ${self} ${choice.name === "Value" || choice.name === "From" ? `${choice.name}Value` : choice.name} => new(${stringLiteral(String(choice.value))});`,
+            )}    public static ${self} ${choice.name} => new(${stringLiteral(String(choice.value))});`,
       ),
       "",
       `    public static ${self} From(string value) => new(value);`,
@@ -170,7 +185,11 @@ export function renderChoice(
     const cases: UnionCase[] = [];
     for (const variant of union.variants) {
       const found = context.caseOf(variant.type);
-      if (!found) return refuse("union with a case of this type");
+      if (!found) {
+        return refuse(
+          `union whose case "${variant.name ?? variant.type.kind}" is a ${variant.type.kind} that cannot be a case`,
+        );
+      }
       cases.push({ ...found, ...(union.discriminator && { tag: variant.name }) });
     }
     if (new Set(cases.map((c) => c.type)).size !== cases.length) {
@@ -180,6 +199,9 @@ export function renderChoice(
     if (union.discriminator) {
       const { property, envelope, envelopeProperty } = union.discriminator;
       if (cases.some((c) => c.tag === undefined)) return refuse("union with a default variant");
+      if (envelope === "object" && property === envelopeProperty) {
+        return refuse("union whose discriminator and envelope share a name");
+      }
       if (envelope === "none" && cases.some((c) => c.kind !== "object")) {
         return refuse("union without an envelope that holds more than models");
       }
@@ -197,20 +219,44 @@ export function renderChoice(
       if (new Set(kinds).size !== kinds.length) {
         return refuse("union whose cases look the same in JSON");
       }
-      if (objects.length < 2) {
+      // With ASP.NET's usual options a number may be written as a string, so say which is which.
+      const scalarClash = kinds.includes("string") && kinds.includes("number");
+      if (objects.length < 2 && !scalarClash) {
         lines = [...head, declaration];
       } else {
         // Each object needs a required property that no other has, to be recognized by.
-        const wire = (c: UnionCase) => c.model?.properties.map((p) => p.wireName) ?? [];
+        const properties = (c: UnionCase) => {
+          const found = [];
+          for (let type = c.model; type;) {
+            found.push(...type.properties);
+            type = type.base ? (context.model.types.get(type.base) as ModelDeclaration) : undefined;
+          }
+          return found;
+        };
         const marks = objects.map((c) =>
-          c.model?.properties.find(
-            (p) => !p.optional && objects.every((o) => o === c || !wire(o).includes(p.wireName)),
+          properties(c).find(
+            (p) =>
+              !p.optional &&
+              objects.every(
+                (o) => o === c || !properties(o).some((other) => other.wireName === p.wireName),
+              ),
           ),
         );
-        if (kinds.length > 0 || marks.includes(undefined)) {
+        if (
+          objects.length > 1 &&
+          (marks.includes(undefined) || objects.some((c) => c.model?.additionalProperties))
+        ) {
           return refuse("union of objects that cannot be told apart; add a discriminator");
         }
+        const tokens: Record<string, string[]> = {
+          string: ["String"],
+          number: ["Number"],
+          boolean: ["True", "False"],
+          array: ["StartArray"],
+        };
         const classifier = `${name.name}Classifier`;
+        const token = `${json}.JsonTokenType`;
+        const none = `throw new ${json}.JsonException(${stringLiteral(`The value is none of the cases of ${name.name}.`)});`;
         lines = [
           ...head,
           `[${attribute}.JsonUnion(TypeClassifier = typeof(${classifier}))]`,
@@ -218,18 +264,39 @@ export function renderChoice(
           "",
           `public sealed class ${classifier} : ${attribute}.JsonTypeClassifierFactory<${self}>`,
           "{",
-          `    public override ${json}.Serialization.JsonTypeClassifier CreateJsonClassifier(`,
-          `        ${json}.Serialization.JsonTypeClassifierContext context,`,
+          `    public override ${attribute}.JsonTypeClassifier CreateJsonClassifier(`,
+          `        ${attribute}.JsonTypeClassifierContext context,`,
           `        ${json}.JsonSerializerOptions options) =>`,
           `        static (ref ${json}.Utf8JsonReader reader) =>`,
           "        {",
-          "            var copy = reader;",
-          `            using var document = ${json}.JsonDocument.ParseValue(ref copy);`,
-          ...objects.map(
-            (c, i) =>
-              `            if (document.RootElement.TryGetProperty(${stringLiteral(marks[i]!.wireName)}, out _)) return typeof(${c.type});`,
-          ),
-          `            throw new ${json}.JsonException(${stringLiteral(`The value is none of the cases of ${name.name}.`)});`,
+          ...cases
+            .filter((c) => c.kind !== "object")
+            .flatMap((c) =>
+              tokens[c.kind].map(
+                (t) =>
+                  `            if (reader.TokenType == ${token}.${t}) return typeof(${c.type});`,
+              ),
+            ),
+          ...(objects.length === 1
+            ? [
+                `            if (reader.TokenType == ${token}.StartObject) return typeof(${objects[0].type});`,
+              ]
+            : []),
+          ...(objects.length > 1
+            ? [
+                `            if (reader.TokenType == ${token}.StartObject)`,
+                "            {",
+                "                var copy = reader;",
+                `                using var document = ${json}.JsonDocument.ParseValue(ref copy);`,
+                ...objects.map(
+                  (c, i) =>
+                    `                if (document.RootElement.TryGetProperty(${stringLiteral(marks[i]!.wireName)}, out _)) return typeof(${c.type});`,
+                ),
+                "            }",
+                "",
+              ]
+            : []),
+          `            ${none}`,
           "        };",
           "}",
         ];

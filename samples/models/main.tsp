@@ -78,6 +78,11 @@ model Page<T> {
 
 @route("/widgets")
 interface Widgets {
-  @get read(): Widget | Bag | Derived | Page<Widget> | Serialization | OpenDerived;
+  @get read(): Widget;
+  @route("/bag") @get bag(): Bag;
+  @route("/derived") @get derived(): Derived;
+  @route("/page") @get page(): Page<Widget>;
+  @route("/serialization") @get serialization(): Serialization;
+  @route("/open") @get open(): OpenDerived;
   @post create(@body widget: Widget): void;
 }

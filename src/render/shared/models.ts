@@ -9,6 +9,7 @@ import type {
 } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
+import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
 import { mapScalar } from "./scalars.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
@@ -366,7 +367,22 @@ export function renderModels(
     }
 
     if (poly) {
-      const member = names.members.get(poly.root.id)!.get(poly.property) ?? "Kind";
+      // The root may leave the discriminator to its derived models; name it from the spec then.
+      const taken = names.members.get(poly.root.id)!;
+      let member = taken.get(poly.property);
+      if (!member) {
+        member = pascalCase(poly.property);
+        const used = new Set(
+          models
+            .filter((type) => type === poly.root || ancestors(type).includes(poly.root))
+            .flatMap((type) =>
+              [...names.members.get(type.id)!]
+                .filter(([from]) => from !== poly.property)
+                .map(([, to]) => to),
+            ),
+        );
+        while (used.has(member) || member === name.name) member += "Discriminator";
+      }
       const ignore = `    [${json}.Serialization.JsonIgnore]`;
       if (poly.root === declaration) {
         members.unshift([ignore, `    public abstract string ${member} { get; }`]);
@@ -394,7 +410,9 @@ export function renderModels(
         : []),
       // Records in a discriminated hierarchy cannot be sealed, so that they can name themselves.
       `public ${
-        poly?.root === declaration
+        // A level with no value of its own cannot be created.
+        poly?.root === declaration ||
+        (poly && poly.value === undefined && bases.has(declaration.id))
           ? "abstract "
           : bases.has(declaration.id) || poly
             ? ""

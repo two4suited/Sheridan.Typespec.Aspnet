@@ -67,6 +67,19 @@ public class ChoiceTests
     }
 
     [Fact]
+    public void HandlesDeeperHierarchiesInheritedMarksAndAspNetDefaults()
+    {
+        Assert.IsType<Fox>(Read<Animalia>("""{"kind":"fox","fur":true}"""));
+        Assert.IsType<Round>(Read<Shape>("""{"type":"round","kind":"k"}"""));
+        Assert.IsType<Barker>(Read<Beast>("""{"id":"1","bark":"w"}""").Value);
+        Assert.Equal("Value", Read<Holder>(Minimal).Open.Value);
+
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Assert.Equal("7", JsonSerializer.Deserialize<Id>("\"7\"", web).Value);
+        Assert.Equal(7, JsonSerializer.Deserialize<Id>("7", web).Value);
+    }
+
+    [Fact]
     public void DiscriminatedModelsKeepTheirType()
     {
         const string json = """{"kind":"hound","tricks":1,"name":"n"}""";
