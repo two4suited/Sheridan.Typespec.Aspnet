@@ -7,7 +7,7 @@ hero: {}
 ---
 
 :::caution[Early development]
-The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes. Pages describing generated code describe the design.
+The emitter does not generate a server yet; it writes C# models, enums and unions, with JSON converters, one JSON setup and validation attributes, and service interfaces with their result types. Pages describing generated code describe the design.
 :::
 
 - [Quick start](/quick-start/)

@@ -11,7 +11,7 @@ import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
-import { mapScalar } from "./scalars.js";
+import { mapScalar, systemTypes } from "./scalars.js";
 import { uncheckedConstraints, validationAttributes } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -30,8 +30,6 @@ interface CSharpType {
   scalar?: string;
 }
 
-// Short names used by the mapping, written in full so no generated type can hide them.
-const systemTypes = new Set(["DateOnly", "DateTimeOffset", "TimeOnly", "TimeSpan", "Uri"]);
 const json = "global::System.Text.Json";
 const collections = "global::System.Collections.Generic";
 

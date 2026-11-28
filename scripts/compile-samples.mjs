@@ -27,6 +27,18 @@ if (samples.length === 0) {
   throw new Error("No samples found.");
 }
 
+// A service's caller must be told when a switch over a result leaves out a case.
+function requireExhaustiveResults(tests, output) {
+  const args = ["build", tests, "--no-incremental", "-warnaserror", `-p:GeneratedDir=${output}`];
+  try {
+    execFileSync("dotnet", [...args, "-p:ExtraConstants=MISSING_CASE"], { cwd: root });
+  } catch (error) {
+    if (String(error.stdout).includes("CS8509")) return;
+    throw error;
+  }
+  throw new Error("A switch missing a result case compiled without CS8509.");
+}
+
 try {
   for (const sample of samples) {
     console.log(`\n== ${sample}`);
@@ -69,6 +81,8 @@ try {
       `-p:GeneratedDir=${output}`,
     ]);
     run("dotnet", ["test", tests, "--no-build", `-p:GeneratedDir=${output}`]);
+
+    if (sample === "services") requireExhaustiveResults(tests, output);
   }
 } catch (error) {
   // The failing command has already printed its own errors.

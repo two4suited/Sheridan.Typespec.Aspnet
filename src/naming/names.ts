@@ -1,4 +1,4 @@
-import { NoTarget, type Program } from "@typespec/compiler";
+import { NoTarget, type Program, type Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
 import type {
   ApiModel,
@@ -9,6 +9,7 @@ import type {
   TypeRef,
 } from "../model/types.js";
 import { pascalCase } from "./identifiers.js";
+import { nameServices, type ServiceName } from "./services.js";
 
 // Types that generated code and handler signatures refer to by their short names.
 const frameworkTypes = (
@@ -58,6 +59,8 @@ export interface Names {
   types: ReadonlyMap<TypeId, TypeName>;
   /** C# property names of a model's own properties, keyed by TypeSpec property name. */
   members: ReadonlyMap<TypeId, ReadonlyMap<string, string>>;
+  /** The service interfaces, one for each group of operations. */
+  services: ServiceName[];
 }
 
 /**
@@ -77,6 +80,12 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
   }
+  for (const group of model.services.flatMap((service) => service.groups)) {
+    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group.namespace)];
+    for (let length = 1; length <= parts.length; length++) {
+      namespaces.add(parts.slice(0, length).join(".").toLowerCase());
+    }
+  }
   // The converters have a namespace of their own.
   namespaces.add(`${rootNamespace}.Serialization`.toLowerCase());
   namespaces.add(`${rootNamespace}.Validation`.toLowerCase());
@@ -88,11 +97,7 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   // Types written by name choose first, so a derived or inline type never takes their name.
   const rank = (type: TypeDeclaration) => (type.name === undefined ? 2 : isShape(type) ? 1 : 0);
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
-    const relative = relativeNamespace(model, rootNamespace, type.namespace)
-      // A namespace from the spec must not merge with the converters' namespace.
-      .map((part, index) =>
-        index === 0 && (part === "Serialization" || part === "Validation") ? `${part}Types` : part,
-      );
+    const relative = namespaceOf(model, rootNamespace, type.namespace);
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
     const candidates = typeCandidates(model, type).map(shorten);
@@ -188,8 +193,53 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
     if (type.kind === "model") nameMembers(type);
   }
 
+  /** Takes a name for an interface or a result, which spec types have had first. */
+  const claim = (relative: string[], wanted: string, target: Type) => {
+    const namespace = [rootNamespace, ...relative].join(".");
+    const free = (name: string) => {
+      const key = `${namespace}.${name}`.toLowerCase();
+      return !taken.has(key) && !namespaces.has(key) && !reserved.has(name.toLowerCase());
+    };
+    const short = shorten(wanted);
+    if (short !== wanted) {
+      reportDiagnostic(program, { code: "name-too-long", format: { used: short }, target });
+    }
+    let name = short;
+    for (let number = 2; !free(name); number++) name = `${short}${number}`;
+    if (name !== short) {
+      reportDiagnostic(program, {
+        code: "name-collision",
+        format: { name: wanted, used: name },
+        target,
+      });
+    }
+    taken.add(`${namespace}.${name}`.toLowerCase());
+    return { name, file: [...relative, `${name}.cs`].join("/") };
+  };
+  /** A short name for a response body, to tell apart the cases of one status. */
+  const describe = (ref: TypeRef): string =>
+    ref.kind === "named"
+      ? (types.get(ref.id)?.name ?? argumentName(model, ref))
+      : argumentName(model, ref);
+  const services = nameServices(
+    program,
+    model,
+    rootNamespace,
+    (namespace) => namespaceOf(model, rootNamespace, namespace),
+    claim,
+    describe,
+  );
+
   // Report in table order whatever order the names were chosen in.
-  return { types: new Map(declarations.map((t) => [t.id, types.get(t.id)!])), members };
+  return { types: new Map(declarations.map((t) => [t.id, types.get(t.id)!])), members, services };
+}
+
+/** The namespace parts below the root of a type or interface from a namespace of the spec. */
+function namespaceOf(model: ApiModel, rootNamespace: string, namespace: string[]): string[] {
+  // A namespace from the spec must not merge with the converters' namespace.
+  return relativeNamespace(model, rootNamespace, namespace).map((part, index) =>
+    index === 0 && (part === "Serialization" || part === "Validation") ? `${part}Types` : part,
+  );
 }
 
 /**

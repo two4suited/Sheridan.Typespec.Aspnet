@@ -42,6 +42,9 @@ const numbers = new Set(
   ),
 );
 
+/** Types written with their namespace, so that no generated type can hide them. */
+export const systemTypes = new Set(["DateOnly", "DateTimeOffset", "TimeOnly", "TimeSpan", "Uri"]);
+
 const utcConverter = "UtcDateTimeConverter";
 const offsetConverter = "OffsetDateTimeConverter";
 const converter = (name: string) => `JsonConverter(typeof(${name}))`;
