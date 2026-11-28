@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Claude (agent)
+decision-makers: Brian Sheridan
 ---
 
 # Hold Alloy to the version the emitter framework supports
@@ -19,7 +19,7 @@ On 2026-11-27 the newest Alloy packages are 0.26.0, but the newest `@typespec/em
 
 ## Decision Outcome
 
-Proposed option: "Hold Alloy to 0.25 with a patch range (`~0.25.0`)", because it stays within what the emitter framework declares as supported and lets npm share one copy with other packages. The lockfile fixes the versions contributors install.
+Chosen option: "Hold Alloy to 0.25 with a patch range (`~0.25.0`)", because it stays within what the emitter framework declares as supported and lets npm share one copy with other packages. The lockfile fixes the versions contributors install.
 
 ### Consequences
 
@@ -57,3 +57,5 @@ Proposed option: "Hold Alloy to 0.25 with a patch range (`~0.25.0`)", because it
 ## More Information
 
 TypeScript is held at 6.0, the line the emitter framework builds with, although 7.0 is available. Revisit both when a new framework release appears.
+
+The agent proposed this decision and drafted the record. The owner accepted it on 2026-11-27.
