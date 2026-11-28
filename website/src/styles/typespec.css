@@ -1,0 +1,25 @@
+/* Colours and proportions follow the TypeSpec documentation (ADR 0039). */
+:root {
+  --sl-color-accent-low: #17264f;
+  --sl-color-accent: #3369ff;
+  --sl-color-accent-high: #b3c7ff;
+  --sl-nav-height: 3.75rem;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #cfd4fc;
+  --sl-color-accent: #3d50f5;
+  --sl-color-accent-high: #0f1c8a;
+  --sl-color-bg-nav: #f6f7f9;
+  --sl-color-bg-sidebar: #fff;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  font-size: 2.1875rem;
+}
+
+@media (max-width: 50rem) {
+  .sl-markdown-content h2:not(:where(.not-content *)) {
+    font-size: var(--sl-text-h2);
+  }
+}

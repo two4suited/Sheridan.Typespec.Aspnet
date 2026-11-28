@@ -1,0 +1,54 @@
+---
+// The site name followed by the main sections, as in the TypeSpec docs' top bar.
+const links = [
+  { label: "Docs", href: "/quick-start/", section: ["quick-start", "options", "service-layer", "authorization"] },
+  { label: "Architecture", href: "/architecture/", section: ["architecture"] },
+  { label: "Releases", href: "/releases/", section: ["releases"] },
+  { label: "Decisions", href: "/decisions/", section: ["decisions"] },
+];
+const { siteTitle, siteTitleHref, id } = Astro.locals.starlightRoute;
+const current = id.split("/")[0];
+---
+
+<div class="bar">
+  <a href={siteTitleHref} class="name" translate="no">{siteTitle}</a>
+  <nav aria-label="Sections">
+    {
+      links.map((link) => (
+        <a href={link.href} aria-current={link.section.includes(current) ? "true" : undefined}>
+          {link.label}
+        </a>
+      ))
+    }
+  </nav>
+</div>
+
+<style>
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    white-space: nowrap;
+  }
+  a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+    font-size: var(--sl-text-base);
+  }
+  .name {
+    font-weight: 600;
+  }
+  nav {
+    display: none;
+    gap: 1rem;
+  }
+  nav a:hover,
+  nav a[aria-current] {
+    color: var(--sl-color-text-accent);
+  }
+  @media (min-width: 50rem) {
+    nav {
+      display: flex;
+    }
+  }
+</style>
