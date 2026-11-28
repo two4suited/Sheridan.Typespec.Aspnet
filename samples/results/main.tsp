@@ -11,6 +11,15 @@ enum Color {
   DarkBlue: "dark-blue",
 }
 
+@discriminator("kind")
+model Pet {
+  kind: string;
+}
+
+model Cat extends Pet {
+  kind: "cat";
+}
+
 model Widget {
   name: string;
 }
@@ -170,6 +179,12 @@ interface Out {
     @header contentType: "application/xml";
     @body xml: string;
   };
+
+  @route("/pet") @post pet(@body pet: Pet): void;
+
+  @route("/fail") @get fail(): void;
+
+  @route("/double") @post double(@query value: int32): void;
 
   @route("/broken") @get broken(): Widget;
 }

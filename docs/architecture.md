@@ -248,7 +248,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
 
-The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`.
+The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; the Minimal API server answers it with 400.
 
 Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 
@@ -324,6 +324,8 @@ Both styles read routes with the shared code in `render/shared/routes.ts`, from 
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## HTTP mapping
+
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
 ![Planned design: a request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 

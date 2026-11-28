@@ -79,3 +79,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
 | [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | proposed |
 | [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | proposed |
+| [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | proposed |

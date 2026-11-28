@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note[Partly available]
-Routes, binding, validation and responses work. Complete problem details and OpenAPI are still to come in milestone M3. Controllers are planned for milestone M4.
+Routes, binding, validation, responses and errors work. OpenAPI is still to come in milestone M3. Controllers are planned for milestone M4.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
@@ -79,6 +79,20 @@ return result switch
 | Headers | Written on the response, as inputs are read; lists are separated by commas |
 
 More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error. `@encode` on a text body is ignored.
+
+## Errors
+
+`Use<Name>Api()` sets up error handling:
+
+| Failure | Response |
+|---|---|
+| A response your service returns, including `@error` models | As the spec declares, with a body or without one |
+| A request that cannot be read or breaks a constraint | `400` problem |
+| An unknown route, method or content type | `404`, `405` or `415` problem |
+| An operation that is not implemented | `501` problem |
+| Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
+
+These also apply to endpoints you add to the host.
 
 ## Shared routes
 

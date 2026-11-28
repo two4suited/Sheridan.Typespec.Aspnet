@@ -94,19 +94,31 @@ public sealed class OutService : IOutService
         string text, string contentType, int count, CancellationToken cancellationToken) =>
         Task.FromResult<OutPaintResult>(new OutPaintResult.Ok($"<{text}>{count}</{text}>"));
 
+    public Task<OutPetResult> PetAsync(Pet pet, CancellationToken cancellationToken) =>
+        Task.FromResult<OutPetResult>(new OutPetResult.NoContent());
+
+    public Task<OutFailResult> FailAsync(CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("a secret detail");
+
+    public Task<OutDoubleResult> DoubleAsync(int value, CancellationToken cancellationToken) =>
+        Task.FromResult<OutDoubleResult>(new OutDoubleResult.NoContent());
+
     public Task<OutBrokenResult> BrokenAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutBrokenResult>(default);
 }
 
-public sealed class Server : IAsyncLifetime
+public class Server : IAsyncLifetime
 {
     private WebApplication? app;
+
+    protected virtual string Environment => "Production";
 
     public HttpClient Client { get; private set; } = new();
 
     public async Task InitializeAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = Environment });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddResultsApi();
         builder.Services.AddScoped<IOutService, OutService>();
@@ -280,5 +292,94 @@ public class ResultTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(500, status);
         Assert.DoesNotContain("name", body);
+    }
+}
+
+public sealed class DevelopmentServer : Server
+{
+    protected override string Environment => "Development";
+}
+
+/// <summary>Every failure is answered with a problem, in each environment.</summary>
+public abstract class ProblemTests(Server server)
+{
+    protected async Task<(int Status, string? Type, string Body)> Send(HttpRequestMessage request)
+    {
+        using var response = await server.Client.SendAsync(request);
+        return (
+            (int)response.StatusCode,
+            response.Content.Headers.ContentType?.MediaType,
+            await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("GET", "/nowhere", null, 404)]
+    [InlineData("PUT", "/out/headers", null, 405)]
+    [InlineData("POST", "/out/double", null, 400)]
+    [InlineData("POST", "/out/double?value=two", null, 400)]
+    [InlineData("POST", "/out/pet", "{", 400)]
+    [InlineData("POST", "/out/pet", "{}", 400)]
+    [InlineData("POST", "/out/pet", "{\"kind\":\"dog\"}", 400)]
+    [InlineData("POST", "/out/echo", "{}", 415)]
+    public async Task AnswersTheSendersMistakeWithAProblem(
+        string method, string path, string? json, int expected)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (json is not null)
+        {
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        var (status, type, body) = await Send(request);
+
+        Assert.Equal((expected, "application/problem+json"), (status, type));
+        Assert.DoesNotContain("Exception", body);
+    }
+
+    [Theory]
+    [InlineData(401)]
+    [InlineData(404)]
+    public async Task LeavesADeclaredErrorWithoutABody(int expected)
+    {
+        var (status, _, body) = await Send(
+            new HttpRequestMessage(HttpMethod.Get, $"/out/many?status={expected}"));
+
+        Assert.Equal((expected, ""), (status, body));
+    }
+
+    [Fact]
+    public async Task SendsADeclaredErrorAsItIs()
+    {
+        var (status, type, body) = await Send(
+            new HttpRequestMessage(HttpMethod.Get, "/out/many?status=409"));
+
+        Assert.Equal((409, "application/json", """{"message":"trouble"}"""), (status, type, body));
+    }
+}
+
+public sealed class ProductionProblemTests(Server server)
+    : ProblemTests(server), IClassFixture<Server>
+{
+    [Fact]
+    public async Task SaysNothingOfAFailure()
+    {
+        var (status, type, body) = await Send(new HttpRequestMessage(HttpMethod.Get, "/out/fail"));
+
+        Assert.Equal((500, "application/problem+json"), (status, type));
+        Assert.DoesNotContain("secret", body);
+        Assert.DoesNotContain("Exception", body);
+    }
+}
+
+public sealed class DevelopmentProblemTests(DevelopmentServer server)
+    : ProblemTests(server), IClassFixture<DevelopmentServer>
+{
+    [Fact]
+    public async Task ShowsAFailure()
+    {
+        var (status, _, body) = await Send(new HttpRequestMessage(HttpMethod.Get, "/out/fail"));
+
+        Assert.Equal(500, status);
+        Assert.Contains("secret", body);
     }
 }

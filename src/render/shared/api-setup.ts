@@ -26,6 +26,13 @@ export function renderApiSetup(
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
   );
+  const minimal = endpoints.calls.length > 0;
+  if (minimal) {
+    // A request that cannot be bound then reaches the middleware, which answers it as a problem.
+    register.push(
+      "        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Routing.RouteHandlerOptions>(\n            services, options => options.ThrowOnBadRequest = true);",
+    );
+  }
   if (endpoints.validate) {
     // Called here, in the assembly whose endpoints take the types to be checked.
     // As deep as JSON is read, so that a deep body is judged rather than a fault.
@@ -43,6 +50,8 @@ export function renderApiSetup(
   const mapped = endpoints.calls.length
     ? [
         '        var api = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(app, "");',
+        "        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(api, new GeneratedEndpoint());",
+        "        global::Microsoft.AspNetCore.Http.EndpointFilterExtensions.AddEndpointFilter(api, Bound);",
         ...endpoints.calls.map((call) => `        ${call}(api);`),
       ].join("\n") + "\n"
     : "";
@@ -112,14 +121,49 @@ ${register.join("\n")}
     public static ${application} Use${api}Api(
         this ${application} app)
     {
-        // Before other middleware, so that it covers all that follows.
+        // Before other middleware, so that they cover all that follows. In development, ASP.NET
+        // Core's developer page shows what failed; elsewhere a problem says nothing of it.
+        if (!global::Microsoft.Extensions.Hosting.HostEnvironmentEnvExtensions.IsDevelopment(app.Environment))
+        {
+            global::Microsoft.AspNetCore.Builder.ExceptionHandlerExtensions.UseExceptionHandler(app);
+        }
+
+        // Gives an error without a body, such as an unknown route, a problem as its body.
+        global::Microsoft.AspNetCore.Builder.StatusCodePagesExtensions.UseStatusCodePages(app);
         global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);
         return app;
     }
 
 ${map}
 
-    // A service stub says it has no implementation yet by throwing, as does reading a request
+${
+  minimal
+    ? `    // Runs once a request of the API is bound. What the spec answers without a body keeps none.
+    private static global::System.Threading.Tasks.ValueTask<object?> Bound(
+        global::Microsoft.AspNetCore.Http.EndpointFilterInvocationContext context,
+        global::Microsoft.AspNetCore.Http.EndpointFilterDelegate next)
+    {
+        context.HttpContext.Items[typeof(GeneratedEndpoint)] = true;
+        var pages = context.HttpContext.Features.Get<global::Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>();
+        if (pages is not null)
+        {
+            pages.Enabled = false;
+        }
+
+        return next(context);
+    }
+
+    // True for a request of the API that failed before its values were bound.
+    private static bool FailedToBind(global::Microsoft.AspNetCore.Http.HttpContext context) =>
+        global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)
+            ?.Metadata.GetMetadata<GeneratedEndpoint>() is not null
+        && !context.Items.ContainsKey(typeof(GeneratedEndpoint));
+
+    private sealed class GeneratedEndpoint;
+
+`
+    : ""
+}    // A service stub says it has no implementation yet by throwing, as does reading a request
     // that cannot be read.
     private static async global::System.Threading.Tasks.Task Answer(
         global::Microsoft.AspNetCore.Http.HttpContext context,
@@ -153,7 +197,18 @@ ${
         }
 `
     : ""
-}        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+}${
+      minimal
+        ? `        catch (global::System.NotSupportedException)
+            when (!context.Response.HasStarted && FailedToBind(context))
+        {
+            // JSON naming no kind of an abstract model is the sender's mistake too.
+            global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
+            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 400).ExecuteAsync(context);
+        }
+`
+        : ""
+    }        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
             when (!context.Response.HasStarted)
         {
             // The sender's mistake, not a fault to log as an error.
