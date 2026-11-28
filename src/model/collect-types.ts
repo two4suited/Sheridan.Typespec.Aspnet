@@ -96,7 +96,7 @@ function isPlainRecord(program: Program, model: Model): boolean {
 }
 
 /** The scalar a type holds, looking through `T | null`, arrays and dictionaries. */
-function scalarOf(program: Program, type: Type): Scalar | undefined {
+export function scalarOf(program: Program, type: Type): Scalar | undefined {
   if (type.kind === "Scalar") return type;
   if (type.kind === "Model" && type.indexer) {
     const holds = isArrayModelType(program, type) || isPlainRecord(program, type);

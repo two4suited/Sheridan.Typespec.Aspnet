@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: proposed
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -49,4 +49,4 @@ Chosen option: "One class and route group for each interface", because it matche
 
 ## More Information
 
-[Issue 23](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/23) set the layout. The agent chose the tags.
+[Issue 23](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/23) set the layout. The agent chose the tags. The owner has not yet accepted them.

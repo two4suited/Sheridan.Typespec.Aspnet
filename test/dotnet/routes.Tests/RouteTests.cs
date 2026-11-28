@@ -120,7 +120,7 @@ public class RouteTests(Server server) : IClassFixture<Server>
         Reaches(
             new HttpRequestMessage(HttpMethod.Post, "/shared/body")
             {
-                Content = new StringContent("{}", Encoding.UTF8, type),
+                Content = new StringContent("{\"name\":\"a\"}", Encoding.UTF8, type),
             },
             handler);
 
@@ -144,7 +144,7 @@ public class RouteTests(Server server) : IClassFixture<Server>
         Reaches(
             new HttpRequestMessage(HttpMethod.Post, "/documents")
             {
-                Content = new StringContent("{}", Encoding.UTF8, type),
+                Content = new StringContent("{\"name\":\"a\"}", Encoding.UTF8, type),
             },
             handler);
 

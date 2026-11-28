@@ -104,14 +104,15 @@ ${register.join("\n")}
         this ${application} app)
     {
         // Before other middleware, so that it covers all that follows.
-        global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, NotImplemented);
+        global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);
         return app;
     }
 
 ${map}
 
-    // A service stub says it has no implementation yet by throwing this.
-    private static async global::System.Threading.Tasks.Task NotImplemented(
+    // A service stub says it has no implementation yet by throwing, as does reading a request
+    // that cannot be read.
+    private static async global::System.Threading.Tasks.Task Answer(
         global::Microsoft.AspNetCore.Http.HttpContext context,
         global::Microsoft.AspNetCore.Http.RequestDelegate next)
     {
@@ -128,6 +129,18 @@ ${map}
                 logger, exception, "The operation is not implemented.");
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 501).ExecuteAsync(context);
+        }
+        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+            when (!context.Response.HasStarted)
+        {
+            // The sender's mistake, not a fault to log as an error.
+            var logs = (global::Microsoft.Extensions.Logging.ILoggerFactory)context.RequestServices
+                .GetService(typeof(global::Microsoft.Extensions.Logging.ILoggerFactory))!;
+            global::Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
+                logs.CreateLogger("${rootNamespace}"), exception, "The request cannot be read.");
+            global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
+            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)
+                .ExecuteAsync(context);
         }
     }
 }`,

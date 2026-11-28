@@ -10,9 +10,11 @@ import { assignNames } from "./naming/names.js";
 import { resolveOptions } from "./options.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
+import { bindingWriter } from "./render/shared/binding.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
+import { renderParameters } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
@@ -67,7 +69,24 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     return;
   }
   if (routing) {
-    files.push(...renderEndpoints(options.rootNamespace, names.services, routing));
+    const bind = bindingWriter(context.program, model, options.rootNamespace, services.typeOf);
+    const contracts = new Map(services.contracts.map((found) => [found.service, found]));
+    files.push(
+      ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
+        const { operation, parameters } = contracts.get(service)!.operations[index];
+        const contract = `global::${service.namespace}.${service.name}`;
+        return bind(operation, contract, parameters);
+      }),
+    );
+    if (names.services.length > 0) {
+      files.push({
+        path: "Requests/Parameters.cs",
+        content: renderParameters(options.rootNamespace),
+      });
+    }
+    if (context.program.hasError()) {
+      return;
+    }
   }
   if (selector) {
     files.push({

@@ -1,6 +1,7 @@
 // A class for each group of operations, mapping its routes to named handlers.
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
+import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
@@ -18,6 +19,39 @@ const mapMethods: Record<Exclude<OperationModel["verb"], "head">, string> = {
   patch: "MapPatch",
   delete: "MapDelete",
 };
+
+const mvc = "global::Microsoft.AspNetCore.Mvc";
+
+const attributes: Partial<Record<Source, string>> = {
+  route: "FromRoute",
+  query: "FromQuery",
+  header: "FromHeader",
+  body: "FromBody",
+  service: "FromServices",
+};
+
+function declaration({ source, wireName, type, name }: HandlerParameter): string {
+  const attribute = attributes[source];
+  const named = wireName === undefined ? "" : `(Name = ${stringLiteral(wireName)})`;
+  return `${attribute ? `[${mvc}.${attribute}Attribute${named}] ` : ""}${type} ${name}`;
+}
+
+/** A handler that binds the inputs of an operation and passes them to its service. */
+function handler(name: string, method: string, binding: Binding): string {
+  const service = binding.parameters.find((parameter) => parameter.source === "service")!;
+  const list = binding.parameters.map((parameter) => `        ${declaration(parameter)}`);
+  const values = binding.values.map((value) => `            ${value}`);
+  return [
+    `    private static async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ${name}(`,
+    `${list.join(",\n")})`,
+    "    {",
+    `        await ${service.name}.${method}(`,
+    `${values.join(",\n")});`,
+    "        // Results are not turned into responses yet.",
+    "        throw new global::System.NotImplementedException();",
+    "    }",
+  ].join("\n");
+}
 
 /** The leading segments every route of a group starts with, which the group's builder takes. */
 function commonPrefix(routes: Segment[][]): number {
@@ -70,6 +104,7 @@ export function renderEndpoints(
   rootNamespace: string,
   services: ServiceName[],
   routing: Routing,
+  bind: (service: ServiceName, index: number) => Binding,
 ): RenderedFile[] {
   return services.map((service) => {
     const { name, file, map, handlers } = service.endpoints;
@@ -77,6 +112,7 @@ export function renderEndpoints(
     const prefix = commonPrefix(routes.map((route) => route.segments));
     const tags = service.group.tags ?? [service.group.name].filter(Boolean);
 
+    const bindings = service.operations.map((_, index) => bind(service, index));
     const mappings = service.operations.map(({ operation }, index) => {
       const pattern = stringLiteral(template(routes[index].segments.slice(prefix)));
       const call =
@@ -86,9 +122,18 @@ export function renderEndpoints(
       const found = routing.conditions.get(operation);
       // Tags of an endpoint replace those of its group, so they are repeated.
       const own = operation.tags && [...new Set([...tags, ...operation.tags])];
-      if (!found && !own) return `        ${call};`;
+      // A body read by hand declares what it takes, unless the condition does.
+      const accepts = found?.accepted.length ? [] : bindings[index].accepts;
+      if (!found && !own && !accepts.length) return `        ${call};`;
       const lines = [`        var endpoint${index} = ${call};`];
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
+      if (accepts.length) {
+        lines.push(
+          `        ${withMetadata}(`,
+          `            endpoint${index},`,
+          `            new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepts)} }));`,
+        );
+      }
       if (found) {
         lines.push(
           `        ${withMetadata}(`,
@@ -117,10 +162,7 @@ export function renderEndpoints(
       "    }",
       "",
       handlers
-        .map(
-          (handler) =>
-            `    private static global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Http.IResult> ${handler}() =>\n        throw new global::System.NotImplementedException();`,
-        )
+        .map((name, index) => handler(name, service.operations[index].method, bindings[index]))
         .join("\n\n"),
       "}",
     ];
