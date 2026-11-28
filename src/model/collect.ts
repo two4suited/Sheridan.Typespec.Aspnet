@@ -1,6 +1,7 @@
 import {
   getAllTags,
   getFriendlyName,
+  getSummary,
   getTags,
   isErrorModel,
   serializeValueAsJson,
@@ -176,6 +177,9 @@ function collectOperation(
     ...documentation(program, operation.operation),
     ...operationExamples(program, operation.operation),
     ...tagList(getTags(program, operation.operation)),
+    ...(getSummary(program, operation.operation) && {
+      summary: getSummary(program, operation.operation),
+    }),
     name,
     verb: operation.verb,
     path: operation.path,

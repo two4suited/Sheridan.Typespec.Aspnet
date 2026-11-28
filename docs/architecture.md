@@ -323,6 +323,10 @@ Both styles read routes with the shared code in `render/shared/routes.ts`, from 
 
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
+## OpenAPI
+
+`render/minimal/documentation.ts` names each endpoint and attaches what its handler does not show; the generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3`.
+
 ## HTTP mapping
 
 `Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).

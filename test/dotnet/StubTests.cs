@@ -2,9 +2,13 @@
 // Compiled into each sample's tests, together with the stubs scaffolded for that sample.
 using System;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Stubs;
@@ -17,6 +21,40 @@ public class StubTests
         .SelectMany(type => type.GetMethods(
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         .ToArray();
+
+    /// <summary>The host of a sample describes itself, whatever its spec holds.</summary>
+    [Fact]
+    public async Task ServesAnOpenApiDocument()
+    {
+        // The extensions are named after the project, which differs from sample to sample.
+        var setup = Assembly.Load("CompileCheck")
+            .GetTypes()
+            .Single(type => type.IsPublic && type.Name.EndsWith("ApiExtensions"));
+        MethodInfo Extension(string verb) =>
+            setup.GetMethods().Single(method => method.Name.StartsWith(verb) && method.Name.EndsWith("Api"));
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        Extension("Add").Invoke(null, [builder.Services]);
+        foreach (var type in Methods.Select(method => method.DeclaringType!).Distinct())
+        {
+            builder.Services.AddScoped(Assert.Single(type.GetInterfaces()), type);
+        }
+
+        await using var app = builder.Build();
+        Extension("Use").Invoke(null, [app]);
+        Extension("Map").Invoke(null, [app]);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var response = await client.GetAsync("/openapi/v1.json");
+        var text = await response.Content.ReadAsStringAsync();
+
+        // A spec without operations has nothing to describe.
+        if (Methods.Length > 0)
+        {
+            Assert.True(response.IsSuccessStatusCode, text);
+        }
+    }
 
     // A stub uses none of its arguments, so any will do.
     private static object? Call(MethodInfo method) => method.Invoke(

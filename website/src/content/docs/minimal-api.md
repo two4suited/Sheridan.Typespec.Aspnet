@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note[Partly available]
-Routes, binding, validation, responses and errors work. OpenAPI is still to come in milestone M3. Controllers are planned for milestone M4.
+Routes, binding, validation, responses, errors and OpenAPI work. Controllers are planned for milestone M4.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
@@ -93,6 +93,12 @@ More than six types are nested in `Results<>`. A response with several content t
 | Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
 
 These also apply to endpoints you add to the host. A problem body is written when the request's `Accept` header allows JSON; otherwise ASP.NET Core answers with plain text or no body.
+
+## OpenAPI
+
+With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves the document at `/openapi/v1.json` in development. It is ASP.NET Core's document, completed with what handlers do not show: cookies, values read as text, response headers and ranges, constraints and encodings. Endpoints are named `<Group>_<operation>`.
+
+Operations sharing a verb and route appear once, and encoded values inside lists and dictionaries are not described.
 
 ## Shared routes
 

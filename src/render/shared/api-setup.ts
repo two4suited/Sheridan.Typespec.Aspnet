@@ -9,7 +9,7 @@ export function renderApiSetup(
   rootNamespace: string,
   api: string,
   required: Registration[],
-  endpoints: { calls: string[]; selector: boolean; validate?: boolean } = {
+  endpoints: { calls: string[]; selector: boolean; validate?: boolean; openapi?: boolean } = {
     calls: [],
     selector: false,
   },
@@ -38,6 +38,11 @@ export function renderApiSetup(
     // As deep as JSON is read, so that a deep body is judged rather than a fault.
     register.push("        services.AddValidation(options => options.MaxDepth = 64);");
   }
+  if (endpoints.openapi) {
+    register.push(
+      `        global::${rootNamespace}.Documentation.OpenApiSetup.AddGeneratedOpenApi(services);`,
+    );
+  }
   if (endpoints.selector) {
     register.push(
       `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
@@ -53,6 +58,16 @@ export function renderApiSetup(
         "        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(api, new GeneratedEndpoint());",
         "        global::Microsoft.AspNetCore.Http.EndpointFilterExtensions.AddEndpointFilter(api, Bound);",
         ...endpoints.calls.map((call) => `        ${call}(api);`),
+        ...(endpoints.openapi
+          ? [
+              "        // The document describes the API, so only development serves it.",
+              "        if (global::Microsoft.Extensions.Hosting.HostEnvironmentEnvExtensions.IsDevelopment(app.Environment))",
+              "        {",
+              "            global::Microsoft.AspNetCore.Builder.OpenApiEndpointRouteBuilderExtensions.MapOpenApi(app);",
+              "        }",
+              "",
+            ]
+          : []),
       ].join("\n") + "\n"
     : "";
   const summary = endpoints.calls.length

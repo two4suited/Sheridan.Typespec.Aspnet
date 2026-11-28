@@ -16,8 +16,18 @@ public static class WidgetsEndpoints
     {
         var group = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(api, "/orgs/{org}/widgets");
         global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.WithTags(group, "Widgets");
-        global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet(group, "", ListAsync);
-        global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet(group, "/{id}", ReadAsync);
+        var endpoint0 = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet(group, "", ListAsync);
+        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithName(endpoint0, "Widgets_list");
+        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(
+            endpoint0,
+            new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(200, typeof(global::Demo.Widget[]), new string[] { "application/json" }),
+            new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget[]), ContentType: "application/json") }));
+        var endpoint1 = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet(group, "/{id}", ReadAsync);
+        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithName(endpoint1, "Widgets_read");
+        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(
+            endpoint1,
+            new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(200, typeof(global::Demo.Widget), new string[] { "application/json" }),
+            new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget), ContentType: "application/json") }));
         return group;
     }
 

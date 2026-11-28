@@ -72,6 +72,13 @@ function start(project) {
   });
 }
 
+const openApiEmitter = [
+  "--emit",
+  "@typespec/openapi3",
+  "--option",
+  "@typespec/openapi3.file-type=json",
+];
+
 async function check(sample, mocks) {
   console.log(`\n== ${sample}${mocks ? " with mocks" : ""}`);
   const folder = mocks ? `${sample}-mocks` : sample;
@@ -87,6 +94,8 @@ async function check(sample, mocks) {
     "--warn-as-error",
     "--emit",
     "sheridan-typespec-aspnet",
+    // One sample compares the document the server serves with the spec's own.
+    ...(sample === "openapi" ? openApiEmitter : []),
     "--output-dir",
     output,
     // Each sample scaffolds a fresh host, which must build as it is.
@@ -133,6 +142,9 @@ async function check(sample, mocks) {
 
   // Not incremental: each sample swaps the whole set of source files.
   run("dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
+  if (sample === "openapi") {
+    process.env.OPENAPI_DOCUMENT = join(output, "@typespec/openapi3/openapi.json");
+  }
   run("dotnet", ["test", tests, "--no-build", ...properties]);
 
   if (sample === "services" && !mocks) requireExhaustiveResults(tests, properties);

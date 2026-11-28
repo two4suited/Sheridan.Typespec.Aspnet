@@ -105,7 +105,7 @@ describe("endpoints", () => {
 
     expect(found).toEqual([]);
     const written = getFile(outputs, "SharedEndpoints.cs");
-    expect(written).toContain('AcceptsMetadata(new string[] { "text/plain", "application/json" })');
+    expect(written).toContain('AcceptsMetadata(new string[] { "text/plain", "application/json" }');
     expect(written).not.toContain('RequiredValue(true, "Content-Type"');
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("RequestSelector>()");
   });
