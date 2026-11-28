@@ -42,12 +42,14 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
   <Name>.Api.Tests/    created once, optional
 ```
 
-Illustrative service contract (to be confirmed by the F5 spike):
+Illustrative service contract, as confirmed by the [spike](../spikes/csharp-unions/README.md):
 
 ```csharp
-public sealed record ReadWidgetOk(Widget Body);
-public sealed record ReadWidgetNotFound(Error Body);
-public union ReadWidgetResult(ReadWidgetOk, ReadWidgetNotFound);
+public union ReadWidgetResult(ReadWidgetResult.Ok, ReadWidgetResult.NotFound)
+{
+    public sealed record Ok(Widget Body);
+    public sealed record NotFound(Error Body);
+}
 
 public interface IWidgetsService
 {
