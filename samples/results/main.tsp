@@ -157,5 +157,19 @@ interface Out {
 
   @route("/echo") @post echo(@header contentType: "text/plain", @body count: int32): int32;
 
+  @route("/color") @get color(@query found: boolean): {
+    @header contentType: "application/json";
+    @body color?: Color;
+  };
+
+  @route("/paint") @post paint(
+    @query text: string,
+    @header contentType: "text/plain",
+    @body count: int32,
+  ): {
+    @header contentType: "application/xml";
+    @body xml: string;
+  };
+
   @route("/broken") @get broken(): Widget;
 }

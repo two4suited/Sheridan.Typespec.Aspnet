@@ -87,6 +87,13 @@ public sealed class OutService : IOutService
     public Task<OutEchoResult> EchoAsync(string contentType, int count, CancellationToken cancellationToken) =>
         Task.FromResult<OutEchoResult>(new OutEchoResult.Ok(count + 1));
 
+    public Task<OutColorResult> ColorAsync(bool found, CancellationToken cancellationToken) =>
+        Task.FromResult<OutColorResult>(new OutColorResult.Ok(found ? Color.DarkBlue : null));
+
+    public Task<OutPaintResult> PaintAsync(
+        string text, string contentType, int count, CancellationToken cancellationToken) =>
+        Task.FromResult<OutPaintResult>(new OutPaintResult.Ok($"<{text}>{count}</{text}>"));
+
     public Task<OutBrokenResult> BrokenAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutBrokenResult>(default);
 }
@@ -233,6 +240,27 @@ public class ResultTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(200, status);
         Assert.Equal(expected, body);
+    }
+
+    [Theory]
+    [InlineData("true", "\"dark-blue\"")]
+    [InlineData("false", "")]
+    public async Task LeavesOutAnOptionalValue(string found, string expected)
+    {
+        var (status, _, body, _) = await Get($"/out/color?found={found}");
+
+        Assert.Equal(200, status);
+        Assert.Equal(expected, body);
+    }
+
+    [Fact]
+    public async Task SendsAStringAsItsContentType()
+    {
+        var content = new StringContent("4", Encoding.UTF8, "text/plain");
+
+        var (_, type, body, _) = await Get("/out/paint?text=b", HttpMethod.Post, content);
+
+        Assert.Equal(("application/xml", "<b>4</b>"), (type, body));
     }
 
     [Fact]

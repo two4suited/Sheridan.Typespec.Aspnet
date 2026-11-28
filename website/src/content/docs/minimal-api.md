@@ -72,7 +72,7 @@ return result switch
 | Bytes | A generated `BytesHttpResult` |
 | Headers | Written on the response, as inputs are read; lists are separated by commas |
 
-More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A body in another format, or a header holding a model, is reported as an error.
+More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error. `@encode` on a text body is ignored.
 
 ## Shared routes
 

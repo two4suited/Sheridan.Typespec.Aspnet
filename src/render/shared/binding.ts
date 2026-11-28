@@ -365,14 +365,15 @@ export function bindingWriter(
           } else {
             // Other values sent as text are read as parameters are.
             const parsed = reader(body.type, undefined, name, operation.source);
-            if (!parsed) return found;
-            const text = free("text");
-            const read = parsed.read(text);
-            found.values.push(
-              body.optional
-                ? `${sent} is { } text ? ${read} : null`
-                : `${parameters}.With(${sent}, text => ${read})`,
-            );
+            if (parsed) {
+              const text = free("text");
+              const read = parsed.read(text);
+              found.values.push(
+                body.optional
+                  ? `${sent} is { } ${text} ? ${read} : null`
+                  : `${parameters}.With(${sent}, ${text} => ${read})`,
+              );
+            }
           }
           found.accepts = body.contentTypes.filter((type) => !type.includes("*"));
         }

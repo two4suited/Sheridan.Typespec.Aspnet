@@ -208,6 +208,8 @@ describe("results", () => {
   });
 
   it.each([
+    '@post op send(@header contentType: "text/plain", @body body: Widget): void;',
+    '@post op send(@header contentType: "text/plain", @body ids: int32[]): void;',
     'op read(): { @header contentType: "application/xml"; @body body: Widget };',
     "op read(): { @header made: Widget };",
   ])("writes nothing for %s", async (code) => {

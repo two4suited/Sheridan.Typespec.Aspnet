@@ -31,7 +31,7 @@ public static class WidgetsEndpoints
             cancellationToken);
         return result switch
         {
-            global::Demo.WidgetsListResult.Ok found => global::Microsoft.AspNetCore.Http.TypedResults.Ok(found.Body),
+            global::Demo.WidgetsListResult.Ok found => global::Microsoft.AspNetCore.Http.TypedResults.Ok<global::Demo.Widget[]>(found.Body),
             null => throw new global::System.InvalidOperationException("The service returned no result."),
         };
     }
@@ -48,7 +48,7 @@ public static class WidgetsEndpoints
             cancellationToken);
         return result switch
         {
-            global::Demo.WidgetsReadResult.Ok found => global::Microsoft.AspNetCore.Http.TypedResults.Ok(found.Body),
+            global::Demo.WidgetsReadResult.Ok found => global::Microsoft.AspNetCore.Http.TypedResults.Ok<global::Demo.Widget>(found.Body),
             null => throw new global::System.InvalidOperationException("The service returned no result."),
         };
     }

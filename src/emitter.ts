@@ -81,7 +81,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         target: header.source,
       }),
     );
-    const respond = resultWriter(context.program, options.rootNamespace, headers);
+    const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
       ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
         const found = contracts.get(service)!.operations[index];
