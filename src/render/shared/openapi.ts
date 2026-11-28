@@ -180,9 +180,8 @@ internal static class OpenApiSetup
             schema.Enum = inner.Enum;
         }
 
-        // OpenAPI cannot see the names an enum's converter reads, so they are listed here. A
-        // property that may be left out lists null too, as ASP.NET Core does for other enums.
-        ListNames(schema, held, context.JsonPropertyInfo is not null);
+        // OpenAPI cannot see the names an enum's converter reads, so they are listed here.
+        ListNames(schema, held);
 
         // Nor does it describe such an enum inside a list or a dictionary.
         if (context.JsonTypeInfo is
@@ -193,7 +192,6 @@ internal static class OpenApiSetup
             && IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element))
         {
             var item = await context.GetOrCreateSchemaAsync(element, cancellationToken: cancellationToken);
-            ListNames(item, element, true);
             if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Dictionary)
             {
                 schema.AdditionalProperties = item;
@@ -228,7 +226,8 @@ internal static class OpenApiSetup
         type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { IsGenericType: true } converter
         && converter.GetGenericTypeDefinition() == typeof(global::${rootNamespace}.Serialization.StringEnumConverter<>);
 
-    private static void ListNames(OpenApiSchema schema, Type held, bool mayBeNull)
+    // A nullable enum lists null too. An enum has one schema, which all its uses share.
+    private static void ListNames(OpenApiSchema schema, Type held)
     {
         var type = Nullable.GetUnderlyingType(held) ?? held;
         if (!IsNamedEnum(type))
@@ -241,7 +240,7 @@ internal static class OpenApiSetup
             .GetProperty("Names", BindingFlags.Static | BindingFlags.NonPublic)!
             .GetValue(null)!;
         var values = names.Select(name => (JsonNode)name).ToList();
-        if (mayBeNull && type != held)
+        if (type != held)
         {
             values.Add(null!);
         }

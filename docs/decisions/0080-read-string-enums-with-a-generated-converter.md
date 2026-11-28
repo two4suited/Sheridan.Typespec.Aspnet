@@ -24,7 +24,7 @@ Chosen option: "A generated converter, with a schema transformer that lists the 
 
 * Good, because only a declared name is read, in bodies, parameters and dictionary keys.
 * Bad, because the generated transformer must list the values, also inside lists and dictionaries, where ASP.NET Core would otherwise leave them out.
-* Bad, because ASP.NET Core shares one schema per enum. When a spec lists an enum both with and without `null` items, one of the two is described wrongly, as before.
+* Bad, because ASP.NET Core shares one schema per enum. When a nullable use adds `null` to it, uses that may not be `null` are shown as allowing it.
 * Bad, because code that relies on `StringEnumConverter<T>` being a `JsonStringEnumConverter<T>` no longer compiles.
 
 ### Confirmation
