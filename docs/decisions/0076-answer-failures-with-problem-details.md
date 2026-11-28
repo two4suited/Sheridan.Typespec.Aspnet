@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -43,4 +43,4 @@ Chosen option: "Problem details for the framework's failures; declared responses
 
 ## More Information
 
-[Issue 27](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/27) set the middleware. The agent proposed the treatment of declared errors. The owner has not yet accepted it.
+[Issue 27](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/27) set the middleware. The agent proposed the treatment of declared errors. The owner accepted it on 2026-11-28.

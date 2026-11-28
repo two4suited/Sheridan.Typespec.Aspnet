@@ -77,8 +77,8 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0071](0071-dispatch-shared-routes-with-a-matcher-policy.md) | Dispatch shared routes by content type and fixed values | accepted |
 | [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |
 | [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
-| [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | proposed |
-| [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | proposed |
-| [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | proposed |
-| [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | proposed |
-| [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | proposed |
+| [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | accepted |
+| [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | accepted |
+| [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | accepted |
+| [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | accepted |
+| [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | accepted |
