@@ -129,6 +129,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`The C# name "${"name"}" is already used, so "${"used"}" is used instead. Rename one in the spec or use @friendlyName.`,
       },
     },
+    "name-too-long": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`A C# name is too long for a file name, so "${"used"}" is used. Use @friendlyName to choose one.`,
+      },
+    },
     "requires-host": {
       severity: "warning",
       messages: {

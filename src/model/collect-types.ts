@@ -241,7 +241,7 @@ export class TypeCollector {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
-        properties: this.properties(model, this.#path(name, usage)),
+        properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
         ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         isError: isErrorModel(this.program, model),
@@ -309,6 +309,18 @@ export class TypeCollector {
 
   #isBuiltin(scalar: Scalar): boolean {
     return scalar.namespace?.name === "TypeSpec" && !scalar.namespace.namespace?.name;
+  }
+
+  /** Names a template instance with its arguments, so inline types inside instances differ. */
+  #instanceName(type: Model, name: string | undefined): string | undefined {
+    if (!name || !isTemplateInstance(type)) return name;
+    const args = type.templateMapper?.args ?? [];
+    return [
+      name,
+      ...args.map((argument) =>
+        argument.entityKind === "Type" && "name" in argument ? String(argument.name ?? "") : "",
+      ),
+    ].join("-");
   }
 
   /** Inline types are located by their use; named types start a new path. */

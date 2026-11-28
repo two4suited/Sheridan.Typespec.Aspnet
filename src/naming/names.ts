@@ -1,7 +1,48 @@
 import { NoTarget, type Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
-import type { ApiModel, TypeDeclaration, TypeId, TypeRef } from "../model/types.js";
+import type {
+  ApiModel,
+  ModelDeclaration,
+  TypeDeclaration,
+  TypeId,
+  TypeRef,
+} from "../model/types.js";
 import { pascalCase } from "./identifiers.js";
+
+// Types that generated code and handler signatures refer to by their short names.
+const frameworkTypes = (
+  "Action Array Attribute Boolean Byte CancellationToken Char Console Convert DateOnly " +
+  "DateTime DateTimeOffset Decimal Dictionary Double Enum Environment Exception Func Guid " +
+  "IAsyncEnumerable IEnumerable IReadOnlyList Int16 Int32 Int64 List Math Microsoft Nullable " +
+  "Object Single String System Task TimeOnly TimeSpan Type Uri ValueTask"
+).split(" ");
+
+// Names a record already has, which a property cannot take.
+const recordMembers = new Set(
+  "Clone Deconstruct EqualityContract Equals GetHashCode GetType PrintMembers ToString".split(" "),
+);
+
+// File names that Windows does not allow.
+const deviceNames = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+
+// Leaves room under the usual limit of 255 bytes for a file name.
+const maxNameBytes = 200;
+
+/** A stable short hash, to keep shortened names apart. */
+function hash(text: string): string {
+  let value = 2166136261;
+  for (const character of text) {
+    value = Math.imul(value ^ character.codePointAt(0)!, 16777619) >>> 0;
+  }
+  return value.toString(36);
+}
+
+function shorten(name: string): string {
+  if (Buffer.byteLength(name) <= maxNameBytes) return name;
+  let start = [...name];
+  while (Buffer.byteLength(start.join("")) > maxNameBytes - 10) start = start.slice(0, -1);
+  return `${start.join("")}_${hash(name)}`;
+}
 
 export interface TypeName {
   namespace: string;
@@ -24,21 +65,55 @@ export interface Names {
 export function assignNames(program: Program, model: ApiModel, rootNamespace: string): Names {
   const declarations = [...model.types.values()].filter((type) => type.kind !== "scalar");
   const types = new Map<TypeId, TypeName>();
-  // Compared without case, because file names on macOS and Windows ignore it.
+  // Compared without case, because file names on macOS and Windows ignore it. A type cannot
+  // share its full name with a namespace, so namespaces are taken first.
   const taken = new Set<string>();
+  const namespaces = new Set<string>();
+  for (const type of declarations) {
+    const parts = [rootNamespace, ...relativeNamespace(model, rootNamespace, type.namespace)];
+    for (let length = 1; length <= parts.length; length++) {
+      namespaces.add(parts.slice(0, length).join(".").toLowerCase());
+    }
+  }
+  // A type named like part of the root namespace, or like a common .NET type, would hide it.
+  const reserved = new Set(
+    [...rootNamespace.split("."), ...frameworkTypes].map((name) => name.toLowerCase()),
+  );
 
   // Types written by name choose first, so a derived or inline type never takes their name.
   const rank = (type: TypeDeclaration) =>
     type.name === undefined ? 2 : type.kind === "model" && type.omitted ? 1 : 0;
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
-    const relative = relativeNamespace(model, type.namespace);
+    const relative = relativeNamespace(model, rootNamespace, type.namespace);
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
-    const candidates = typeCandidates(model, type);
-    let name = candidates.find((candidate) => !taken.has(key(candidate)));
+    const candidates = typeCandidates(model, type).map(shorten);
+    const hides = (candidate: string) =>
+      reserved.has(candidate.toLowerCase()) || namespaces.has(key(candidate));
+    const free = (candidate: string) => !taken.has(key(candidate)) && !hides(candidate);
+    if (candidates[0] !== typeCandidates(model, type)[0]) {
+      reportDiagnostic(program, {
+        code: "name-too-long",
+        format: { used: candidates[0] },
+        target: type.source ?? NoTarget,
+      });
+    }
+    // A hidden .NET or namespace name gets a suffix, which is reported like any other clash.
+    if (hides(candidates[0])) {
+      candidates.push(`${candidates[0]}Model`);
+      const used = candidates.find(free);
+      if (used) {
+        reportDiagnostic(program, {
+          code: "name-collision",
+          format: { name: candidates[0], used },
+          target: type.source ?? NoTarget,
+        });
+      }
+    }
+    let name = candidates.find(free);
     if (!name) {
       let number = 2;
-      while (taken.has(key(`${candidates[0]}${number}`))) number++;
+      while (!free(`${candidates[0]}${number}`)) number++;
       name = `${candidates[0]}${number}`;
       reportDiagnostic(program, {
         code: "name-collision",
@@ -47,19 +122,35 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
       });
     }
     taken.add(key(name));
-    types.set(type.id, { namespace, name, file: [...relative, `${name}.cs`].join("/") });
+    const file = deviceNames.test(name) ? `${name}_.cs` : `${name}.cs`;
+    types.set(type.id, { namespace, name, file: [...relative, file].join("/") });
   }
 
   const members = new Map<TypeId, Map<string, string>>();
-  for (const type of declarations) {
-    if (type.kind !== "model") continue;
+  /** Names a model's properties after those of its base, which it inherits. */
+  const nameMembers = (type: ModelDeclaration): Map<string, string> => {
+    const done = members.get(type.id);
+    if (done) return done;
+    const base = type.base ? (model.types.get(type.base) as ModelDeclaration) : undefined;
+    const inherited = base ? new Map(nameMembers(base)) : new Map<string, string>();
+    for (let current = base; current?.base;) {
+      current = model.types.get(current.base) as ModelDeclaration;
+      for (const [key, value] of nameMembers(current)) inherited.set(key, value);
+    }
     const typeName = types.get(type.id)!.name;
-    const used = new Set<string>();
+    const used = new Set(inherited.values());
     const names = new Map<string, string>();
+    members.set(type.id, names);
     for (const property of type.properties) {
-      const base = pascalCase(property.name);
-      // A member cannot have the name of its type.
-      let name = base === typeName ? `${base}Property` : base;
+      // A property redeclared from a base keeps the base's name.
+      const existing = inherited.get(property.name);
+      if (existing) {
+        names.set(property.name, existing);
+        continue;
+      }
+      const wanted = pascalCase(property.name);
+      // A member cannot have the name of its type, or of something every record has.
+      let name = wanted === typeName || recordMembers.has(wanted) ? `${wanted}Property` : wanted;
       if (used.has(name)) {
         let number = 2;
         while (used.has(`${name}${number}`)) number++;
@@ -73,22 +164,35 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
       used.add(name);
       names.set(property.name, name);
     }
-    members.set(type.id, names);
+    return names;
+  };
+  for (const type of declarations) {
+    if (type.kind === "model") nameMembers(type);
   }
 
   // Report in table order whatever order the names were chosen in.
   return { types: new Map(declarations.map((t) => [t.id, types.get(t.id)!])), members };
 }
 
-/** Namespace parts below the root. With one service, its own namespace is the root. */
-function relativeNamespace(model: ApiModel, namespace: string[]): string[] {
-  if (model.services.length === 1) {
-    const service = model.services[0].namespace;
-    if (service.every((part, index) => namespace[index] === part)) {
-      return namespace.slice(service.length).map((part) => pascalCase(part));
-    }
+/**
+ * Namespace parts below the root. With one service, its own namespace is the root. Elsewhere, parts
+ * shared with the root are dropped, and a part named like one of the root's is renamed, so that no
+ * namespace hides the root.
+ */
+function relativeNamespace(model: ApiModel, rootNamespace: string, namespace: string[]): string[] {
+  const service = model.services.length === 1 ? model.services[0].namespace : undefined;
+  if (service?.every((part, index) => namespace[index] === part)) {
+    namespace = namespace.slice(service.length);
+  } else {
+    const shared = service ?? rootNamespace.split(".");
+    let start = 0;
+    while (start < namespace.length && namespace[start] === shared[start]) start++;
+    namespace = namespace.slice(start);
   }
-  return namespace.map((part) => pascalCase(part));
+  const root = new Set(rootNamespace.toLowerCase().split("."));
+  return namespace
+    .map((part) => pascalCase(part))
+    .map((part) => (root.has(part.toLowerCase()) ? `${part}Types` : part));
 }
 
 /** Names to try for a type, best first. */

@@ -14,5 +14,6 @@ Codes are prefixed with `typespec-aspnet/`. When there is an error, nothing usab
 | `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |
-| `name-collision` | Warning | Two things would get the same C# name, so one is numbered | Rename one, or use `@friendlyName` |
+| `name-collision` | Warning | A C# name is already used, by another type, property, namespace or common .NET type, so a different one is used | Rename one, or use `@friendlyName` |
+| `name-too-long` | Warning | A name is too long for a file name, so it is shortened | Use `@friendlyName` |
 | `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |

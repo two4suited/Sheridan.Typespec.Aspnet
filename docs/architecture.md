@@ -151,6 +151,14 @@ No license text is added: generated code belongs to the user.
 | Several services | One solution, with a namespace per service; `project-name` is required |
 | No service namespace | `ServiceProject`, with a warning |
 | Names still clashing, ignoring case | Numbered, with a `name-collision` warning |
+| A type named like a namespace, part of the root namespace or a common .NET type | `...Model`, with a warning |
+| A namespace part named like part of the root | `...Types` |
+| A property named like a record member, such as `Equals` | `...Property` |
+| A property redeclared from a base model | The base's name |
+| A name over 200 bytes | Shortened with a hash, with a warning |
+| A file name Windows reserves, such as `Con.cs` | `Con_.cs` |
+
+Enum members and union variants are named with [issue 12](https://github.com/two4suited/openapi.gen.serverside/issues/12), and operations and parameters with the service layer.
 
 ## Service contract
 

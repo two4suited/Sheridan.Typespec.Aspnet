@@ -92,6 +92,74 @@ describe("type names", () => {
     expect(codes).toEqual(["typespec-aspnet/name-collision"]);
   });
 
+  it("avoids namespaces, root namespace parts and common .NET types", async () => {
+    const { types, codes } = await name(`
+      model Models { a: string; }
+      namespace models { model Inner { b: string; } }
+      model Task { c: string; }
+      model Demo { d: string; }
+      op read(): { a: Models; b: models.Inner; c: Task; d: Demo };
+    `);
+
+    expect(types).toEqual(
+      expect.arrayContaining([
+        "Demo.ModelsModel",
+        "Demo.Models.Inner",
+        "Demo.TaskModel",
+        "Demo.DemoModel",
+      ]),
+    );
+    expect(codes.every((code) => code === "typespec-aspnet/name-collision")).toBe(true);
+  });
+
+  it("avoids record members and keeps inherited names", async () => {
+    const { names, codes } = await name(`
+      @discriminator("kind") model Pet { kind: string; name: string; }
+      model Cat extends Pet { kind: "cat"; Name: string; equals: boolean; }
+      op read(): Pet;
+    `);
+
+    expect([...[...names.members.values()][1].values()]).toEqual([
+      "Kind",
+      "Name2",
+      "EqualsProperty",
+    ]);
+    expect(codes).toEqual(["typespec-aspnet/name-collision"]);
+  });
+
+  it("keeps inline types of template instances apart without numbers", async () => {
+    const { types, codes } = await name(`
+      model A { a: string; } model B { b: string; }
+      model Page<T> { meta: { count: int32 }; item: T; }
+      op read(): { a: Page<A>; b: Page<B> };
+    `);
+
+    expect(types).toEqual(expect.arrayContaining(["Demo.PageAMeta", "Demo.PageBMeta"]));
+    expect(codes).toEqual([]);
+  });
+
+  it("shortens names too long for a file and avoids reserved file names", async () => {
+    const long = "A".repeat(260);
+    const { names, codes } = await name(`
+      model ${long} { a: string; } model Con { b: string; }
+      op read(): { a: ${long}; b: Con };
+    `);
+    const files = [...names.types.values()].map((type) => type.file);
+
+    expect(files.every((file) => file.length <= 203)).toBe(true);
+    expect(files).toContain("Con_.cs");
+    expect(codes).toEqual(["typespec-aspnet/name-too-long"]);
+  });
+
+  it("lowers leading capitals in parameter names", () => {
+    expect(["URL", "URLValue", "ID", "Name"].map(parameterName)).toEqual([
+      "url",
+      "urlValue",
+      "id",
+      "name",
+    ]);
+  });
+
   it("is the same on every run", async () => {
     const spec = "model A { b: { c: string }; } op read(): A;";
 

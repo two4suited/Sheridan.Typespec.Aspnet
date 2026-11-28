@@ -16,7 +16,9 @@ export function pascalCase(...parts: string[]): string {
 
 /** The camelCase form used for parameters, escaped with `@` when it is a keyword. */
 export function parameterName(name: string): string {
-  const [first, ...rest] = pascalCase(name);
-  const camel = first.toLowerCase() + rest.join("");
+  // Lower the leading capitals, so "URL" gives "url" and "URLValue" gives "urlValue".
+  const camel = pascalCase(name).replace(/^\p{Lu}+(?=\p{Lu}\p{Ll}|\P{L}|$)|^\p{Lu}/u, (start) =>
+    start.toLowerCase(),
+  );
   return isKeyword(camel) ? `@${camel}` : camel;
 }
