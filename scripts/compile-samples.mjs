@@ -1,8 +1,8 @@
 // Emits every sample spec, then builds and tests the C# with warnings as errors.
 // Needs a built emitter (npm run build) and `dotnet` on the PATH.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -39,7 +39,40 @@ function requireExhaustiveResults(tests, properties) {
   throw new Error("A switch missing a result case compiled without CS8509.");
 }
 
-function check(sample, mocks) {
+// The scaffolded host must start as it is. Development also validates every registration.
+function start(project) {
+  const name = basename(project);
+  const host = spawn("dotnet", [join(project, "bin/Debug/net11.0", `${name}.dll`)], {
+    cwd: project,
+    env: {
+      ...process.env,
+      ASPNETCORE_ENVIRONMENT: "Development",
+      ASPNETCORE_URLS: "http://127.0.0.1:0",
+    },
+  });
+  return new Promise((resolve, reject) => {
+    let output = "";
+    let started = false;
+    const timer = setTimeout(() => host.kill(), 60_000);
+    for (const stream of [host.stdout, host.stderr]) {
+      stream.on("data", (data) => {
+        output += data;
+        if (!started && output.includes("Application started")) {
+          started = true;
+          host.kill();
+        }
+      });
+    }
+    host.on("error", reject);
+    host.on("close", () => {
+      clearTimeout(timer);
+      if (started) resolve();
+      else reject(new Error(`The host ${name} did not start:\n${output}`));
+    });
+  });
+}
+
+async function check(sample, mocks) {
   console.log(`\n== ${sample}${mocks ? " with mocks" : ""}`);
   const folder = mocks ? `${sample}-mocks` : sample;
   const output = join(root, "tsp-output/samples", folder);
@@ -87,6 +120,7 @@ function check(sample, mocks) {
 
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
+  await start(join(host, projects[0]));
   const stubs = join(host, projects[0], "Services");
   const properties = [
     `-p:GeneratedDir=${output}`,
@@ -104,7 +138,7 @@ function check(sample, mocks) {
 try {
   for (const sample of samples) {
     // Stubs are written once, so each kind needs a host of its own.
-    for (const mocks of [false, true]) check(sample, mocks);
+    for (const mocks of [false, true]) await check(sample, mocks);
   }
 } catch (error) {
   // The failing command has already printed its own errors.

@@ -132,3 +132,40 @@ describe("service stubs", () => {
     expect(await plain.stub("DemoService.cs")).not.toContain("#pragma");
   });
 });
+
+describe("service registration", () => {
+  async function generated(code: string, options: Record<string, unknown> = {}) {
+    const { result } = await compile(code, options);
+    const { outputs } = result;
+    const program = await result.program.host
+      .readFile(resolvePath(result.program.projectRoot, "server/Demo.Api/Program.cs"))
+      .then((file) => file.text)
+      .catch(() => undefined);
+    const setup = outputs["Demo.Generated/DemoApiExtensions.cs"];
+    return { setup, program };
+  }
+
+  it("registers each stub and checks for it at startup", async () => {
+    const { setup, program } = await generated(widgets);
+
+    const line =
+      "builder.Services.AddScoped<global::Demo.IWidgetsService, global::Demo.Api.Services.WidgetsService>();";
+    expect(program).toContain(line);
+    expect(setup).toContain("IsService(typeof(global::Demo.IWidgetsService))");
+    expect(setup).toContain(line);
+  });
+
+  it("names a class of the developer's when there is no host", async () => {
+    const { setup, program } = await generated(widgets, { "scaffold-host": false });
+
+    expect(program).toBeUndefined();
+    expect(setup).toContain("global::Demo.IWidgetsService, YourWidgetsService>();");
+  });
+
+  it("checks nothing when there are no services", async () => {
+    const { setup, program } = await generated("");
+
+    expect(setup).not.toContain("IsService");
+    expect(program).toContain("// Register your implementation of each service interface here.");
+  });
+});

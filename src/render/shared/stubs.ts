@@ -1,6 +1,7 @@
 // The first implementation of each service, written to the host project once (ADR 0033).
 import type { ApiModel, ParameterModel, Sample } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
+import type { ServiceName } from "../../naming/services.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
 import { sampleWriter } from "./samples.js";
 import type { ResultCase, ServiceContract, TypeText } from "./services.js";
@@ -27,6 +28,48 @@ function successes(cases: ResultCase[]) {
   return stated.length > 0 ? stated : found.slice(0, 1);
 }
 
+/** True when the spec marks something deprecated, which developer code may then name. */
+export function hasDeprecations(model: ApiModel): boolean {
+  const groups = model.services.flatMap((service) => service.groups);
+  return (
+    groups.some((group) => [group, ...group.operations].some((item) => item.deprecated)) ||
+    [...model.types.values()].some(
+      (type) =>
+        type.deprecated ||
+        (type.kind === "model" && type.properties.some((property) => property.deprecated)),
+    )
+  );
+}
+
+/** An interface a host must register, and the class a line registering it names. */
+export interface Registration {
+  contract: string;
+  implementation: string;
+}
+
+/** Where the stub of a service is, below `Services/`, and what it is called. */
+function stubName({ file, name }: ServiceName) {
+  return { folders: file.split("/").slice(0, -1), name: name.replace(/^I/, "") };
+}
+
+/** What to register: the stubs of the host or, without one, classes of the developer's own. */
+export function registrations(services: ServiceName[], host?: string): Registration[] {
+  return services.map((service) => {
+    const { folders, name } = stubName(service);
+    return {
+      contract: `global::${service.namespace}.${service.name}`,
+      implementation: host
+        ? `global::${[host, "Services", ...folders, name].join(".")}`
+        : `Your${name}`,
+    };
+  });
+}
+
+/** The line of C# that registers a service for each request. */
+export function registrationLine({ contract, implementation }: Registration): string {
+  return `builder.Services.AddScoped<${contract}, ${implementation}>();`;
+}
+
 /**
  * Renders a class implementing each service, as files of the host project. Each method reports
  * that it is not implemented or, with `mocks`, returns sample data.
@@ -39,15 +82,7 @@ export function renderStubs(
   options: { host: string; mocks: boolean },
 ): ProjectFile[] {
   const samples = sampleWriter(model, names, typeOf);
-  const deprecated =
-    contracts.some(({ service, operations }) =>
-      [service.group, ...operations.map((o) => o.operation.operation)].some((o) => o.deprecated),
-    ) ||
-    [...model.types.values()].some(
-      (type) =>
-        type.deprecated ||
-        (type.kind === "model" && type.properties.some((property) => property.deprecated)),
-    );
+  const deprecated = hasDeprecations(model);
 
   /**
    * What an example says of one case: its body and headers, or undefined when it is of another
@@ -143,9 +178,8 @@ export function renderStubs(
   }
 
   return contracts.map(({ service, operations }) => {
-    const relative = service.file.split("/").slice(0, -1);
+    const { folders: relative, name } = stubName(service);
     const namespace = [options.host, "Services", ...relative].join(".");
-    const name = service.name.replace(/^I/, "");
     const contract = `global::${service.namespace}.${service.name}`;
     const writer = samples.forClass([name, ...operations.map((o) => o.operation.method)]);
     const methods = operations.map((entry) => {
