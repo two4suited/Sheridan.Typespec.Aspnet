@@ -372,16 +372,17 @@ export function renderModels(
       ? `${converters}.AdditionalJson.With<${valueConverter(type.text, converter)}>.Options`
       : `${converters}.AdditionalJson.Options`;
     const values = `${collections}.Dictionary<string, ${type.text}>`;
+    const nulls = type.text.endsWith("?") ? ", allowNull: true" : "";
     const adapter = `${converters}.AdditionalValues<${type.text}>`;
     return [
       [
-        `    private ${adapter} __additional = new(new(), ${options});`,
+        `    private ${adapter} __additional = new(new(), ${options}${nulls});`,
         "",
         `    [${json}.Serialization.JsonIgnore]`,
         `    public ${values} ${property}`,
         "    {",
         "        get => __additional.Values;",
-        `        init => __additional = new(value, ${options});`,
+        `        init => __additional = new(value, ${options}${nulls});`,
         "    }",
       ],
       [
@@ -417,6 +418,8 @@ export function renderModels(
       }
       if (ref.kind === "array") {
         const item = choiceContext.caseOf(ref.element);
+        // .NET writes an array of bytes as base64 text, and a union case has no converter.
+        if (item?.type === "byte") return undefined;
         return item && { type: `${item.type}[]`, kind: "array" };
       }
       if (ref.kind !== "named") return undefined;

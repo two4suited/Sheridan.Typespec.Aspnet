@@ -333,16 +333,27 @@ export class TypeCollector {
     return this.#declare(model, key, (id) => {
       const name = model.name || undefined;
       const base = model.baseModel && this.body(model.baseModel, usage, rule);
+      const extra = this.#additionalValue(model);
+      const extraEncoding = extra && typeEncoding(this.program, extra);
       return {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
         ...(base?.kind === "named" && { base: base.id }),
         properties: this.properties(model, this.#path(name, usage), rule),
+        ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
+        ...(extraEncoding && { additionalEncoding: extraEncoding }),
         isError: isErrorModel(this.program, model),
         omitted,
         ...(rule.phase && { phase: rule.phase }),
       };
     });
+  }
+
+  /** The type of the properties a model does not name, from itself or a dictionary it extends. */
+  #additionalValue(model: Model): Type | undefined {
+    const base = model.baseModel;
+    const fromBase = base && isPlainRecord(this.program, base) ? base.indexer!.value : undefined;
+    return model.indexer?.value ?? fromBase;
   }
 
   /** True for a model in a `@discriminator` hierarchy. */
@@ -403,7 +414,7 @@ export class TypeCollector {
       // Extending a dictionary adds additional properties rather than a base type.
       const base = model.baseModel;
       const recordBase = base && isPlainRecord(this.program, base);
-      const extra = model.indexer?.value ?? (recordBase ? base.indexer!.value : undefined);
+      const extra = this.#additionalValue(model);
       const discriminator = getDiscriminator(this.program, model);
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
       const name = model.name || undefined;

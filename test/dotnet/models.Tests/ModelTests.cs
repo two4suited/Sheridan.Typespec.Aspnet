@@ -201,6 +201,7 @@ public class ModelTests
     [InlineData("\"bigs\":[[\"1.5\"]]")]
     [InlineData("\"bigs\":[[null]]")]
     [InlineData("\"counts\":{\"a\":\"x\"}")]
+    [InlineData("\"bigs\":[[\"1e3\"]]")]
     [InlineData("\"small\":\"AQI=\"")]
     [InlineData("\"byDay\":{\"a\":\"tomorrow\"}")]
     [InlineData("\"waits\":{\"b\":null,\"c\":[null]}")]
@@ -267,5 +268,31 @@ public class ModelTests
         var changed = JsonSerializer.Deserialize<EncodedPatchMergePatchUpdate>(patch, Options)!;
         Assert.Equal(7, changed.Big.Value);
         Assert.Equal(patch, JsonSerializer.Serialize(changed, Options));
+    }
+
+    [Fact]
+    public void KeepsAdditionalPropertiesInARequestShape()
+    {
+        var request = JsonSerializer.Deserialize<LabelledCreate>("{\"name\":\"n\",\"z\":3}", Options)!;
+
+        Assert.Equal(3, request.AdditionalProperties["z"]);
+    }
+
+    [Theory]
+    [InlineData("{\"label\":\"l\",\"a\":\"x\"}")]
+    [InlineData("{\"label\":\"l\",\"a\":null}")]
+    public void NamesTheAdditionalPropertyThatIsWrong(string json)
+    {
+        var error = Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<Totals>(json, Options));
+
+        Assert.Equal("$.a", error.Path);
+    }
+
+    [Fact]
+    public void RefusesANullModelAsAnAdditionalProperty()
+    {
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<Parts>("{\"label\":\"l\",\"a\":null}", Options));
     }
 }

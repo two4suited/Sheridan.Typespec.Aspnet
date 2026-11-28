@@ -182,8 +182,12 @@ internal static class Items
 public sealed class NumberTextConverter<T> : JsonConverter<T>
     where T : struct, INumber<T>
 {
-    private const NumberStyles Style =
-        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+    // As .NET's own number handling: a whole number has no decimal point or exponent.
+    private static readonly NumberStyles Style =
+        typeof(T) == typeof(float) || typeof(T) == typeof(double) || typeof(T) == typeof(decimal)
+            ? NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint |
+                NumberStyles.AllowExponent
+            : NumberStyles.AllowLeadingSign;
 
     public override T Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -340,7 +344,8 @@ public static class AdditionalJson
 /// Typed additional properties, seen by the serializer as JSON. A value that is not of the type
 /// is refused with a <see cref="JsonException"/>.
 /// </summary>
-public sealed class AdditionalValues<T>(Dictionary<string, T> values, JsonSerializerOptions options)
+public sealed class AdditionalValues<T>(
+    Dictionary<string, T> values, JsonSerializerOptions options, bool allowNull = false)
     : IDictionary<string, JsonElement>
 {
     public Dictionary<string, T> Values => values;
@@ -348,7 +353,7 @@ public sealed class AdditionalValues<T>(Dictionary<string, T> values, JsonSerial
     public JsonElement this[string key]
     {
         get => JsonSerializer.SerializeToElement(values[key], options);
-        set => values[key] = value.Deserialize<T>(options)!;
+        set => values[key] = Read(value);
     }
 
     public int Count => values.Count;
@@ -361,6 +366,21 @@ public sealed class AdditionalValues<T>(Dictionary<string, T> values, JsonSerial
         values.Keys.Select(key => this[key]).ToList();
 
     public void Add(string key, JsonElement value) => this[key] = value;
+
+    private T Read(JsonElement element)
+    {
+        const string expected = "An additional property does not have the expected type.";
+        try
+        {
+            var value = element.Deserialize<T>(options);
+            return value is null && !allowNull ? throw new JsonException(expected) : value!;
+        }
+        catch (JsonException error)
+        {
+            // Without a path of its own, so that the serializer names the property.
+            throw new JsonException(expected, error);
+        }
+    }
 
     public void Add(KeyValuePair<string, JsonElement> item) => Add(item.Key, item.Value);
 

@@ -46,6 +46,7 @@ describe("model files", () => {
     ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
     ["model Base { a?: string; } model Widget extends Base { a: string; }", "unsupported-type"],
     ["model Widget { big: 1e40; }", "unsupported-type"],
+    ["union U { uint8[], boolean } model Widget { u: U; }", "unsupported-type"],
   ])("writes nothing for %s", async (code, diagnostic) => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} ${code} op read(): Widget;`,

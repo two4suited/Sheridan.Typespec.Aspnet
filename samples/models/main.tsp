@@ -118,6 +118,17 @@ model Encoded {
   grid: uint8[][];
 }
 
+model Labelled {
+  @visibility(Lifecycle.Read) id: string;
+  name: string;
+  ...Record<int32>;
+}
+
+model AdditionalProperties {
+  additionalPropertiesValues: string;
+  ...Record<string>;
+}
+
 model EncodedPatch {
   big: Big;
   bigs?: Big[] | null;
@@ -155,6 +166,8 @@ interface Widgets {
   @route("/moments") @get moments(): Moments;
   @route("/parts") @get parts(): Parts;
   @route("/codes") @get codes(): Codes;
+  @route("/named") @get named(): AdditionalProperties;
+  @route("/labelled") @post label(@body labelled: Labelled): Labelled;
   @route("/encoded") @patch patchEncoded(@body patch: MergePatchUpdate<EncodedPatch>): void;
   @get read(): Widget;
   @route("/bag") @get bag(): Bag;

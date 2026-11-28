@@ -184,7 +184,7 @@ Each model becomes a record in its own file.
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Encoded values work at any depth: a converter for the value is wrapped in one for each array or dictionary around it, and an array of `uint8` is written as numbers rather than .NET's base64.
+Every property names its JSON name with `[JsonPropertyName]`. Encoded values work at any depth: a converter for the value is wrapped in one for each array or dictionary around it, and a `uint8` array in a property or dictionary is written as numbers rather than .NET's base64 (as a union case it is refused). A `null` additional property is refused unless the type allows it; items of arrays and `Record<T>` properties accept `null`, as .NET does.
 
 Typed additional properties are read and written through a second member, `__AdditionalJson`, which turns each value into JSON and back with the generated settings. Not generated yet, and reported as errors: a property redeclared by a derived model, a derived model with additional properties of another type, and typed additional properties in a merge-patch body. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
 
@@ -216,7 +216,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-Constraints on array items and dictionary values are not checked yet, and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
+Constraints on array items, dictionary values and additional properties are not checked yet, and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 

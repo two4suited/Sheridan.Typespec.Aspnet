@@ -149,7 +149,12 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
     const used = new Set(inherited.values());
     // The dictionary of additional properties, here or in a base, keeps its own name.
     for (let current: ModelDeclaration | undefined = type; current;) {
-      if (current.additionalProperties) used.add("AdditionalProperties");
+      if (current.additionalProperties) {
+        const owner = types.get(current.id)!.name;
+        used.add(
+          owner === "AdditionalProperties" ? "AdditionalPropertiesValues" : "AdditionalProperties",
+        );
+      }
       current = current.base ? (model.types.get(current.base) as ModelDeclaration) : undefined;
     }
     const names = new Map<string, string>();
