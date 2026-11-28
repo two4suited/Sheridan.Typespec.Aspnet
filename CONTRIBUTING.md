@@ -65,7 +65,7 @@ npm run check
 
 Pull requests run `npm run check`, `npm run compile:samples`, the release notes check for the current version, and a build of the documentation site. To cover a new kind of output, add a spec folder under `samples/`.
 
-Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. Add any other warning you cannot fix at once to [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109), which stays open. The site build and the workflows do not fail on warnings, so read their logs.
+Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. On a model it also covers the model's properties, so do not add properties that need their own warning there. Add any other warning you cannot fix at once to [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109), which stays open. The site build and the workflows do not fail on warnings, so read their logs.
 
 ## Tests
 

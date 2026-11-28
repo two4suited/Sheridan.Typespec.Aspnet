@@ -73,4 +73,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0067](0067-report-unimplemented-operations-by-throwing.md) | Report unimplemented operations by throwing | accepted |
 | [0068](0068-write-mock-data-as-csharp-code.md) | Write mock data as C# object code | accepted |
 | [0069](0069-publish-releases-to-npm.md) | Publish releases to npm from the release workflow | accepted |
-| [0070](0070-keep-pipelines-free-of-warnings.md) | Fix pipeline warnings and track the rest in one issue | accepted |
+| [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted |

@@ -4,7 +4,7 @@ date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
 
-# Fix pipeline warnings and track the rest in one issue
+# Keep pipelines free of warnings
 
 ## Context and Problem Statement
 
@@ -28,11 +28,12 @@ Chosen option: "Fix or silence each known warning, fail on new TypeSpec warnings
 
 * Good, because a new TypeSpec warning fails the build, as C# and lint warnings already did.
 * Neutral, because the documentation site build and the workflow logs can still warn without failing, and are checked by reading them.
+* Bad, because a `#suppress` on a model also covers the same warning on its properties, so a new one there goes unnoticed.
 * Bad, because a silenced warning has to be removed by hand once its cause is gone: the sitemap stand-in when the site is hosted, and `DEP0005` when [actions/download-artifact#484](https://github.com/actions/download-artifact/issues/484) is fixed.
 
 ### Confirmation
 
-`npm run check` and `npm run compile:samples` fail on an unsuppressed TypeSpec warning.
+`npm run compile:samples` fails on an unsuppressed TypeSpec warning in any sample, and `npm run smoke`, part of `npm run check`, on one in `samples/placeholder`.
 
 ## Pros and Cons of the Options
 
