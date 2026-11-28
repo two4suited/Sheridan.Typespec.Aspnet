@@ -183,7 +183,7 @@ Each model becomes a record in its own file.
 | `extends` | Record inheritance; only records with no derived models are `sealed` |
 | `never` properties | Left out |
 
-Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case work only with the JSON setup below.
 
 ## JSON setup
 
@@ -195,6 +195,8 @@ Every property names its JSON name with `[JsonPropertyName]`. Not generated yet,
 | Unknown properties | Ignored |
 | Numbers written as text | Refused ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)) |
 | Discriminator position | Anywhere |
+
+The infrastructure files declare their `using` directives inside the namespace, so a spec type named like a framework type does not hide it there.
 
 String enums still accept comma-separated declared names, because .NET's converter is kept so that OpenAPI lists the values. A test compares property names and enum values with TypeSpec's own OpenAPI output.
 

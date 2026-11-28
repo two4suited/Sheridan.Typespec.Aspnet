@@ -139,8 +139,14 @@ public class ModelTests
         var http = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>();
         var mvc = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>();
 
-        Assert.False(http.Value.SerializerOptions.PropertyNameCaseInsensitive);
-        Assert.False(mvc.Value.JsonSerializerOptions.PropertyNameCaseInsensitive);
+        foreach (var options in new[] { http.Value.SerializerOptions, mvc.Value.JsonSerializerOptions })
+        {
+            Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
+            Assert.False(options.PropertyNameCaseInsensitive);
+            Assert.Equal(JsonNumberHandling.Strict, options.NumberHandling);
+            Assert.True(options.AllowOutOfOrderMetadataProperties);
+            Assert.Equal(JsonUnmappedMemberHandling.Skip, options.UnmappedMemberHandling);
+        }
     }
 
     [Fact]

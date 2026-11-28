@@ -60,6 +60,8 @@ Only models used by an operation are generated.
 Read and write the models with the generated settings, or names, numbers and discriminators may behave differently:
 
 ```csharp
+using MyService.Serialization; // your root namespace
+
 builder.Services.AddGeneratedJson();
 
 // Or for your own options:
