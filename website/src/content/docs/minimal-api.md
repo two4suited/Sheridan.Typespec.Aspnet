@@ -92,7 +92,7 @@ More than six types are nested in `Results<>`. A response with several content t
 | An operation that is not implemented | `501` problem |
 | Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
 
-These also apply to endpoints you add to the host.
+These also apply to endpoints you add to the host. A problem body is written when the request's `Accept` header allows JSON; otherwise ASP.NET Core answers with plain text or no body.
 
 ## Shared routes
 

@@ -199,10 +199,16 @@ ${
     : ""
 }${
       minimal
-        ? `        catch (global::System.NotSupportedException)
-            when (!context.Response.HasStarted && FailedToBind(context))
+        ? `        catch (global::System.NotSupportedException exception)
+            when (!context.Response.HasStarted
+                && exception.Source == "System.Text.Json"
+                && FailedToBind(context))
         {
             // JSON naming no kind of an abstract model is the sender's mistake too.
+            var logs = (global::Microsoft.Extensions.Logging.ILoggerFactory)context.RequestServices
+                .GetService(typeof(global::Microsoft.Extensions.Logging.ILoggerFactory))!;
+            global::Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
+                logs.CreateLogger("${rootNamespace}"), exception, "The request cannot be read.");
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 400).ExecuteAsync(context);
         }
