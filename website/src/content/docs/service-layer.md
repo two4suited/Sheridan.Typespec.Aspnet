@@ -74,7 +74,7 @@ The file is yours. It is written only when it is missing, so:
 
 - A new interface gets a new stub.
 - A new operation does not change an existing stub; the build fails until you add the method.
-- If you move or rename the file, the next compile writes it again.
+- If you move or rename the file, the next compile writes it again. Delete the new one, or the build fails with the class declared twice.
 - Turning `mocks` on later changes nothing. Delete a stub to have it written again.
 
 ### Sample data
@@ -86,7 +86,9 @@ With the `mocks` option on, a new stub returns the success response filled with 
 @get read(@path id: string): Widget;
 ```
 
-An `@opExample` comes first, then `@example` on a property or type. Other values are made up: required ones only, one item in each collection. Check any `default!`, which marks a value that could not be made, such as in a type that must contain itself. Patterns are not met, and an example that cannot be read, such as a malformed date, is replaced.
+An `@opExample` comes first, then `@example` on a property or type. Other values are made up: required ones only, one item in each collection, with a method for each model. A type is not held inside itself. An operation whose required data cannot be made, such as a model that must contain itself, throws `NotImplementedException`.
+
+Made-up data does not meet patterns or every constraint, so check it where that matters. A malformed date, time, duration or URL in an example is replaced.
 
 ## The request
 

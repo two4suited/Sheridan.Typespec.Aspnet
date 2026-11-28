@@ -1,5 +1,5 @@
 // The first implementation of each service, written to the host project once (ADR 0033).
-import type { ApiModel, ParameterModel } from "../../model/types.js";
+import type { ApiModel, ParameterModel, Sample } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
 import { sampleWriter } from "./samples.js";
@@ -9,17 +9,22 @@ import { docComment } from "./writer.js";
 const task = "global::System.Threading.Tasks.Task";
 const notImplemented = "throw new global::System.NotImplementedException();";
 
-/** The case a mock returns: the first success, or a default response when nothing else can be. */
-function success(cases: ResultCase[]): { chosen: ResultCase; status: number } | undefined {
-  for (const chosen of cases) {
-    const { status } = chosen.found.response;
-    const from = typeof status === "number" ? status : status === "default" ? 0 : status.start;
-    if (from >= 200 && from < 300) return { chosen, status: from };
-  }
-  const fallback = cases.find(
-    ({ found }) => found.response.status === "default" && !found.response.isError,
-  );
-  return fallback && { chosen: fallback, status: 200 };
+/** The status a case answers with, when it is one of success. */
+function successStatus({ found }: ResultCase): number | undefined {
+  const { status, isError } = found.response;
+  if (status === "default") return isError ? undefined : 200;
+  const from = typeof status === "number" ? status : status.start;
+  return from >= 200 && from < 300 ? from : undefined;
+}
+
+/** The cases a mock may return, a default response only when no other can be. */
+function successes(cases: ResultCase[]) {
+  const found = cases.flatMap((chosen) => {
+    const status = successStatus(chosen);
+    return status === undefined ? [] : [{ chosen, status }];
+  });
+  const stated = found.filter(({ chosen }) => chosen.found.response.status !== "default");
+  return stated.length > 0 ? stated : found.slice(0, 1);
 }
 
 /**
@@ -44,40 +49,95 @@ export function renderStubs(
         (type.kind === "model" && type.properties.some((property) => property.deprecated)),
     );
 
-  function mock(result: string, entry: ServiceContract["operations"][number]) {
-    const found = success(entry.cases);
-    if (!found) return undefined;
-    const { chosen, status } = found;
-    const { content, headers } = chosen.found;
-    const { operation } = entry.operation;
-    const target = operation.source;
-    // An example is of the whole response: either the body, or an object holding it and headers.
-    const example = operation.example;
-    const given = new Map(example?.kind === "object" ? example.properties : []);
+  /**
+   * What an example says of one case: its body and headers, or undefined when it is of another
+   * response. An example is of the whole response: either the body, or an object holding it.
+   */
+  function match(example: Sample, { chosen, status }: ReturnType<typeof successes>[number]) {
+    const { content } = chosen.found;
+    const given = new Map(example.kind === "object" ? example.properties : []);
     const body = content.body?.kind === "single" ? content.body.type : undefined;
-    const wrapped =
-      body !== undefined && content.bodyName !== undefined && given.has(content.bodyName);
-    const bare = !wrapped && body && example && samples.fits(body, example) ? example : undefined;
+    const headers = content.headers.filter((header) => given.has(header.name));
+    if (!body) return headers.length > 0 ? { given, body: undefined } : undefined;
+    if (content.bodyName !== undefined && given.has(content.bodyName)) {
+      return { given, body: given.get(content.bodyName) };
+    }
+    // Without a property declaring the body, its properties lie among the headers.
+    const declared = body.kind === "named" ? model.types.get(body.id) : undefined;
+    const outside = new Set(content.headers.map((header) => header.name));
+    const own =
+      declared?.kind === "model" && example.kind === "object" && content.bodyName === undefined
+        ? {
+            ...example,
+            properties: example.properties.filter(([name]) => !outside.has(name)),
+          }
+        : example;
+    if (samples.fits(body, own)) return { given, body: own };
+    // The status code of an implicit body lies among its properties too.
+    const rest = own.kind === "object" && {
+      ...own,
+      properties: own.properties.filter(
+        ([, value]) => !(value.kind === "number" && Number(value.text) === status),
+      ),
+    };
+    return rest && samples.fits(body, rest) ? { given, body: rest } : undefined;
+  }
+
+  /** The case to return and the example for it, preferring one that names its status. */
+  function choose(entry: ServiceContract["operations"][number]) {
+    const cases = successes(entry.cases);
+    const matches = (entry.operation.operation.examples ?? []).flatMap((example) =>
+      cases.flatMap((found) => {
+        const matched = match(example, found);
+        if (!matched) return [];
+        const named = [...matched.given.values()].some(
+          (value) => value.kind === "number" && Number(value.text) === found.status,
+        );
+        return [{ ...found, ...matched, named }];
+      }),
+    );
+    const best = matches.find((found) => found.named) ?? matches[0];
+    if (best) return best;
+    return cases[0] && { ...cases[0], given: new Map<string, Sample>(), body: undefined };
+  }
+
+  function mock(
+    result: string,
+    entry: ServiceContract["operations"][number],
+    writer: ReturnType<typeof samples.forClass>,
+  ) {
+    const found = choose(entry);
+    if (!found) return undefined;
+    const { chosen, status, given } = found;
+    const { content, headers } = chosen.found;
+    const target = entry.operation.operation.source;
+    const body = content.body?.kind === "single" ? content.body.type : undefined;
     const indent = "                ";
-    const arguments_ = chosen.members.flatMap((member) => {
+    const forget = writer.checkpoint();
+    const arguments_: string[] = [];
+    for (const member of chosen.members) {
       let value: string | undefined;
       if (member.name === "StatusCode") {
         value = String(status);
       } else if (member.name === "Body" && body) {
-        const sample = wrapped ? given.get(content.bodyName!) : bare;
         // A body that may be left out is, unless there is an example of it.
-        if (member.optional && !sample) return [];
-        value = samples.value(body, sample, { target, indent });
+        if (member.optional && !found.body) continue;
+        value = writer.value(body, found.body, { target, indent });
       } else {
         const header: ParameterModel | undefined = content.headers[headers.indexOf(member.name)];
         const sample = header && (given.get(header.name) ?? header.example);
-        if (!header || (member.optional && !sample)) return [];
+        if (!header || (member.optional && !sample)) continue;
         const { type, constraints } = header;
-        value = samples.value(type, sample, { target: header.source, indent, constraints });
+        value = writer.value(type, sample, { target: header.source, indent, constraints });
       }
-      if (value === undefined && member.optional) return [];
-      return [`${indent}${member.name}: ${value ?? "default!"}`];
-    });
+      if (value === undefined) {
+        if (member.optional) continue;
+        // Something required cannot be made, so there is no honest answer.
+        forget();
+        return undefined;
+      }
+      arguments_.push(`${indent}${member.name}: ${value}`);
+    }
     const list = arguments_.length ? `(\n${arguments_.join(",\n")})` : "()";
     return `${task}.FromResult<${result}>(\n            new ${result}.${chosen.found.name}${list});`;
   }
@@ -87,10 +147,11 @@ export function renderStubs(
     const namespace = [options.host, "Services", ...relative].join(".");
     const name = service.name.replace(/^I/, "");
     const contract = `global::${service.namespace}.${service.name}`;
+    const writer = samples.forClass([name, ...operations.map((o) => o.operation.method)]);
     const methods = operations.map((entry) => {
       const { operation, parameters } = entry;
       const result = `global::${service.namespace}.${operation.result.name}`;
-      const written = options.mocks ? mock(result, entry) : undefined;
+      const written = options.mocks ? mock(result, entry, writer) : undefined;
       return [
         `    public ${task}<${result}> ${operation.method}(`,
         `${parameters.map((p) => `        ${p.type} ${p.name}`).join(",\n")}) =>`,
@@ -111,7 +172,7 @@ export function renderStubs(
       ...docComment(service.group.doc),
       `public class ${name} : ${contract}`,
       "{",
-      methods.join("\n\n"),
+      [...methods, ...writer.methods()].join("\n\n"),
       "}",
     ];
     return {

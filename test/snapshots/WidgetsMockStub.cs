@@ -9,8 +9,11 @@ public class WidgetsService : global::Demo.IWidgetsService
         global::System.Threading.CancellationToken cancellationToken) =>
         global::System.Threading.Tasks.Task.FromResult<global::Demo.WidgetsReadResult>(
             new global::Demo.WidgetsReadResult.Ok(
-                Body: new global::Demo.Widget
-                {
-                    Name = "string",
-                }));
+                Body: SampleWidget()));
+
+    private static global::Demo.Widget SampleWidget() =>
+        new global::Demo.Widget
+        {
+            Name = "string",
+        };
 }

@@ -98,6 +98,61 @@ model Order {
   note?: string;
 }
 
+model Cat {
+  lives: int32;
+}
+
+@discriminated
+union Animal {
+  dog: Dog,
+  cat: Cat,
+}
+
+model Level1 {
+  next: Level2;
+}
+
+model Level2 {
+  next: Level3[];
+}
+
+model Level3 {
+  next: Level4;
+}
+
+model Level4 {
+  next: Level5;
+}
+
+model Level5 {
+  animal: Animal;
+  name: string;
+}
+
+// Each holds the other, one of them only if it likes.
+model Parent {
+  child?: Child;
+  pets: Animal[];
+}
+
+model Child {
+  parent: Parent;
+}
+
+model Endless {
+  again: Endless;
+}
+
+@route("/deep")
+interface Deep {
+  @get read(): Level1;
+  @route("/family") @get family(): {
+    child: Child;
+    parent: Parent;
+  };
+  @route("/endless") @get endless(): Endless;
+}
+
 @route("/everything")
 interface All {
   @get read(): Everything;

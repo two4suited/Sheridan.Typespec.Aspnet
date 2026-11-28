@@ -16,11 +16,13 @@ export function exampleOf(program: Program, target: Target): { example?: Sample 
   return example ? { example } : {};
 }
 
-/** What the first `@opExample` with a return value returns. */
-export function operationExample(program: Program, operation: Operation): { example?: Sample } {
-  const value = getOpExamples(program, operation).find((found) => found.returnType)?.returnType;
-  const example = value && sampleOf(value);
-  return example ? { example } : {};
+/** What each `@opExample` returns. */
+export function operationExamples(program: Program, operation: Operation): { examples?: Sample[] } {
+  const examples = getOpExamples(program, operation).flatMap(({ returnType }) => {
+    const example = returnType && sampleOf(returnType);
+    return example ? [example] : [];
+  });
+  return examples.length > 0 ? { examples } : {};
 }
 
 /** Undefined for a value only known at run time, such as `utcDateTime.now()`. */
@@ -35,7 +37,11 @@ function sampleOf(value: Value): Sample | undefined {
     case "NullValue":
       return { kind: "null" };
     case "EnumValue":
-      return { kind: "member", name: value.value.name };
+      return {
+        kind: "member",
+        name: value.value.name,
+        value: value.value.value ?? value.value.name,
+      };
     case "ArrayValue": {
       const items = value.values.map(sampleOf);
       return items.every((item) => item !== undefined) ? { kind: "array", items } : undefined;

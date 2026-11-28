@@ -36,7 +36,7 @@ import {
   TypeCollector,
   type BodyRule,
 } from "./collect-types.js";
-import { exampleOf, operationExample } from "./examples.js";
+import { exampleOf, operationExamples } from "./examples.js";
 import type {
   ApiModel,
   AuthSchemeModel,
@@ -165,7 +165,7 @@ function collectOperation(
 
   return {
     ...documentation(program, operation.operation),
-    ...operationExample(program, operation.operation),
+    ...operationExamples(program, operation.operation),
     name,
     verb: operation.verb,
     path: operation.path,

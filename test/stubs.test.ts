@@ -81,12 +81,47 @@ describe("service stubs", () => {
       'model Part { @example(utcDateTime.fromISO("not a date")) at: utcDateTime; } op read(): Part;',
       '"2025-01-01T00:00:00Z"',
     ],
-    ["model Node { next: Node; } op read(): Node;", "default!"],
+    ["model Node { next: Node; } op read(): Node;", "NotImplementedException"],
+    [
+      "model Node { next?: Node; all: Node[]; } op read(): Node;",
+      "All = new global::Demo.Node[] { }",
+    ],
+    ['model Part { @example("http://[") site: url; } op read(): Part;', '"https://example.com/"'],
+    [
+      'model Part { @example(utcDateTime.fromISO("9999-12-31T23:00:00-05:00")) at: utcDateTime; } op read(): Part;',
+      '"2025-01-01T00:00:00Z"',
+    ],
+    [
+      'enum Kind { a, b } @discriminator("kind") model Shape { kind: Kind; } model A extends Shape { kind: Kind.a; } model B extends Shape { kind: Kind.b; } @opExample(#{ returnType: #{ kind: Kind.b } }) op read(): Shape;',
+      "new global::Demo.B()",
+    ],
+    [
+      '@opExample(#{ returnType: #{ etag: "v1", name: "own" } }) op read(): { @header etag: string; name: string; };',
+      'Name = "own"',
+    ],
+    [
+      '@opExample(#{ returnType: #{ status: 203, name: "x" } }) op read(): { @statusCode status: 202 | 203; name: string; };',
+      "NonAuthoritativeInformation",
+    ],
     ["op read(): { @statusCode code: 400 };", "NotImplementedException"],
   ])("mocks %s", async (code, expected) => {
     const { stub } = await compile(code, { mocks: true });
 
     expect(await stub("DemoService.cs")).toContain(expected);
+  });
+
+  it("writes the data of each model once", async () => {
+    const levels = [0, 1, 2, 3, 4, 5]
+      .map((n) => `model M${n} { a: M${n + 1}; b: M${n + 1}; c: M${n + 1}[]; }`)
+      .join(" ");
+    const { stub } = await compile(`${levels} model M6 { name: string; } op read(): M0;`, {
+      mocks: true,
+    });
+
+    const written = (await stub("DemoService.cs"))!;
+    expect(written.match(/new global::Demo\.M6\b(?!\[)/g)).toHaveLength(1);
+    expect(written).not.toContain("default!");
+    expect(written.length).toBeLessThan(6000);
   });
 
   it("allows deprecated names only when the spec has some", async () => {

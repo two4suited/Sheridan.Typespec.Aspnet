@@ -20,7 +20,8 @@ export type Sample =
   | { kind: "null" }
   | { kind: "array"; items: Sample[] }
   | { kind: "object"; properties: [name: string, value: Sample][] }
-  | { kind: "member"; name: string };
+  /** An enum member, with the value it stands for. */
+  | { kind: "member"; name: string; value?: string | number };
 
 export type TypeRef =
   /** A built-in scalar, such as "int32". */
@@ -233,8 +234,8 @@ export interface OperationModel extends Documented {
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];
-  /** What the first `@opExample` returns. */
-  example?: Sample;
+  /** What each `@opExample` returns. */
+  examples?: Sample[];
   source: Type;
 }
 

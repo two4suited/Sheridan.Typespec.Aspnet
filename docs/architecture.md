@@ -296,13 +296,14 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 
 ### Stubs
 
-Each interface gets a class in the host project, such as `Services/WidgetsService.cs`, in a folder for each namespace below the root. It is written only when that file is missing, and never with `scaffold-host` off. If you move or rename it, the next compile writes it again.
+Each interface gets a class in the host project, such as `Services/WidgetsService.cs`, in a folder for each namespace below the root. It is written only when that file is missing, and never with `scaffold-host` off. If you move or rename it, the next compile writes it again, and the build fails if both then declare the class.
 
 - A method throws `NotImplementedException`.
 - With `mocks` on, a method of a stub written then returns the first success case, or a `default` response that is not an error. An operation with neither still throws.
-- Mock data is C# object code ([ADR 0068](decisions/0068-write-mock-data-as-csharp-code.md)). It comes from `@opExample`, then `@example` on the property or type, and is otherwise made up. An example that cannot be read, such as a malformed date, is replaced.
-- Made-up data sets required values only, holds one item in each collection, and stops where a type contains itself. A value that cannot be made is `default!`.
-- Made-up data meets lengths, lower limits, item counts and the `uuid` and `email` formats, but not patterns, and nothing checks it.
+- Mock data is C# object code ([ADR 0068](decisions/0068-write-mock-data-as-csharp-code.md)). It comes from `@opExample`, then `@example` on the property or type, and is otherwise made up. The success case an example fits is returned. A malformed date, time, duration or URL is replaced, and example values of undeclared additional properties are left out.
+- Made-up data sets required values only and holds one item in each collection. Each model is written once, in a method of the class that holds it. A type is not held inside itself: an optional value is left out and a collection left empty.
+- Where a required value cannot be made, as in a model that must contain itself, the method throws `NotImplementedException`.
+- Made-up data aims to meet lengths (up to 1,000 characters), whole-number lower limits, item counts (up to 10) and the `uuid` and `email` formats. It does not meet patterns or every other constraint, and nothing checks it.
 
 ### Request context
 

@@ -22,7 +22,7 @@ Chosen option: "C# object code", because the compiler checks it and it is easy t
 ### Consequences
 
 * Neutral, because every sample is compiled with mocks in CI.
-* Bad, because the emitter must write a value for every kind of type, and writes `default!` where it cannot.
+* Bad, because the emitter must write a value for every kind of type, and a stub throws where a required value cannot be written.
 
 ### Confirmation
 

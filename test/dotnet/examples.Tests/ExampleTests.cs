@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -52,6 +53,17 @@ public class ExampleTests
         Assert.Equal("from-property", body.Given);
         Assert.Null(body.Left);
         Assert.Empty(body.Node.Children);
+    }
+
+    [Fact]
+    public async Task MakesUpDataHoweverDeeplyItIsHeld()
+    {
+        var result = await new global::Examples.Api.Services.DeepService()
+            .ReadAsync(CancellationToken.None);
+
+        var deepest = Case<DeepReadResult.Ok>(result).Body.Next.Next.Single().Next.Next;
+        Assert.NotNull(deepest.Animal.Value);
+        Assert.NotEmpty(deepest.Name);
     }
 #endif
 }

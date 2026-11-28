@@ -17,21 +17,21 @@ import { mapScalar, numberLiteral } from "./scalars.js";
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
-// Beyond this, made-up data stops growing; an `@example` may go further.
-const sampleDepth = 4;
-const exampleDepth = 32;
-
 interface Place {
   /** Used to write types. */
   target: Type;
-  /** Models being built around this value, to stop recursive types. */
-  inside: ReadonlySet<TypeId>;
-  depth: number;
+  /** Only models ranked below this may be made up here, so that made-up data ends. */
+  below: number;
+  /** Unions being made around this value, as a union can hold itself. */
+  unions: ReadonlySet<TypeId>;
   indent: string;
   /** Inside a union case, where every collection is an array. */
   arrays?: boolean;
   constraints?: Constraints;
 }
+
+/** Writes the C# for a value of a type. */
+type Writer = (ref: TypeRef, sample: Sample | undefined, place: Place) => string | undefined;
 
 const invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
 
@@ -47,8 +47,21 @@ const clock = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,7})?)?$/;
 
 function isInstant(text: string): boolean {
   const [date, time] = text.split("T");
-  const zone = /(Z|[+-](0\d|1[0-3]):[0-5]\d)$/.exec(time ?? "");
-  return Boolean(zone) && isDate(date) && clock.test(time.slice(0, -zone![0].length));
+  const zone = /(Z|[+-]((0\d|1[0-3]):[0-5]\d|14:00))$/.exec(time ?? "");
+  if (!zone || !isDate(date) || !clock.test(time.slice(0, -zone[0].length))) return false;
+  // The same moment in UTC must be in the years .NET has.
+  const year = new Date(text).getUTCFullYear();
+  return year >= 1 && year <= 9999;
+}
+
+/** True when the text is certain to be read as a URL: a plain relative or host-based one. */
+function isUrl(text: string): boolean {
+  if (/^[a-z][a-z\d+.-]*:/i.test(text)) {
+    return (
+      /^[a-z][a-z\d+.-]*:\/\/[a-z\d.-]+(:\d{1,5})?([/?#]\S*)?$/i.test(text) && URL.canParse(text)
+    );
+  }
+  return !text.startsWith("//") && /^[\w\-.~/?#=&%+@!$'()*,;]*$/.test(text);
 }
 
 // Weeks cannot be read, and very large parts overflow.
@@ -74,7 +87,7 @@ function jsonText(sample: Sample): string {
     case "string":
       return JSON.stringify(sample.value);
     case "member":
-      return JSON.stringify(sample.name);
+      return JSON.stringify(sample.value ?? sample.name);
     case "number":
       return sample.text;
     case "boolean":
@@ -129,7 +142,7 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
       case "byte[]":
         return `global::System.Text.Encoding.UTF8.GetBytes(${stringLiteral(text ?? "sample")})`;
       case "Uri":
-        return `new global::System.Uri(${stringLiteral(text ?? "https://example.com/")}, global::System.UriKind.RelativeOrAbsolute)`;
+        return `new global::System.Uri(${parsed(isUrl, "https://example.com/")}, global::System.UriKind.RelativeOrAbsolute)`;
       case "DateTimeOffset":
         return `global::System.DateTimeOffset.Parse(${parsed(isInstant, "2025-01-01T00:00:00Z")}, ${invariant})`;
       case "DateOnly":
@@ -207,6 +220,7 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
     type: TypeDeclaration,
     sample: Sample | undefined,
     place: Place,
+    value: Writer,
   ): string | undefined {
     const name = named(type.id);
     const shape = shapeOf(type, names.types.get(type.id)!.name);
@@ -215,26 +229,22 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
       let wanted: string | number | undefined;
       if (sample?.kind === "string") wanted = sample.value;
       if (sample?.kind === "number") wanted = Number(sample.text);
-      if (sample?.kind === "member" && type.kind === "enum") {
-        wanted = type.members.find((member) => member.name === sample.name)?.value;
-      }
-      const member =
-        memberFor(shape, wanted) ??
-        (sample?.kind === "member"
-          ? shape.choices.find((c) => c.name === sample.name)?.name
-          : undefined);
+      if (sample?.kind === "member") wanted = sample.value ?? sample.name;
+      const member = memberFor(shape, wanted);
       if (member) return `${name}.${member}`;
       if (shape.kind === "open" && typeof wanted === "string") {
         return `${name}.From(${stringLiteral(wanted)})`;
       }
       return shape.choices[0] && `${name}.${shape.choices[0].name}`;
     }
-    if (type.kind !== "union") return undefined;
+    if (type.kind !== "union" || place.unions.has(type.id)) return undefined;
+    const unions = new Set([...place.unions, type.id]);
     // The case the example fits comes first.
     const matching = sample ? type.variants.filter((v) => fits(v.type, sample)) : [];
     for (const variant of [...matching, ...type.variants]) {
       const found = value(variant.type, matching.includes(variant) ? sample : undefined, {
         ...place,
+        unions,
         arrays: true,
       });
       if (found !== undefined) return `new ${name}(${found})`;
@@ -242,134 +252,274 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
     return undefined;
   }
 
-  function object(
-    declared: ModelDeclaration,
-    sample: Sample | undefined,
-    place: Place,
-  ): string | undefined {
-    const given = new Map(sample?.kind === "object" ? sample.properties : []);
-    let declaration = declared;
+  /** The models a model of this type may be: itself, or those its discriminator can name. */
+  function concrete(declared: ModelDeclaration): ModelDeclaration[] {
     const root = hierarchy.root(declared);
-    if (root) {
-      const tag = given.get(root.discriminator!);
-      const tagged = tag?.kind === "string" ? tag.value : undefined;
-      const concrete = [declared, ...hierarchy.descendants(declared)].filter(
-        (type) => type !== root && discriminatorValue(model, type, root.discriminator!),
-      );
-      const chosen =
-        concrete.find((type) => discriminatorValue(model, type, root.discriminator!) === tagged) ??
-        concrete[0];
-      if (!chosen) return undefined;
-      declaration = chosen;
-    }
-    if (declaration.patch) return `new ${named(declaration.id)}()`;
-    // Made-up data does not nest a model inside itself.
-    if (!sample && (place.inside.has(declaration.id) || place.depth >= sampleDepth)) {
-      return undefined;
+    if (!root) return [declared];
+    return [declared, ...hierarchy.descendants(declared)].filter(
+      (type) => type !== root && discriminatorValue(model, type, root.discriminator!),
+    );
+  }
+
+  /** The one of them an example names with its discriminator. */
+  function tagged(declared: ModelDeclaration, tag: Sample | undefined) {
+    const property = hierarchy.root(declared)?.discriminator;
+    if (!property || !tag) return undefined;
+    const wanted =
+      tag.kind === "string"
+        ? tag.value
+        : tag.kind === "member"
+          ? (tag.value ?? tag.name)
+          : undefined;
+    return concrete(declared).find(
+      (type) => discriminatorValue(model, type, property) === String(wanted),
+    );
+  }
+
+  /**
+   * The order in which models can be made up: each after those it requires and, unless the spec
+   * goes round in a circle, after all it holds. A model that must contain itself has no place.
+   */
+  function rankModels(): Map<TypeId, number> {
+    const models = [...model.types.values()].filter((type) => type.kind === "model");
+    const ranks = new Map<TypeId, number>();
+
+    function buildable(ref: TypeRef, seen: Set<TypeId>): boolean {
+      if (ref.kind !== "named") return true;
+      const type = model.types.get(ref.id)!;
+      if (type.kind === "model") return concrete(type).some((found) => ranks.has(found.id));
+      if (type.kind !== "union" || shapeOf(type, "")?.kind !== "union") return true;
+      if (seen.has(type.id)) return false;
+      const inner = new Set([...seen, type.id]);
+      return type.variants.some((variant) => buildable(variant.type, inner));
     }
 
+    function held(ref: TypeRef, found: Set<TypeId>, seen: Set<TypeId>): void {
+      if (ref.kind === "nullable") held(ref.type, found, seen);
+      if (ref.kind === "array") held(ref.element, found, seen);
+      if (ref.kind === "record") held(ref.value, found, seen);
+      if (ref.kind !== "named" || seen.has(ref.id)) return;
+      seen.add(ref.id);
+      const type = model.types.get(ref.id)!;
+      if (type.kind === "model") for (const each of concrete(type)) found.add(each.id);
+      if (type.kind === "union") for (const each of type.variants) held(each.type, found, seen);
+    }
+
+    const waiting = new Map(
+      models.map((declaration) => {
+        const found = new Set<TypeId>();
+        for (const { property } of properties(declaration)) {
+          held(property.type, found, new Set());
+        }
+        return [declaration, found];
+      }),
+    );
+    while (waiting.size > 0) {
+      let best: ModelDeclaration | undefined;
+      let fewest = Infinity;
+      for (const [declaration, holds] of waiting) {
+        const ready = properties(declaration).every(
+          ({ property, required }) => !required || buildable(property.type, new Set()),
+        );
+        if (!ready) continue;
+        const missing = [...holds].filter((id) => !ranks.has(id)).length;
+        if (missing < fewest) [best, fewest] = [declaration, missing];
+        if (missing === 0) break;
+      }
+      if (!best) break;
+      ranks.set(best.id, ranks.size);
+      waiting.delete(best);
+    }
+    return ranks;
+  }
+
+  const ranks = rankModels();
+
+  /** The body of an object, or undefined when something it requires cannot be made. */
+  function initializer(
+    declaration: ModelDeclaration,
+    sample: Sample | undefined,
+    place: Place,
+    value: Writer,
+  ): string | undefined {
+    const given = new Map(sample?.kind === "object" ? sample.properties : []);
+    const discriminator = hierarchy.root(declaration)?.discriminator;
     const inner = `${place.indent}    `;
-    const lines = properties(declaration).flatMap(({ owner, property, required }) => {
+    const lines: string[] = [];
+    for (const { owner, property, required } of properties(declaration)) {
       // The serializer writes the discriminator, and a constant is already set.
-      if (property.name === root?.discriminator || (isConstant(property) && !required)) return [];
+      if (property.name === discriminator || (isConstant(property) && !required)) continue;
       const example = given.get(property.name) ?? property.example;
       // What may be left out is, unless there is an example of it.
-      if (!required && property.optional && !example) return [];
+      if (!required && property.optional && !example) continue;
       const found = value(property.type, example, {
         target: property.source,
-        inside: new Set([...place.inside, declaration.id]),
-        depth: place.depth + 1,
+        below: place.below,
+        unions: new Set(),
         indent: inner,
         constraints: property.constraints,
       });
-      if (found === undefined && !required) return [];
-      const member = names.members.get(owner)!.get(property.name)!;
-      return [`${inner}${member} = ${found ?? "default!"},`];
-    });
+      if (found === undefined) {
+        if (required) return undefined;
+        continue;
+      }
+      lines.push(`${inner}${names.members.get(owner)!.get(property.name)!} = ${found},`);
+    }
     const created = `new ${named(declaration.id)}`;
     return lines.length === 0
       ? `${created}()`
       : `${created}\n${place.indent}{\n${lines.join("\n")}\n${place.indent}}`;
   }
 
-  /** The C# for a value, or undefined when none can be made, as in an endless type. */
-  function value(ref: TypeRef, sample: Sample | undefined, place: Place): string | undefined {
-    if (place.depth > exampleDepth) return undefined;
-    const inner = `${place.indent}    `;
-    const nested = { ...place, depth: place.depth + 1, indent: inner, constraints: undefined };
-    switch (ref.kind) {
-      case "scalar":
-        return scalar(ref.name, sample, place);
-      case "literal": {
-        if (typeof ref.value === "string") return stringLiteral(ref.value);
-        if (typeof ref.value === "boolean") return String(ref.value);
-        const text = ref.text ?? String(ref.value);
-        return /^-?\d+$/.test(text) ? `${text}L` : `${text}D`;
+  /**
+   * Writes the data of one class. Each model that is made up gets a method of its own, so that
+   * it is written once however often it is used. `reserved` holds names the class already has.
+   */
+  function forClass(reserved: string[]) {
+    const factories = new Map<TypeId, { name: string; code: string }>();
+    const used = new Set(reserved);
+
+    /** A call of the method making up a model, which is written when first needed. */
+    function factory(declaration: ModelDeclaration, place: Place): string | undefined {
+      const rank = ranks.get(declaration.id);
+      if (rank === undefined || rank >= place.below) return undefined;
+      let found = factories.get(declaration.id);
+      if (!found) {
+        const own = {
+          ...place,
+          target: declaration.source,
+          below: rank,
+          unions: new Set<TypeId>(),
+          indent: "        ",
+          arrays: false,
+        };
+        const code = initializer(declaration, declaration.example, own, value);
+        if (code === undefined) return undefined;
+        const wanted = `Sample${names.types.get(declaration.id)!.name}`;
+        let name = wanted;
+        for (let number = 2; used.has(name); number++) name = `${wanted}${number}`;
+        used.add(name);
+        found = {
+          name,
+          code: `    private static ${named(declaration.id)} ${name}() =>\n        ${code};`,
+        };
+        factories.set(declaration.id, found);
       }
-      case "enumMember": {
-        const type = model.types.get(ref.enum)!;
-        return choice(type, { kind: "member", name: ref.member }, place);
-      }
-      case "unknown":
-        return `global::System.Text.Json.JsonDocument.Parse(${stringLiteral(sample ? jsonText(sample) : "{}")}).RootElement.Clone()`;
-      case "nullable":
-        if (sample?.kind === "null") return "null";
-        return value(ref.type, sample, place) ?? "null";
-      case "array": {
-        const element = typeOf(ref.element, place.target, place.arrays);
-        if (!element) return undefined;
-        const count = Math.min(
-          Math.max(place.constraints?.minItems ?? 1, 1),
-          place.constraints?.maxItems ?? 10,
-          10,
-        );
-        const given = sample?.kind === "array" ? sample.items : undefined;
-        const made = given ?? (place.depth < sampleDepth ? Array(count).fill(undefined) : []);
-        const items = made.flatMap((item) => value(ref.element, item, nested) ?? []);
-        if (items.length === 0) return `new ${element}[] { }`;
-        return `new ${element}[]\n${place.indent}{\n${items.map((item) => `${inner}${item},`).join("\n")}\n${place.indent}}`;
-      }
-      case "record": {
-        const held = typeOf(ref.value, place.target, place.arrays);
-        if (!held) return undefined;
-        const created = `new global::System.Collections.Generic.Dictionary<string, ${held}>`;
-        const given: [string, Sample | undefined][] =
-          sample?.kind === "object"
-            ? sample.properties
-            : place.depth < sampleDepth
-              ? [["key", undefined]]
-              : [];
-        const entries = given.flatMap(([key, item]) => {
-          const found = value(ref.value, item, nested);
-          return found === undefined ? [] : [`${inner}[${stringLiteral(key)}] = ${found},`];
-        });
-        return entries.length === 0
-          ? `${created}()`
-          : `${created}\n${place.indent}{\n${entries.join("\n")}\n${place.indent}}`;
-      }
-      case "named": {
-        const type = model.types.get(ref.id)!;
-        if (type.kind === "scalar") {
-          return type.builtin ? scalar(type.builtin, sample ?? type.example, place) : undefined;
-        }
-        const example = sample ?? type.example;
-        if (type.kind === "model") return object(type, example, place);
-        return choice(type, example, place);
-      }
-      default:
-        return undefined;
+      return `${found.name}()`;
     }
+
+    function object(
+      declared: ModelDeclaration,
+      sample: Sample | undefined,
+      place: Place,
+    ): string | undefined {
+      // A reference to a model of the spec can carry an example of it.
+      const given = sample ?? declared.example;
+      const discriminator = hierarchy.root(declared)?.discriminator;
+      const tag =
+        given?.kind === "object"
+          ? given.properties.find(([name]) => name === discriminator)?.[1]
+          : undefined;
+      const named_ = tagged(declared, tag);
+      if (declared.patch) return `new ${named(declared.id)}()`;
+      if (sample) {
+        const declaration = named_ ?? concrete(declared)[0];
+        return declaration && initializer(declaration, sample, place, value);
+      }
+      for (const declaration of named_ ? [named_] : concrete(declared)) {
+        const found = factory(declaration, place);
+        if (found) return found;
+      }
+      return undefined;
+    }
+
+    /** The C# for a value, or undefined when none can be made, as in an endless type. */
+    function value(ref: TypeRef, sample: Sample | undefined, place: Place): string | undefined {
+      const inner = `${place.indent}    `;
+      const nested = { ...place, indent: inner, constraints: undefined };
+      switch (ref.kind) {
+        case "scalar":
+          return scalar(ref.name, sample, place);
+        case "literal": {
+          if (typeof ref.value === "string") return stringLiteral(ref.value);
+          if (typeof ref.value === "boolean") return String(ref.value);
+          const text = ref.text ?? String(ref.value);
+          return /^-?\d+$/.test(text) ? `${text}L` : `${text}D`;
+        }
+        case "enumMember": {
+          const type = model.types.get(ref.enum)!;
+          return choice(type, { kind: "member", name: ref.member }, place, value);
+        }
+        case "unknown":
+          return `global::System.Text.Json.JsonDocument.Parse(${stringLiteral(sample ? jsonText(sample) : "{}")}).RootElement.Clone()`;
+        case "nullable":
+          if (sample?.kind === "null") return "null";
+          return value(ref.type, sample, place) ?? "null";
+        case "array": {
+          const element = typeOf(ref.element, place.target, place.arrays);
+          if (!element) return undefined;
+          const count = Math.min(
+            Math.max(place.constraints?.minItems ?? 1, 1),
+            place.constraints?.maxItems ?? 10,
+            10,
+          );
+          const given = sample?.kind === "array" ? sample.items : undefined;
+          const items = (given ?? Array<undefined>(count).fill(undefined)).flatMap(
+            (item) => value(ref.element, item, nested) ?? [],
+          );
+          if (items.length === 0) return `new ${element}[] { }`;
+          return `new ${element}[]\n${place.indent}{\n${items.map((item) => `${inner}${item},`).join("\n")}\n${place.indent}}`;
+        }
+        case "record": {
+          const held = typeOf(ref.value, place.target, place.arrays);
+          if (!held) return undefined;
+          const created = `new global::System.Collections.Generic.Dictionary<string, ${held}>`;
+          const given: [string, Sample | undefined][] =
+            sample?.kind === "object" ? sample.properties : [["key", undefined]];
+          const entries = given.flatMap(([key, item]) => {
+            const found = value(ref.value, item, nested);
+            return found === undefined ? [] : [`${inner}[${stringLiteral(key)}] = ${found},`];
+          });
+          return entries.length === 0
+            ? `${created}()`
+            : `${created}\n${place.indent}{\n${entries.join("\n")}\n${place.indent}}`;
+        }
+        case "named": {
+          const type = model.types.get(ref.id)!;
+          if (type.kind === "scalar") {
+            return type.builtin ? scalar(type.builtin, sample ?? type.example, place) : undefined;
+          }
+          if (type.kind === "model") return object(type, sample, place);
+          return choice(type, sample ?? type.example, place, value);
+        }
+        default:
+          return undefined;
+      }
+    }
+
+    return {
+      /** The C# for a value of a type, indented to follow `indent`. */
+      value(
+        ref: TypeRef,
+        sample: Sample | undefined,
+        place: { target: Type; indent: string; constraints?: Constraints },
+      ): string | undefined {
+        return value(ref, sample, { ...place, below: Infinity, unions: new Set() });
+      },
+      /** The methods the values call. */
+      methods: () => [...factories.values()].map((found) => found.code),
+      /** Forgets the methods written since this was called, when their caller is not written. */
+      checkpoint() {
+        const kept = factories.size;
+        return () => {
+          for (const [id, found] of [...factories].slice(kept)) {
+            factories.delete(id);
+            used.delete(found.name);
+          }
+        };
+      },
+    };
   }
 
-  return {
-    fits,
-    /** The C# for a value of a type, indented to follow `indent`. */
-    value(
-      ref: TypeRef,
-      sample: Sample | undefined,
-      place: { target: Type; indent: string; constraints?: Constraints },
-    ): string | undefined {
-      return value(ref, sample, { ...place, inside: new Set(), depth: 0 });
-    },
-  };
+  return { fits, forClass };
 }
