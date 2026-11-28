@@ -80,8 +80,12 @@ public class RouteTests(Server server) : IClassFixture<Server>
     {
         using var response = await server.Client.SendAsync(request);
 
-        // Every handler reports that it is not implemented yet.
+        // A stub answers 501, and one with sample data its first success.
+#if MOCKS
+        Assert.True(response.IsSuccessStatusCode, response.StatusCode.ToString());
+#else
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+#endif
         Assert.EndsWith($"=> {handler}", Header(response, "x-endpoint"));
     }
 

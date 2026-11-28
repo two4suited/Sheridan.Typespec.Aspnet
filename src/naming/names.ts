@@ -22,7 +22,7 @@ const frameworkTypes = (
 ).split(" ");
 
 // Namespaces below the root that hold the emitter's own code.
-const ownNamespaces = ["Serialization", "Validation", "Requests", "Routing"];
+const ownNamespaces = ["Serialization", "Validation", "Requests", "Responses", "Routing"];
 
 // Names a record already has, which a property cannot take.
 const recordMembers = new Set(
@@ -100,6 +100,7 @@ export function assignNames(
   namespaces.add(`${rootNamespace}.Validation`.toLowerCase());
   namespaces.add(`${rootNamespace}.Requests`.toLowerCase());
   namespaces.add(`${rootNamespace}.Routing`.toLowerCase());
+  namespaces.add(`${rootNamespace}.Responses`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes, ...setupNames].map((name) =>

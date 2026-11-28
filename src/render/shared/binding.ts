@@ -25,6 +25,9 @@ export interface Binding {
   values: string[];
   /** Content types of a body that is read by hand, which the endpoint must declare. */
   accepts: string[];
+  /** Names the handler can use for the service's result and a case of it. */
+  result: string;
+  found: string;
 }
 
 /** How the text of one value becomes C#. */
@@ -309,6 +312,7 @@ export function bindingWriter(
     named: OperationName,
     service: string,
     signature: { type: string; name: string }[],
+    writes: boolean,
   ): Binding {
     const { operation } = named;
     const taken = new Set(signature.map((parameter) => parameter.name));
@@ -320,8 +324,15 @@ export function bindingWriter(
     };
     const serviceName = free("service");
     const context = free("httpContext");
-    const found: Binding = { parameters: [], values: [], accepts: [] };
-    let usesContext = false;
+    const found: Binding = {
+      parameters: [],
+      values: [],
+      accepts: [],
+      result: free("result"),
+      found: free("found"),
+    };
+    // The response may need the context too.
+    let usesContext = writes;
 
     operation.parameters.forEach((input, index) => {
       const bound = bindParameter(input, named.parameters[index], context);
@@ -341,15 +352,28 @@ export function bindingWriter(
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const held = type.replace(/\?$/, "");
-        const method = held === "string" ? "Text" : held === "byte[]" ? "Bytes" : undefined;
+        const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));
+        const method = held === "byte[]" ? "Bytes" : text || held === "string" ? "Text" : undefined;
         if (body.kind !== "single" || !method || body.contentTypes.some(isJson)) {
           refuse(`body sent as ${body.contentTypes.join(", ")}`, operation.source);
         } else {
           usesContext = true;
           const cancellation = named.cancellation;
-          found.values.push(
-            `await ${parameters}.${method}(${context}.Request, ${body.optional}, ${cancellation})`,
-          );
+          const sent = `await ${parameters}.${method}(${context}.Request, ${body.optional}, ${cancellation})`;
+          if (method === "Bytes" || held === "string") {
+            found.values.push(sent);
+          } else {
+            // Other values sent as text are read as parameters are.
+            const parsed = reader(body.type, undefined, name, operation.source);
+            if (!parsed) return found;
+            const text = free("text");
+            const read = parsed.read(text);
+            found.values.push(
+              body.optional
+                ? `${sent} is { } text ? ${read} : null`
+                : `${parameters}.With(${sent}, text => ${read})`,
+            );
+          }
           found.accepts = body.contentTypes.filter((type) => !type.includes("*"));
         }
       }

@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note[Partly available]
-Handlers read the request and call your service, but results are not turned into responses yet: every operation answers `501 Not Implemented`. Controllers are planned for milestone M4.
+Routes, binding and responses work. Validation, complete problem details and OpenAPI are still to come in milestone M3. Controllers are planned for milestone M4.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.
@@ -50,6 +50,29 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
 
 Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors. Constraints on parameters are not checked yet.
+
+## Responses
+
+Each handler switches over the result your service returns, and answers with ASP.NET Core's typed results:
+
+```csharp
+return result switch
+{
+    WidgetsReadResult.Ok found => TypedResults.Ok(found.Body),
+    WidgetsReadResult.NotFound => TypedResults.NotFound(),
+    null => throw new InvalidOperationException("The service returned no result."),
+};
+```
+
+| Response | Answered with |
+|---|---|
+| JSON with a status that has a type, such as 200 or 404 | `Ok<T>`, `NotFound<T>` and so on |
+| Other statuses, ranges, defaults, other JSON content types | `JsonHttpResult<T>` or `StatusCodeHttpResult` |
+| Text, including numbers and dates | `ContentHttpResult` |
+| Bytes | A generated `BytesHttpResult` |
+| Headers | Written on the response, as inputs are read; lists are separated by commas |
+
+More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A body in another format, or a header holding a model, is reported as an error.
 
 ## Shared routes
 
