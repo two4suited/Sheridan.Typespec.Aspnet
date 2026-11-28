@@ -31,7 +31,10 @@
     "format:check": "prettier --check .",
     "check:deps": "node scripts/check-single-alloy.mjs",
     "smoke": "tsp compile samples/placeholder --emit typespec-aspnet --output-dir tsp-output",
-    "check": "npm run check:deps && npm run format:check && npm run lint && npm run build && npm run smoke",
+    "typecheck:test": "tsc -p test/tsconfig.json",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "check": "npm run check:deps && npm run format:check && npm run lint && npm run test && npm run typecheck:test && npm run smoke",
     "prepack": "npm run build"
   },
   "peerDependencies": {
@@ -54,6 +57,7 @@
     "@typespec/prettier-plugin-typespec": "^1.18.0",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

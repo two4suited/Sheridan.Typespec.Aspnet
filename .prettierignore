@@ -1,3 +1,4 @@
 dist/
 tsp-output/
 *.md
+test/snapshots/
