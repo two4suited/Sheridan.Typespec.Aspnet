@@ -27,7 +27,7 @@ Chosen option: "A script draws them as SVG and converts them to committed PNG fi
 
 ### Confirmation
 
-`website/scripts/diagrams.mjs` draws them, and the site build fails if a document shows a missing image.
+`website/scripts/diagrams.mjs` draws them, and the site build fails if a copied document shows a missing diagram from `docs/images/`.
 
 ## Pros and Cons of the Options
 

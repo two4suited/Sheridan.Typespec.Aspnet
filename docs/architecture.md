@@ -4,7 +4,7 @@ How the emitter is built, and the rules its output follows. It describes the tar
 
 ## Pipeline
 
-![TypeSpec files are collected into one style-neutral intermediate model, which the shared, Minimal API and controller renderers turn into C# files](images/pipeline.png)
+![Planned design: TypeSpec files are collected into one style-neutral intermediate model, which the shared, Minimal API and controller renderers turn into C# files](images/pipeline.png)
 
 Minimal API and controllers are two consumers of **one** intermediate model ([ADR 0029](decisions/0029-render-both-styles-from-one-intermediate-model.md)).
 
@@ -87,7 +87,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 ## Boundary between generated and developer code
 
-![The generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
+![Planned design: the generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
 
 | Generated project | Host project |
 |---|---|
@@ -146,8 +146,9 @@ No license text is added: generated code belongs to the user.
 
 ## HTTP mapping
 
-![A request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
+![Planned design: a request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
+- Invalid input returns 400 with problem details.
 - Every switch over a result has a `null` arm that throws.
 - Operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
 - JSON numbers are read strictly ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)).
