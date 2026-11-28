@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note[Partly available]
-Interfaces, result types, the request context and a host project are generated. Nothing calls your services yet: endpoints and controllers are planned for milestones M3 and M4.
+Interfaces, result types, the request context, a host project, stubs and their registration are generated. Nothing calls your services yet: endpoints and controllers are planned for milestones M3 and M4.
 :::
 
 ![Planned flow: a request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)

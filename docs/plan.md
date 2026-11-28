@@ -2,7 +2,7 @@
 
 # Project plan: TypeSpec emitter for ASP.NET Core servers
 
-Researched 2026-11-27. The [GitHub issues](https://github.com/two4suited/openapi.gen.serverside/issues) are the live copy; this document records the plan they were created from.
+Researched 2026-11-27. The [GitHub issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues) are the live copy; this document records the plan they were created from.
 
 ## Goal
 
@@ -177,31 +177,31 @@ Initial set: `style` (`minimal` default, `controllers`), `project-name`, `root-n
 ### P1: Define the pull request workflow: Opus review, fix, merge
 Labels: type:docs, area:infra
 
-Open a pull request, review it with Claude Opus, fix the problems, then merge. Tracked in [issue 58](https://github.com/two4suited/openapi.gen.serverside/issues/58).
+Open a pull request, review it with Claude Opus, fix the problems, then merge. Tracked in [issue 58](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/58).
 
 ### P2: Write release notes and review them in a pull request
 Labels: type:feature, area:infra
 Depends on: P1
 
-Notes are committed, reviewed with Claude Opus and merged before the tag. Tracked in [issue 59](https://github.com/two4suited/openapi.gen.serverside/issues/59).
+Notes are committed, reviewed with Claude Opus and merged before the tag. Tracked in [issue 59](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/59).
 
 ### P3: Create a GitHub release when a version tag is pushed
 Labels: type:feature, area:infra
 Depends on: F4, P2
 
-The tag creates the release from the reviewed notes. No package registry publish. Tracked in [issue 60](https://github.com/two4suited/openapi.gen.serverside/issues/60).
+The tag creates the release from the reviewed notes. No package registry publish. Tracked in [issue 60](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/60).
 
 ### P4: Create the documentation site with Astro
 Labels: type:docs, area:infra
 Depends on: F2
 
-Starlight is the proposed theme. Hosting and visibility are open. Tracked in [issue 61](https://github.com/two4suited/openapi.gen.serverside/issues/61).
+Starlight is the proposed theme. Hosting and visibility are open. Tracked in [issue 61](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/61).
 
 ### P5: Deploy the documentation site as part of a release
 Labels: type:feature, area:infra
 Depends on: P3, P4
 
-A tagged release updates the site, including release notes. Tracked in [issue 62](https://github.com/two4suited/openapi.gen.serverside/issues/62).
+A tagged release updates the site, including release notes. Tracked in [issue 62](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/62).
 
 ### F8: Decide service shapes for versioning and streaming
 Labels: type:decision, area:service

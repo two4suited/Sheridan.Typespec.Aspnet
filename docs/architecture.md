@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, and a stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, enums and unions, their JSON converters and setup, validation attributes, service interfaces with their result unions, the generated project, and a solution and host with a registered stub for each interface. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 

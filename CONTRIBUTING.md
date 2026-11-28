@@ -45,7 +45,7 @@ npm run check
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter |
-| `npm run compile:samples` | Emits every sample with and without mocks, builds its scaffolded solution, then builds and tests the C# and its stubs with warnings as errors. Build the emitter first |
+| `npm run compile:samples` | Emits every sample with and without mocks, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. Build the emitter first |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
@@ -55,7 +55,7 @@ npm run check
 | `test/` | Tests and the helpers in `tester.ts` and `utils.ts`. Expected files live in `test/snapshots/` |
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "sheridan-typespec-aspnet"` |
-| `samples/` | Specs compiled by CI. A matching `test/dotnet/<sample>.Tests` project tests the generated code |
+| `samples/` | Specs compiled by CI. A matching `test/dotnet/<sample>.Tests` project tests the generated code, and `test/dotnet/StubTests.cs` is compiled into each to call the stubs |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
