@@ -115,6 +115,10 @@ export interface EnumDeclaration extends DeclarationBase {
 export interface UnionDeclaration extends DeclarationBase {
   kind: "union";
   variants: (Documented & { name: string | undefined; type: TypeRef })[];
+  /** Set on a union's body shape, whose cases are body shapes. */
+  omitted?: string[];
+  /** Set with `omitted` for a request shape, such as "Create". */
+  phase?: string;
   /** Set for `@discriminated` unions. */
   discriminator?: { property: string; envelope: "object" | "none"; envelopeProperty: string };
 }

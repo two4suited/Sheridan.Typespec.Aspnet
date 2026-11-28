@@ -3,6 +3,7 @@ import { reportDiagnostic } from "../lib.js";
 import type {
   ApiModel,
   ModelDeclaration,
+  UnionDeclaration,
   TypeDeclaration,
   TypeId,
   TypeRef,
@@ -85,8 +86,7 @@ export function assignNames(program: Program, model: ApiModel, rootNamespace: st
   );
 
   // Types written by name choose first, so a derived or inline type never takes their name.
-  const rank = (type: TypeDeclaration) =>
-    type.name === undefined ? 2 : type.kind === "model" && type.omitted ? 1 : 0;
+  const rank = (type: TypeDeclaration) => (type.name === undefined ? 2 : isShape(type) ? 1 : 0);
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
     const relative = relativeNamespace(model, rootNamespace, type.namespace)
       // A namespace from the spec must not merge with the converters' namespace.
@@ -213,6 +213,11 @@ function relativeNamespace(model: ApiModel, rootNamespace: string, namespace: st
     .map((part) => (root.has(part.toLowerCase()) ? `${part}Types` : part));
 }
 
+/** True for a copy of a model or union made for a request or response body. */
+function isShape(type: TypeDeclaration): type is ModelDeclaration | UnionDeclaration {
+  return (type.kind === "model" || type.kind === "union") && type.omitted !== undefined;
+}
+
 /** Names to try for a type, best first. */
 function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
   const fromUse = pascalCase(...type.usage);
@@ -223,7 +228,7 @@ function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
     ? pascalCase(type.name)
     : pascalCase(type.name, ...type.templateArguments.map((a) => argumentName(model, a)));
   // A body shape shares its model's name unless the full model is generated too.
-  if (type.kind !== "model" || !type.omitted) return [name];
+  if (!isShape(type)) return [name];
   // A request shape says which request it is for.
   return type.phase
     ? [`${name}${type.phase}`, `${name}${type.phase}Request`, fromUse]

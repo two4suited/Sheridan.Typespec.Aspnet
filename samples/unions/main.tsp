@@ -130,3 +130,44 @@ model Holder {
 
 @get
 op read(): Holder;
+
+model Car {
+  @visibility(Lifecycle.Read) id: string;
+  wheels: int32;
+}
+
+model Boat {
+  @visibility(Lifecycle.Read) id: string;
+  sails: int32;
+}
+
+union Vehicle {
+  Car,
+  Boat,
+}
+
+@discriminator("type")
+model Machine {
+  @visibility(Lifecycle.Read) id: string;
+}
+
+model Press extends Machine {
+  type: "press";
+  force: int32;
+}
+
+model Lathe extends Machine {
+  type: "lathe";
+  @visibility(Lifecycle.Read) hours?: int32;
+}
+
+model Garage {
+  vehicle: Vehicle;
+  machines: Machine[];
+}
+
+@route("/garage")
+interface Garages {
+  @get read(): Garage;
+  @post create(@body garage: Garage): void;
+}

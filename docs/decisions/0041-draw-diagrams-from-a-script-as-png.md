@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Draw documentation diagrams from a script as PNG files
@@ -49,4 +49,4 @@ Chosen option: "A script draws them as SVG and converts them to committed PNG fi
 
 ## More Information
 
-The owner asked for richer PNG diagrams. The agent proposed the method. Awaiting the owner.
+The owner asked for richer PNG diagrams. The agent proposed the method. The owner accepted it on 2026-11-28.

@@ -35,6 +35,20 @@ const systemTypes = new Set(["DateOnly", "DateTimeOffset", "TimeOnly", "TimeSpan
 const json = "global::System.Text.Json";
 const collections = "global::System.Collections.Generic";
 
+/** One property of a record, before it is known whether it overrides or is overridden. */
+interface Member {
+  /** Comments and attributes. */
+  head: string[];
+  wireName: string;
+  type: string;
+  /** The converter or number handling, which decides how the value is written. */
+  format: string;
+  name: string;
+  required: boolean;
+  /** The initial value, as C#. */
+  initial?: string;
+}
+
 /** Renders one file for every model. Anything that cannot be generated is reported. */
 export function renderModels(
   program: Program,
@@ -53,6 +67,7 @@ export function renderModels(
     encoding: EncodingModel | undefined,
   ): CSharpType | undefined {
     const unsupported = (kind: string) => {
+      if (!firstReport(kind, property.source)) return undefined;
       reportDiagnostic(program, {
         code: "unsupported-type",
         format: { kind },
@@ -152,6 +167,7 @@ export function renderModels(
   }
 
   function unsupportedEncoding(property: PropertyModel, what: string): undefined {
+    if (!firstReport(what, property.source)) return undefined;
     reportDiagnostic(program, {
       code: "unsupported-encoding",
       format: { what },
@@ -192,11 +208,11 @@ export function renderModels(
   }
 
   /** A merge-patch property records whether it was sent, apart from its value. */
-  function patchLines(
+  function patchMember(
     declaration: ModelDeclaration,
     property: PropertyModel,
     type: CSharpType,
-  ): string[] {
+  ): Member {
     const clearable = property.type.kind === "nullable";
     const wrapper = `${converters}.${clearable ? "OptionalNullable" : "Optional"}`;
     const attributes = asConverters(type).map((converter) => {
@@ -205,14 +221,20 @@ export function renderModels(
       const kind = clearable && isReference(value) ? `${wrapper}Reference` : wrapper;
       return `JsonConverter(typeof(${kind}Converter<${value}, ${converter}>))`;
     });
-    return [
-      ...docComment(property.doc, "    "),
-      `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
-      `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
-      ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
-      ...checks(property, false),
-      `    public ${wrapper}<${type.text}> ${names.members.get(declaration.id)!.get(property.name)!} { get; init; }`,
-    ];
+    return {
+      head: [
+        ...docComment(property.doc, "    "),
+        `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
+        `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
+        ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
+        ...checks(property, false),
+      ],
+      wireName: property.wireName,
+      type: `${wrapper}<${type.text}>`,
+      format: attributes.join(),
+      name: names.members.get(declaration.id)!.get(property.name)!,
+      required: false,
+    };
   }
 
   /** What a property holds, for deciding which constraints apply. */
@@ -231,18 +253,23 @@ export function renderModels(
       : "other";
   }
 
-  const reported = new Set<unknown>();
+  const reported = new Map<unknown, Set<string>>();
 
-  /** Warns once for each place in the spec, however many body shapes repeat it. */
+  /** True once for each place in the spec, however many body shapes repeat it. */
+  function firstReport(what: string, target: PropertyModel["source"]): boolean {
+    const location = getSourceLocation(target);
+    const place =
+      !location || location.isSynthetic ? target : `${location.file.path}:${location.pos}`;
+    const found = reported.get(place) ?? new Set<string>();
+    reported.set(place, found);
+    if (found.has(what)) return false;
+    found.add(what);
+    return true;
+  }
+
   function reportUnchecked(names: string[], target: PropertyModel["source"]): void {
     for (const name of names) {
-      const location = getSourceLocation(target);
-      const key =
-        !location || location.isSynthetic
-          ? target
-          : `${location.file.path}:${location.pos}:${name}`;
-      if (reported.has(key)) continue;
-      reported.add(key);
+      if (!firstReport(name, target)) continue;
       reportDiagnostic(program, { code: "constraint-not-checked", format: { name }, target });
     }
   }
@@ -273,10 +300,13 @@ export function renderModels(
     return found.map((attribute) => `    [${attribute}]`);
   }
 
-  function propertyLines(declaration: ModelDeclaration, property: PropertyModel): string[] {
+  function memberOfModel(
+    declaration: ModelDeclaration,
+    property: PropertyModel,
+  ): Member | undefined {
     const type = typeOf(property.type, property, property.encoding);
-    if (!type) return [];
-    if (declaration.patch) return patchLines(declaration, property, type);
+    if (!type) return undefined;
+    if (declaration.patch) return patchMember(declaration, property, type);
 
     /** The enum member for a value of an enum or open set, as C#. */
     const memberOf = (id: string, value: unknown) => {
@@ -322,27 +352,32 @@ export function renderModels(
     const useInitial = initial !== undefined && !required;
     const text = property.optional && !useInitial ? nullable(type.text) : type.text;
 
-    return [
-      ...docComment(property.doc, "    "),
-      // C# does not allow a required member to be marked obsolete.
-      ...(property.deprecated
-        ? required
-          ? [`    // Deprecated: ${property.deprecated.replace(/\s+/g, " ")}`]
-          : [`    [global::System.Obsolete(${stringLiteral(property.deprecated)})]`]
-        : []),
-      // An optional property with no value is left out rather than written as null.
-      ...(property.optional && !useInitial
-        ? [
-            `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingNull)]`,
-          ]
-        : []),
-      `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
-      ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
-      ...checks(property, required),
-      `    public ${required ? "required " : ""}${text} ${names.members
-        .get(declaration.id)!
-        .get(property.name)!} { get; init; }${useInitial ? ` = ${initial};` : ""}`,
-    ];
+    return {
+      head: [
+        ...docComment(property.doc, "    "),
+        // C# does not allow a required member to be marked obsolete.
+        ...(property.deprecated
+          ? required
+            ? [`    // Deprecated: ${property.deprecated.replace(/\s+/g, " ")}`]
+            : [`    [global::System.Obsolete(${stringLiteral(property.deprecated)})]`]
+          : []),
+        // An optional property with no value is left out rather than written as null.
+        ...(property.optional && !useInitial
+          ? [
+              `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingNull)]`,
+            ]
+          : []),
+        `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
+        ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
+        ...checks(property, required),
+      ],
+      wireName: property.wireName,
+      type: text,
+      format: type.attributes.join(),
+      name: names.members.get(declaration.id)!.get(property.name)!,
+      required,
+      ...(useInitial && { initial }),
+    };
   }
 
   /** A model's bases, nearest first. */
@@ -355,6 +390,7 @@ export function renderModels(
   }
 
   function refuse(what: string, target: ModelDeclaration | PropertyModel): void {
+    if (!firstReport(what, target.source)) return;
     reportDiagnostic(program, {
       code: "unsupported-type",
       format: { kind: what },
@@ -485,21 +521,85 @@ export function renderModels(
     return { root, property, listed, value: valueOf(declaration) };
   }
 
+  // Every model's own properties, by their names in the spec.
+  const built = new Map(
+    models.map((declaration) => {
+      const discriminator = polymorphism(declaration)?.property;
+      const own = new Map<string, Member>();
+      // The discriminator is written by the serializer, not as an ordinary property.
+      for (const property of declaration.properties) {
+        if (property.name === discriminator) continue;
+        const member = memberOfModel(declaration, property);
+        if (member) own.set(property.name, member);
+      }
+      return [declaration.id, own];
+    }),
+  );
+
+  // A redeclared property overrides the base's, which C# allows only for the same type.
+  const modifiers = new Map<Member, "virtual " | "override ">();
+  // The members that override one another, by the first of them.
+  const chains = new Map<Member, Member[]>();
+  const firstOf = new Map<Member, Member>();
+  // Furthest bases first, so that an override is settled before it is overridden.
+  for (const declaration of [...models].sort((a, b) => ancestors(a).length - ancestors(b).length)) {
+    for (const [name, member] of built.get(declaration.id)!) {
+      const base = ancestors(declaration)
+        .map((type) => built.get(type.id)!.get(name))
+        .find((found) => found !== undefined);
+      if (!base) continue;
+      if (
+        base.type !== member.type ||
+        base.format !== member.format ||
+        base.wireName !== member.wireName
+      ) {
+        refuse(
+          "a property redeclared with another C# type, encoding or JSON name than in a base model",
+          declaration.properties.find((property) => property.name === name)!,
+        );
+        continue;
+      }
+      if (!modifiers.has(base)) modifiers.set(base, "virtual ");
+      modifiers.set(member, "override ");
+      // What the base requires, the override must as well.
+      if (base.required) {
+        member.required = true;
+        delete member.initial;
+      }
+      const first = firstOf.get(base) ?? base;
+      firstOf.set(member, first);
+      chains.set(first, [...(chains.get(first) ?? [first]), member]);
+    }
+  }
+
+  // An override is obsolete exactly when its base is, and a required member cannot be.
+  const attribute = "    [global::System.Obsolete(";
+  for (const [first, members] of chains) {
+    const marked = first.head.find((line) => line.startsWith(attribute));
+    const allowed = members.every((member) => !member.required);
+    for (const member of members) {
+      member.head = member.head.flatMap((line) => {
+        if (!line.startsWith(attribute)) return [line];
+        return allowed && marked ? [] : ["    // Deprecated."];
+      });
+      if (allowed && marked) member.head.push(marked);
+    }
+  }
+
+  function memberLines(member: Member): string[] {
+    const modifier = modifiers.get(member) ?? "";
+    const initial = member.initial === undefined ? "" : ` = ${member.initial};`;
+    return [
+      ...member.head,
+      `    public ${member.required ? "required " : ""}${modifier}${member.type} ${member.name} { get; init; }${initial}`,
+    ];
+  }
+
   const modelFiles = models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
     const bases_ = ancestors(declaration);
-    const fromBase = new Set(bases_.flatMap((base) => base.properties.map((p) => p.name)));
     const poly = polymorphism(declaration);
-    for (const property of declaration.properties.filter(
-      (p) => fromBase.has(p.name) && p.name !== poly?.property,
-    )) {
-      refuse("a property redeclared by a derived model", property);
-    }
-    const members = declaration.properties
-      // The discriminator is written by the serializer, not as an ordinary property.
-      .filter((property) => !fromBase.has(property.name) && property.name !== poly?.property)
-      .map((property) => propertyLines(declaration, property))
-      .filter((lines) => lines.length > 0);
+    const members = [...built.get(declaration.id)!.values()].map(memberLines);
 
     const extra = declaration.additionalProperties;
     const inherited = bases_.find((base) => base.additionalProperties)?.additionalProperties;

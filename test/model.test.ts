@@ -575,14 +575,24 @@ describe("visibility", () => {
   });
 
   it.each([
-    "model Inner { @visibility(Lifecycle.Read) id: string; } model W { c: Inner | string; } @post op make(@body w: W): void;",
-    '@discriminator("type") model Pet { type: string; @visibility(Lifecycle.Read) id: string; } model Cat extends Pet { type: "cat"; } @post op make(@body p: Pet): void;',
     '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
   ])("refuses a body shape it cannot protect: %s", async (code) => {
     const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
     collectModel(program);
 
     expect(program.diagnostics.map((d) => d.code)).toContain("typespec-aspnet/unsupported-type");
+  });
+
+  it.each([
+    "model Inner { @visibility(Lifecycle.Read) id: string; } model W { c: Inner | string; } @post op make(@body w: W): void;",
+    '@discriminator("type") model Pet { type: string; @visibility(Lifecycle.Read) id: string; } model Cat extends Pet { type: "cat"; } @post op make(@body p: Pet): void;',
+  ])("copies unions and hierarchies for a request: %s", async (code) => {
+    const model = await collect(code);
+    const shapes = [...model.types.values()].filter(
+      (type) => (type.kind === "model" || type.kind === "union") && type.phase === "Create",
+    );
+
+    expect(shapes.length).toBeGreaterThan(0);
   });
 
   it("marks merge-patch models", async () => {

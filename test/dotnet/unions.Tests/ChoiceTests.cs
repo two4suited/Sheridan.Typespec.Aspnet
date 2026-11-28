@@ -95,4 +95,18 @@ public class ChoiceTests
         Assert.Equal(json, Write((Hound)pet));
         Assert.Throws<JsonException>(() => Read<Pet>("""{"kind":"emu","name":"n"}"""));
     }
+
+    [Fact]
+    public void ReadsRequestCopiesWithoutWhatARequestHides()
+    {
+        const string json =
+            "{\"vehicle\":{\"sails\":2,\"id\":\"x\"},\"machines\":[{\"type\":\"lathe\",\"hours\":9}]}";
+
+        var garage = JsonSerializer.Deserialize<GarageCreate>(json, Options)!;
+
+        Assert.IsType<LatheCreate>(garage.Machines[0]);
+        Assert.Equal(
+            "{\"vehicle\":{\"sails\":2},\"machines\":[{\"type\":\"lathe\"}]}",
+            JsonSerializer.Serialize(garage, Options));
+    }
 }

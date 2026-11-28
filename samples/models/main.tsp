@@ -124,6 +124,32 @@ model Labelled {
   ...Record<int32>;
 }
 
+model Named {
+  @maxLength(10) kind: string;
+  note?: string = "n";
+  #deprecated "old"
+  gone?: string;
+}
+
+model Aged {
+  #deprecated "old"
+  count?: int32 = 5;
+}
+
+model Counted extends Aged {
+  count: int32;
+}
+
+model Narrowed extends Named {
+  kind: "narrow";
+  note?: string = "m";
+  gone?: string;
+}
+
+model Narrowest extends Narrowed {
+  kind: "narrow";
+}
+
 model AdditionalProperties {
   additionalPropertiesValues: string;
   ...Record<string>;
@@ -167,6 +193,8 @@ interface Widgets {
   @route("/parts") @get parts(): Parts;
   @route("/codes") @get codes(): Codes;
   @route("/named") @get named(): AdditionalProperties;
+  @route("/narrowed") @get narrowed(): Narrowest;
+  @route("/counted") @get counted(): Counted;
   @route("/labelled") @post label(@body labelled: Labelled): Labelled;
   @route("/encoded") @patch patchEncoded(@body patch: MergePatchUpdate<EncodedPatch>): void;
   @get read(): Widget;

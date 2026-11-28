@@ -287,6 +287,15 @@ function markPatch(
     });
     return;
   }
+  // A base model is not rewritten for the patch, so its properties would lose their presence.
+  if (type.base !== undefined) {
+    reportDiagnostic(program, {
+      code: "unsupported-type",
+      format: { kind: "derived model in a merge-patch body" },
+      target: type.source,
+    });
+    return;
+  }
   type.patch = true;
   for (const property of type.properties) markPatch(program, collector, property.type, seen);
 }
