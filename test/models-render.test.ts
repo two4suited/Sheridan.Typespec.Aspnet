@@ -79,6 +79,20 @@ describe("model files", () => {
   });
 });
 
+describe("constraints that cannot be checked", () => {
+  it.each([
+    '@pattern("[^]") s?: string;',
+    '@minValue(utcDateTime.fromISO("2020-01-01T00:00:00Z")) d?: utcDateTime;',
+    "@maxLength(5) u?: url;",
+  ])("warns about %s", async (property) => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(
+      `${service} model Widget { ${property} } op read(): Widget;`,
+    );
+
+    expect(diagnostics.map((d) => d.code)).toContain("typespec-aspnet/constraint-not-checked");
+  });
+});
+
 describe("stringLiteral", () => {
   it("escapes what C# cannot hold in a string", () => {
     expect(stringLiteral('a"b\\c\n\u0007 ')).toBe('"a\\"b\\\\c\\n\\u0007\\u2028"');

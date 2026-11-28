@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models and their JSON converters. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes models, their JSON converters and validation attributes. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -184,6 +184,21 @@ Each model becomes a record in its own file.
 | `never` properties | Left out |
 
 Every property names its JSON name with `[JsonPropertyName]`. Not generated yet, and reported as errors: a property redeclared by a derived model, additional properties of a specific type, dictionaries of dates or durations, and encoded items in nested or nullable arrays. A literal property is preset but accepts other values when read, and properties whose JSON names differ only by case collide when JSON is read without regard to case.
+
+## Validation
+
+Constraints become attributes on model properties, defined in the generated `Validation/Attributes.cs` ([ADR 0053](decisions/0053-generate-our-own-validation-attributes.md)).
+
+| TypeSpec | Attribute | Notes |
+|---|---|---|
+| `@minLength`, `@maxLength` | `TextLength` | Counts Unicode characters |
+| `@pattern` | `Pattern` | Found anywhere unless anchored; uses the .NET regular expression engine |
+| `@format("uuid")`, `@format("email")` | `Uuid`, `Email` | Other formats are not checked |
+| `@minValue`, `@maxValue` and the exclusive forms | `NumberRange` | Limits stay exact |
+| `@minItems`, `@maxItems` | `ItemCount` | |
+| A required string or array | `Required`, allowing empty values | JSON can send null |
+
+Constraints on array items and dictionary values are not checked yet, and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 

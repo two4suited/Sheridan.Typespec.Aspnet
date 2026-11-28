@@ -55,6 +55,10 @@ Only models used by an operation are generated.
 | `@discriminated` union | A C# union read by its discriminator |
 | `@discriminator` model | An abstract record with a derived record per value |
 
+## Validation
+
+Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. Nothing checks them for you until the server exists; today you can use `Validator.TryValidateObject`, which checks one object and not the models inside it. Constraints inside arrays and dictionaries are not checked yet.
+
 ## Requests and responses
 
 Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. Unions and `@discriminator` models that would need their own request shape are reported as errors.

@@ -27,6 +27,7 @@ import {
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
 import {
+  constraintsOf,
   documentation,
   encodingOf,
   isExcluded,
@@ -204,7 +205,8 @@ function collectOperation(
 
 function withEncoding(program: Program, property: ModelProperty) {
   const encoding = encodingOf(program, property);
-  return encoding && { encoding };
+  const constraints = constraintsOf(program, property);
+  return { ...(encoding && { encoding }), ...(constraints && { constraints }) };
 }
 
 function headerParameter(

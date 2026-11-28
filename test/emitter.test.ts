@@ -5,7 +5,10 @@ describe("emitter", () => {
   it("emits only the converters so far", async () => {
     const outputs = await emit("@service namespace Demo;");
 
-    expect(Object.keys(outputs)).toEqual(["Serialization/Converters.cs"]);
+    expect(Object.keys(outputs)).toEqual([
+      "Serialization/Converters.cs",
+      "Validation/Attributes.cs",
+    ]);
   });
 
   it("writes the expected content", async () => {

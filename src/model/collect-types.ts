@@ -5,7 +5,21 @@ import {
   getDoc,
   getEffectiveModelType,
   getEncode,
+  getFormat,
   getFriendlyName,
+  getMaxItems,
+  getMaxLength,
+  getMaxValueAsNumeric,
+  getMaxValueForScalar,
+  getMaxValueExclusiveAsNumeric,
+  getMaxValueExclusiveForScalar,
+  getMinItems,
+  getMinLength,
+  getMinValueAsNumeric,
+  getMinValueForScalar,
+  getMinValueExclusiveAsNumeric,
+  getMinValueExclusiveForScalar,
+  getPatternData,
   getLifecycleVisibilityEnum,
   getVisibilityForClass,
   isArrayModelType,
@@ -28,10 +42,12 @@ import {
   type Scalar,
   type Type,
   type Union,
+  type UnionVariant,
   type Value,
 } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
 import type {
+  Constraints,
   Documented,
   EncodingModel,
   PropertyModel,
@@ -109,6 +125,66 @@ function isBuiltin(scalar: Scalar): boolean {
   return scalar.namespace?.name === "TypeSpec" && !scalar.namespace.namespace?.name;
 }
 
+/**
+ * The constraints on a property, and on its scalar type and the types that one derives from. The
+ * nearest declaration of each wins.
+ */
+export function constraintsOf(program: Program, property: ModelProperty): Constraints | undefined {
+  const found: Constraints = {};
+  const targets: (ModelProperty | Scalar)[] = [property];
+  let type = property.type;
+  // `T | null`, possibly nested, as a merge patch builds it.
+  while (type.kind === "Union") {
+    const others: UnionVariant[] = [...type.variants.values()].filter(
+      (variant) => !isNullType(variant.type),
+    );
+    if (others.length !== 1) break;
+    type = others[0].type;
+  }
+  for (let scalar = type.kind === "Scalar" ? type : undefined; scalar; scalar = scalar.baseScalar) {
+    targets.push(scalar);
+  }
+  for (const target of targets) {
+    const pattern = getPatternData(program, target);
+    const values = {
+      minLength: getMinLength(program, target),
+      maxLength: getMaxLength(program, target),
+      pattern: pattern?.pattern,
+      patternMessage: pattern?.validationMessage,
+      format: getFormat(program, target),
+      minItems: getMinItems(program, target),
+      maxItems: getMaxItems(program, target),
+      minValue:
+        getMinValueAsNumeric(program, target)?.toString() ??
+        // A limit such as a date is noted, so that it is reported rather than lost.
+        (getMinValueForScalar(program, target) ? "not a number" : undefined),
+      maxValue:
+        getMaxValueAsNumeric(program, target)?.toString() ??
+        // A limit such as a date is noted, so that it is reported rather than lost.
+        (getMaxValueForScalar(program, target) ? "not a number" : undefined),
+      minValueExclusive:
+        getMinValueExclusiveAsNumeric(program, target)?.toString() ??
+        // A limit such as a date is noted, so that it is reported rather than lost.
+        (getMinValueExclusiveForScalar(program, target) ? "not a number" : undefined),
+      maxValueExclusive:
+        getMaxValueExclusiveAsNumeric(program, target)?.toString() ??
+        // A limit such as a date is noted, so that it is reported rather than lost.
+        (getMaxValueExclusiveForScalar(program, target) ? "not a number" : undefined),
+    };
+    for (const [key, value] of Object.entries(values)) {
+      const name = key as keyof Constraints;
+      if (value !== undefined) (found[name] as unknown) ??= value;
+    }
+  }
+  // Array limits may also be declared on a named array model.
+  if (type.kind === "Model" && isArrayModelType(program, type)) {
+    found.minItems ??= getMinItems(program, type);
+    found.maxItems ??= getMaxItems(program, type);
+  }
+  const entries = Object.entries(found).filter(([, value]) => value !== undefined);
+  return entries.length > 0 ? (Object.fromEntries(entries) as Constraints) : undefined;
+}
+
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
 export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
@@ -178,7 +254,9 @@ export class TypeCollector {
     for (const property of model.properties.values()) {
       if (isNeverType(property.type) || rule?.omits(property)) continue;
       const encoding = encodingOf(this.program, property);
+      const constraints = constraintsOf(this.program, property);
       properties.push({
+        ...(constraints && { constraints }),
         ...documentation(this.program, property),
         ...(encoding && { encoding }),
         name: property.name,

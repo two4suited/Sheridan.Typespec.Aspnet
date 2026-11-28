@@ -12,6 +12,7 @@ import type { ResolvedOptions } from "../../options.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
 import { mapScalar } from "./scalars.js";
+import { uncheckedConstraints, validationAttributes } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 export interface RenderedFile {
@@ -191,8 +192,51 @@ export function renderModels(
       `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
       `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
       ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
+      ...checks(property, false),
       `    public ${wrapper}<${type.text}> ${names.members.get(declaration.id)!.get(property.name)!} { get; init; }`,
     ];
+  }
+
+  /** What a property holds, for deciding which constraints apply. */
+  function holds(ref: TypeRef): "string" | "number" | "array" | "other" {
+    if (ref.kind === "nullable") return holds(ref.type);
+    if (ref.kind === "array") return "array";
+    let name = ref.kind === "scalar" ? ref.name : undefined;
+    if (ref.kind === "named") {
+      const type = model.types.get(ref.id)!;
+      if (type.kind === "scalar") name = type.builtin;
+    }
+    const mapped = name === undefined ? undefined : mapScalar(name)?.type;
+    if (mapped === "string") return "string";
+    return mapped && /^(s?byte|u?short|u?int|u?long|float|double|decimal)$/.test(mapped)
+      ? "number"
+      : "other";
+  }
+
+  function checks(property: PropertyModel, required: boolean): string[] {
+    const namespace = `global::${options.rootNamespace}.Validation`;
+    const found = validationAttributes(property.constraints ?? {}, holds(property.type), namespace);
+    for (const name of uncheckedConstraints(property.constraints ?? {}, holds(property.type))) {
+      reportDiagnostic(program, {
+        code: "constraint-not-checked",
+        format: { name },
+        target: property.source,
+      });
+    }
+    // JSON can still send null for a reference that C# says is never null.
+    const kind = holds(property.type);
+    const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
+    const reference =
+      kind === "string" ||
+      kind === "array" ||
+      property.type.kind === "record" ||
+      target?.kind === "model";
+    if (required && reference) {
+      found.unshift(
+        "global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)",
+      );
+    }
+    return found.map((attribute) => `    [${attribute}]`);
   }
 
   function propertyLines(declaration: ModelDeclaration, property: PropertyModel): string[] {
@@ -260,6 +304,7 @@ export function renderModels(
         : []),
       `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
       ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
+      ...checks(property, required),
       `    public ${required ? "required " : ""}${text} ${names.members
         .get(declaration.id)!
         .get(property.name)!} { get; init; }${useInitial ? ` = ${initial};` : ""}`,

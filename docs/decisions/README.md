@@ -56,3 +56,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0050](0050-record-reviews-as-a-summary-and-tables.md) | Record reviews as a summary and tables | superseded by 0052 |
 | [0051](0051-track-presence-in-merge-patch-models.md) | Track presence in merge-patch models with wrapper types | proposed |
 | [0052](0052-post-review-findings-with-their-solutions.md) | Post review findings on the pull request with their solutions | accepted |
+| [0053](0053-generate-our-own-validation-attributes.md) | Generate our own validation attributes | proposed |
