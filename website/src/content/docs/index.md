@@ -15,4 +15,5 @@ The emitter does not generate a server yet; it writes C# models, enums and union
 - [Generated models](/models/)
 - [Service layer](/service-layer/)
 - [Authorization](/authorization/)
+- [Diagnostics](/diagnostics/)
 - [Architecture](/architecture/)

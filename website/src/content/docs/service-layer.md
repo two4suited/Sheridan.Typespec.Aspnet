@@ -64,11 +64,12 @@ The first compile writes a class for each interface to your host project, such a
 ```csharp
 public global::System.Threading.Tasks.Task<global::Demo.WidgetsReadResult> ReadAsync(
     string id,
+    int? limit,
     global::System.Threading.CancellationToken cancellationToken) =>
     throw new global::System.NotImplementedException();
 ```
 
-`Use<Name>Api()`, which the scaffolded `Program.cs` calls, turns that exception into a `501 Not Implemented` problem response and logs it. This applies to any `NotImplementedException` thrown while handling a request.
+`Use<Name>Api()`, which the scaffolded `Program.cs` calls, turns that exception into a `501 Not Implemented` problem response and logs it. This applies to any `NotImplementedException` thrown after `Use<Name>Api()` in the pipeline, before the response starts.
 
 The file is yours. It is written only when it is missing, so:
 

@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project with a host that serves no routes yet with a [stub](/service-layer/#stubs) [registered](/service-layer/#registration) for each service.
+Compiling currently writes C# models, enums, unions and their JSON converters, including separate request shapes, validation attributes, the JSON setup and service interfaces, in a project, with a host that serves no routes yet and [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each service.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18, and access to the repository.
@@ -46,9 +46,9 @@ dotnet run --project server/<Name>.Api
 
 The server starts, but serves no routes yet. Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
 
-If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, rename the project or change the root namespace, correct the project paths and `using` lines in `server/` yourself. A host file you delete is created again.
+If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, correct the project reference in `server/<Name>.Api/<Name>.Api.csproj`. If you change the root namespace, update the `using` lines and the `global::` type names in `Program.cs` and in each stub. Renaming the project creates a new solution and host beside the old ones: move your code across. A host file you delete is created again.
 
-When the spec drops something, the next compile deletes the generated files for it. Files you add are not deleted, so keep your code out of the generated folder anyway. After renaming the project, delete the old `<Name>.Generated` folder yourself.
+When the spec drops something, the next compile deletes the generated files for it. Files you add are not deleted, so keep your code out of the generated folder anyway. After renaming the project, delete the old `<Name>.Generated` and `<Name>.Api` folders and `<Name>.slnx` yourself.
 
 ## Without the host
 
