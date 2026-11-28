@@ -73,11 +73,26 @@ describe("endpoints", () => {
       "the name of a parameter",
       '@route("/{x}") @get a(x: string): void; @route("/{y}") @delete c(y: string): void; @route("/{z}") @get b(z: string): void;',
     ],
+    [
+      "the text of a segment",
+      '@route("/{x}.json") @get a(x: string): void; @route("/{y}.{z}") @get b(y: string, z: string): void;',
+    ],
     ["letter case", '@route("/B") @get a(): void; @route("/b") @get b(): void;'],
   ])("reports operations differing only in %s", async (_, code) => {
     const { found } = await emit(`@route("/s") interface Shared { ${code} }`);
 
     expect(found).toContain("ambiguous-route");
+  });
+
+  it("accepts segments whose literal text differs", async () => {
+    const { found } = await emit(`
+      interface Parts {
+        @route("/{x}.json") @get a(x: string): void;
+        @route("/{x}.xml") @get b(x: string): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
   });
 
   it("tells shared operations apart by content type", async () => {
@@ -90,7 +105,7 @@ describe("endpoints", () => {
 
     expect(found).toEqual([]);
     const written = getFile(outputs, "SharedEndpoints.cs");
-    expect(written).toContain('AcceptsMetadata(new string[] { "text/plain" })');
+    expect(written).toContain('AcceptsMetadata(new string[] { "text/plain", "application/json" })');
     expect(written).not.toContain('"Content-Type"');
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("RequestSelector>()");
   });

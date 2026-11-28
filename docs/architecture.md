@@ -319,7 +319,7 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 
 Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template. In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler throws `NotImplementedException` until binding and result mapping are generated.
 
-Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names.
+Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## HTTP mapping
 

@@ -39,7 +39,8 @@ const template = (segments: Segment[]) => segments.map((segment) => `/${segment.
 
 const list = (values: string[]) => values.map(stringLiteral).join(", ");
 
-function condition(rootNamespace: string, { values, contentTypes }: Condition): string[] {
+function condition(rootNamespace: string, found: Condition): string[] {
+  const { values, contentTypes, accepted } = found;
   const routing = `global::${rootNamespace}.Routing`;
   const written = values.map(
     (v) =>
@@ -58,7 +59,7 @@ function condition(rootNamespace: string, { values, contentTypes }: Condition): 
   if (contentTypes.length) {
     metadata[metadata.length - 1] += ",";
     metadata.push(
-      `new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(contentTypes)} })`,
+      `new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepted)} })`,
     );
   }
   return metadata;

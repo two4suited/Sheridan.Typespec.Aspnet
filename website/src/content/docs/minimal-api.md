@@ -41,6 +41,6 @@ Operations may share a verb and route when each pair differs in one of these:
 - The value of a required query parameter or header that allows only one value, such as `@query by: "name"`, or a value written into the route, such as `?kind=a`.
 - The content types of a required body, with none in common and no wildcard.
 
-Otherwise the compile reports [`ambiguous-route`](/diagnostics/). ASP.NET Core ignores letter case, so `/Widgets` and `/widgets` are one route, as are routes that differ only in parameter names.
+Otherwise the compile reports [`ambiguous-route`](/diagnostics/). ASP.NET Core ignores letter case, so `/Widgets` and `/widgets` are one route, as are routes that differ only in parameter names. Segments that mix text and parameters, such as `{name}.json` and `{name}.{type}`, also share a route when one path can match both; literal text that differs at the start or end keeps them apart.
 
-A request that matches no operation gets `404`. One with a content type that none accepts gets `415`, and one with no content type, where it decides, gets `404`.
+A request that matches no operation gets `404`. One with a content type that none accepts gets `415`, and one with no content type, or an undeclared `+json` type where JSON is accepted, gets `404`.

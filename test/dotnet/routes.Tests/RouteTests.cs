@@ -138,7 +138,20 @@ public class RouteTests(Server server) : IClassFixture<Server>
     }
 
     [Theory]
+    [InlineData("application/json", "ReplaceAsync")]
+    [InlineData("application/merge-patch+json", "MergeAsync")]
+    public Task TellsJsonFromAMergePatch(string type, string handler) =>
+        Reaches(
+            new HttpRequestMessage(HttpMethod.Post, "/documents")
+            {
+                Content = new StringContent("{}", Encoding.UTF8, type),
+            },
+            handler);
+
+    [Theory]
     [InlineData("application/xml", HttpStatusCode.UnsupportedMediaType)]
+    // ASP.NET Core takes this for JSON, but no operation declares it.
+    [InlineData("application/other+json", HttpStatusCode.NotFound)]
     // Without a content type, nothing says which operation is meant.
     [InlineData(null, HttpStatusCode.NotFound)]
     public async Task RefusesAnotherContentType(string? type, HttpStatusCode status)

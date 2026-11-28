@@ -64,6 +64,21 @@ interface Shared {
   data(@header contentType: "application/json", @body body: Widget): void;
 }
 
+@route("/documents")
+interface Documents {
+  @sharedRoute
+  @post
+  replace(@header contentType: "application/json", @body body: Widget): void;
+
+  @sharedRoute
+  @post
+  merge(@header contentType: "application/merge-patch+json", @body body: Change): void;
+}
+
+model Change {
+  name?: string;
+}
+
 @route("/literal?kind=a")
 @sharedRoute
 @get

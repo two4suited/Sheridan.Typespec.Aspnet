@@ -31,7 +31,7 @@ Otherwise the compile reports `ambiguous-route`.
 
 * Good, because each operation keeps its own endpoint, handler and metadata.
 * Neutral, because the generated project holds a matcher policy, registered by `Add<Name>Api()`, when the spec needs one.
-* Bad, because a request matching no operation gets 404, even when only a value is wrong. A content type that none accepts gets 415, and a request without one gets 404.
+* Bad, because a request matching no operation gets 404, even when only a value is wrong. A content type that none accepts gets 415; a request without one, or with an undeclared `+json` type, gets 404.
 
 ### Confirmation
 

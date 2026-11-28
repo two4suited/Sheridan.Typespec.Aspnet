@@ -29,6 +29,8 @@ export interface Condition {
   values: RequiredValue[];
   /** Empty when the content type does not matter. */
   contentTypes: string[];
+  /** The content types of every operation told apart by one, this one included. */
+  accepted: string[];
 }
 
 const expression = /\{([+#./;?&]?)([^}]*)\}/g;
@@ -120,17 +122,40 @@ export function parseRoute(operation: OperationModel): Route | string {
   return { segments, query };
 }
 
-/** Routes with the same key match the same requests. ASP.NET Core ignores case. */
-function routeKey(operation: OperationModel, route: Route): string {
-  const path = route.segments
-    .map(({ text }) =>
-      text
-        .replace(/(?<!\{)\{\*\*[^{}]*\}(?!\})/g, "{**}")
-        .replace(/(?<!\{)\{[^{}*]+\}(?!\})/g, "{}")
-        .toLowerCase(),
-    )
-    .join("/");
-  return `${operation.verb} /${path}`;
+/**
+ * True when ASP.NET Core ranks two routes the same and some path matches both, ignoring case.
+ */
+function overlap(a: Route, b: Route): boolean {
+  return (
+    a.segments.length === b.segments.length &&
+    a.segments.every((segment, index) => {
+      const first = shape(segment);
+      const second = shape(b.segments[index]);
+      if (first.kind !== second.kind) return false;
+      // Parameters match any text; literal text must agree at both ends.
+      const agree = (x: string, y: string, ends: "startsWith" | "endsWith") =>
+        x[ends](y) || y[ends](x);
+      if (first.kind === "literal") return first.start === second.start;
+      return (
+        agree(first.start, second.start, "startsWith") && agree(first.end, second.end, "endsWith")
+      );
+    })
+  );
+}
+
+/** What a segment is, and the literal text it starts and ends with. */
+function shape({ text }: Segment) {
+  // Doubled braces are literal text, so they are set aside while parameters are found.
+  const parts = text
+    .toLowerCase()
+    .replaceAll("{{", "\u0001")
+    .replaceAll("}}", "\u0002")
+    .split(/(\{[^{}]*\})/);
+  const [start, end] = [parts[0], parts.at(-1)!];
+  if (parts.length === 1) return { kind: "literal", start, end };
+  const whole = parts.length === 3 && !start && !end;
+  if (!whole) return { kind: "complex", start, end };
+  return { kind: parts[1].startsWith("{**") ? "catch-all" : "parameter", start, end };
 }
 
 /** The text a parameter must have, when the spec allows only one. */
@@ -197,7 +222,6 @@ export interface Routing {
 /** Reads every route, and works out how requests reach operations that share one. */
 export function planRoutes(program: Program, model: ApiModel): Routing {
   const routes = new Map<OperationModel, Route>();
-  const shared = new Map<string, OperationModel[]>();
   const operations = model.services.flatMap((s) => s.groups.flatMap((group) => group.operations));
   for (const operation of operations) {
     const route = parseRoute(operation);
@@ -207,43 +231,59 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
         format: { reason: route },
         target: operation.source,
       });
-      continue;
+    } else {
+      routes.set(operation, route);
     }
-    routes.set(operation, route);
-    const key = routeKey(operation, route);
-    shared.set(key, [...(shared.get(key) ?? []), operation]);
   }
 
-  const conditions = new Map<OperationModel, Condition>();
-  for (const group of shared.values()) {
-    if (group.length < 2) continue;
-    const found = group.map((operation) => ({
-      operation,
-      values: requiredValues(model, operation, routes.get(operation)!),
-      types: identifyingTypes(operation),
-      needsType: false,
-    }));
-    found.forEach((second, index) => {
-      for (const first of found.slice(0, index)) {
-        if (differInValue(first.values, second.values)) continue;
-        const disjoint =
-          first.types.length > 0 &&
-          second.types.length > 0 &&
-          !first.types.some((type) => second.types.includes(type));
-        if (disjoint) {
-          first.needsType = second.needsType = true;
-          continue;
-        }
-        reportDiagnostic(program, {
-          code: "ambiguous-route",
-          format: { operation: second.operation.name, other: first.operation.name },
-          target: second.operation.source,
-        });
+  const found = [...routes].map(([operation, route]) => ({
+    operation,
+    route,
+    values: requiredValues(model, operation, route),
+    types: identifyingTypes(operation),
+    needsType: false,
+    /** Operations whose routes can take the same request, and those that theirs can. */
+    set: undefined as Set<OperationModel> | undefined,
+  }));
+  found.forEach((second, index) => {
+    for (const first of found.slice(0, index)) {
+      if (first.operation.verb !== second.operation.verb) continue;
+      if (!overlap(first.route, second.route)) continue;
+      const set = first.set ?? new Set([first.operation]);
+      for (const operation of second.set ?? [second.operation]) set.add(operation);
+      for (const other of found) {
+        if (set.has(other.operation)) other.set = set;
       }
-    });
-    for (const { operation, values, types, needsType } of found) {
-      conditions.set(operation, { values, contentTypes: needsType ? types : [] });
+      if (differInValue(first.values, second.values)) continue;
+      const disjoint =
+        first.types.length > 0 &&
+        second.types.length > 0 &&
+        !first.types.some((type) => second.types.includes(type));
+      if (disjoint) {
+        first.needsType = second.needsType = true;
+        continue;
+      }
+      reportDiagnostic(program, {
+        code: "ambiguous-route",
+        format: { operation: second.operation.name, other: first.operation.name },
+        target: second.operation.source,
+      });
     }
+  });
+
+  const conditions = new Map<OperationModel, Condition>();
+  for (const { operation, values, types, needsType, set } of found) {
+    if (!set) continue;
+    // ASP.NET Core takes "+json" types for JSON, so each operation is offered every type of the
+    // set, and the condition alone chooses between them.
+    const accepted = needsType
+      ? found.filter((other) => other.needsType && set.has(other.operation)).flatMap((o) => o.types)
+      : [];
+    conditions.set(operation, {
+      values,
+      contentTypes: needsType ? types : [],
+      accepted: [...new Set(accepted)],
+    });
   }
   return { routes, conditions };
 }
