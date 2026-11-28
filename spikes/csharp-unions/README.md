@@ -41,5 +41,5 @@ node spikes/csharp-unions/alloy-union.mjs
 - [Issue 22](https://github.com/two4suited/openapi.gen.serverside/issues/22): the generated `Add<Name>Api()` calls `AddValidation()` and sets JSON options.
 - Issues [12](https://github.com/two4suited/openapi.gen.serverside/issues/12) and [15](https://github.com/two4suited/openapi.gen.serverside/issues/15): generate union classifiers, or use `JsonPolymorphic` when there is a discriminator.
 - [Issue 17](https://github.com/two4suited/openapi.gen.serverside/issues/17): nested cases, and a `null` arm in every generated switch.
-- [Issue 14](https://github.com/two4suited/openapi.gen.serverside/issues/14): put validation attributes on the `property:` target and never emit `[ValidatableType]`.
+- [Issue 14](https://github.com/two4suited/openapi.gen.serverside/issues/14): never emit `[ValidatableType]`. The positional records used here are **not** the model shape: controllers return 500 for a `property:` targeted attribute on them (found later; see [ADR 0032](../../docs/decisions/0032-generate-models-as-records-with-init-properties.md)).
 - Number handling and union classifiers are proposed in [ADR 0027](../../docs/decisions/0027-read-json-numbers-strictly.md) and [ADR 0028](../../docs/decisions/0028-generate-classifiers-for-ambiguous-unions.md).

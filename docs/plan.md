@@ -33,6 +33,8 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
 
 ## Target output
 
+> Superseded: the host projects go to a separate `host-output-dir`. See [the architecture](architecture.md#output-layout).
+
 ```text
 <output>/
   <Name>.slnx

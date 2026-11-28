@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-27
-decision-makers: Brian Sheridan (pending)
+decision-makers: Brian Sheridan
 ---
 
 # Read JSON numbers strictly
@@ -41,4 +41,4 @@ The compiling sample is in [spikes/csharp-unions](../../spikes/csharp-unions/REA
 
 ## More Information
 
-Proposed by the agent from the spike results. Awaiting the owner.
+The agent proposed this from the spike results. The owner accepted it on 2026-11-27.

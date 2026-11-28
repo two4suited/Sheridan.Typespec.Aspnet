@@ -57,6 +57,8 @@ npm run check
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.tsx` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "typespec-aspnet"` |
 | `samples/` | Specs used to try the emitter |
+| `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
+| `spikes/` | Throwaway experiments kept as evidence |
 | `docs/decisions/` | [Architecture decision records](docs/decisions/README.md) |
 
 ## Continuous integration

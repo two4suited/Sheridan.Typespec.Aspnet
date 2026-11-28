@@ -1,0 +1,157 @@
+# Architecture and generated-code conventions
+
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes only a placeholder file. Decisions are recorded in [docs/decisions](decisions/README.md).
+
+## Pipeline
+
+```text
+TypeSpec program
+      │  collect (reads the compiler and HTTP library)
+      ▼
+Intermediate model          style-neutral TypeScript data
+      │
+      ├── shared renderer ──► models, results, service interfaces, JSON, validation, auth policies
+      ├── Minimal API renderer ──► route groups and handlers
+      └── controller renderer ───► controllers
+      │
+      ▼
+Files: generated project (rebuilt) and host project (created once)
+```
+
+Minimal API and controllers are two consumers of **one** intermediate model ([ADR 0029](decisions/0029-render-both-styles-from-one-intermediate-model.md)).
+
+## Source layout
+
+| Folder | Contents | May use |
+|---|---|---|
+| `src/model/` | Intermediate model types and the collectors that fill them | Compiler and HTTP library |
+| `src/naming/` | C# names, namespaces, collisions | Model |
+| `src/render/shared/` | Components both styles use | Model, naming, Alloy |
+| `src/render/minimal/` | Minimal API components | Model, naming, Alloy, shared |
+| `src/render/controllers/` | Controller components | Model, naming, Alloy, shared |
+| `src/scaffold/` | Host and test projects, manifest, file writing | Model, naming |
+
+Rules:
+
+- Only `src/model/` reads the TypeSpec program. Renderers read the model.
+- The model holds no C# text and no Alloy types.
+- A style renderer never imports the other style. Anything both need moves to `shared/`.
+- Switching `style` changes no model, result, or service interface.
+
+## Intermediate model
+
+| Item | Holds |
+|---|---|
+| Service | Name, namespace, versions, servers, authentication |
+| Version | One complete set of groups and types per API version |
+| Group | A TypeSpec interface, its route prefix and operations |
+| Operation | Verb, route, parameters, request body, responses, auth requirements, paging, streaming, docs |
+| Response | Status or range, content types, headers, payload type |
+| Type | Scalars, models, enums, unions, visibility variants and constraints |
+
+The model is plain data, except that each item keeps a reference to its TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
+
+## Output layout
+
+Generated code and developer code go to different folders ([ADR 0030](decisions/0030-write-the-host-project-to-its-own-folder.md)).
+
+```text
+<emitter-output-dir>/            default: tsp-output/typespec-aspnet
+  <Name>.Generated/              rebuilt on every compile
+<host-output-dir>/               default: server/ in the TypeSpec project folder
+  <Name>.slnx                    created once
+  <Name>.Api/                    created once
+  <Name>.Api.Tests/              created once, optional
+```
+
+`<Name>` follows [ADR 0004](decisions/0004-derive-csharp-names-from-service-namespace.md).
+
+- `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
+- The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
+- The solution and host project refer to the generated project by relative path. Because they are never edited, each compile checks that reference and reports a diagnostic with the correct path if it no longer matches, for example after `emitter-output-dir` or the project name changes.
+- `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
+- With `scaffold-host` off, nothing is written to `host-output-dir`. `scaffold-tests` creates the test project only when it is missing. The manifest lives in the generated project folder and lists only generated files.
+
+## Boundary between generated and developer code
+
+| Generated project | Host project |
+|---|---|
+| Models, results, service interfaces | Service implementations |
+| Endpoints or controllers | `Program.cs` |
+| `Add<Name>Api()`, `Use<Name>Api()` and `Map<Name>Api()` | Registration of its service implementations |
+| Validation, JSON, problem details, OpenAPI, auth setup | Settings values and secrets |
+
+**Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
+
+The scaffolded `Program.cs` calls three generated extensions:
+
+| Extension | On | Does |
+|---|---|---|
+| `Add<Name>Api()` | `IServiceCollection` | Registers framework services: JSON, problem details, OpenAPI, auth, and validation or controllers |
+| `Use<Name>Api()` | `WebApplication`, called straight after `Build()` | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth |
+| `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
+
+- A missing service stops startup with an error that prints the registration line to add.
+- Minimal API: `Add<Name>Api()` calls `AddValidation()` from the generated assembly.
+- Controllers: `Add<Name>Api()` calls `AddControllers()` and adds the generated assembly as an application part; `Map<Name>Api()` calls `MapControllers()`.
+- When required configuration is missing, startup fails and names the section.
+- The [spike](../spikes/csharp-unions/README.md) host calls OpenAPI setup itself. It is not the target shape.
+
+## Generated C# conventions
+
+Every generated file starts with ([ADR 0031](decisions/0031-head-generated-files-with-a-notice.md)):
+
+```csharp
+// <auto-generated/>
+// Generated by typespec-aspnet. Do not edit.
+#nullable enable
+```
+
+No license text is added: generated code belongs to the user.
+
+| Topic | Rule |
+|---|---|
+| Target | `net11.0`, nullable enabled, implicit usings off, no warnings |
+| Usings | Written explicitly; generated code does not rely on implicit usings |
+| Namespaces | Root namespace, with `V1`, `V2` and so on for versioned services ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
+| Names | PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
+| Version namespaces | From the version enum member names, made valid and PascalCase. Rules for these and for template instances belong to [issue 9](https://github.com/two4suited/openapi.gen.serverside/issues/9) |
+| Reserved names | A result case is not named `Value` or after its union |
+| Determinism | The same input gives byte-identical output, with a stable order and no timestamps |
+| Line endings | LF |
+| Docs | `@doc` becomes XML documentation. The generated project writes a documentation file and suppresses CS1591 for undocumented members |
+| Models | Records with `required` init properties, not positional ([ADR 0032](decisions/0032-generate-models-as-records-with-init-properties.md)) |
+
+## Service contract
+
+- One interface per TypeSpec interface; asynchronous methods with `CancellationToken` last.
+- Each operation returns a union with one nested case per response ([ADR 0019](decisions/0019-nest-case-types-in-result-unions.md)).
+- A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
+- Interfaces and results do not depend on HTTP result types.
+
+## HTTP mapping
+
+- Every switch over a result has a `null` arm that throws.
+- Operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
+- JSON numbers are read strictly ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)).
+- JSON setup (number handling, converters, classifiers) is applied to the HTTP JSON options, which OpenAPI also reads, and for controllers to the MVC JSON options too.
+- Ambiguous unions use `JsonPolymorphic` or a generated classifier ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)).
+- Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
+- A missing `required` member fails while reading JSON, before validation runs. Both styles must report it with the same problem details body.
+- Controllers use MVC model validation, not `AddValidation()`; both styles must reject the same input with the same body.
+
+## Regeneration
+
+1. The emitter records every file it writes to the generated project in a manifest, `.typespec-aspnet-manifest.json`.
+2. On the next compile it deletes only files listed there that are no longer produced.
+3. A host file is written only when it does not exist. It is never changed or deleted.
+4. A new service interface gets a new stub file; existing files are left alone.
+
+## Testing
+
+| Layer | How |
+|---|---|
+| Collectors and naming | Vitest, on the model |
+| Rendering | Vitest, with file snapshots |
+| Generated C# | Compiled with warnings as errors in CI |
+| Behaviour | HTTP tests run against both styles |
