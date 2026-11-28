@@ -6,6 +6,7 @@ import { resolveOptions } from "./options.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
+import { renderServices } from "./render/shared/services.js";
 import { renderValidation } from "./render/shared/validation.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
@@ -27,6 +28,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     { path: "Serialization/JsonSetup.cs", content: renderJsonSetup(options.rootNamespace) },
     { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
     ...renderModels(context.program, model, names, options),
+    ...renderServices(context.program, model, names, options),
   ];
   // Nothing is written when the spec holds something that cannot be generated.
   if (context.program.hasError()) {

@@ -209,7 +209,8 @@ export interface OperationModel extends Documented {
   /** For PATCH: true when every property is treated as optional. */
   implicitOptionality: boolean;
   parameters: ParameterModel[];
-  body: (BodyModel & { optional: boolean }) | undefined;
+  /** `name` is the TypeSpec name of the body parameter, when the spec declares one. */
+  body: (BodyModel & { optional: boolean; name?: string }) | undefined;
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];

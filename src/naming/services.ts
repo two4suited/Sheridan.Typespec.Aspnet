@@ -1,0 +1,187 @@
+import { NoTarget, type Program, type Type } from "@typespec/compiler";
+import { reportDiagnostic } from "../lib.js";
+import type {
+  ApiModel,
+  GroupModel,
+  OperationModel,
+  ParameterModel,
+  ResponseContentModel,
+  ResponseModel,
+  TypeRef,
+} from "../model/types.js";
+import { parameterName, pascalCase } from "./identifiers.js";
+
+export interface CaseName {
+  name: string;
+  response: ResponseModel;
+  content: ResponseContentModel;
+  /** The property for each header, in the order of `content.headers`. */
+  headers: string[];
+}
+
+export interface OperationName {
+  operation: OperationModel;
+  method: string;
+  /** The result union, declared in the interface's namespace. */
+  result: { name: string; file: string };
+  /** Method parameters for `operation.parameters`, in order. */
+  parameters: string[];
+  /** The method parameter for the request body, when there is one. */
+  body: string | undefined;
+  cancellation: string;
+  cases: CaseName[];
+}
+
+export interface ServiceName {
+  group: GroupModel;
+  namespace: string;
+  name: string;
+  file: string;
+  operations: OperationName[];
+}
+
+const statusNames: Record<number, string> = Object.fromEntries(
+  (
+    "200 Ok,201 Created,202 Accepted,203 NonAuthoritativeInformation,204 NoContent," +
+    "205 ResetContent,206 PartialContent,207 MultiStatus,300 MultipleChoices," +
+    "301 MovedPermanently,302 Found,303 SeeOther,304 NotModified,307 TemporaryRedirect," +
+    "308 PermanentRedirect,400 BadRequest,401 Unauthorized,402 PaymentRequired,403 Forbidden," +
+    "404 NotFound,405 MethodNotAllowed,406 NotAcceptable,408 RequestTimeout,409 Conflict," +
+    "410 Gone,411 LengthRequired,412 PreconditionFailed,413 PayloadTooLarge," +
+    "415 UnsupportedMediaType,416 RangeNotSatisfiable,417 ExpectationFailed," +
+    "422 UnprocessableEntity,423 Locked,424 FailedDependency,428 PreconditionRequired," +
+    "429 TooManyRequests,451 UnavailableForLegalReasons,500 InternalServerError," +
+    "501 NotImplemented,502 BadGateway,503 ServiceUnavailable,504 GatewayTimeout"
+  )
+    .split(",")
+    .map((entry) => entry.split(" ")),
+);
+
+/** The name of the case for a response status. */
+function statusName(status: ResponseModel["status"]): string {
+  if (status === "default") return "Default";
+  if (typeof status === "number") return statusNames[status] ?? `Status${status}`;
+  const { start, end } = status;
+  const whole = end === start + 99 && start % 100 === 0;
+  const kind = ["", "Informational", "Success", "Redirection", "ClientError", "ServerError"];
+  return (whole && kind[start / 100]) || `Status${start}To${end}`;
+}
+
+// Names a record already has, which a member cannot take.
+const recordMembers = [
+  "Clone",
+  "Deconstruct",
+  "EqualityContract",
+  "Equals",
+  "GetHashCode",
+  "GetType",
+  "PrintMembers",
+  "ToString",
+];
+
+/** Chooses distinct names, numbering one only when it is taken, which is reported. */
+function chooser(program: Program, taken: Iterable<string> = []) {
+  const used = new Set([...taken].map((name) => name.toLowerCase()));
+  return (wanted: string, target: Type | undefined): string => {
+    let name = wanted;
+    for (let number = 2; used.has(name.toLowerCase()); number++) name = `${wanted}${number}`;
+    if (name !== wanted) {
+      reportDiagnostic(program, {
+        code: "name-collision",
+        format: { name: wanted, used: name },
+        target: target ?? NoTarget,
+      });
+    }
+    used.add(name.toLowerCase());
+    return name;
+  };
+}
+
+/** What a response body is called, to tell apart the cases of one status. */
+function bodyName(types: (ref: TypeRef) => string, content: ResponseContentModel): string {
+  const body = content.body;
+  if (!body) return "Empty";
+  return body.kind === "single" ? types(body.type) : pascalCase(body.kind);
+}
+
+/** One case for each response, or for each different content of a status. */
+function caseNames(
+  program: Program,
+  operation: OperationModel,
+  union: string,
+  describe: (ref: TypeRef) => string,
+): CaseName[] {
+  const choose = chooser(program, ["Value", union]);
+  return operation.responses.flatMap((response) => {
+    // Contents that differ only in content type are one outcome.
+    const different = new Map<string, ResponseContentModel>();
+    for (const content of response.contents) {
+      const key = JSON.stringify([
+        content.body?.kind === "single" ? content.body.type : content.body?.kind,
+        content.headers.map((header) => [header.name, header.type, header.optional]),
+      ]);
+      if (!different.has(key)) different.set(key, content);
+    }
+    return [...different.values()].map((content) => {
+      const status = statusName(response.status);
+      const wanted = different.size > 1 ? `${status}${bodyName(describe, content)}` : status;
+      const name = choose(wanted, operation.source);
+      const own = [name, "Body", "StatusCode", ...recordMembers];
+      const members = chooser(program);
+      const headers = content.headers.map((header: ParameterModel) => {
+        const member = pascalCase(header.name);
+        return members(own.includes(member) ? `${member}Header` : member, header.source);
+      });
+      return { name, response, content, headers };
+    });
+  });
+}
+
+/**
+ * Names the service interfaces, their methods and their result unions. `claim` takes a type name in
+ * a namespace, avoiding every name already used there.
+ */
+export function nameServices(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  namespaceOf: (namespace: string[]) => string[],
+  claim: (relative: string[], wanted: string, target: Type) => { name: string; file: string },
+  describe: (ref: TypeRef) => string,
+): ServiceName[] {
+  return model.services.flatMap((service) =>
+    service.groups.map((group) => {
+      const relative = namespaceOf(group.namespace);
+      // Operations outside any namespace have a group without a name.
+      const groupName = pascalCase(group.name || rootNamespace.split(".").at(-1)!);
+      const { name, file } = claim(relative, `I${groupName}Service`, group.source);
+      const method = chooser(program);
+      const operations = group.operations.map((operation): OperationName => {
+        const result = claim(
+          relative,
+          `${groupName}${pascalCase(operation.name)}Result`,
+          operation.source,
+        );
+        const parameter = chooser(program);
+        // The token keeps its usual name; an input of the same name is renamed.
+        const cancellation = parameter("cancellationToken", operation.source);
+        const parameters = operation.parameters.map((input) =>
+          parameter(parameterName(input.name), input.source),
+        );
+        const body =
+          operation.body &&
+          parameter(parameterName(operation.body.name ?? "body"), operation.source);
+        return {
+          operation,
+          method: method(`${pascalCase(operation.name)}Async`, operation.source),
+          result,
+          parameters,
+          body,
+          cancellation,
+          cases: caseNames(program, operation, result.name, describe),
+        };
+      });
+      return { group, namespace: [rootNamespace, ...relative].join("."), name, file, operations };
+    }),
+  );
+}

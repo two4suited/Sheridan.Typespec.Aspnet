@@ -174,7 +174,11 @@ function collectOperation(
     parameters: operation.parameters.parameters.map((parameter) =>
       collectParameter(program, collector, parameter, usage),
     ),
-    body: requestBody && { ...requestBody, optional: body!.property?.optional ?? false },
+    body: requestBody && {
+      ...requestBody,
+      optional: body!.property?.optional ?? false,
+      ...(body!.property && { name: body!.property.name }),
+    },
     responses: operation.responses.map((response): ResponseModel => ({
       ...(response.description && { doc: response.description }),
       status:
