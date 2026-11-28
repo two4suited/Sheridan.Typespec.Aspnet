@@ -5,3 +5,5 @@ src/content/docs/architecture.md
 src/content/docs/options.md
 src/content/docs/decisions/
 src/content/docs/releases/
+# Copied from docs/images/.
+public/images/

@@ -4,19 +4,7 @@ How the emitter is built, and the rules its output follows. It describes the tar
 
 ## Pipeline
 
-```text
-TypeSpec program
-      │  collect (reads the compiler and HTTP library)
-      ▼
-Intermediate model          style-neutral TypeScript data
-      │
-      ├── shared renderer ──► models, results, service interfaces, JSON, validation, auth policies
-      ├── Minimal API renderer ──► route groups and handlers
-      └── controller renderer ───► controllers
-      │
-      ▼
-Files: generated project (rebuilt) and host project (created once)
-```
+![TypeSpec files are collected into one style-neutral intermediate model, which the shared, Minimal API and controller renderers turn into C# files](images/pipeline.png)
 
 Minimal API and controllers are two consumers of **one** intermediate model ([ADR 0029](decisions/0029-render-both-styles-from-one-intermediate-model.md)).
 
@@ -99,6 +87,8 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 ## Boundary between generated and developer code
 
+![The generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
+
 | Generated project | Host project |
 |---|---|
 | Models, results, service interfaces | Service implementations |
@@ -155,6 +145,8 @@ No license text is added: generated code belongs to the user.
 - Interfaces and results do not depend on HTTP result types.
 
 ## HTTP mapping
+
+![A request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
 - Every switch over a result has a `null` arm that throws.
 - Operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).

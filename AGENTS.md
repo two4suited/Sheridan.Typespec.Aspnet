@@ -19,6 +19,7 @@ Always update the documentation when adding a feature, in the same pull request 
 - Edit the source documents, not the copies listed in `website/.gitignore`, which each build overwrites ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)).
 - Add a site page for a feature that has none. List it in the sidebar in `website/astro.config.mjs` and in its section in `website/src/components/SiteTitle.astro`.
 - Remove "not available yet" notes once the feature works, and never describe unbuilt behaviour as working.
+- Diagrams are drawn by `website/scripts/diagrams.mjs`. When behaviour they show changes, edit it, run `npm run diagrams` in `website/`, and commit the PNG files.
 - Check with `npm run build` in `website/`, which fails on broken links.
 
 ## Pull requests

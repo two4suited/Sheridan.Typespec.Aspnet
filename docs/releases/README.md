@@ -2,6 +2,8 @@
 
 A release is a GitHub release created by pushing a version tag. It holds the release notes and the packed emitter. Nothing is published to NuGet or npm ([ADR 0014](../decisions/0014-release-from-tags-without-registry-publishing.md)).
 
+![Release notes go through a pull request, are reviewed and merged, then a version tag creates a GitHub release with the notes and the packed emitter](../images/release-flow.png)
+
 ## Versions and tags
 
 Versions follow [Semantic Versioning](https://semver.org) ([ADR 0035](../decisions/0035-version-releases-semantically.md)).
