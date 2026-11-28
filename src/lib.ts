@@ -121,7 +121,7 @@ export const $lib = createTypeSpecLibrary({
     "stale-file-kept": {
       severity: "warning",
       messages: {
-        default: paramMessage`"${"path"}" is no longer generated, but it was changed or is reached through a link, so it is left. Delete it yourself.`,
+        default: paramMessage`"${"path"}" is no longer generated, but it was changed, cannot be read or is reached through a link, so it is left. Delete it yourself.`,
       },
     },
     "host-reference-stale": {

@@ -83,7 +83,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 - `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
 - The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
 - The emitter output folder cannot be inside the host or test project, which would compile its files twice.
-- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. Each compile warns when the host project does not hold the expected reference, or the solution lacks the test project.
+- The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` or the project name changes, correct the paths yourself. Each compile warns when the host project, and the `Directory.Build.props` and `.targets` beside it and above it up to the host folder, do not hold the expected reference, or the solution lacks the test project. A reference made another way, such as through an MSBuild property, is not recognised.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
 - All options and defaults are listed in the [README](../README.md#options); the defaults are [ADR 0034](decisions/0034-choose-emitter-option-defaults.md).
 - Symbolic links are not resolved when checking that the host folder is outside the generated one.
@@ -315,7 +315,7 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 ## Regeneration
 
 1. The emitter lists the files of the generated project in `.sheridan-typespec-aspnet-manifest.json` in that project's folder.
-2. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it still starts with the generated notice and no link leads to it; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
+2. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it can be read, still starts with the generated notice, and neither it nor a folder above it in the project is a link; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
 3. Deletion happens before writing, so a file renamed only in letter case survives, and the new manifest is written before the files, so an interrupted compile leaves none unlisted.
 4. A spec with errors changes nothing, and nor does a dry run.
 5. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.

@@ -153,4 +153,31 @@ describe("regeneration", () => {
 
     expectDiagnostics(diagnostics, [{ code: "sheridan-typespec-aspnet/solution-missing-project" }]);
   });
+
+  it.each([
+    ["a wrong reference", '<ProjectReference Include="../../../out/Demo.Generated.csproj" />'],
+    ["a commented reference", "<!-- WANTED -->"],
+  ])("says when the host holds only %s", async (_, replacement) => {
+    const disk = await firstCompile(one);
+    const project = "server/Demo.Api/Demo.Api.csproj";
+    const wanted = /<ProjectReference [^>]*\/>/.exec(disk[project])![0];
+    disk[project] = disk[project].replace(wanted, replacement.replace("WANTED", wanted));
+
+    const { diagnostics } = await compile(one, disk);
+
+    expectDiagnostics(diagnostics, [{ code: "sheridan-typespec-aspnet/host-reference-stale" }]);
+  });
+
+  it("accepts a reference moved to an imported file", async () => {
+    const disk = await firstCompile(one);
+    const project = "server/Demo.Api/Demo.Api.csproj";
+    const path = /Include="([^"]*)"/.exec(disk[project])![1].replaceAll("/", "\\");
+    disk[project] = "<Project />";
+    disk["server/Demo.Api/Directory.Build.props"] =
+      `<Project><ItemGroup><ProjectReference Include='$(MSBuildThisFileDirectory)${path}' /></ItemGroup></Project>`;
+
+    const { diagnostics } = await compile(one, disk);
+
+    expectDiagnostics(diagnostics, []);
+  });
 });

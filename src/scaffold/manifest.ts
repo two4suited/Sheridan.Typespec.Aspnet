@@ -24,7 +24,7 @@ async function read(program: Program, path: string): Promise<string | undefined>
 function inside(path: unknown): path is string {
   return (
     typeof path === "string" &&
-    !/^([A-Za-z]:|[\\/])|\\/.test(path) &&
+    !/^([A-Za-z]:|[\\/])|\\|\0/.test(path) &&
     path.split("/").every((part) => part !== "" && part !== "." && part !== "..")
   );
 }
@@ -39,10 +39,10 @@ function listed(text: string): string[] | undefined {
   }
 }
 
-/** True when a folder is where its path says, and not reached through a link. */
-async function within(program: Program, folder: string, root: string): Promise<boolean> {
-  const real = await program.host.realpath(folder);
-  const expected = `${await program.host.realpath(root)}${folder.slice(root.length)}`;
+/** True when a file is where its path says: neither it nor a folder above it is a link. */
+async function within(program: Program, path: string, root: string): Promise<boolean> {
+  const real = await program.host.realpath(path);
+  const expected = `${await program.host.realpath(root)}${path.slice(root.length)}`;
   return real.replaceAll("\\", "/") === expected.replaceAll("\\", "/");
 }
 
@@ -57,30 +57,48 @@ export async function deleteStale(
   current: string[],
 ): Promise<void> {
   const manifest = joinPaths(folder, manifestName);
-  const text = await read(program, manifest);
-  if (text === undefined) return;
-  const previous = listed(text);
-  if (!previous) {
+  const unreadable = () =>
     reportDiagnostic(program, {
       code: "manifest-unreadable",
       format: { path: manifest },
       target: NoTarget,
     });
-    return;
+  let text: string | undefined;
+  try {
+    text = await read(program, manifest);
+  } catch {
+    return unreadable();
   }
+  if (text === undefined) return;
+  const previous = listed(text);
+  if (!previous) return unreadable();
   const keep = new Set(current);
   for (const file of previous.filter((path) => !keep.has(path))) {
     const path = joinPaths(folder, file);
-    const content = await read(program, path);
-    if (content === undefined) continue;
-    if (!isGenerated(content) || !(await within(program, getDirectoryPath(path), folder))) {
+    // Whatever is wrong with one file, it is left and the compile goes on.
+    try {
+      await deleteFile(program, path, folder);
+    } catch {
       reportDiagnostic(program, { code: "stale-file-kept", format: { path }, target: NoTarget });
-      continue;
     }
-    if (program.compilerOptions.dryRun) continue;
-    await program.host.rm(path, {});
-    await deleteEmptyFolders(program, getDirectoryPath(path), folder);
   }
+}
+
+/** Deletes one stale file, throwing when it must be left. */
+async function deleteFile(program: Program, path: string, folder: string): Promise<void> {
+  const content = await read(program, path);
+  if (content === undefined) return;
+  if (!isGenerated(content) || !(await within(program, path, folder))) {
+    throw new Error("Not a generated file in its place.");
+  }
+  if (program.compilerOptions.dryRun) return;
+  // Another compile may be deleting the same files.
+  try {
+    await program.host.rm(path, {});
+  } catch (error) {
+    if (!missing(error)) throw error;
+  }
+  await deleteEmptyFolders(program, getDirectoryPath(path), folder);
 }
 
 /** True for the content of a file this emitter writes. */
@@ -90,7 +108,12 @@ function isGenerated(content: string): boolean {
 
 async function deleteEmptyFolders(program: Program, from: string, root: string): Promise<void> {
   for (let folder = from; folder.length > root.length; folder = getDirectoryPath(folder)) {
-    if ((await program.host.readDir(folder)).length > 0) return;
-    await program.host.rm(folder, { recursive: true });
+    try {
+      if ((await program.host.readDir(folder)).length > 0) return;
+      await program.host.rm(folder, { recursive: true });
+    } catch (error) {
+      if (missing(error)) continue;
+      throw error;
+    }
   }
 }
