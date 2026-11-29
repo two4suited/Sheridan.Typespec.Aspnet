@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -46,4 +46,4 @@ Chosen option: "`Authentication:Schemes:<name>`, which ASP.NET Core reads, with 
 
 ## More Information
 
-Proposed by the agent.
+Proposed by the agent. The owner accepted it on 2026-11-29.

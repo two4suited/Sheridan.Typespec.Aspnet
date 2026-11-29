@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -51,4 +51,4 @@ Chosen option: "A generated helper that rewrites the query of the request, givin
 
 ## More Information
 
-Proposed by the agent. Implements [issue 45](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/45).
+Proposed by the agent. Implements [issue 45](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/45). The owner accepted it on 2026-11-29.

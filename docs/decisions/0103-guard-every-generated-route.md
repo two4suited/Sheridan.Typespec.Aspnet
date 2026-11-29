@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -50,4 +50,4 @@ The .NET tests of the `auth` and `closed` samples ask for `401`, `403` and succe
 
 ## More Information
 
-Proposed by the agent. The warning of [ADR 0096](0096-warn-that-requirements-are-not-enforced-yet.md) is removed, as it said.
+Proposed by the agent. The warning of [ADR 0096](0096-warn-that-requirements-are-not-enforced-yet.md) is removed, as it said. The owner accepted it on 2026-11-29.
