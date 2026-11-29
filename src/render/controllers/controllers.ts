@@ -59,6 +59,7 @@ export interface Action {
 function declaration(
   { source, wireName, type, name, attributes: checks }: HandlerParameter,
   renamed: Map<string, string>,
+  rootNamespace: string,
 ): string {
   const attribute = attributes[source];
   const sent = (source === "route" && renamed.get(wireName!)) || wireName;
@@ -69,8 +70,13 @@ function declaration(
     type !== "string" &&
     !type.endsWith("?") &&
     !type.endsWith("[]");
+  // MVC reads these by rules of its own, so a binder reads them as Minimal APIs do.
+  const text = source === "route" || source === "query" || source === "header";
   const list = [
     ...(attribute ? [`${mvc}.${attribute}Attribute${named}`] : []),
+    ...(text
+      ? [`${mvc}.ModelBinderAttribute(typeof(global::${rootNamespace}.Requests.WireValueBinder))`]
+      : []),
     ...(required ? [`${mvc}.ModelBinding.BindRequiredAttribute`] : []),
     ...(checks ?? []),
   ];
@@ -145,12 +151,21 @@ export function renderControllers(
       const marks = [
         `${mvc}.${verbs[operation.verb]}Attribute${route || !prefix ? `(${stringLiteral(route)})` : ""}`,
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
+        ...(binding.converted
+          ? [
+              // The shape is named, as an attribute cannot hold it.
+              `global::${rootNamespace}.Requests.BodyFormats.ReadAttribute(${list([
+                binding.converted.shape.split(".").at(-1)!,
+                ...binding.converted.types,
+              ])})`,
+            ]
+          : []),
         ...(found ? conditionAttributes(rootNamespace, found) : []),
       ];
       return [
         ...marks.map((mark) => `    [${mark}]`),
         `    public async ${task}<${mvc}.IActionResult> ${handlers[index]}(`,
-        `${binding.parameters.map((p) => `        ${declaration(p, renamed)}`).join(",\n")})`,
+        `${binding.parameters.map((p) => `        ${declaration(p, renamed, rootNamespace)}`).join(",\n")})`,
         "    {",
         `        var ${binding.result} = await this._service.${method}(`,
         `${binding.values.map((value) => `            ${value}`).join(",\n")});`,
@@ -227,6 +242,124 @@ public sealed class BytesActionResult(int statusCode, byte[]? body, string conte
         global::Microsoft.AspNetCore.Mvc.ActionContext context) =>
         ((global::Microsoft.AspNetCore.Http.IResult)new BytesHttpResult(StatusCode, Body, ContentType))
             .ExecuteAsync(context.HttpContext);
+}`,
+  );
+}
+
+/** The generated model binder, which reads the text of a value as Minimal APIs do. */
+export function renderActionBinding(rootNamespace: string): string {
+  return csharpFile(
+    `${rootNamespace}.Requests`,
+    `// Inside the namespace, so that a type in the spec cannot hide these.
+using global::System;
+using global::System.Collections.Generic;
+using global::System.Globalization;
+using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Mvc.ModelBinding;
+
+/// <summary>
+/// Reads a value of the route, query or headers as Minimal APIs do: an empty value is kept,
+/// repeated values are joined, and a number or boolean must be one.
+/// </summary>
+internal sealed class WireValueBinder : IModelBinder
+{
+    public Task BindModelAsync(ModelBindingContext bindingContext)
+    {
+        var request = bindingContext.HttpContext.Request;
+        var name = bindingContext.BinderModelName ?? bindingContext.FieldName;
+        string?[] values;
+        if (bindingContext.BindingSource == BindingSource.Path)
+        {
+            // A catch-all that matched nothing holds no text.
+            var found = Convert.ToString(
+                bindingContext.ActionContext.RouteData.Values.GetValueOrDefault(name),
+                CultureInfo.InvariantCulture);
+            values = string.IsNullOrEmpty(found) ? [] : [found];
+        }
+        else
+        {
+            values = bindingContext.BindingSource == BindingSource.Header
+                ? request.Headers[name].ToArray()
+                : request.Query[name].ToArray();
+        }
+
+        var type = bindingContext.ModelType;
+        if (type.IsArray)
+        {
+            var item = type.GetElementType()!;
+            var items = Array.CreateInstance(item, values.Length);
+            for (var index = 0; index < values.Length; index++)
+            {
+                if (!TryRead(item, values[index] ?? "", out var read))
+                {
+                    return Refuse(bindingContext, name);
+                }
+
+                items.SetValue(read, index);
+            }
+
+            bindingContext.Result = ModelBindingResult.Success(items);
+        }
+        else if (values.Length > 0)
+        {
+            var text = values.Length == 1 ? values[0] ?? "" : string.Join(",", values);
+            if (!TryRead(type, text, out var read))
+            {
+                return Refuse(bindingContext, name);
+            }
+
+            bindingContext.Result = ModelBindingResult.Success(read);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static Task Refuse(ModelBindingContext context, string name)
+    {
+        context.ModelState.TryAddModelError(context.ModelName, $"The value \\"{name}\\" is not valid.");
+        return Task.CompletedTask;
+    }
+
+    private static bool TryRead(Type type, string text, out object? value)
+    {
+        var held = Nullable.GetUnderlyingType(type) ?? type;
+        value = text;
+        if (held == typeof(string))
+        {
+            return true;
+        }
+
+        if (held == typeof(bool))
+        {
+            var read = bool.TryParse(text, out var flag);
+            value = flag;
+            return read;
+        }
+
+        return Type.GetTypeCode(held) switch
+        {
+            TypeCode.SByte => Number<sbyte>(text, out value),
+            TypeCode.Int16 => Number<short>(text, out value),
+            TypeCode.Int32 => Number<int>(text, out value),
+            TypeCode.Int64 => Number<long>(text, out value),
+            TypeCode.Byte => Number<byte>(text, out value),
+            TypeCode.UInt16 => Number<ushort>(text, out value),
+            TypeCode.UInt32 => Number<uint>(text, out value),
+            TypeCode.UInt64 => Number<ulong>(text, out value),
+            TypeCode.Single => Number<float>(text, out value),
+            TypeCode.Double => Number<double>(text, out value),
+            TypeCode.Decimal => Number<decimal>(text, out value),
+            _ => throw new InvalidOperationException($"A value of {held} cannot be read."),
+        };
+    }
+
+    private static bool Number<T>(string text, out object? value)
+        where T : IParsable<T>
+    {
+        var read = T.TryParse(text, CultureInfo.InvariantCulture, out var number);
+        value = number;
+        return read;
+    }
 }`,
   );
 }

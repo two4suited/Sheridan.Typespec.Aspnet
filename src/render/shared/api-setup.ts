@@ -46,6 +46,15 @@ export function renderApiSetup(
       `        global::Microsoft.Extensions.DependencyInjection.MvcCoreMvcBuilderExtensions.AddApplicationPart(
             global::Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions.AddControllers(services),
             typeof(${api}ApiExtensions).Assembly);`,
+      `        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.MvcOptions>(
+            services, options =>
+            {
+                // Both well over the 64 levels of JSON that are read. MVC counts more levels
+                // than JSON does, also in naming an error, and throws beyond either limit.
+                options.MaxValidationDepth = 200;
+                options.MaxModelBindingRecursionDepth = 200;
+            });`,
+      "        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.JsonOptions>(\n            services, options => options.JsonSerializerOptions.MaxDepth = 64);",
     );
   }
   // MVC checks controllers itself.

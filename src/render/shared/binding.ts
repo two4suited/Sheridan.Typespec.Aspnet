@@ -473,9 +473,7 @@ export function bindingWriter(
         !types.every(isJson) &&
         (types.some((t) => isJson(t) || isForm(t)) || (held !== "string" && held !== "byte[]"));
       if (body.kind === "single" && (convert || types.every(isJson))) {
-        if (convert && controllers) {
-          refuse("form or XML body in the controllers style", operation.source);
-        } else if (convert) {
+        if (convert) {
           const merge = types.some((t) => t.includes("merge-patch"));
           const read = merge
             ? { problem: "merge patch sent as form or XML too" }

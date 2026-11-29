@@ -91,3 +91,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | accepted |
 | [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | accepted |
 | [0087](0087-return-iactionresult-from-controller-actions.md) | Return IActionResult from controller actions | accepted |
+| [0088](0088-read-controller-values-with-a-generated-binder.md) | Read controller values with a generated binder | accepted |
+| [0089](0089-name-content-types-on-each-result.md) | Name content types on each result, not with Produces | accepted |

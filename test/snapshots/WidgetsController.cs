@@ -20,8 +20,8 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
 #pragma warning disable CS1591
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ListAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
-        [global::Microsoft.AspNetCore.Mvc.FromQueryAttribute(Name = "take")] [global::Microsoft.AspNetCore.Mvc.ModelBinding.BindRequiredAttribute] int take,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromQueryAttribute(Name = "take")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] [global::Microsoft.AspNetCore.Mvc.ModelBinding.BindRequiredAttribute] int take,
         global::System.Threading.CancellationToken cancellationToken)
     {
         var result = await this._service.ListAsync(
@@ -37,8 +37,8 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
 
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute("{id}")]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ReadAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] string id,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string id,
         global::System.Threading.CancellationToken cancellationToken)
     {
         var result = await this._service.ReadAsync(
@@ -55,7 +55,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
 
     [global::Microsoft.AspNetCore.Mvc.HttpPostAttribute]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> CreateAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
         [global::Microsoft.AspNetCore.Mvc.FromBodyAttribute] global::Demo.Widget body,
         global::System.Threading.CancellationToken cancellationToken)
     {

@@ -41,7 +41,7 @@ describe("controllers", () => {
     const controllers = (await emit(widgets)).outputs;
     // What serves HTTP differs; everything a service is written against does not.
     const serving =
-      /(Endpoints|Controller|ApiExtensions|ActionResults|OpenApi)\.cs$|\.csproj$|generated-files|manifest/i;
+      /(Endpoints|Controller|ApiExtensions|ActionResults|ActionBinding|OpenApi)\.cs$|\.csproj$|generated-files|manifest/i;
     const kept = (outputs: Record<string, string>) =>
       Object.fromEntries(Object.entries(outputs).filter(([path]) => !serving.test(path)));
 
@@ -102,12 +102,26 @@ describe("controllers", () => {
     );
   });
 
-  it("writes nothing for a form body yet", async () => {
-    const { outputs, found } = await emit(
-      'interface Parts { @post send(@header contentType: "application/x-www-form-urlencoded", @body body: Widget): void; }',
-    );
+  it("turns form and XML bodies into JSON before MVC binds them", async () => {
+    const { outputs, found } = await emit(`
+      interface Parts {
+        @post send(
+          @header contentType: "application/json" | "application/x-www-form-urlencoded",
+          @body body: Widget,
+        ): void;
+      }
+    `);
 
-    expect(found).toContain("unsupported-type");
-    expect(outputs).toEqual({});
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsController.cs");
+    expect(written).toContain(
+      'ConsumesAttribute("application/json", "application/x-www-form-urlencoded")',
+    );
+    expect(written).toMatch(
+      /BodyFormats\.ReadAttribute\("Shape\d+", "application\/x-www-form-urlencoded"\)/,
+    );
+    const formats = getFile(outputs, "Requests/BodyFormats.cs");
+    expect(formats).toContain("IAsyncResourceFilter");
+    expect(formats).not.toContain("IEndpointConventionBuilder");
   });
 });

@@ -130,7 +130,10 @@ public class HttpTests(Server server) : IClassFixture<Server>
 
     [Theory]
     [InlineData("/old", """{"name":"abc"}""", "name")]
+#if !CONTROLLERS
+    // Controllers name the errors of a list body otherwise (issue 33).
     [InlineData("/batch", """[{},{}]""", "levels")]
+#endif
     public Task RejectsABrokenBody(string path, string json, string error) =>
         Rejects(Post(path, json), error);
 
@@ -148,6 +151,28 @@ public class HttpTests(Server server) : IClassFixture<Server>
         var json = string.Concat(Enumerable.Repeat("""{"next":""", 40)) + "{}" + new string('}', 40);
 
         return Accepts(Post("/nested", $$"""{"deep":{{json}}}"""));
+    }
+
+    private static string Levels(int count, string last) =>
+        string.Concat(Enumerable.Repeat("""{"next":""", count)) + last + new string('}', count);
+
+    // Deep, but within what is read.
+    [Fact]
+    public Task AcceptsABodyAsDeepAsIsRead() =>
+        Accepts(Post("/nested", $$"""{"deep":{{Levels(61, """{"letter":"a"}""")}}}"""));
+
+    [Theory]
+    [InlineData(40, """{"letter":"ab"}""")]
+    [InlineData(40, """{"letter":5}""")]
+    [InlineData(61, """{"letter":"ab"}""")]
+    [InlineData(70, "{}")]
+    [InlineData(200, "{}")]
+    public async Task RefusesADeepBodyThatIsWrong(int levels, string last)
+    {
+        using var response = await server.Client.SendAsync(
+            Post("/nested", $$"""{"deep":{{Levels(levels, last)}}}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Theory]

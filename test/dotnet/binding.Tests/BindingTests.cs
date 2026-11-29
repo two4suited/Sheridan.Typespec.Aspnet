@@ -176,6 +176,27 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/lists?numbers=a")]
     public Task RefusesWhatCannotBeRead(string path) => Refuses(Request("GET", path));
 
+    // Both styles read the text of a value alike.
+    [Theory]
+    [InlineData("/echo/query?text=a&text=b", """{"text":"a,b"}""")]
+    [InlineData("/echo/query?text=%20&count=%205%20", """{"text":" ","count":5}""")]
+    [InlineData("/echo/query?text=a&flag=TRUE&sku=", """{"flag":true,"sku":""}""")]
+    [InlineData("/echo/lists?joined=&numbers=1", """{"joined":[],"numbers":[1]}""")]
+    public Task ReadsTheTextOfAValue(string path, string expected) =>
+        Receives(Request("GET", path), expected);
+
+    [Theory]
+    [InlineData("/echo/query?text=a&count=")]
+    [InlineData("/echo/query?text=a&count=1&count=2")]
+    [InlineData("/echo/query?text=a&flag=")]
+    [InlineData("/echo/query?text=a&flag=1")]
+    [InlineData("/echo/query?text=a&price=1e3")]
+    [InlineData("/echo/query?text=a&page-size=")]
+    [InlineData("/echo/defaults?limit=")]
+    [InlineData("/echo/lists?numbers=1&numbers=")]
+    [InlineData("/echo/rest/")]
+    public Task RefusesTextThatIsNotTheValue(string path) => Refuses(Request("GET", path));
+
     [Fact]
     public Task SuppliesDefaults() => Receives(
         Request("GET", "/echo/defaults"),

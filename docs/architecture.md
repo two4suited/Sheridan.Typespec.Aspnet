@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. The `controllers` style is incomplete: its binding, validation, errors and OpenAPI are not yet as described. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. The `controllers` style is incomplete: its validation, errors and OpenAPI are not yet as described. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -345,6 +345,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 - A missing `required` member fails while reading JSON, before validation runs. Both styles must report it with the same problem details body.
 - Controllers use MVC model validation, not `AddValidation()`; both styles must reject the same input with the same body, which they do not yet.
 - Controller actions return `IActionResult` ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)).
+- Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 
 ## Regeneration
 
