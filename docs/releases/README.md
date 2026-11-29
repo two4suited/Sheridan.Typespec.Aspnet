@@ -59,7 +59,7 @@ git tag v0.3.0-alpha.1 origin/main
 git push origin v0.3.0-alpha.1
 ```
 
-The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, creates the release, and publishes a stable version to npm. It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
+The [release workflow](../../.github/workflows/release.yml) then checks the tag, builds and tests, creates the release, publishes a stable version to npm, and runs the [Docs workflow](../../.github/workflows/docs.yml), which [deploys the documentation site](#the-documentation-site). It stops if the tag is not on `main`, the version does not match, or the notes file is missing or incomplete.
 
 If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job. If only publishing to npm fails, correct the cause and use **Re-run failed jobs**, not all jobs. If `npm view sheridan-typespec-aspnet@<version> version` already prints the version, it was published, and there is nothing to re-run.
 
@@ -68,6 +68,16 @@ A fix to an older milestone, such as `v0.2.1` after `v0.3.0`, moves `latest` bac
 ```bash
 npm dist-tag add sheridan-typespec-aspnet@<newest-version> latest
 ```
+
+## The documentation site
+
+After each release, the Docs workflow builds the site from `main`, with the release notes pages made from the notes files, and deploys it to GitHub Pages ([ADR 0118](../decisions/0118-deploy-the-site-to-github-pages.md)). To update it between releases:
+
+```bash
+gh workflow run docs.yml --ref main
+```
+
+Pages is set up once, by the owner, under the repository's **Settings → Pages → Source: GitHub Actions**. The site is public, although the repository is private. Until Pages is set up, the Docs run fails; the release is not affected.
 
 ## Publishing to npm
 

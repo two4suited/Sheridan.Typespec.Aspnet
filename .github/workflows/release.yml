@@ -108,3 +108,18 @@ jobs:
           path: release
       - name: Publish the package
         run: npm publish ./release/*.tgz --access public --tag latest
+
+  # Asks for the site to be built from main, which holds the notes of this release. A run from a
+  # tag could not deploy to the Pages environment, which takes main only (ADR 0118).
+  docs:
+    name: Update the documentation site
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Run the Docs workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -1,13 +1,24 @@
-// The site is built and link-checked only; it is not hosted yet (ADR 0026).
+// The deploy workflow says where the site is served with DOCS_SITE and DOCS_BASE. Without them, as
+// in CI and on your machine, it is built to be served from the root (ADR 0118).
+import { satteri } from "@astrojs/markdown-satteri";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import starlightLinksValidator from "starlight-links-validator";
+import { baseLinks } from "./scripts/base-links.mjs";
+
+const site = process.env.DOCS_SITE || undefined;
+const base = process.env.DOCS_BASE || "/";
 
 export default defineConfig({
+  site,
+  base,
+  markdown: {
+    processor: satteri({ hastPlugins: base === "/" ? [] : [baseLinks(base)] }),
+  },
   integrations: [
     // Stands in for the sitemap that Starlight adds, which needs the site's address
-    // and warns without it. Remove it, and set `site`, when the site is hosted.
-    { name: "@astrojs/sitemap", hooks: {} },
+    // and warns without it.
+    ...(site ? [] : [{ name: "@astrojs/sitemap", hooks: {} }]),
     starlight({
       title: "Sheridan.Typespec.Aspnet",
       description: "A TypeSpec emitter for ASP.NET Core servers in C#.",

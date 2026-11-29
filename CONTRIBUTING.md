@@ -80,7 +80,7 @@ To accept changed snapshots, run `npm run test:update`, then review the diff. A 
 
 ## Documentation site
 
-The site is in `website/` and has its own dependencies. It is built and link-checked, not hosted ([ADR 0026](docs/decisions/0026-build-the-documentation-site-without-hosting.md)). It needs Node.js 22.23.4 or later.
+The site is in `website/` and has its own dependencies. CI builds and link-checks it, and a release deploys it to GitHub Pages ([ADR 0118](docs/decisions/0118-deploy-the-site-to-github-pages.md)). It needs Node.js 22.23.4 or later.
 
 ```bash
 cd website
