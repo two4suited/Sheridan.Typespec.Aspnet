@@ -54,13 +54,13 @@ Routes are the same as in the [Minimal API style](/minimal-api/#routes), includi
 
 ## Binding
 
-Requests are read as in the [Minimal API style](/minimal-api/#binding): the same values are accepted and refused, and a service is given the same arguments.
+Requests are read as in the [Minimal API style](/minimal-api/#binding): the same values are accepted and refused, with [one exception](#not-available-yet), and a service is given the same arguments.
 
 - Actions name where each value comes from, with `[FromRoute]`, `[FromQuery]`, `[FromHeader]` or `[FromBody]`.
 - The text of a route, query or header value is read by the generated `WireValueBinder`, not by MVC's rules, so an empty value is kept and repeated values are joined ([ADR 0088](/decisions/0088-read-controller-values-with-a-generated-binder/)).
 - [Form and XML bodies](/minimal-api/#form-and-xml-bodies) are turned into JSON by a filter on the action before MVC binds them.
 - `[Consumes]` lists the content types of a body that is not only JSON. `[Produces]` is not used, as each result names its content type ([ADR 0089](/decisions/0089-name-content-types-on-each-result/)).
-- `Add<Name>Api()` reads and checks bodies up to 64 levels deep. This setting of MVC applies to your own controllers too.
+- Bodies are read up to 64 levels deep, as in the Minimal API style. `Add<Name>Api()` sets this, and raises MVC's validation and model binding depths to 200; these settings apply to your own controllers too.
 
 ## Responses
 
@@ -80,4 +80,5 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 | Missing | Tracked in |
 |---|---|
 | The same validation and error bodies as Minimal APIs. For example, errors in a list body are named otherwise, and JSON naming no kind of an abstract model is answered with 500 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
+| A request with a required JSON body but neither content nor a content type is answered with 415, not 400 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
 | OpenAPI document | [Issue 34](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/34) |
