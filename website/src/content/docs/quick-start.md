@@ -27,7 +27,7 @@ npm init -y
 ```
 
 ```bash
-npm install --save-dev @typespec/compiler@^1.18.0 @typespec/http@^1.18.0 sheridan-typespec-aspnet
+npm install --save-dev "@typespec/compiler@^1.18.0" "@typespec/http@^1.18.0" sheridan-typespec-aspnet
 ```
 
 For a pre-release or a version before `0.2.0`, see [installing from a GitHub release](#install-from-a-github-release).
@@ -57,7 +57,7 @@ interface Store {
 }
 ```
 
-`@useAuth(NoAuth)` lets anyone call. Without it, the server [requires a signed-in caller](/authorization/).
+`@useAuth(NoAuth)` lets anyone call. Without it, every operation requires a signed-in caller, and the server does not start until you [set up a way to sign in](/authorization/).
 
 Save this as `tspconfig.yaml`:
 
@@ -110,9 +110,19 @@ curl -i -X POST http://localhost:5199/widgets -H "Content-Type: application/json
 
 It answers `400 Bad Request` with the problem in the body.
 
+These commands are for macOS and Linux shells. In Windows PowerShell, use:
+
+```powershell
+Invoke-RestMethod http://localhost:5199/widgets
+```
+
+```powershell
+Invoke-RestMethod -Method Post -ContentType application/json -Body '{"id":"2","name":""}' http://localhost:5199/widgets
+```
+
 ## 6. Write your service
 
-Open `server/Widgets.Api/Services/StoreService.cs`. The file is yours: replace the sample data with your code, then run the server again. `Program.cs` [registers](/service-layer/#registration) the class.
+Open `server/Widgets.Api/Services/StoreService.cs`. The file is yours: replace the sample data with your code, then run the server again. Without `mocks`, a new stub answers `501 Not Implemented` until you write it. `Program.cs` [registers](/service-layer/#registration) the class.
 
 When you change the spec, compile again. [Regeneration](/regeneration/) says what is rewritten and what you change by hand.
 
@@ -127,7 +137,7 @@ To read the OpenAPI document at `/openapi/v1.json`, run the server in developmen
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `Widgets` here: your service namespace, or `project-name`) from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.
 
 ## Install from a GitHub release
 

@@ -16,7 +16,7 @@ description: Moving from Microsoft's alpha emitter, @typespec/http-server-csharp
 1. Replace the emitter in `package.json` and `tspconfig.yaml` with `sheridan-typespec-aspnet`.
 2. Compile into a new, empty host folder ([`host-output-dir`](/options/)), so that nothing of the old project is mixed in.
 3. For each stub in `<Name>.Api/Services/`, move your business logic into its methods. The interfaces and result types differ, so signatures need changing: each operation [returns a result](/service-layer/) naming the response sent.
-4. [Set up authentication](/authorization/): every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`.
+4. [Set up authentication](/authorization/): every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`. A host with no way to sign in does not start.
 5. Build, and compare the OpenAPI document and your tests with the old server.
 
 ## Options
@@ -26,7 +26,7 @@ description: Moving from Microsoft's alpha emitter, @typespec/http-server-csharp
 | `emitter-output-dir` | `emitter-output-dir`, TypeSpec's own setting |
 | `project-name` (default `ServiceProject`) | `project-name` (default: your service namespace) |
 | `collection-type` | `collection-type`, with the same values |
-| `emit-mocks` | `mocks: true` fills new stubs with sample data; `scaffold-host: false` writes no host |
+| `emit-mocks` | `mocks: true` fills new stubs with sample data. Stubs are part of the host, so mocks without a host have no equivalent. `scaffold-host: false` writes neither |
 | `output-type: models` | No equivalent: services and routes are generated too |
 | `overwrite` | No equivalent: host files are created once. Delete one to have it written again |
 | `use-swaggerui`, `openapi-path` | No Swagger UI. [`openapi`](/options/) serves a document in development |
