@@ -335,7 +335,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 
 ## HTTP mapping
 
-`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group, turns status code pages off once a request is bound, and `[SkipStatusCodePages]` does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, and `[SkipStatusCodePages]` does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
