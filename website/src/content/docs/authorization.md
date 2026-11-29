@@ -4,7 +4,7 @@ description: Authentication from the spec, plus roles, policies and claims.
 ---
 
 :::caution[Not enforced yet]
-You can declare requirements, and the compile checks them, but the generated server does not check them, or authentication, yet. Anyone can call it. A compile warns with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
+The server sets up [JWT bearer authentication](#authentication), but does not yet require anyone to sign in, and does not check requirements. Anyone can call it. A compile warns about declared requirements with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
 :::
 
 TypeSpec's `@useAuth` describes authentication. This library adds decorators for what a signed-in caller must have, on namespaces, interfaces and operations:
@@ -36,6 +36,27 @@ namespace Admin {
 | `@requiresClaim("type", "a", "b")` | A claim of that type with either value |
 | `@requiresClaim("type")` | A claim of that type, with any value |
 | `@requiresScope("a", "b")` | Either scope |
+
+## Authentication
+
+For `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth`, `Add<Name>Api()` adds a JWT bearer handler for each scheme, named after it, and `Use<Name>Api()` adds the authentication middleware. API key and Basic authentication are not generated yet.
+
+Say whose tokens to accept in your host's settings, in the section ASP.NET Core reads ([ADR 0098](/decisions/0098-configure-jwt-bearer-from-the-frameworks-sections/)):
+
+```json
+{
+  "Authentication": {
+    "Schemes": {
+      "BearerAuth": {
+        "Authority": "https://login.example.com",
+        "ValidAudiences": ["my-api"]
+      }
+    }
+  }
+}
+```
+
+A new host has an empty section to fill in. The server does not start until each scheme has an `Authority`, or a `ValidIssuer` with `SigningKeys`, or is configured in code. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
 ## Who may call an operation
 

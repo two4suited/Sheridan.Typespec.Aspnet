@@ -19,6 +19,7 @@ import { resolveOptions } from "./options.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
+import { bearerSchemes, renderAuthentication } from "./render/shared/authentication.js";
 import { bindingWriter } from "./render/shared/binding.js";
 import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
@@ -37,7 +38,7 @@ import { renderValidation } from "./render/shared/validation.js";
 import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { projectNames } from "./scaffold/names.js";
 import { generatedProject, scaffoldFiles } from "./scaffold/projects.js";
-import { checkReferences } from "./scaffold/references.js";
+import { checkReferences, checkSettings } from "./scaffold/references.js";
 import { writeOnce } from "./scaffold/write.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
@@ -193,6 +194,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       content: renderRequestSelector(options.rootNamespace, controllers),
     });
   }
+  // Schemes only matter where there are operations to protect.
+  const schemes = names.services.length > 0 ? bearerSchemes(model) : [];
+  if (schemes.length > 0) {
+    files.push({
+      path: "Authentication/AuthenticationSetup.cs",
+      content: renderAuthentication(options.rootNamespace, schemes),
+    });
+  }
   files.push({
     path: `${projects.api}ApiExtensions.cs`,
     content: renderApiSetup(
@@ -210,6 +219,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         controllers: controllers && names.services.length > 0,
         checks: names.services.length > 0,
         openapi: openapi && names.services.length > 0,
+        authentication: schemes.length > 0,
       },
     ),
   });
@@ -217,7 +227,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.hasError()) {
     return;
   }
-  const project = generatedProject(projects, openapi);
+  const project = generatedProject(projects, openapi, schemes.length > 0);
   const folder = resolvePath(context.emitterOutputDir, projects.generated);
   const generated = [
     { ...project, path: project.path.slice(projects.generated.length + 1) },
@@ -245,6 +255,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     false,
   );
   await checkReferences(context.program, host, projects, reference, options.scaffoldTests);
+  await checkSettings(context.program, host, projects, schemes);
   const stubs = renderStubs(model, names, services.contracts, services.typeOf, {
     host: projects.host,
     mocks: options.mocks,
@@ -257,6 +268,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       options.scaffoldTests,
       registrations(names, projects.host),
       hasDeprecations(model),
+      schemes,
     ),
     ...stubs,
   ]) {

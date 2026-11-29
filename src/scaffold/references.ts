@@ -80,3 +80,33 @@ export async function checkReferences(
     });
   }
 }
+
+/**
+ * Reports schemes that the settings of an existing host do not name. They may be configured another
+ * way, such as by environment variables, but the host will not start without them.
+ */
+export async function checkSettings(
+  program: Program,
+  host: string,
+  names: ProjectNames,
+  schemes: string[],
+): Promise<void> {
+  const path = resolvePath(host, names.host, "appsettings.json");
+  const found = await Promise.all(
+    [path, resolvePath(host, names.host, "appsettings.Development.json")].map((file) =>
+      read(program, file),
+    ),
+  );
+  if (found[0] === undefined) return;
+  // Names of sections are compared without case, as .NET compares them.
+  const text = found.join("\n").toLowerCase();
+  for (const scheme of schemes) {
+    if (!text.includes(`"${scheme.toLowerCase()}"`)) {
+      reportDiagnostic(program, {
+        code: "host-authentication-missing",
+        format: { path, scheme },
+        target: NoTarget,
+      });
+    }
+  }
+}
