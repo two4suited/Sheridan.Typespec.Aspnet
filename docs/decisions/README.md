@@ -90,3 +90,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted |
 | [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | accepted |
 | [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | accepted |
+| [0087](0087-return-iactionresult-from-controller-actions.md) | Return IActionResult from controller actions | accepted |

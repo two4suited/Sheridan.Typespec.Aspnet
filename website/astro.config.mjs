@@ -35,6 +35,7 @@ export default defineConfig({
             { slug: "models" },
             { slug: "service-layer" },
             { slug: "minimal-api" },
+            { slug: "controllers" },
             { slug: "authorization" },
           ],
         },

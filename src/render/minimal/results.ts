@@ -1,10 +1,9 @@
 // The switch turning the result a service returns into an HTTP response.
 import type { Program } from "@typespec/compiler";
-import { reportDiagnostic } from "../../lib.js";
-import type { ApiModel, ParameterModel } from "../../model/types.js";
+import type { ApiModel } from "../../model/types.js";
 import type { HeaderWriter } from "../shared/headers.js";
-import { isReference } from "../shared/references.js";
-import type { ResultCase, ServiceContract } from "../shared/services.js";
+import { arm, responseWriter, type ResultMaker } from "../shared/responses.js";
+import type { ServiceContract } from "../shared/services.js";
 import { stringLiteral } from "../shared/writer.js";
 
 const http = "global::Microsoft.AspNetCore.Http";
@@ -43,10 +42,6 @@ const withoutBody: Record<number, [method: string, type: string]> = {
   422: ["UnprocessableEntity()", "UnprocessableEntity"],
 };
 
-const isText = (type: string) => type.toLowerCase().startsWith("text/");
-
-const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
-
 /** At most six types fit a `Results<>`, so more are nested in its last place (ADR 0023). */
 function union(types: string[]): string {
   if (types.length === 1) return types[0];
@@ -72,89 +67,38 @@ export function resultWriter(
 ) {
   const responses = `global::${rootNamespace}.Responses`;
 
-  /** The result of one case: its type and the expression making it. */
-  function respond(
-    found: ResultCase,
-    value: string,
-    context: string,
-    operation: ServiceContract["operations"][number],
-  ): { type: string; expression: string } | undefined {
-    const { response, content } = found.found;
-    const member = (name: string) => found.members.find((m) => m.name === name);
-    const fixed = typeof response.status === "number" ? response.status : undefined;
-    const status = fixed === undefined ? `${value}.StatusCode` : String(fixed);
-    const body = content.body && member("Body");
-    let type: string;
-    let expression: string;
-
-    if (!body) {
+  const maker: ResultMaker = {
+    empty({ fixed, code }) {
       const known = fixed === undefined ? undefined : withoutBody[fixed];
-      type = `${results}.${known ? known[1] : "StatusCodeHttpResult"}`;
-      expression = known ? `${typed}.${known[0]}` : `${typed}.StatusCode(${status})`;
-    } else {
-      const sent = content.body!.contentTypes;
-      const contentType = sent.find((t) => !t.includes("*"));
-      const sentBody = content.body!;
-      // A nullable value type is a type of its own, which the result must name.
-      const held =
-        sentBody.kind === "single" && isReference(model, sentBody.type)
-          ? body.type.replace(/\?$/, "")
-          : body.type;
-      const bare = body.type.replace(/\?$/, "");
-      const read = `${value}.Body`;
-      if (sent.every(isJson)) {
-        const own = fixed === undefined ? undefined : withBody[fixed];
-        if (own && contentType?.toLowerCase() === "application/json") {
-          type = `${results}.${own}<${held}>`;
-          const uri = own === "Created" || own === "Accepted" ? "(string?)null, " : "";
-          expression = `${typed}.${own}<${held}>(${uri}${read})`;
-        } else {
-          type = `${results}.JsonHttpResult<${held}>`;
-          expression = `${typed}.Json<${held}>(${read}, contentType: ${stringLiteral(contentType ?? "application/json")}, statusCode: ${status})`;
-        }
-      } else if (
-        !sent.some(isJson) &&
-        (bare === "string" || (bare !== "byte[]" && sent.every(isText)))
-      ) {
-        // Numbers, dates and the like are written as plain text too.
-        const text =
-          bare === "string" || sentBody.kind !== "single"
-            ? read
-            : headers(
-                {
-                  type: sentBody.type,
-                  wireName: "body",
-                  source: operation.operation.operation.source,
-                },
-                read,
-                body.type,
-              );
-        if (text === undefined) return undefined;
-        type = `${results}.ContentHttpResult`;
-        const named = stringLiteral(contentType ?? "text/plain");
-        expression = `${typed}.Text(${text}, ${named}, global::System.Text.Encoding.UTF8, ${status})`;
-      } else if (bare === "byte[]" && !sent.some(isJson)) {
-        type = `${responses}.BytesHttpResult`;
-        const named = stringLiteral(contentType ?? "application/octet-stream");
-        expression = `new ${type}(${status}, ${read}, ${named})`;
-      } else {
-        reportDiagnostic(program, {
-          code: "unsupported-type",
-          format: { kind: `response body sent as ${sent.join(", ")}` },
-          target: operation.operation.operation.source,
-        });
-        return undefined;
+      return {
+        type: `${results}.${known ? known[1] : "StatusCodeHttpResult"}`,
+        expression: known ? `${typed}.${known[0]}` : `${typed}.StatusCode(${code})`,
+      };
+    },
+    json({ fixed, code }, held, body, contentType) {
+      const own = fixed === undefined ? undefined : withBody[fixed];
+      if (own && contentType?.toLowerCase() === "application/json") {
+        const uri = own === "Created" || own === "Accepted" ? "(string?)null, " : "";
+        return {
+          type: `${results}.${own}<${held}>`,
+          expression: `${typed}.${own}<${held}>(${uri}${body})`,
+        };
       }
-    }
-
-    content.headers.forEach((header: ParameterModel, index) => {
-      const name = found.found.headers[index];
-      const text = headers(header, `${value}.${name}`, member(name)!.type);
-      if (text === undefined) return;
-      expression = `${responses}.ResponseHeaders.With(${expression}, ${context}, ${stringLiteral(header.wireName)}, ${text})`;
-    });
-    return { type, expression };
-  }
+      return {
+        type: `${results}.JsonHttpResult<${held}>`,
+        expression: `${typed}.Json<${held}>(${body}, contentType: ${stringLiteral(contentType ?? "application/json")}, statusCode: ${code})`,
+      };
+    },
+    text: ({ code }, text, contentType) => ({
+      type: `${results}.ContentHttpResult`,
+      expression: `${typed}.Text(${text}, ${stringLiteral(contentType)}, global::System.Text.Encoding.UTF8, ${code})`,
+    }),
+    bytes({ code }, body, contentType) {
+      const type = `${responses}.BytesHttpResult`;
+      return { type, expression: `new ${type}(${code}, ${body}, ${stringLiteral(contentType)})` };
+    },
+  };
+  const respond = responseWriter(program, model, rootNamespace, headers, maker);
 
   /** Maps every case of an operation. `value` and `context` are free names in the handler. */
   return function map(
@@ -163,18 +107,11 @@ export function resultWriter(
     context: string,
     namespace: string,
   ): ResultMapping {
-    const found = operation.cases.flatMap((chosen) => {
-      const made = respond(chosen, value, context, operation);
-      return made ? [{ chosen, ...made }] : [];
-    });
+    const found = respond(operation, value, context);
     const types = [...new Set(found.map((item) => item.type))];
-    const { name } = operation.operation.result;
-    const arms = found.map(({ chosen, type, expression }) => {
-      const held = `global::${namespace}.${name}.${chosen.found.name}`;
-      const made = nested(expression, types, types.indexOf(type));
-      const used = made.includes(`${value}.`);
-      return `${held}${used ? ` ${value}` : ""} => ${made}`;
-    });
+    const arms = found.map(({ chosen, type, expression }) =>
+      arm(namespace, operation, chosen, value, nested(expression, types, types.indexOf(type))),
+    );
     return {
       type: types.length ? union(types) : `${results}.NoContent`,
       arms,

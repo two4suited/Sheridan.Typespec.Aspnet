@@ -22,6 +22,7 @@ public class StubTests
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
         .ToArray();
 
+#if !CONTROLLERS
     /// <summary>The host of a sample describes itself, whatever its spec holds.</summary>
     [Fact]
     public async Task ServesAnOpenApiDocument()
@@ -55,6 +56,8 @@ public class StubTests
             Assert.True(response.IsSuccessStatusCode, text);
         }
     }
+
+#endif
 
     // A stub uses none of its arguments, so any will do.
     private static object? Call(MethodInfo method) => method.Invoke(

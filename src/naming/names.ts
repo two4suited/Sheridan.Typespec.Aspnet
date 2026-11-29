@@ -83,6 +83,7 @@ export function assignNames(
   model: ApiModel,
   rootNamespace: string,
   setupNames: string[] = [],
+  style: "minimal" | "controllers" = "minimal",
 ): Names {
   const declarations = [...model.types.values()].filter((type) => type.kind !== "scalar");
   const types = new Map<TypeId, TypeName>();
@@ -250,6 +251,7 @@ export function assignNames(
     (namespace) => namespaceOf(model, rootNamespace, namespace),
     claim,
     describe,
+    style,
   );
 
   // Report in table order whatever order the names were chosen in.

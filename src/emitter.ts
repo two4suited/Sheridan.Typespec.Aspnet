@@ -7,6 +7,9 @@ import {
 import type { AspNetEmitterOptions } from "./lib.js";
 import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
+import type { ServiceName } from "./naming/services.js";
+import { renderActionResults, renderControllers } from "./render/controllers/controllers.js";
+import { actionResultWriter } from "./render/controllers/results.js";
 import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
 import { documentationWriter } from "./render/minimal/documentation.js";
@@ -44,9 +47,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
 
   const model = collectModel(context.program);
   const projects = projectNames(options.projectName);
-  const names = assignNames(context.program, model, options.rootNamespace, [
-    `${projects.api}ApiExtensions`,
-  ]);
+  const names = assignNames(
+    context.program,
+    model,
+    options.rootNamespace,
+    [`${projects.api}ApiExtensions`],
+    options.style,
+  );
   const services = renderServices(context.program, model, names, options);
   const files = [
     {
@@ -67,30 +74,50 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       },
     );
   }
-  // Controllers are not generated yet, so their routes are not mapped.
-  const routing = options.style === "minimal" ? planRoutes(context.program, model) : undefined;
-  const selector = (routing?.conditions.size ?? 0) > 0;
+  const controllers = options.style === "controllers";
+  // The document of controllers is not described yet.
+  const openapi = options.openapi && !controllers;
+  const routing = planRoutes(context.program, model);
+  const selector = routing.conditions.size > 0;
   // A route that cannot be mapped leaves nothing to render.
   if (context.program.hasError()) {
     return;
   }
-  if (routing) {
-    const shapes = bodyShapes(context.program, model, options.rootNamespace);
-    const bind = bindingWriter(
-      context.program,
-      model,
-      options.rootNamespace,
-      services.typeOf,
-      shapes,
-    );
-    const contracts = new Map(services.contracts.map((found) => [found.service, found]));
-    const headers = headerWriter(model, options.rootNamespace, (kind, header) =>
-      reportDiagnostic(context.program, {
-        code: "unsupported-type",
-        format: { kind },
-        target: header.source,
+  const shapes = bodyShapes(context.program, model, options.rootNamespace);
+  const bind = bindingWriter(
+    context.program,
+    model,
+    options.rootNamespace,
+    services.typeOf,
+    shapes,
+    controllers,
+  );
+  const contracts = new Map(services.contracts.map((found) => [found.service, found]));
+  const headers = headerWriter(model, options.rootNamespace, (kind, header) =>
+    reportDiagnostic(context.program, {
+      code: "unsupported-type",
+      format: { kind },
+      target: header.source,
+    }),
+  );
+  const read = (service: ServiceName, index: number) => {
+    const found = contracts.get(service)!.operations[index];
+    const contract = `global::${service.namespace}.${service.name}`;
+    const writes = found.cases.some((c) => c.found.content.headers.length > 0);
+    return { found, binding: bind(found.operation, contract, found.parameters, writes) };
+  };
+  if (controllers) {
+    const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
+    files.push(
+      ...renderControllers(options.rootNamespace, names.services, routing, (service, index) => {
+        const { found, binding } = read(service, index);
+        return {
+          binding,
+          arms: respond(found, binding.found, binding.context, service.namespace),
+        };
       }),
     );
+  } else {
     const root = new Set(
       model.services.flatMap(({ namespace, groups }) =>
         groups.filter(
@@ -100,46 +127,45 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         ),
       ),
     );
-    const describe = documentationWriter(model, options.rootNamespace, options.openapi);
+    const describe = documentationWriter(model, options.rootNamespace, openapi);
     const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
       ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
-        const found = contracts.get(service)!.operations[index];
-        const contract = `global::${service.namespace}.${service.name}`;
-        const writes = found.cases.some((c) => c.found.content.headers.length > 0);
-        const binding = bind(found.operation, contract, found.parameters, writes);
-        const contextName = binding.parameters.find((p) => p.source === "context")?.name;
+        const { found, binding } = read(service, index);
         return {
           binding,
-          result: respond(found, binding.found, contextName ?? "", service.namespace),
+          result: respond(found, binding.found, binding.context, service.namespace),
           // As @typespec/openapi3 does, an operation of the service namespace is named alone.
           describe: (endpoint) =>
             describe(root.has(service.group) ? "" : service.group.name, found, binding, endpoint),
         };
       }),
     );
-    const formats = shapes.render();
-    if (formats) files.push({ path: "Requests/BodyFormats.cs", content: formats });
-    if (names.services.length > 0) {
-      files.push(
-        { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
-        { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
-      );
-    }
-    if (options.openapi && names.services.length > 0) {
+  }
+  const formats = shapes.render();
+  if (formats) files.push({ path: "Requests/BodyFormats.cs", content: formats });
+  if (names.services.length > 0) {
+    files.push(
+      { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
+      { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
+    );
+    if (controllers) {
       files.push({
-        path: "Documentation/OpenApi.cs",
-        content: renderOpenApi(options.rootNamespace),
+        path: "Responses/ActionResults.cs",
+        content: renderActionResults(options.rootNamespace),
       });
     }
-    if (context.program.hasError()) {
-      return;
-    }
+  }
+  if (openapi && names.services.length > 0) {
+    files.push({ path: "Documentation/OpenApi.cs", content: renderOpenApi(options.rootNamespace) });
+  }
+  if (context.program.hasError()) {
+    return;
   }
   if (selector) {
     files.push({
       path: "Routing/RequestSelector.cs",
-      content: renderRequestSelector(options.rootNamespace),
+      content: renderRequestSelector(options.rootNamespace, controllers),
     });
   }
   files.push({
@@ -149,15 +175,16 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       projects.api,
       registrations(names, projects.host, options.scaffoldHost),
       {
-        calls: routing
-          ? names.services.map(
+        calls: controllers
+          ? []
+          : names.services.map(
               ({ namespace, endpoints }) =>
                 `global::${namespace}.${endpoints.name}.${endpoints.map}`,
-            )
-          : [],
+            ),
         selector,
-        validate: routing !== undefined && names.services.length > 0,
-        openapi: options.openapi && routing !== undefined && names.services.length > 0,
+        controllers: controllers && names.services.length > 0,
+        checks: names.services.length > 0,
+        openapi: openapi && names.services.length > 0,
       },
     ),
   });
@@ -165,7 +192,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.hasError()) {
     return;
   }
-  const project = generatedProject(projects, routing !== undefined && options.openapi);
+  const project = generatedProject(projects, openapi);
   const folder = resolvePath(context.emitterOutputDir, projects.generated);
   const generated = [
     { ...project, path: project.path.slice(projects.generated.length + 1) },

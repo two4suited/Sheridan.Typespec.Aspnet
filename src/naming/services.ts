@@ -41,11 +41,11 @@ export interface ServiceName {
   endpoints: EndpointsName;
 }
 
-/** The class mapping the routes of a group, and the names inside it. */
+/** The class mapping the routes of a group, or its controller, and the names inside it. */
 export interface EndpointsName {
   name: string;
   file: string;
-  /** The extension method mapping the group. */
+  /** The extension method mapping the group, which a controller does not have. */
   map: string;
   /** The handler for each of `operations`, in order. */
   handlers: string[];
@@ -167,6 +167,7 @@ export function nameServices(
   namespaceOf: (namespace: string[]) => string[],
   claim: (relative: string[], wanted: string, target: Type) => { name: string; file: string },
   describe: (ref: TypeRef) => string,
+  style: "minimal" | "controllers" = "minimal",
 ): ServiceName[] {
   const services = model.services.flatMap((service) =>
     service.groups.map((group) => {
@@ -206,9 +207,15 @@ export function nameServices(
   );
   // Claimed last, so that no interface or result depends on the names of the endpoints.
   return services.map(({ relative, groupName, ...service }): ServiceName => {
-    const claimed = claim(relative, `${groupName}Endpoints`, service.group.source);
+    const controllers = style === "controllers";
+    const suffix = controllers ? "Controller" : "Endpoints";
+    const claimed = claim(relative, `${groupName}${suffix}`, service.group.source);
     const map = `Map${claimed.name}`;
-    const handler = chooser(program, [claimed.name, map]);
+    // A controller's actions must not take the name of a method of its base class.
+    const handler = chooser(program, [
+      claimed.name,
+      ...(controllers ? ["TryUpdateModelAsync"] : [map]),
+    ]);
     const handlers = service.operations.map((o) => handler(o.method, o.operation.source));
     return { ...service, endpoints: { ...claimed, map, handlers } };
   });
