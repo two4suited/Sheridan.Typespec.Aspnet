@@ -153,6 +153,7 @@ function collectScheme(auth: HttpAuth): AuthSchemeModel {
   return {
     id: auth.id,
     type: auth.type,
+    source: auth.model,
     ...(auth.description && { doc: auth.description }),
     ...(auth.type === "http" && { scheme: auth.scheme }),
     ...(auth.type === "apiKey" && { in: auth.in, name: auth.name }),

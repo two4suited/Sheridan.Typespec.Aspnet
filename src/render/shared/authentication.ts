@@ -39,7 +39,7 @@ export interface Clash {
   other: string;
   /** True when they have one name but differ, rather than names too alike. */
   differ: boolean;
-  /** The service that declares the second of them. */
+  /** The model that declares the second of them. */
   source: Type;
 }
 
@@ -57,21 +57,20 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
   /** The first scheme of each name, as far as case and punctuation tell names apart. */
   const names = new Map<string, string>();
   const clashes: Clash[] = [];
-  const declared = model.services.flatMap(({ authSchemes, source }) =>
-    authSchemes.map((scheme) => ({ scheme, source })),
-  );
-  for (const { scheme, source } of declared) {
+  for (const scheme of model.services.flatMap((service) => service.authSchemes)) {
     if (!isBearer(scheme) && scheme.type !== "apiKey" && !isBasic(scheme)) continue;
     const same = found.get(scheme.id);
     if (same) {
       // Services may share a scheme, but not give one name two meanings.
       const alike = isBearer(same) ? isBearer(scheme) : meaning(same) === meaning(scheme);
-      if (!alike) clashes.push({ scheme: scheme.id, other: same.id, differ: true, source });
+      if (!alike)
+        clashes.push({ scheme: scheme.id, other: same.id, differ: true, source: scheme.source });
       continue;
     }
     const key = pascalCase(scheme.id).toLowerCase();
     const other = names.get(key);
-    if (other !== undefined) clashes.push({ scheme: scheme.id, other, differ: false, source });
+    if (other !== undefined)
+      clashes.push({ scheme: scheme.id, other, differ: false, source: scheme.source });
     names.set(key, other ?? scheme.id);
     found.set(scheme.id, scheme);
   }

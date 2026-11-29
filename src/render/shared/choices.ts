@@ -132,6 +132,11 @@ export function renderChoice(
     });
     return undefined;
   };
+  // Said already, of the case itself.
+  const refused =
+    type.kind === "union" &&
+    type.variants.some(({ type }) => type.kind === "unknown" && type.refused);
+  if (refused) return undefined;
   const shape = shapeOf(type, name.name);
   if (!shape) return refuse(`${type.kind} with this mix of values`);
 

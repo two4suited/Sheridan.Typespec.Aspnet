@@ -69,7 +69,8 @@ describe("unsupported constructs", () => {
     ["a never parameter", `op read(@query gone: never): void;`, "gone"],
     ["a void response header", `op read(): { @header gone: void };`, "gone"],
     ["void as a template argument", `model M<T> { gone: T; } op read(): M<void>;`, "gone"],
-    ["a dictionary of void", `model M is Record<void>; op read(): M;`, "M"],
+    ["a dictionary of void", `model M is Record<void>; op read(): M;`, "model M"],
+    ["a named list of void", `model L is Array<void>; op read(): L;`, "model L"],
     ["a tuple", `model M { pair: [string, int32]; } op read(): M;`, "pair"],
     ["a null property", `model M { gone: null; } op read(): M;`, "gone"],
     ["a scalar with no base", `scalar odd; model M { gone: odd; } op read(): M;`, "gone"],
@@ -78,13 +79,20 @@ describe("unsupported constructs", () => {
     await refused(code, at);
   });
 
-  it("points a clash of authentication schemes at the service", async () => {
+  it("says once that void cannot be a case of a union", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      service(`model M { gone: string | void; } op read(): M;`),
+    );
+    strictEqual(diagnostics.length, 1, diagnostics.map(({ message }) => message).join("\n"));
+  });
+
+  it("points a clash of authentication schemes at the second scheme", async () => {
     await refused(
       `model A is ApiKeyAuth<ApiKeyLocation.header, "x"> {}
        model a is ApiKeyAuth<ApiKeyLocation.header, "y"> {}
        @route("/one") @useAuth(A) op one(): void;
        @route("/two") @useAuth(a) op two(): void;`,
-      "Demo",
+      "model a is",
       "duplicate-scheme",
     );
   });

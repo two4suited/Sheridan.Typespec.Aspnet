@@ -273,6 +273,16 @@ export class TypeCollector {
     }
   }
 
+  /**
+   * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
+   * is itself where its contents are written.
+   */
+  #named<T>(model: Model, read: () => T): T {
+    // `Item[]` and `Record<Item>` are instances of the built-in models, written where they are used.
+    const own = model.name && model.name !== "Array" && model.name !== "Record";
+    return own ? this.at(model, read) : read();
+  }
+
   reference(type: Type, usage: string[]): TypeRef {
     if (isUnknownType(type)) return { kind: "unknown" };
     if (isNullType(type)) return { kind: "null" };
@@ -380,10 +390,12 @@ export class TypeCollector {
     }
     if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
-      return { kind: "array", element: this.body(type.indexer.value, usage, rule) };
+      const element = () => this.body(type.indexer.value, usage, rule);
+      return { kind: "array", element: this.#named(type, element) };
     }
     if (isPlainRecord(this.program, type)) {
-      return { kind: "record", value: this.body(type.indexer!.value, usage, rule) };
+      const value = () => this.body(type.indexer!.value, usage, rule);
+      return { kind: "record", value: this.#named(type, value) };
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
@@ -504,11 +516,13 @@ export class TypeCollector {
   #model(model: Model, usage: string[]): TypeRef {
     // `Item[]`, `Array<Item>` and `model Items is Array<Item>` are all just arrays.
     if (isArrayModelType(this.program, model)) {
-      return { kind: "array", element: this.reference(model.indexer.value, usage) };
+      const element = () => this.reference(model.indexer.value, usage);
+      return { kind: "array", element: this.#named(model, element) };
     }
     // A record with nothing else declared is a dictionary.
     if (isPlainRecord(this.program, model)) {
-      return { kind: "record", value: this.reference(model.indexer!.value, usage) };
+      const value = () => this.reference(model.indexer!.value, usage);
+      return { kind: "record", value: this.#named(model, value) };
     }
 
     return this.#declare(model, "", (id) => {
@@ -675,6 +689,6 @@ export class TypeCollector {
       // Built-in types such as `void` are written nowhere, so what uses them is shown.
       target: "node" in type && type.node ? type : (this.#site ?? type),
     });
-    return { kind: "unknown" };
+    return { kind: "unknown", refused: true };
   }
 }
