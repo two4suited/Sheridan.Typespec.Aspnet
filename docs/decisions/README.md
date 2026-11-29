@@ -113,4 +113,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0107](0107-build-page-links-from-the-request.md) | Build page links from the request | proposed |
 | [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | proposed |
 | [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
-| [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | proposed |
+| [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
