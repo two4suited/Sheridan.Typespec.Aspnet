@@ -24,15 +24,18 @@ Chosen option: "A slim reviewer agent on Opus", because the owner chose it, afte
 
 Every review uses the [`reviewer` agent](../../.claude/agents/reviewer.md), which runs Opus, has only the read and shell tools, starts from the diff and does not rerun what CI runs.
 
+Findings are fixed with Claude Sonnet, not Opus, because the owner asked for it: by the session if it runs Sonnet, otherwise by a subagent set to Sonnet.
+
 ### Consequences
 
 * Good, because a smaller starting context and a narrower task should use fewer tokens. The saving has not been measured.
+* Good, because Sonnet 5.5 costs half as much as Opus 5.5 for the same tokens, so fixing is cheaper.
 * Bad, because a reviewer that reads less and reruns less may miss problems.
 * Neutral, because [0013](0013-review-pull-requests-with-opus.md), [0024](0024-run-pull-request-reviews-from-sessions.md) and [0052](0052-post-review-findings-with-their-solutions.md) still apply.
 
 ### Confirmation
 
-[CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) names the agent.
+[CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) names the agent and the model for fixes.
 
 ## Pros and Cons of the Options
 

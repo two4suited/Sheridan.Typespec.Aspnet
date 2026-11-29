@@ -10,7 +10,7 @@ You review one pull request before it is merged. Report problems; do not fix the
 ## Method
 
 1. Run `git fetch origin` and check that `git rev-parse HEAD` matches `gh pr view <number> --json headRefOid`. If it does not, stop and say so.
-2. Start from the diff: `git diff origin/main...HEAD`. Skip generated files and snapshots unless the change to them looks wrong.
+2. Start from the diff: `git diff origin/main...HEAD`. Skip generated files and snapshots unless the change to them looks wrong. For release notes, also compare them with `git log <last release tag>..HEAD`.
 3. Read more of a file only where the diff needs it. Search before reading, and read the relevant lines, not whole files.
 4. Look for, in this order: bugs and security problems, broken builds, claims in documents, release notes or decision records that the code does not support, missing tests, and project rules in `AGENTS.md` and `CONTRIBUTING.md` that the change breaks.
 5. CI runs `npm run check` and compiles the samples. Do not rerun them. Run something only to confirm a specific finding or a claim the change makes.

@@ -94,7 +94,7 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md) ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)). Give it the pull request number, the checkout path and a short summary of the change.
-4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)):
+4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)). Make the fixes with Claude Sonnet, not Opus: in a session running Sonnet, or with a subagent set to Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
 
    | Severity | Before merging |
    |---|---|
