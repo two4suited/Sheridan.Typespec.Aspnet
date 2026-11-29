@@ -124,3 +124,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0118](0118-deploy-the-site-to-github-pages.md) | Deploy the documentation site to GitHub Pages | accepted |
 | [0119](0119-read-operation-ids-from-the-openapi-library.md) | Read operation ids from the OpenAPI library when it is installed | proposed |
 | [0120](0120-restore-changed-sample-projects.md) | Restore a sample's scaffolded projects that lost their reference | proposed |
+| [0121](0121-refuse-a-union-that-holds-itself-when-documented.md) | Refuse a union that holds itself when a document is served | proposed |

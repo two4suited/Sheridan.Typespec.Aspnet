@@ -1,7 +1,7 @@
 import { getSourceLocation, NoTarget, type Diagnostic } from "@typespec/compiler";
 import { expectDiagnostics } from "@typespec/compiler/testing";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EmitterTester } from "./tester.js";
 
 const service = (code: string) =>
@@ -95,6 +95,39 @@ describe("unsupported constructs", () => {
       "model a is",
       "duplicate-scheme",
     );
+  });
+});
+
+describe("unions that hold themselves", () => {
+  const found = async (code: string, openapi = true) =>
+    (
+      await EmitterTester.diagnose(service(code), {
+        compilerOptions: { options: { "sheridan-typespec-aspnet": { openapi } } },
+      })
+    ).map(({ code }) => code.split("/")[1]);
+
+  it.each([
+    ["a model", "model Node { name: string; next?: Tree; } union Tree { Node, string }"],
+    ["a list in a model", "model Node { all: Tree[]; } union Tree { Node, string }"],
+    ["a dictionary", "model Node { by: Record<Tree>; } union Tree { Node, int32 }"],
+  ])("are refused through %s, once", async (_, types) => {
+    expect(await found(`${types} model Wrap { tree: Tree } op read(): Wrap;`)).toEqual([
+      "recursive-union",
+    ]);
+  });
+
+  it("are generated when no document is served", async () => {
+    const code = `model Node { next?: Tree; name: string; } union Tree { Node, string }
+      model Wrap { tree: Tree } op read(): Wrap;`;
+
+    expect(await found(code, false)).toEqual([]);
+  });
+
+  it("do not take in a model that holds itself, or a union that does not", async () => {
+    const code = `model Node { name: string; next?: Node; } union Either { Node, string }
+      model Wrap { found: Either } op read(): Wrap;`;
+
+    expect(await found(code)).toEqual([]);
   });
 });
 
