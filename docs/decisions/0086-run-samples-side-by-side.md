@@ -26,7 +26,8 @@ Each run copies the .NET test projects to a folder of its own, as a build writes
 
 * Good, because a full run on an 18-processor machine fell from 62 to 21 seconds.
 * Good, because one sample can be checked in a few seconds while working.
-* Bad, because output is printed when a sample finishes, not as it runs.
+* Bad, because output is printed when a sample finishes, not as it runs; only its start is said at once.
+* Bad, because every run restores its copy of the test projects again.
 * Neutral, because after a failure, samples already running still finish.
 
 ### Confirmation

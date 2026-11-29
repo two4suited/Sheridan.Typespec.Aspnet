@@ -197,7 +197,14 @@ const chosen = wanted.length > 0 ? [...new Set(wanted)] : samples;
 // Stubs are written once, so each kind needs a host of its own.
 const queue = chosen.flatMap((sample) => [false, true].map((mocks) => ({ sample, mocks })));
 // A build uses several processors itself, so not one run for each.
-const jobs = Number(process.env.SAMPLE_JOBS) || Math.max(2, Math.floor(availableParallelism() / 3));
+const jobs = Number(process.env.SAMPLE_JOBS || Math.max(2, Math.floor(availableParallelism() / 3)));
+// Anything else would start no runs, and report that all had passed.
+if (!Number.isInteger(jobs) || jobs < 1) {
+  console.error(
+    `SAMPLE_JOBS must be a whole number of at least 1, not ${process.env.SAMPLE_JOBS}.`,
+  );
+  process.exit(1);
+}
 const failures = [];
 
 async function work() {
@@ -207,6 +214,8 @@ async function work() {
     const name = `${sample}${mocks ? " with mocks" : ""}`;
     const log = [];
     const start = Date.now();
+    // Said first, so that a command that hangs can be traced to its sample.
+    console.log(`Started ${name}`);
     try {
       await check(sample, mocks, log);
       console.log(`\n== ${name} (${Math.round((Date.now() - start) / 1000)}s)\n${log.join("")}`);
