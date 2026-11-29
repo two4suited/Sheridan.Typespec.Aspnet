@@ -18,6 +18,8 @@ Install it from npm (links to files and issues here need access to the repositor
 npm install --save-dev sheridan-typespec-aspnet
 ```
 
+Then follow the [quick start](website/src/content/docs/quick-start.md), which takes an empty folder to a running server.
+
 ![TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
 
 ## Options

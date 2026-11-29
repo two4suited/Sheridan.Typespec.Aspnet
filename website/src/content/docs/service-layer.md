@@ -75,7 +75,7 @@ The file is yours. It is written only when it is missing, so:
 
 - A new interface gets a new stub.
 - A new operation does not change an existing stub; the build fails until you add the method.
-- If you move or rename the file, the next compile writes it again. Delete the new one, or the build fails with the class declared twice.
+- If you move or rename the file, every compile writes it again, and the build then fails with the class declared twice. Keep it at its path.
 - Turning `mocks` on later changes nothing. Delete a stub to have it written again.
 
 ### Sample data
