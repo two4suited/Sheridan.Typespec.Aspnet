@@ -28,13 +28,13 @@ Each milestone is released as one minor version ([ADR 0059](../decisions/0059-re
 | M1 to M6 | `v0.1.0` to `v0.6.0` |
 | M7 | `v1.0.0` |
 
-While a milestone is in progress, each issue that changes the emitter gets an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0049](../decisions/0049-release-an-alpha-after-each-issue.md)). Its version and notes go in the issue's pull request, so one review covers both. Changes only to documentation or the repository need no release. Any release other than an alpha needs the owner's approval first.
+While a milestone is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other release needs the owner's approval too.
 
 When a milestone ends:
 
-1. In a release pull request, combine its alphas' notes into the notes of the milestone's version, and remove the alpha notes files.
+1. In a release pull request, write the notes of the milestone's version from every change since the last release, combining the notes of any alphas, and remove the alpha notes files.
 2. After the merge, tag and check the release.
-3. With the owner's confirmation, delete the alpha releases on GitHub with `gh release delete <tag>`. Their git tags are kept.
+3. With the owner's confirmation, delete any alpha releases on GitHub with `gh release delete <tag>`. Their git tags are kept.
 
 If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
 
@@ -42,7 +42,7 @@ If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
 
 ## Steps
 
-1. In the issue's pull request (or a release pull request), set the version (`npm version <version> --no-git-tag-version`) and add the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
+1. In a release pull request, set the version (`npm version <version> --no-git-tag-version`) and add the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
 2. Have the [`reviewer` agent](../../.claude/agents/reviewer.md) (Claude Opus) review the notes against the changes since the last release. Give it that release's tag, as it otherwise reads only the pull request's own changes.
 3. Fix the findings with Claude Sonnet and merge.
 4. Tag the merge commit on `main` and push the tag:

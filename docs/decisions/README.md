@@ -52,7 +52,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0046](0046-map-scalars-to-dotnet-types.md) | Map TypeSpec scalars to .NET types | accepted |
 | [0047](0047-write-csharp-as-text.md) | Write C# as text | accepted |
 | [0048](0048-update-documentation-per-issue-and-per-milestone.md) | Update documentation with each issue, and check it after each milestone | accepted |
-| [0049](0049-release-an-alpha-after-each-issue.md) | Release an alpha after each issue that changes the emitter | accepted |
+| [0049](0049-release-an-alpha-after-each-issue.md) | Release an alpha after each issue that changes the emitter | superseded by 0102 |
 | [0050](0050-record-reviews-as-a-summary-and-tables.md) | Record reviews as a summary and tables | superseded by 0052 |
 | [0051](0051-track-presence-in-merge-patch-models.md) | Track presence in merge-patch models with wrapper types | accepted |
 | [0052](0052-post-review-findings-with-their-solutions.md) | Post review findings on the pull request with their solutions | accepted |
@@ -105,4 +105,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | proposed |
 | [0100](0100-refuse-sign-in-combinations-that-cannot-be-asked.md) | Refuse ways to sign in that cannot be asked of a caller | proposed |
 | [0101](0101-judge-each-operation-with-one-generated-policy.md) | Judge each operation with one generated policy | proposed |
+| [0102](0102-release-alphas-only-when-asked.md) | Release alphas only when the owner asks | accepted |
 | [0103](0103-guard-every-generated-route.md) | Guard every generated route, and say so where anyone may call | proposed |
