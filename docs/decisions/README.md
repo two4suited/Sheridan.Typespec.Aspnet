@@ -29,7 +29,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0023](0023-nest-results-beyond-six-responses.md) | Nest `Results<>` when an operation has more than six responses | accepted |
 | [0024](0024-run-pull-request-reviews-from-sessions.md) | Run pull request reviews from agent sessions | accepted |
 | [0025](0025-attach-the-packed-emitter-to-releases.md) | Attach the packed emitter to each release | accepted |
-| [0026](0026-build-the-documentation-site-without-hosting.md) | Build the documentation site without hosting it yet | accepted |
+| [0026](0026-build-the-documentation-site-without-hosting.md) | Build the documentation site without hosting it yet | superseded by [0118](0118-deploy-the-site-to-github-pages.md) |
 | [0027](0027-read-json-numbers-strictly.md) | Read JSON numbers strictly | accepted |
 | [0028](0028-generate-classifiers-for-ambiguous-unions.md) | Generate classifiers for unions JSON cannot tell apart | accepted |
 | [0029](0029-render-both-styles-from-one-intermediate-model.md) | Render both styles from one intermediate model | accepted |
@@ -121,3 +121,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | proposed |
 | [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | proposed |
 | [0117](0117-read-a-lone-discriminated-model-as-a-plain-one.md) | Generate a discriminated model that none derives from as a plain one | proposed |
+| [0118](0118-deploy-the-site-to-github-pages.md) | Deploy the documentation site to GitHub Pages | accepted |

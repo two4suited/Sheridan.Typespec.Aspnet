@@ -242,13 +242,13 @@ const diagrams = {
     1400,
     440,
     "How a release happens",
-    "A version tag creates a GitHub release; a stable one also publishes to npm",
+    "A version tag creates a GitHub release and updates the site; a stable one also publishes to npm",
     [
       ["teal", "Notes", ["pull request", "and version"]],
       ["blue", "Review", ["Claude Opus", "and CI"]],
       ["violet", "Merge", ["to main"]],
       ["pink", "Tag", ["vX.Y.Z"]],
-      ["amber", "Release", ["GitHub", "and npm"]],
+      ["amber", "Release", ["GitHub, npm", "and site"]],
     ]
       .map(([colour, title, lines], i) => {
         const x = 56 + i * 272;

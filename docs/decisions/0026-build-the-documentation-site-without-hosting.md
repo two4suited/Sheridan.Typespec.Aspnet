@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0118](0118-deploy-the-site-to-github-pages.md)
 date: 2026-11-27
 decision-makers: Brian Sheridan
 ---
