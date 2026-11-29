@@ -166,8 +166,8 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
   // A new host does not start where its spec needs the host to bring something: `auth` names
-  // policies to declare, and `closed` declares no way to sign in.
-  if (!["auth", "closed"].includes(sample)) await start(join(host, projects[0]));
+  // policies to declare, `closed` declares no way to sign in, and `mixed` none for some operations.
+  if (!["auth", "closed", "mixed"].includes(sample)) await start(join(host, projects[0]));
   // What the tests are told of the variant they run against.
   const constant = mocks ? "MOCKS" : controllers ? "CONTROLLERS" : undefined;
   const constants = constant ? [`-p:ExtraConstants=${constant}`] : [];

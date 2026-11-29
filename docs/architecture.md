@@ -109,7 +109,7 @@ The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExten
 | Extension | On | Does |
 |---|---|---|
 | `Add<Name>Api()` | `IServiceCollection` | Registers framework services: JSON, problem details, OpenAPI, auth, and validation or controllers |
-| `Use<Name>Api()` | `WebApplication`, called straight after `Build()` | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
+| `Use<Name>Api()` | `WebApplication`, called straight after `Build()`, with only `UseCors()` before it, | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.

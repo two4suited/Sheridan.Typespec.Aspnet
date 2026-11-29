@@ -262,7 +262,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (policies.length > 0) {
     files.push({
       path: "Authorization/Policies.cs",
-      content: renderPolicies(options.rootNamespace, policies),
+      content: renderPolicies(options.rootNamespace, policies, [
+        ...schemes.bearer,
+        ...schemes.validated.map(({ id }) => id),
+      ]),
     });
   }
   /** What the host registers: its services, and what judges credentials. */

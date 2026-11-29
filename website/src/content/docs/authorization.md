@@ -120,7 +120,9 @@ builder.Services.AddAuthorizationBuilder()
 
 ### A spec that declares no authentication
 
-The server then has no scheme of its own, so register one, such as `builder.Services.AddAuthentication().AddJwtBearer()`. With several, name the default one in `AddAuthentication`. Without a default scheme the app does not start, and lists the operations that need one ([ADR 0097](/decisions/0097-fail-startup-without-an-authentication-scheme/)). The same applies to single operations that nothing around declares authentication for.
+The server then has no scheme of its own, so register one, such as `builder.Services.AddAuthentication().AddJwtBearer()`. With several, name the default one in `AddAuthentication`. Without a default scheme the app does not start, and lists the operations that need one ([ADR 0097](/decisions/0097-fail-startup-without-an-authentication-scheme/)).
+
+The same applies to single operations that nothing around declares authentication for, while other operations declare some. A scheme the spec declares is accepted for them only when your host names it the default, such as `AddAuthentication("BearerAuth")`, even if it is the only scheme.
 
 ## Upgrading
 

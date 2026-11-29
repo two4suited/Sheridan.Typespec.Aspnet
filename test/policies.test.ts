@@ -102,4 +102,18 @@ describe("authorization policies", () => {
     expect(without).toContain("RequireDefaultScheme(provider);");
     expect(withOne).not.toContain("RequireDefaultScheme");
   });
+
+  it("takes no scheme of the spec for operations that declare none unless the host names it", async () => {
+    const mixed = getFile(
+      await emit(
+        '@route("/a") @useAuth(BearerAuth) op read(): void; @route("/b") op loose(): void;',
+      ),
+      "Authorization/Policies.cs",
+    );
+    const alone = getFile(await emit("op read(): void;"), "Authorization/Policies.cs");
+
+    expect(mixed).toContain('Declared = ["BearerAuth"];');
+    expect(mixed).toContain("|| Unchosen(provider, authenticate, challenge))");
+    expect(alone).not.toContain("Unchosen");
+  });
 });

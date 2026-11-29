@@ -23,8 +23,8 @@ Chosen option: "Mark each route, with its policy or as anonymous", because what 
 * A Minimal API route gets `RequireAuthorization(<policy>)` or `AllowAnonymous()`; a controller action gets `[Authorize(Policy = <policy>)]` or `[AllowAnonymous]`. The emitter fails rather than write an operation that is not anonymous without a policy.
 * `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`.
 * Controllers no longer carry `[SkipStatusCodePages]`, which would leave a `401` or `403` without a body. A generated resource filter, which runs after authorization, turns status code pages off instead, as the group's filter does for Minimal APIs.
-* An operation with no way to sign in declared is judged by the default scheme. The app does not start unless there is a default scheme to authenticate and to challenge with ([ADR 0097](0097-fail-startup-without-an-authentication-scheme.md)), and the message lists the operations.
-* The samples that test other features say `@useAuth(NoAuth)`. The new `closed` sample declares nothing.
+* An operation with no way to sign in declared is judged by the default scheme. The app does not start unless there is a default scheme to authenticate and to challenge with ([ADR 0097](0097-fail-startup-without-an-authentication-scheme.md)), and the message lists the operations. A scheme the generated code adds for other operations counts only when the host names it as the default: ASP.NET Core would otherwise take a sole one, and accept, say, an API key meant for one interface everywhere the spec says nothing.
+* The samples that test other features say `@useAuth(NoAuth)`. The new `closed` sample declares nothing, and `mixed` declares a scheme for some operations only.
 
 ### Consequences
 

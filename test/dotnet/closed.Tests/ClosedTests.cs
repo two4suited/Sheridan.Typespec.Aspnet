@@ -42,6 +42,15 @@ public class HeaderHandler(
     }
 }
 
+/// <summary>A scheme that knows nobody, so that only another can let a caller in.</summary>
+public class NobodyHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
+        Task.FromResult(AuthenticateResult.NoResult());
+}
+
 /// <summary>A spec that declares no way to sign in. Both styles are tested with these.</summary>
 public class ClosedTests
 {
@@ -103,7 +112,7 @@ public class ClosedTests
             services =>
             {
                 var builder = services.AddAuthentication("Two");
-                Header(builder, "One");
+                builder.AddScheme<AuthenticationSchemeOptions, NobodyHandler>("One", _ => { });
                 Header(builder, "Two");
                 services.AddAuthorizationBuilder().SetFallbackPolicy(
                     new AuthorizationPolicyBuilder().RequireAssertion(_ => false).Build());

@@ -205,7 +205,10 @@ ${register.join("\n")}
         return services;
     }
 
-    /// <summary>Adds the middleware of the API. Call it straight after building the app.</summary>
+    /// <summary>
+    /// Adds the middleware of the API. Call it straight after building the app, with only
+    /// <c>UseCors()</c> before it.
+    /// </summary>
     public static ${application} Use${api}Api(
         this ${application} app)
     {

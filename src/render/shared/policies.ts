@@ -80,8 +80,15 @@ function ways(operation: OperationModel): string {
   return `[${written.join(", ")}]`;
 }
 
-/** Renders the policies, and what judges them. */
-export function renderPolicies(rootNamespace: string, policies: OperationPolicy[]): string {
+/**
+ * Renders the policies, and what judges them. `generatedSchemes` names the authentication schemes
+ * the generated code adds.
+ */
+export function renderPolicies(
+  rootNamespace: string,
+  policies: OperationPolicy[],
+  generatedSchemes: string[] = [],
+): string {
   const added = policies.map(
     ({ name, operation }) =>
       `        Add(options, ${stringLiteral(name)}, ${ways(operation)}, [${operation.requirements.map(need).join(", ")}]);`,
@@ -102,7 +109,11 @@ using global::Microsoft.AspNetCore.Authentication;
 using global::Microsoft.AspNetCore.Authorization;
 using global::Microsoft.AspNetCore.Http;
 using global::Microsoft.Extensions.DependencyInjection;
-using global::Microsoft.Extensions.DependencyInjection.Extensions;
+using global::Microsoft.Extensions.DependencyInjection.Extensions;${
+      undeclared.length && generatedSchemes.length
+        ? "\nusing global::Microsoft.Extensions.Options;"
+        : ""
+    }
 
 internal static class AuthorizationSetup
 {
@@ -114,7 +125,14 @@ internal static class AuthorizationSetup
         ? `
 
     // Those whose spec declares no way to sign in.
-    private static readonly string[] Undeclared = ${strings(undeclared.map(({ name }) => name))};`
+    private static readonly string[] Undeclared = ${strings(undeclared.map(({ name }) => name))};${
+      generatedSchemes.length
+        ? `
+
+    // The schemes the spec declares for other operations.
+    private static readonly string[] Declared = ${strings(generatedSchemes)};`
+        : ""
+    }`
         : ""
     }
 
@@ -169,8 +187,15 @@ ${
     private static void RequireDefaultScheme(IServiceProvider provider)
     {
         var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
-        if (schemes.GetDefaultAuthenticateSchemeAsync().GetAwaiter().GetResult() is null
-            || schemes.GetDefaultChallengeSchemeAsync().GetAwaiter().GetResult() is null)
+        var authenticate = schemes.GetDefaultAuthenticateSchemeAsync().GetAwaiter().GetResult();
+        var challenge = schemes.GetDefaultChallengeSchemeAsync().GetAwaiter().GetResult();
+        if (authenticate is null
+            || challenge is null${
+              generatedSchemes.length
+                ? `
+            || Unchosen(provider, authenticate, challenge)`
+                : ""
+            })
         {
             throw new InvalidOperationException(
                 "Operations need a signed-in caller, but there is no default authentication scheme. "
@@ -179,7 +204,24 @@ ${
                 + string.Join("\\n", Undeclared));
         }
     }
-
+${
+  generatedSchemes.length
+    ? `
+    // ASP.NET Core makes the only scheme the default. One the spec declares for other operations
+    // is not accepted for these unless the host names it.
+    private static bool Unchosen(
+        IServiceProvider provider, AuthenticationScheme authenticate, AuthenticationScheme challenge)
+    {
+        var options = provider.GetRequiredService<IOptions<AuthenticationOptions>>().Value;
+        bool Taken(AuthenticationScheme scheme, string? named) =>
+            (named ?? options.DefaultScheme) is null
+            && Declared.Contains(scheme.Name, StringComparer.Ordinal);
+        return Taken(authenticate, options.DefaultAuthenticateScheme)
+            || Taken(challenge, options.DefaultChallengeScheme);
+    }
+`
+    : ""
+}
 `
     : ""
 }    private static void AddPolicies(AuthorizationOptions options)
