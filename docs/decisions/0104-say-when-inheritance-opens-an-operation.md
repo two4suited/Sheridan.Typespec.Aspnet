@@ -18,9 +18,10 @@ The [security review](https://github.com/two4suited/Sheridan.Typespec.Aspnet/iss
 
 ## Decision Outcome
 
-Chosen option: "Warn where it opens an operation, and refuse the contradiction", because the server then still means what TypeSpec and its OpenAPI say, and nothing opens or closes in silence.
+Chosen option: "Warn where it opens an operation, and refuse the contradiction", because the server then still means what TypeSpec and its OpenAPI say, while the shapes found to open an operation are told.
 
 * `unapplied-authentication` warns when an operation is anonymous because of a namespace's `NoAuth`, and an interface it extends, the namespace around that interface, or what it copies with `is` declares authentication that asks for a sign-in. A `@useAuth` on the operation or its interface says what is meant, and silences it.
+* `unapplied-requirement` warns when `is` leaves behind a requirement of the interface or namespace around the source, unless the operation has the same one.
 * `unread-anonymous` is an error where TypeSpec offers `NoAuth` for an operation that ADR 0093 does not hold anonymous.
 
 ### Consequences

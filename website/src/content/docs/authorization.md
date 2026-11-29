@@ -97,12 +97,13 @@ A key is read from the header, query value or cookie the spec names. Keys in a q
 
 ## Operations declared elsewhere
 
-TypeSpec reads the authentication of an operation from the operation, its interface and the namespaces around where it comes from. An operation taken with `extends` or `is` from a library may therefore not be around what you expect:
+TypeSpec reads the authentication of an operation from the operation, its interface and the namespaces around the operation. For one taken with `extends`, those are the namespaces around the source interface; for one copied with `is`, those around the copy. An operation taken from a library may therefore not get what you expect:
 
 | What the spec does | Result |
 |---|---|
 | `extends` an interface that has `@useAuth` | That `@useAuth` is not read; its `@requires...` decorators are |
 | `is` copies an operation | Only the operation's own `@useAuth` and decorators come with it, not those of its interface or namespace |
+| A copy leaves behind a requirement around its source | Warning `unapplied-requirement` |
 | A namespace's `NoAuth` opens an operation whose source asks for a sign-in | Warning `unapplied-authentication` |
 | The service says `NoAuth`, but is not around the operation | Error `unread-anonymous` |
 
@@ -128,7 +129,7 @@ builder.Services.AddAuthorizationBuilder()
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
 
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
-- **Call `Map<Name>Api()`.** It stops a host that is missing a policy or a default scheme. A host that maps the routes itself still has them guarded, but finds such faults only when a request arrives.
+- **Call `Map<Name>Api()`.** It checks your policies and the default scheme before the app starts. A host that maps the routes itself skips those checks: a missing policy or default scheme then fails only when a request arrives, and a policy of yours that takes a generated policy's name, or that chooses its own schemes, is not noticed and can let in callers the spec refuses.
 - Serve the API over HTTPS only. The server does not enforce it.
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.

@@ -276,6 +276,13 @@ export const $lib = createTypeSpecLibrary({
           "Anyone may call this operation, as a namespace says NoAuth, though what it comes from declares authentication, which is not applied. Declare @useAuth on the operation or its interface.",
       },
     },
+    "unapplied-requirement": {
+      severity: "warning",
+      messages: {
+        default:
+          "This operation is copied with is, which leaves behind a requirement of the interface or namespace around its source, so callers are not held to it. Declare the requirement on this operation, or around it.",
+      },
+    },
     "unread-anonymous": {
       severity: "error",
       messages: {

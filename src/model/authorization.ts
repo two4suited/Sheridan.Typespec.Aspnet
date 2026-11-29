@@ -68,6 +68,20 @@ function otherNamespaces(operation: Operation, found: Level[]): Namespace[] {
   return others;
 }
 
+/** Everything around an operation that is copied with `is`. */
+function aroundSource(program: Program, source: Operation): Requirable[] {
+  const found = levels(program, source);
+  const around = found.flatMap((level) => level.declarations);
+  around.push(...otherNamespaces(source, found));
+  // An instance of a template operation does not know its interface, though its declaration does.
+  const parent = source.node && "parent" in source.node ? source.node.parent : undefined;
+  if (!source.interface && parent) {
+    const held = program.checker.getTypeForNode(parent);
+    if (held.kind === "Interface") around.push(held, ...held.sourceInterfaces);
+  }
+  return around;
+}
+
 /**
  * What an operation comes from that is not around it: the interfaces its own extends, the
  * namespaces around that interface, and what it copies with `is`, with all that stands around it.
@@ -78,11 +92,32 @@ function origins(program: Program, operation: Operation, found: Level[]): Requir
   const from = found.flatMap((level) => level.declarations.slice(1));
   from.push(...otherNamespaces(operation, found));
   for (let source = operation.sourceOperation; source; source = source.sourceOperation) {
-    const own = levels(program, source);
-    from.push(...own.flatMap((level) => level.declarations));
-    from.push(...otherNamespaces(source, own));
+    from.push(...aroundSource(program, source));
   }
   return [...new Set(from)].filter((declaration) => !around.has(declaration));
+}
+
+/** The order of the values says nothing. */
+const requirementKey = (requirement: RequirementModel) =>
+  JSON.stringify({ ...requirement, values: [...requirement.values].sort() });
+
+/**
+ * True when an operation copied with `is` leaves behind a requirement written around what it
+ * copies: only the source's own come with it (ADR 0093).
+ */
+function leavesBehind(
+  program: Program,
+  operation: Operation,
+  applied: RequirementModel[],
+): boolean {
+  const kept = new Set(applied.map(requirementKey));
+  for (let source = operation.sourceOperation; source; source = source.sourceOperation) {
+    const dropped = aroundSource(program, source)
+      .flatMap((declaration) => declaredRequirements(program, declaration))
+      .some((requirement) => !kept.has(requirementKey(requirement)));
+    if (dropped) return true;
+  }
+  return false;
 }
 
 /**
@@ -123,7 +158,8 @@ export function authorizationResolver(program: Program) {
       | "empty-authentication"
       | "combined-no-auth"
       | "requirement-on-anonymous"
-      | "unapplied-authentication",
+      | "unapplied-authentication"
+      | "unapplied-requirement",
     target: Type,
   ) {
     const codes = reported.get(target) ?? new Set<string>();
@@ -176,6 +212,9 @@ export function authorizationResolver(program: Program) {
       if (declaring >= own && origins(program, operation, found).some(asks)) {
         report("unapplied-authentication", operation);
       }
+      if (declaring >= own && leavesBehind(program, operation, [])) {
+        report("unapplied-requirement", operation);
+      }
       return { anonymous: true, requirements: [] };
     }
 
@@ -184,11 +223,11 @@ export function authorizationResolver(program: Program) {
     const inwards = [...found.flatMap((level) => level.declarations), ...others];
     for (const declaration of inwards.reverse()) {
       for (const requirement of declaredRequirements(program, declaration)) {
-        // The order of the values says nothing.
-        const key = JSON.stringify({ ...requirement, values: [...requirement.values].sort() });
-        requirements.set(key, requirement);
+        requirements.set(requirementKey(requirement), requirement);
       }
     }
-    return { anonymous: false, requirements: [...requirements.values()] };
+    const applied = [...requirements.values()];
+    if (leavesBehind(program, operation, applied)) report("unapplied-requirement", operation);
+    return { anonymous: false, requirements: applied };
   };
 }

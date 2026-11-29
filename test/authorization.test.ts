@@ -220,8 +220,38 @@ describe("who may call an operation", () => {
       op x is Kept.L.source<void>;
     `);
 
-    expect(errors).toEqual([]);
+    expect(errors).toEqual(["unapplied-requirement"]);
     expect(operations.find((o) => o.name === "x")!.requirements).toEqual([]);
+  });
+
+  it.each([
+    ["anyone", open, ""],
+    ["any signed-in caller", bearer, ""],
+  ])("warns when a copy leaves %s past a role around its source", async (_, auth, extra) => {
+    const { errors } = await resolve(`
+      @service ${auth} namespace Demo { ${extra} op x is Lib.source; }
+      @requiresRole("a") namespace Lib { @route("/g") op source(): void; }
+    `);
+
+    expect(errors).toEqual(["unapplied-requirement"]);
+  });
+
+  it("warns when a copy of a template operation leaves an interface's sign-in", async () => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo { op x is Lib.Base.source<void>; }
+      namespace Lib { ${bearer} interface Base { @route("/g") source<T>(): T; } }
+    `);
+
+    expect(errors).toEqual(["unapplied-authentication"]);
+  });
+
+  it("says nothing when the copy declares what it would leave behind", async () => {
+    const { errors } = await resolve(`
+      @service ${bearer} namespace Demo { @requiresRole("a") op x is Lib.source; }
+      @requiresRole("a") namespace Lib { @route("/g") op source(): void; }
+    `);
+
+    expect(errors).toEqual([]);
   });
 
   it.each([
