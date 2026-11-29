@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR 0102
 date: 2026-11-27
 decision-makers: Brian Sheridan
 ---
