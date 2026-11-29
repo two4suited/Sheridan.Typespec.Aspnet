@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -56,4 +56,4 @@ Chosen option: "Generated binders and a filter that use what Minimal APIs use", 
 
 ## More Information
 
-Proposed by the agent.
+Proposed by the agent. The owner accepted it on 2026-11-28.
