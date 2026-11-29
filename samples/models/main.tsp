@@ -207,5 +207,8 @@ interface Widgets {
   @route("/page") @get page(): Page<Widget>;
   @route("/serialization") @get serialization(): Serialization;
   @route("/open") @get open(): OpenDerived;
+  // Items that may be null, which a controller's attributes must be able to name.
+  @route("/sparse") @get sparse(): (Widget | null)[];
+  @route("/sparse-map") @get sparseMap(): Record<string | null>;
   @post create(@body widget: Widget): void;
 }

@@ -177,7 +177,7 @@ export function documentedCases(model: ApiModel, operation: Operation): Document
       found: chosen,
       ...(body && {
         body: {
-          // `typeof` and a type argument cannot name a nullable reference type.
+          // `typeof` cannot name a nullable reference type.
           type: reference ? body.type.replace(/\?$/, "") : body.type,
           contentType:
             content.body!.contentTypes.find((t) => !t.includes("*")) ?? "application/json",

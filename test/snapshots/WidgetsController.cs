@@ -20,7 +20,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
 
 #pragma warning disable CS1591
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute]
-    [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute<global::Demo.Widget[]>(200, "application/json")]
+    [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget[]), 200, "application/json")]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ListAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
         [global::Microsoft.AspNetCore.Mvc.FromQueryAttribute(Name = "take")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] [global::Microsoft.AspNetCore.Mvc.ModelBinding.BindRequiredAttribute] int take,
@@ -38,7 +38,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     }
 
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute("{id}")]
-    [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute<global::Demo.Widget>(200, "application/json")]
+    [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(404)]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ReadAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,

@@ -100,9 +100,10 @@ export function responseAttributes(
       return [`${mvc}.ProducesDefaultResponseTypeAttribute(${type})`];
     }
     if (!/^\d+$/.test(key)) return [];
+    // Not the generic attribute, whose type argument cannot say that an item may be null.
     return [
       body
-        ? `${mvc}.ProducesResponseTypeAttribute<${body.type}>(${key}, ${stringLiteral(body.contentType)})`
+        ? `${mvc}.ProducesResponseTypeAttribute(typeof(${body.type}), ${key}, ${stringLiteral(body.contentType)})`
         : `${mvc}.ProducesResponseTypeAttribute(${key})`,
     ];
   });

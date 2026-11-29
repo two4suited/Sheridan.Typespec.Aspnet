@@ -47,7 +47,7 @@ describe("controllers", () => {
     const written = getFile(outputs, "PartsController.cs");
     expect(written).toContain("ProducesErrorResponseTypeAttribute(typeof(void))");
     expect(written).toContain(
-      'ProducesResponseTypeAttribute<global::Demo.Widget>(200, "application/json")',
+      'ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")',
     );
     expect(written).toContain("ProducesResponseTypeAttribute(404)]");
     expect(written).toContain("ProducesDefaultResponseTypeAttribute(typeof(global::Demo.Problem))");
