@@ -2,7 +2,8 @@ import { createTester } from "@typespec/compiler/testing";
 import { resolvePath } from "@typespec/compiler";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester } from "./tester.js";
+import { getFile } from "./utils.js";
 
 const root = resolvePath(fileURLToPath(import.meta.url), "../..");
 const OpenApi = createTester(root, {
@@ -138,5 +139,39 @@ describe("OpenAPI in the generated server", () => {
     expect(file("Documentation/OpenApi.cs")).toBeUndefined();
     expect(file("DemoEndpoints.cs")).toContain('WithName(endpoint0, "read")');
     expect(file("DemoEndpoints.cs")).not.toContain("Documented");
+  });
+});
+
+describe("the schemes of a served document", () => {
+  const document = async (code: string) => {
+    const [{ outputs }, diagnostics] = await EmitterTester.compileAndDiagnose(
+      `import "@typespec/http"; using Http; ${code}`,
+      // A spec of several services has to be named.
+      { compilerOptions: { options: { "sheridan-typespec-aspnet": { "project-name": "Demo" } } } },
+    );
+    return {
+      text: getFile(outputs, "Documentation/OpenApi.cs"),
+      codes: diagnostics.map(({ code }) => code.split("/")[1]),
+    };
+  };
+  const flow = (scope: string, token: string) =>
+    `{ type: OAuth2FlowType.clientCredentials; tokenUrl: "${token}"; scopes: ["${scope}"]; }`;
+
+  it("holds the scopes of every service that shares one", async () => {
+    const { text, codes } = await document(`
+      @service namespace A { @useAuth(OAuth2Auth<[${flow("a", "https://t")}]>) @route("/a") op a(): void; }
+      @service namespace B { @useAuth(OAuth2Auth<[${flow("b", "https://t")}]>) @route("/b") op b(): void; }`);
+
+    expect(text).toContain('["b"] = ""');
+    expect(text).toContain('["a"] = ""');
+    expect(codes).not.toContain("scheme-documented-once");
+  });
+
+  it("warns where services declare one differently", async () => {
+    const { codes } = await document(`
+      @service namespace A { @useAuth(OAuth2Auth<[${flow("a", "https://one")}]>) @route("/a") op a(): void; }
+      @service namespace B { @useAuth(OAuth2Auth<[${flow("b", "https://two")}]>) @route("/b") op b(): void; }`);
+
+    expect(codes).toContain("scheme-documented-once");
   });
 });

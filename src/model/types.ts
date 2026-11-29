@@ -232,7 +232,13 @@ export interface AuthSchemeModel extends Documented {
   /** Name of the header, query parameter or cookie holding an API key. */
   name?: string;
   openIdConnectUrl?: string;
-  flows?: { type: string; authorizationUrl?: string; tokenUrl?: string; refreshUrl?: string }[];
+  flows?: {
+    type: string;
+    authorizationUrl?: string;
+    tokenUrl?: string;
+    refreshUrl?: string;
+    scopes: { value: string; doc?: string }[];
+  }[];
   source: Type;
 }
 

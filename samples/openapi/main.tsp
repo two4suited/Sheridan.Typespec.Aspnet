@@ -104,3 +104,57 @@ interface Times {
   @route("/dates") @put dates(@body body: utcDateTime[]): offsetDateTime[];
   @route("/durations") @put durations(@body body: duration[]): Record<duration>;
 }
+
+// Each way to sign in, and operations that ask for them in turn.
+model Flow {
+  type: OAuth2FlowType.implicit;
+  authorizationUrl: "https://login.example.com/authorize";
+  scopes: ["read", "write"];
+}
+
+model CodeFlow {
+  type: OAuth2FlowType.authorizationCode;
+  authorizationUrl: "https://login.example.com/authorize";
+  tokenUrl: "https://login.example.com/token";
+  refreshUrl: "https://login.example.com/refresh";
+  scopes: ["admin"];
+}
+
+/** A key with "quotes" and a \\ in its description. */
+model Described is ApiKeyAuth<ApiKeyLocation.query, "code">;
+
+@route("/signed")
+interface Signed {
+  @route("/bearer")
+  @useAuth(BearerAuth)
+  @get
+  bearer(): void;
+  @route("/key")
+  @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">)
+  @get
+  key(): void;
+  @route("/basic")
+  @useAuth(BasicAuth)
+  @get
+  basic(): void;
+  @route("/scoped")
+  @useAuth(OAuth2Auth<[Flow, CodeFlow], ["read"]>)
+  @get
+  scoped(): void;
+  @route("/described")
+  @useAuth(Described)
+  @get
+  described(): void;
+  @route("/connected")
+  @useAuth(OpenIdConnectAuth<"https://login.example.com/.well-known/openid-configuration">)
+  @get
+  connected(): void;
+  @route("/either")
+  @useAuth(BearerAuth | NoAuth)
+  @get
+  either(): void;
+  @route("/both")
+  @useAuth([BearerAuth, ApiKeyAuth<ApiKeyLocation.header, "x-key">])
+  @get
+  both(): void;
+}

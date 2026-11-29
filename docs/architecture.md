@@ -342,6 +342,8 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 
 A versioned API has one document for each version, which its route groups or controllers name ([ADR 0106](decisions/0106-copy-every-type-and-document-for-each-version.md)).
 
+The document declares each scheme of `@useAuth` and the ways to sign in to each operation, following `@typespec/openapi3`: a document transformer adds the schemes of that document's version, and each operation names the ones it needs. Services sharing a document share a scheme of one name, with the scopes of all; `scheme-documented-once` warns where their declarations differ. Operations sharing a route have one entry, whose sign-in is that of one of them. An operation whose spec declares nothing lists nothing, though the server requires a signed-in caller. Policies, roles and claims are not described.
+
 `render/shared/documentation.ts` names each operation and describes what its handler or action does not show. Endpoints are given it by calls, and controller actions by a convention on each controller, beside their `[ProducesResponseType]` attributes ([ADR 0091](decisions/0091-describe-controllers-with-a-convention.md)). The generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3` in both styles.
 
 ## HTTP mapping

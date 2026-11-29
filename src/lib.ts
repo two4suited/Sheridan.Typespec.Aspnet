@@ -136,6 +136,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
       },
     },
+    "scheme-documented-once": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Services declare the authentication scheme "${"scheme"}" differently, and the served document can describe it only once. It shows the first declaration. Name the schemes apart.`,
+      },
+    },
     "reserved-policy": {
       severity: "error",
       messages: {
