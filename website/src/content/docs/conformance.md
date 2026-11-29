@@ -9,8 +9,8 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 51 of 67 | 398 of 818 |
-| Controllers | 51 of 67 | 398 of 818 |
+| Minimal API | 51 of 67 | 401 of 818 |
+| Controllers | 51 of 67 | 401 of 818 |
 
 Both styles fail the same scenarios. 423 scenarios are in a spec that generates.
 
@@ -43,9 +43,7 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 ### Faults
 
-| Scenarios | Fault |
-|---|---|
-| `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
+None known. The faults found have been fixed.
 
 ### Differences kept
 
@@ -65,7 +63,6 @@ These are [proposed to stay](/decisions/0116-keep-some-answers-the-http-specs-do
 | Scenarios | Limit |
 |---|---|
 | `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
-| `type/model/visibility`: `putReadOnlyModel` | The scenario expects `{}`, and the test sends no body |
 | `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
 | `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
 | `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` | These test what a client accepts, as above |

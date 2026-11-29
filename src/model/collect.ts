@@ -191,6 +191,10 @@ function collectOperation(
   };
   const requestBody = body && collectBody(program, collector, body, [...usage, "request"], request);
   if (merge && requestBody?.kind === "single") markPatch(program, collector, requestBody.type);
+  const bodyOptional =
+    requestBody !== undefined &&
+    // Nothing can be sent where visibility leaves a body nothing to hold.
+    ((body!.property?.optional ?? false) || holdsNothing(collector, requestBody));
 
   return {
     ...documentation(program, operation.operation),
@@ -212,10 +216,16 @@ function collectOperation(
     parameters: operation.parameters.parameters
       // The content type of a `void` body is not read, as in `@typespec/openapi3`.
       .filter((parameter) => !declared || body || !isContentType(parameter))
-      .map((parameter) => collectParameter(program, collector, parameter, usage)),
+      .map((parameter) => {
+        const collected = collectParameter(program, collector, parameter, usage);
+        // A request with no body need not say what type it is.
+        return bodyOptional && isContentType(parameter)
+          ? { ...collected, optional: true }
+          : collected;
+      }),
     body: requestBody && {
       ...requestBody,
-      optional: body!.property?.optional ?? false,
+      optional: bodyOptional,
       ...(body!.property && withChecks(program, body!.property)),
       ...(body!.property && {
         ...documentation(program, body!.property),
@@ -417,6 +427,19 @@ function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProp
   return new Set(
     properties.filter((item) => !inBody.includes(item.kind)).map((item) => item.property),
   );
+}
+
+/** True for a body shape of a model that lost every property, its bases' among them. */
+function holdsNothing(collector: TypeCollector, body: BodyModel): boolean {
+  if (body.kind !== "single" || body.type.kind !== "named") return false;
+  let type = collector.types.get(body.type.id);
+  if (type?.kind !== "model" || !type.omitted?.length) return false;
+  while (type?.kind === "model") {
+    if (type.properties.length > 0 || type.additionalProperties !== undefined) return false;
+    if (type.base === undefined) return true;
+    type = collector.types.get(type.base);
+  }
+  return false;
 }
 
 /** `@body body: void` declares that nothing is sent, as it does for `@typespec/openapi3`. */

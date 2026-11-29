@@ -70,6 +70,10 @@ model Order {
   @minLength(2) note?: string;
 }
 
+model Written {
+  @visibility(Lifecycle.Create) name: string;
+}
+
 @route("/echo")
 interface Echo {
   @route("/order")
@@ -183,6 +187,11 @@ interface Echo {
     @header contentType: "application/json",
     @body @encode("base64url") data: bytes | null,
   ): void;
+  // Nothing of it is visible in a query, so no body need be sent.
+  @route("/unseen") @get unseen(@bodyRoot input: Written): void;
+  @route("/unseen-typed")
+  @get
+  unseenTyped(@header contentType: "application/json", @bodyRoot input: Written): void;
   @route("/body") @post body(@body widget: Widget): void;
   @route("/maybe") @post maybe(@body widget?: Widget): void;
   @route("/delete") @delete remove(@body widget: Widget): void;

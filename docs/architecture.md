@@ -231,7 +231,7 @@ Constraints on array items, dictionary values, union cases and additional proper
 
 ## Request and response shapes
 
-Bodies follow TypeSpec lifecycle visibility, so a read-only property cannot be posted. A model that loses properties for a request gets its own record, named for the phase: `WidgetCreate`, `WidgetUpdate`, `WidgetCreateOrUpdate`, `WidgetDelete` or `WidgetQuery`. The response shape keeps the model's name.
+Bodies follow TypeSpec lifecycle visibility, so a read-only property cannot be posted. A model that loses properties for a request gets its own record, named for the phase: `WidgetCreate`, `WidgetUpdate`, `WidgetCreateOrUpdate`, `WidgetDelete` or `WidgetQuery`. The response shape keeps the model's name. A request body left with no property at all is optional, as is the `Content-Type` header declared beside an optional body.
 
 A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sent ([ADR 0051](decisions/0051-track-presence-in-merge-patch-models.md)):
 
