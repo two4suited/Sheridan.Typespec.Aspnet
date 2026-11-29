@@ -156,19 +156,20 @@ async function check(sample, { mocks = false, controllers = false }, log) {
     recursive: true,
     filter: (source) => !["bin", "obj"].includes(basename(source)),
   });
-  const own = !controllers || !buildOnlyWithControllers.has(sample);
-  const tests =
-    own && existsSync(join(copy, `${sample}.Tests`))
-      ? join(copy, `${sample}.Tests`)
-      : join(copy, "CompileCheck.Tests");
+  const tests = existsSync(join(copy, `${sample}.Tests`))
+    ? join(copy, `${sample}.Tests`)
+    : join(copy, "CompileCheck.Tests");
 
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
   await start(join(host, projects[0]));
+  // What the tests are told of the variant they run against.
+  const constant = mocks ? "MOCKS" : controllers ? "CONTROLLERS" : undefined;
+  const constants = constant ? [`-p:ExtraConstants=${constant}`] : [];
   // One sample is tested from end to end through its scaffolded host.
-  if (sample === "widgets" && own) {
+  if (sample === "widgets") {
     const project = join(host, projects[0], `${projects[0]}.csproj`);
-    const given = [`-p:HostProject=${project}`, ...(mocks ? ["-p:ExtraConstants=MOCKS"] : [])];
+    const given = [`-p:HostProject=${project}`, ...constants];
     await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...given]);
     await run(log, "dotnet", ["test", tests, "--no-build", ...given]);
     return;
@@ -177,13 +178,12 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   const properties = [
     `-p:GeneratedDir=${output}`,
     ...(existsSync(stubs) ? [`-p:StubDir=${stubs}`] : []),
-    ...(mocks ? ["-p:ExtraConstants=MOCKS"] : []),
-    ...(controllers ? ["-p:ExtraConstants=CONTROLLERS"] : []),
+    ...constants,
   ];
 
   await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
   const env =
-    sample === "openapi" && own
+    sample === "openapi"
       ? { OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json") }
       : {};
   await run(log, "dotnet", ["test", tests, "--no-build", ...properties], env);
@@ -191,10 +191,6 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   if (sample === "services" && !mocks && !controllers)
     await requireExhaustiveResults(log, tests, properties);
 }
-
-// Samples whose own tests need what controllers do not do yet (issue 35). With controllers
-// only their stubs are built and tested.
-const buildOnlyWithControllers = new Set(["widgets"]);
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !samples.includes(name));

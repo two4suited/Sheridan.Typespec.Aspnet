@@ -59,7 +59,7 @@ Requests are read as in the [Minimal API style](/minimal-api/#binding): the same
 - The text of a route, query or header value is read by the generated `WireValueBinder`, not by MVC's rules, so an empty value is kept and repeated values are joined ([ADR 0088](/decisions/0088-read-controller-values-with-a-generated-binder/)).
 - [Form and XML bodies](/minimal-api/#form-and-xml-bodies) are turned into JSON by a filter on the action before MVC binds them.
 - `[Consumes]` lists the content types of a body, so that another is refused with 415. `[Produces]` is not used, as each result names its content type ([ADR 0089](/decisions/0089-name-content-types-on-each-result/)).
-- A JSON body is read by the generated `WireBodyBinder`, with the same JSON options and depth as in the Minimal API style. MVC's settings, which your own controllers use, are not changed.
+- A JSON body is read by the generated `WireBodyBinder`, with the same JSON options and depth as in the Minimal API style. The generated JSON setup is also applied to MVC's JSON options, so your own controllers get it too.
 
 ## Responses
 
@@ -96,3 +96,16 @@ Ranges such as `4XX`, and response headers, have no attribute. The [OpenAPI docu
 ## OpenAPI
 
 With the `openapi` option, on by default, the server serves the same [document](/minimal-api/#openapi) in development, at `/openapi/v1.json`. Each controller holds a convention, `DocumentationAttribute`, which gives its actions the names, summaries, tags and metadata that endpoints are given ([ADR 0091](/decisions/0091-describe-controllers-with-a-convention/)).
+
+## Differences between the styles
+
+Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host:
+
+| Difference | In the `controllers` style |
+|---|---|
+| What a handler returns, which unit tests see | `IActionResult`, such as `NotFoundObjectResult`, where a Minimal API handler returns typed results |
+| Endpoint display names, which logs may show | Name the controller and action |
+| JSON settings your host adds | Responses are written with MVC's JSON options and requests read with the HTTP JSON options, where Minimal APIs use the HTTP ones for both. To change both, change both |
+| A path parameter that MVC reserves | Has a leading `_` in the route, which link generation and API explorers see |
+| Settings for MVC, such as global filters or `ReturnHttpNotAcceptable` | Apply to the generated controllers as to your own, though not to how [a bad request](#validation-and-errors) is refused |
+| The OpenAPI tag of an operation outside any namespace | The controller's name, where Minimal APIs use the application's |

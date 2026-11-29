@@ -53,6 +53,51 @@ public sealed class MemoryStore : IWidgetStoreService
     private static Problem Missing(string id) => new() { Message = $"No widget {id}." };
 }
 
+/// <summary>A store that answers with what its request context says.</summary>
+public sealed class TellingStore(IRequestContext request) : IWidgetStoreService
+{
+    public Task<WidgetStoreListResult> ListAsync(int limit, CancellationToken cancellationToken)
+    {
+        request.AddResponseHeader(
+            "x-seen", $"{request.Method} {request.Path} {request.Headers["X-From"][0]} {limit}");
+        return Task.FromResult<WidgetStoreListResult>(new WidgetStoreListResult.Ok([]));
+    }
+
+    public Task<WidgetStoreReadResult> ReadAsync(string id, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+
+    public Task<WidgetStoreCreateResult> CreateAsync(
+        WidgetCreate widget, CancellationToken cancellationToken) => throw new NotImplementedException();
+
+    public Task<WidgetStoreReplaceResult> ReplaceAsync(
+        string id, WidgetCreateOrUpdate widget, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+
+    public Task<WidgetStoreRemoveResult> RemoveAsync(string id, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+}
+
+/// <summary>A service is told of the request it serves.</summary>
+public class RequestContextTests(WebApplicationFactory<Program> factory)
+    : IClassFixture<WebApplicationFactory<Program>>
+{
+    [Fact]
+    public async Task GivesAServiceItsRequest()
+    {
+        using var client = factory
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(
+                services => services.AddScoped<IWidgetStoreService, TellingStore>()))
+            .CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/widgets");
+        request.Headers.Add("x-from", "test");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("GET /widgets test 10", Assert.Single(response.Headers.GetValues("x-seen")));
+    }
+}
+
 /// <summary>The scaffolded host as it is, with its stubs.</summary>
 public class ScaffoldedHostTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
