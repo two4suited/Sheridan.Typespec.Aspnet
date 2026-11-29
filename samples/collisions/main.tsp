@@ -100,4 +100,6 @@ interface All {
   @route("/assert") @get getAssert(): Assert;
   @route("/servicecollection") @get getServiceCollection(): ServiceCollection;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
+  // A keyword inside the async handlers that are generated.
+  @route("/await") @get getAwait(@query await: string): void;
 }
