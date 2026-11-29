@@ -94,6 +94,12 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             return Shape(document, choices[0], sent, depth);
         }
 
+        if (choices is { Length: > 1 })
+        {
+            return "either " + string.Join(" or ", choices
+                .Select(choice => Shape(document, choice, sent, depth + 1)).Order(StringComparer.Ordinal));
+        }
+
         var parts = new List<string>();
         if (node["enum"] is JsonArray values)
         {

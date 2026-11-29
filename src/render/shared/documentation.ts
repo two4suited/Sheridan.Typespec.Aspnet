@@ -4,7 +4,7 @@ import type { ServiceContract } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
 import { isReference } from "./references.js";
-import { documentedCases } from "./responses.js";
+import { documentedCases, otherBodies, statusKey } from "./responses.js";
 
 /** `typeof` cannot name a nullable reference type. */
 const typeOf = (type: string, reference: boolean) =>
@@ -35,6 +35,8 @@ export function documentationWriter(
     group: string,
     contract: ServiceContract["operations"][number],
     binding: Binding,
+    /** True when a content type tells this operation from others of its route. */
+    sharesBody = false,
   ): Documentation {
     const operation = contract.operation.operation;
     const wanted = group ? `${group}_${operation.name}` : operation.name;
@@ -53,17 +55,43 @@ export function documentationWriter(
       `new ${documentation}.${type}[] { ${items.join(", ")} }`;
     const responses = documentedCases(model, contract).map(({ key, found, body }) => {
       const { response, content } = found.found;
-      const headers = content.headers.map((header, index) => {
-        const member = found.members.find((m) => m.name === found.found.headers[index])!;
-        const held = isReference(model, header.type);
-        return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${!header.optional})`;
-      });
+      const others = body
+        ? otherBodies(model, contract, key, body.type).map((type) => `typeof(${type})`)
+        : [];
+      // A document has one response for a status, so it holds the headers of every outcome.
+      const outcomes = contract.cases.filter(
+        (chosen) => statusKey(chosen.found.response.status) === key,
+      );
+      const declared = outcomes.flatMap((chosen) =>
+        chosen.found.content.headers.map((header, index) => ({ chosen, header, index })),
+      );
+      const headers = declared
+        .filter(
+          ({ header }, at) =>
+            declared.findIndex((other) => other.header.wireName === header.wireName) === at,
+        )
+        .map(({ chosen, header, index }) => {
+          const name = chosen.found.headers[index];
+          const member = chosen.members.find((m) => m.name === name)!;
+          const held = isReference(model, header.type);
+          const always =
+            !header.optional &&
+            outcomes.every((outcome) =>
+              outcome.found.content.headers.some((h) => h.wireName === header.wireName),
+            );
+          return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${always})`;
+        });
       const parts = [
         stringLiteral(key),
         ...(body
           ? [`Body: typeof(${body.type})`, `ContentType: ${stringLiteral(body.contentType)}`]
           : []),
         ...(headers.length ? [`Headers: ${array("DocumentedHeader", headers)}`] : []),
+        // ASP.NET Core reads each body of a status from what a handler returns, but not from the
+        // attributes of an action.
+        ...(controllers && others.length
+          ? [`OtherBodies: new global::System.Type[] { ${others.join(", ")} }`]
+          : []),
       ];
       // A response without a body is added by the transformer, as `void` has no schema.
       if (typeof response.status === "number" && body) {
@@ -83,7 +111,10 @@ export function documentationWriter(
       const declared = binding.parameters.find((p) => p.name === given.name);
       const plain = given.type.replace(/\?$/, "");
       const shown = declared?.type.replace(/\?$/, "") === plain;
-      if (shown && !declared?.attributes?.length) return [];
+      const required = !input.optional && input.default === undefined;
+      // MVC does not say that a value read by a binder must be sent.
+      const unsaid = controllers && required && input.in !== "path";
+      if (shown && !declared?.attributes?.length && !unsaid) return [];
       const reference = isReference(model, input.type);
       const parts = [
         stringLiteral(input.wireName),
@@ -106,7 +137,9 @@ export function documentationWriter(
         : undefined;
     // ASP.NET Core says a body it reads is "application/json", or for a controller also others.
     const listed = controllers || body?.contentTypes.join() !== "application/json";
-    const types = body && !byHand && listed ? body.contentTypes : [];
+    // Operations sharing a route have one entry, which lists what any of them takes.
+    const types =
+      body && !byHand && listed && !(controllers && sharesBody) ? body.contentTypes : [];
     const parts = [
       array("DocumentedResponse", responses),
       ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),

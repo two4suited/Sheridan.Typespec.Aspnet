@@ -101,7 +101,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
                     {
                         new global::Microsoft.AspNetCore.Routing.EndpointNameMetadata("Widgets_list"),
                         new global::Microsoft.AspNetCore.Http.TagsAttribute("Widgets"),
-                        new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget[]), ContentType: "application/json") }),
+                        new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget[]), ContentType: "application/json") }, Parameters: new global::Demo.Documentation.DocumentedParameter[] { new global::Demo.Documentation.DocumentedParameter("take", "query", Required: true) }),
                     },
                     "ReadAsync" => new object[]
                     {

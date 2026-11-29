@@ -125,7 +125,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     found: Parameters<typeof describe>[1],
     binding: Parameters<typeof describe>[2],
     // As @typespec/openapi3 does, an operation of the service namespace is named alone.
-  ) => describe(serviceGroups.has(service.group) ? "" : service.group.name, found, binding);
+  ) =>
+    describe(
+      serviceGroups.has(service.group) ? "" : service.group.name,
+      found,
+      binding,
+      (routing.conditions.get(found.operation.operation)?.accepted.length ?? 0) > 0,
+    );
   if (controllers) {
     const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
@@ -173,7 +179,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     }
   }
   if (openapi && names.services.length > 0) {
-    files.push({ path: "Documentation/OpenApi.cs", content: renderOpenApi(options.rootNamespace) });
+    files.push({
+      path: "Documentation/OpenApi.cs",
+      content: renderOpenApi(options.rootNamespace, controllers),
+    });
   }
   if (context.program.hasError()) {
     return;
