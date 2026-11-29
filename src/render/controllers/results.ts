@@ -47,10 +47,12 @@ export function actionResultWriter(
       const location = own === "AcceptedResult" ? "(string?)null, " : "";
       // The declared type keeps the discriminator of a derived model, and the content type is
       // set so that the request cannot choose another.
+      // The formatter writes with the HTTP JSON options, not MVC's (ADR 0110).
       const set = [
         ...(own ? [] : [`StatusCode = ${code}`]),
         `DeclaredType = typeof(${held})`,
         `ContentTypes = { ${stringLiteral(contentType ?? "application/json")} }`,
+        `Formatters = { global::${rootNamespace}.Responses.HttpJsonOutputFormatter.Instance }`,
       ];
       const made = own ? `${own}(${location}${body})` : `ObjectResult(${body})`;
       const result = `new ${mvc}.${made} { ${set.join(", ")} }`;
