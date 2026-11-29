@@ -40,6 +40,8 @@ public class StubTests
         builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
         builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "sample";
+        builder.Configuration["Authentication:Schemes:OAuth2Auth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:OAuth2Auth:ValidAudiences:0"] = "sample";
         // And a way to sign in where its spec declares none.
         builder.Services.AddAuthentication("Stub").AddCookie("Stub");
         // And the policies its spec names.
@@ -59,7 +61,9 @@ public class StubTests
         Extension("Map").Invoke(null, [app]);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-        using var response = await client.GetAsync("/openapi/v1.json");
+        // A versioned spec has a document for each version, named after it, in place of "v1".
+        var document = Environment.GetEnvironmentVariable("DOCUMENT_NAME") ?? "v1";
+        using var response = await client.GetAsync($"/openapi/{document}.json");
         var text = await response.Content.ReadAsStringAsync();
 
         // A spec without operations has nothing to describe.

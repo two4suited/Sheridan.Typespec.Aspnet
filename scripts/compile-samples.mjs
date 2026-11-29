@@ -72,6 +72,8 @@ function start(project) {
       // The samples that sign callers in need to be told whose tokens to accept.
       Authentication__Schemes__BearerAuth__Authority: "https://login.example.com",
       Authentication__Schemes__BearerAuth__ValidAudiences__0: "sample",
+      Authentication__Schemes__OAuth2Auth__Authority: "https://login.example.com",
+      Authentication__Schemes__OAuth2Auth__ValidAudiences__0: "sample",
     },
   });
   return new Promise((resolve, reject) => {
@@ -187,10 +189,13 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   ];
 
   await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
-  const env =
-    sample === "openapi"
-      ? { OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json") }
-      : {};
+  const env = {
+    ...(sample === "openapi" && {
+      OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json"),
+    }),
+    // A versioned sample serves a document for each version, named after it.
+    ...(sample === "resource-manager" && { DOCUMENT_NAME: "2024-01-01" }),
+  };
   await run(log, "dotnet", ["test", tests, "--no-build", ...properties], env);
 
   if (sample === "services" && !mocks && !controllers)
