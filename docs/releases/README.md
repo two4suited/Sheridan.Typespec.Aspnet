@@ -43,8 +43,8 @@ If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
 ## Steps
 
 1. In the issue's pull request (or a release pull request), set the version (`npm version <version> --no-git-tag-version`) and add the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
-2. Have Claude Opus review the notes against the changes since the last release.
-3. Fix the findings and merge.
+2. Have the [`reviewer` agent](../../.claude/agents/reviewer.md) (Claude Opus) review the notes against the changes since the last release. Give it that release's tag, as it otherwise reads only the pull request's own changes.
+3. Fix the findings with Claude Sonnet and merge.
 4. Tag the merge commit on `main` and push the tag:
 
 ```bash
