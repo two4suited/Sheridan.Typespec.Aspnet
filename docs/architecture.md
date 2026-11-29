@@ -69,6 +69,8 @@ A versioned service is read once for each version, from the snapshot `@typespec/
 
 The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic, which points at the place in the spec; it is not typed loosely. What is left out by design is listed on the [diagnostics page](../website/src/content/docs/diagnostics.md), and `src/model/outside.ts` warns of operations declared outside every service ([ADR 0112](decisions/0112-warn-of-operations-outside-the-service.md)).
 
+Generated servers are tested against the HTTP specs scenarios that Spector defines: `scripts/conformance.mjs` generates each spec in both styles, and `test/conformance/Host` serves it with services that answer as the scenario expects ([ADR 0113](decisions/0113-test-conformance-with-spector.md)). [Conformance](../website/src/content/docs/conformance.md) says what passes.
+
 ## Output layout
 
 Generated code and developer code go to different folders ([ADR 0030](decisions/0030-write-the-host-project-to-its-own-folder.md)).

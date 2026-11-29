@@ -46,6 +46,8 @@ npm run check
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter, failing on warnings |
 | `npm run compile:samples` | Emits every sample with and without mocks, and again in the `controllers` style, running the same tests, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host (except `auth`, whose host must declare policies first, and `closed` and `mixed`, whose hosts must bring or name a way to sign in), then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. The `widgets` sample is tested through its scaffolded host, and the `openapi` sample compares the served document with `@typespec/openapi3`. Build the emitter first. Name samples to run only those, as in `npm run compile:samples -- binding petstore`. Samples run side by side, each with its own copy of the test projects under `tsp-output/dotnet/`; set `SAMPLE_JOBS` to change how many run at once |
+| `npm run conformance` | Generates every [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-specs) scenario spec in both styles and compares what cannot be generated with `test/conformance/expected.json`. Build the emitter first |
+| `npm run conformance:serve` | Also builds each generated project, serves it with `test/conformance/Host` and has Spector call it, comparing the scenarios that fail. Needs `dotnet`. Add `-- --update` to record a new outcome |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
@@ -55,6 +57,7 @@ npm run check
 | `test/` | Tests and the helpers in `tester.ts` and `utils.ts`. Expected files live in `test/snapshots/` |
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "sheridan-typespec-aspnet"` |
+| `test/conformance/` | The host that serves HTTP specs scenarios, and the expected outcome |
 | `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
@@ -91,7 +94,7 @@ npm run build
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
-1. Branch from `main`. Run `npm run check` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. Say in the pull request whether they passed.
+1. Branch from `main`. Run `npm run check` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. If it touches `src/`, `lib/`, `test/conformance/`, `scripts/conformance.mjs`, `global.json` or the dependencies, run `npm run conformance:serve` too, at the same times, and record a changed outcome in the same pull request ([ADR 0113](docs/decisions/0113-test-conformance-with-spector.md)). Say in the pull request whether they passed.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md) ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)). Give it the pull request number, the checkout path and a short summary of the change.
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)). Make the fixes with Claude Sonnet, not Opus: in a session running Sonnet, or with a subagent set to Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).

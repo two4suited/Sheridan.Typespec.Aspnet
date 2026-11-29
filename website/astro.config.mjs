@@ -45,7 +45,11 @@ export default defineConfig({
         { label: "Examples", items: [{ slug: "petstore" }] },
         {
           label: "Reference",
-          items: [{ slug: "diagnostics" }, { slug: "architecture", label: "Architecture" }],
+          items: [
+            { slug: "diagnostics" },
+            { slug: "conformance" },
+            { slug: "architecture", label: "Architecture" },
+          ],
         },
         { label: "Releases", items: [{ autogenerate: { directory: "releases" } }] },
         {

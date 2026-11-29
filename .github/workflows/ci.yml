@@ -28,6 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # Reports which of the HTTP specs scenarios can be generated. Serving them needs .NET, so it
+      # runs locally and in the release workflow (ADR 0113).
+      - run: npm run conformance
       # Fails a release notes pull request before its tag is pushed.
       - name: Check the release notes for this version
         run: |

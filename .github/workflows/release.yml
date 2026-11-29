@@ -16,7 +16,7 @@ jobs:
   build:
     name: Check, test and pack
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     outputs:
       prerelease: ${{ steps.release.outputs.prerelease }}
     env:
@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run compile:samples
+      - run: npm run conformance:serve
       - name: Pack
         run: |
           mkdir release
