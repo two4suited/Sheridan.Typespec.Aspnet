@@ -1,4 +1,5 @@
 // A controller for each group of operations, routing requests to thin actions.
+import { documentName } from "../shared/documentation.js";
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
 import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
@@ -279,6 +280,7 @@ export function renderControllers(
     });
 
     const base = template(routes[0].segments.slice(0, prefix), renamed);
+    const { version } = service.operations[0].operation;
     const body = [
       `/// <summary>Routes requests to <c>${service.name}</c>.</summary>`,
       `[${mvc}.ApiControllerAttribute]`,
@@ -289,6 +291,12 @@ export function renderControllers(
       // An error the spec gives no body has none, where MVC would describe a problem.
       `[${mvc}.ProducesErrorResponseTypeAttribute(typeof(void))]`,
       ...(prefix ? [`[${mvc}.RouteAttribute(${stringLiteral(base)})]`] : []),
+      // The document of the version lists the actions of its controller.
+      ...(version
+        ? [
+            `[${mvc}.ApiExplorerSettingsAttribute(GroupName = ${stringLiteral(documentName(version.value))})]`,
+          ]
+        : []),
       `public sealed class ${name} : ${mvc}.ControllerBase`,
       "{",
       `    private readonly ${contract} _service;`,

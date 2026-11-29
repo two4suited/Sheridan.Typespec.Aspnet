@@ -20,7 +20,8 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `unsupported-route` | Error | ASP.NET Core cannot map the route: a `;`, `.` or `#` path expansion, a parameter name holding `{ } / ? * : =` or used twice, two parameters with nothing between them, or an optional or reserved parameter that is not alone at the end | Change the route |
 | `ambiguous-route` | Error | Operations share a verb and route, and nothing in a request tells two of them apart | Give each a different content type on a required body, or a different fixed value of the same required query parameter or header |
 | `server-path-ignored` | Warning | The `@server` paths of a service differ, or hold a parameter, so [routes start at the root](/minimal-api/#server-paths) | Give every server the same path without parameters, or add the path in your host |
-| `versioning-unsupported` | Error | The service uses `@versioned`, which cannot be generated yet | Wait for versioning support, or compile an unversioned spec |
+| `versioning-unavailable` | Error | The service uses `@versioned`, and `@typespec/versioning` cannot be loaded | Install it beside the emitter |
+| `optional-version-parameter` | Error | A query parameter or header typed as the version enum is optional, so a request could name no [version](/versioning/) | Make it required |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |
 | `name-collision` | Warning | A C# name is already used, by another type, property, namespace or common .NET type, so a different one is used | Rename one, or use `@friendlyName` |

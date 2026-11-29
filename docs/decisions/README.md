@@ -108,3 +108,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0102](0102-release-alphas-only-when-asked.md) | Release alphas only when the owner asks | accepted |
 | [0103](0103-guard-every-generated-route.md) | Guard every generated route, and say so where anyone may call | proposed |
 | [0104](0104-say-when-inheritance-opens-an-operation.md) | Say when inheritance opens an operation | proposed |
+| [0105](0105-send-versions-as-the-spec-declares-or-in-the-path.md) | Send the version as the spec declares, or in the path | accepted |
+| [0106](0106-copy-every-type-and-document-for-each-version.md) | Copy every type and write a document for each version | proposed |

@@ -41,7 +41,13 @@
   },
   "peerDependencies": {
     "@typespec/compiler": "^1.18.0",
-    "@typespec/http": "^1.18.0"
+    "@typespec/http": "^1.18.0",
+    "@typespec/versioning": ">=0.88.0 <1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@typespec/versioning": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.12.0",

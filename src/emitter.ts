@@ -34,7 +34,7 @@ import { renderConverters } from "./render/shared/converters.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
-import { documentationWriter } from "./render/shared/documentation.js";
+import { documentationWriter, documentName } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
@@ -195,7 +195,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (openapi && names.services.length > 0) {
     files.push({
       path: "Documentation/OpenApi.cs",
-      content: renderOpenApi(options.rootNamespace, controllers),
+      content: renderOpenApi(options.rootNamespace, controllers, [
+        ...new Set(
+          model.services
+            .flatMap(({ groups }) => groups.flatMap((group) => group.operations))
+            .flatMap(({ version }) => (version ? [documentName(version.value)] : [])),
+        ),
+      ]),
     });
   }
   if (context.program.hasError()) {

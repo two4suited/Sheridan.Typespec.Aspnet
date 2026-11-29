@@ -1,4 +1,5 @@
 // A class for each group of operations, mapping its routes to named handlers.
+import { documentName } from "../shared/documentation.js";
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
 import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
@@ -15,6 +16,7 @@ const withTags = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderEx
 const withMetadata = `${builder}.RoutingEndpointConventionBuilderExtensions.WithMetadata`;
 const authorization = `${builder}.AuthorizationEndpointConventionBuilderExtensions`;
 const withName = `${builder}.RoutingEndpointConventionBuilderExtensions.WithName`;
+const withGroupName = `${builder}.RoutingEndpointConventionBuilderExtensions.WithGroupName`;
 const openApi = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions";
 const withSummary = `${openApi}.WithSummary`;
 const withDescription = `${openApi}.WithDescription`;
@@ -158,6 +160,7 @@ export function renderEndpoints(
     const tags = service.group.tags ?? [service.group.name].filter(Boolean);
 
     const handled = service.operations.map((_, index) => handle(service, index));
+    const { version } = service.operations[0].operation;
     const mappings = service.operations.map(({ operation }, index) => {
       const pattern = stringLiteral(template(routes[index].segments.slice(prefix)));
       const call =
@@ -220,6 +223,10 @@ export function renderEndpoints(
       "    {",
       `        var group = ${routeBuilder}.MapGroup(api, ${stringLiteral(template(routes[0].segments.slice(0, prefix)))});`,
       ...(tags.length ? [`        ${withTags}(group, ${list(tags)});`] : []),
+      // The document of the version lists the routes of its group.
+      ...(version
+        ? [`        ${withGroupName}(group, ${stringLiteral(documentName(version.value))});`]
+        : []),
       ...mappings,
       "        return group;",
       "    }",

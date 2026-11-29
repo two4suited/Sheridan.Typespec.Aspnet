@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 that are still to come (pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -63,7 +63,9 @@ How TypeSpec constructs appear:
 
 The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). The generated project sets up JWT bearer handlers for the spec's bearer, OAuth2 and OpenID Connect schemes ([ADR 0098](decisions/0098-configure-jwt-bearer-from-the-frameworks-sections.md)), and for API keys and Basic a handler that asks a validator of the host ([ADR 0099](decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme.md)). It registers a policy for each operation that needs a signed-in caller ([ADR 0101](decisions/0101-judge-each-operation-with-one-generated-policy.md)); each route is put under its policy, or marked anonymous, and an operation that declares no way to sign in needs a default scheme of the host before the app starts ([ADR 0103](decisions/0103-guard-every-generated-route.md)).
 
-Not collected yet: paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
+Not collected yet: paging and streaming. Each is added with the feature that needs it.
+
+A versioned service is read once for each version, from the snapshot `@typespec/versioning` makes of it (`src/model/versions.ts`). Each is a service of the model with its own groups and types ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md), [ADR 0106](decisions/0106-copy-every-type-and-document-for-each-version.md)). A request chooses the version as the spec declares, or by the start of the path ([ADR 0105](decisions/0105-send-versions-as-the-spec-declares-or-in-the-path.md)): a version in the path is written into the route, and one in the query or a header is a condition of the request selector.
 
 The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
 
@@ -134,9 +136,9 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 |---|---|
 | Target | `net11.0`, nullable enabled, implicit usings off, no warnings |
 | Usings | Written explicitly; generated code does not rely on implicit usings |
-| Namespaces | Root namespace, with `V1`, `V2` and so on for versioned services ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
+| Namespaces | Root namespace, then that of the version for a versioned service, such as `Shop.V1` ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
 | Names | See [naming](#naming). PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
-| Version namespaces | From the version enum member names, made valid and PascalCase. Not generated yet: a versioned service is reported as an error |
+| Version namespaces | From the version enum member names, made valid and PascalCase |
 | Reserved names | A result case is not named `Value` or after its union |
 | Determinism | The same input gives byte-identical output, with a stable order and no timestamps |
 | Line endings | LF |
@@ -332,6 +334,8 @@ Bodies that may be form data or XML are still bound as JSON: `render/shared/body
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, which reads attributes from controller actions, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## OpenAPI
+
+A versioned API has one document for each version, which its route groups or controllers name ([ADR 0106](decisions/0106-copy-every-type-and-document-for-each-version.md)).
 
 `render/shared/documentation.ts` names each operation and describes what its handler or action does not show. Endpoints are given it by calls, and controller actions by a convention on each controller, beside their `[ProducesResponseType]` attributes ([ADR 0091](decisions/0091-describe-controllers-with-a-convention.md)). The generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3` in both styles.
 

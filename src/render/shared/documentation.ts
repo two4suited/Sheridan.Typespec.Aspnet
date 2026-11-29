@@ -21,6 +21,9 @@ export interface Documentation {
   operation?: string;
 }
 
+/** The name of the OpenAPI document of a version, which is part of its address. */
+export const documentName = (value: string) => value.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+
 export function documentationWriter(
   model: ApiModel,
   rootNamespace: string,
@@ -40,8 +43,15 @@ export function documentationWriter(
   ): Documentation {
     const operation = contract.operation.operation;
     const wanted = group ? `${group}_${operation.name}` : operation.name;
-    let name = wanted;
-    for (let number = 2; names.has(name.toLowerCase()); number++) name = `${wanted}${number}`;
+    // Endpoint names are unique in an application. Each version has a document of its own, which
+    // names the operation without its version.
+    const { version } = operation;
+    const prefix = version ? `${version.value}_` : "";
+    let id = wanted;
+    for (let number = 2; names.has(`${prefix}${id}`.toLowerCase()); number++) {
+      id = `${wanted}${number}`;
+    }
+    const name = `${prefix}${id}`;
     names.add(name.toLowerCase());
     const result: Documentation = {
       name,
@@ -142,6 +152,7 @@ export function documentationWriter(
       body && !byHand && listed && !(controllers && sharesBody) ? body.contentTypes : [];
     const parts = [
       array("DocumentedResponse", responses),
+      ...(version ? [`Id: ${stringLiteral(id)}`] : []),
       ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),
       ...(byHand ? [`Request: ${byHand}`] : []),

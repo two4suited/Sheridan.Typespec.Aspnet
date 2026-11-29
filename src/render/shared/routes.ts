@@ -270,7 +270,9 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
         target: operation.source,
       });
     } else {
-      routes.set(operation, { ...route, segments: [...prefix, ...route.segments] });
+      const { version } = operation;
+      const own = version?.prefix ? [literalSegment(encodeURIComponent(version.value))] : [];
+      routes.set(operation, { ...route, segments: [...prefix, ...own, ...route.segments] });
     }
   }
 
@@ -310,12 +312,24 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
   });
 
   const conditions = new Map<OperationModel, Condition>();
-  for (const { operation, values, types, needsType, set } of found) {
-    if (!set) continue;
+  for (const { operation, values: all, types, needsType, set } of found) {
+    // A version sent in the query or a header is checked even where no other operation competes,
+    // so that no version answers a request for another.
+    const versions = operation.version?.required ?? [];
+    if (!set && versions.length === 0) continue;
+    const values = set
+      ? all
+      : all.filter((value) =>
+          versions.some(
+            (v) => v.in === value.in && v.name.toLowerCase() === value.name.toLowerCase(),
+          ),
+        );
     // ASP.NET Core takes "+json" types for JSON, so each operation is offered every type of the
     // set, and the condition alone chooses between them.
     const accepted = needsType
-      ? found.filter((other) => other.needsType && set.has(other.operation)).flatMap((o) => o.types)
+      ? found
+          .filter((other) => other.needsType && set!.has(other.operation))
+          .flatMap((o) => o.types)
       : [];
     conditions.set(operation, {
       values,
