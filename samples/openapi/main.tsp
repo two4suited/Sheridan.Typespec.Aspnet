@@ -154,6 +154,136 @@ interface Detail {
   @route("/numbers") @get numbers(): Numbers;
 }
 
+model Cat {
+  lives: int32;
+}
+
+model Dog {
+  bark: string;
+}
+
+@discriminated
+union Wrapped {
+  cat: Cat,
+  `big-dog`: Dog,
+  text: string,
+}
+
+@discriminated(#{ envelope: "none", discriminatorPropertyName: "type" })
+union Inline {
+  cat: Cat,
+  dog: Dog,
+}
+
+/** A union that holds itself, which has no end unless it refers to itself. */
+@discriminated
+union Branch {
+  leaf: Cat,
+  fork: Fork,
+}
+
+model Fork {
+  branches: Branch[];
+}
+
+/** Told apart by name, held by a model that only a union case leads to. */
+@discriminated
+union Toy {
+  ball: Ball,
+}
+
+model Ball {
+  size: int32;
+}
+
+model Crate {
+  toy: Toy;
+}
+
+model Move {
+  to?: Inline;
+}
+
+/** Unions that hold one another, which are each described once. */
+@discriminated
+union Room1 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room2 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room3 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room4 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room5 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room6 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room7 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room8 {
+  hall: Hall,
+  cat: Cat,
+}
+@discriminated
+union Room9 {
+  hall: Hall,
+  cat: Cat,
+}
+
+model Hall {
+  r1?: Room1;
+  r2?: Room2;
+  r3?: Room3;
+  r4?: Room4;
+  r5?: Room5;
+  r6?: Room6;
+  r7?: Room7;
+  r8?: Room8;
+  r9?: Room9;
+}
+
+model Kennel {
+  hall?: Hall;
+  tree?: Branch;
+  packed?: Crate | Cat;
+  gaps?: (Inline | null)[];
+  one: Wrapped;
+  other?: Inline;
+  many: Inline[];
+  maybe: Wrapped | null;
+}
+
+@route("/pets")
+interface Pets {
+  @route("/wrapped") @post wrapped(@body body: Kennel): Kennel;
+  @route("/inline") @post inline(@body body: Inline): Inline;
+  @route("/kennel") @get kennel(): Kennel;
+  @route("/move")
+  @patch(#{ implicitOptionality: false })
+  move(@body move: MergePatchUpdate<Move>): void;
+}
+
 // Dates and durations that no property declares.
 @route("/times")
 interface Times {

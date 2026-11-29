@@ -109,6 +109,20 @@ export interface UnionCase {
   model?: ModelDeclaration;
 }
 
+/** A \`@discriminated\` union, as a document describes it. */
+export interface DiscriminatedUnion {
+  /** The union's C# type. */
+  type: string;
+  /** The union's C# name, which names the schemas of its cases. */
+  name: string;
+  /** The name of the version a union was read for, each of which has a document of its own. */
+  version?: string;
+  property: string;
+  /** The property holding the value, unless the value is the object itself. */
+  envelope?: string;
+  cases: { tag: string; type: string }[];
+}
+
 export interface ChoiceContext {
   program: Program;
   model: ApiModel;
@@ -122,7 +136,7 @@ export interface ChoiceContext {
 export function renderChoice(
   context: ChoiceContext,
   type: TypeDeclaration,
-): { path: string; content: string } | undefined {
+): { path: string; content: string; union?: DiscriminatedUnion } | undefined {
   const name = context.names.types.get(type.id)!;
   const refuse = (what: string) => {
     reportDiagnostic(context.program, {
@@ -147,6 +161,7 @@ export function renderChoice(
     : [];
   const head = [...docComment(type.doc), ...obsolete];
   let lines: string[];
+  let documented: DiscriminatedUnion | undefined;
 
   if (shape.kind === "enum") {
     const converter = shape.numeric ? "NumberEnumConverter" : "StringEnumConverter";
@@ -210,6 +225,14 @@ export function renderChoice(
       if (envelope === "none" && cases.some((c) => c.kind !== "object")) {
         return refuse("union without an envelope that holds more than models");
       }
+      documented = {
+        type: self,
+        name: name.name,
+        ...(union.version && { version: union.version.name }),
+        property,
+        ...(envelope === "object" && { envelope: envelopeProperty }),
+        cases: cases.map((c) => ({ tag: c.tag!, type: c.type })),
+      };
       const converter = `${name.name}JsonConverter`;
       lines = [
         ...head,
@@ -308,7 +331,11 @@ export function renderChoice(
       }
     }
   }
-  return { path: name.file, content: csharpFile(name.namespace, lines.join("\n")) };
+  return {
+    path: name.file,
+    content: csharpFile(name.namespace, lines.join("\n")),
+    ...(documented && { union: documented }),
+  };
 }
 
 function discriminatedConverter(

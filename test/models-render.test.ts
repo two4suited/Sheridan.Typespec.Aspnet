@@ -69,6 +69,23 @@ describe("model files", () => {
     expect(getFile(outputs, "V2/Fish.cs")).toContain("public abstract record Fish");
   });
 
+  it("names the schemas of a union's cases alike in each version", async () => {
+    const outputs = await emit(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2 }
+      model Cat { lives: int32; }
+      @discriminated union Pet { cat: Cat }
+      @route("/{version}") op read(@path version: Versions): Pet;
+    `);
+
+    const document = getFile(outputs, "Documentation/OpenApi.cs");
+    expect(document.match(/"PetCat\d*"/g)).toEqual(['"PetCat"', '"PetCat"']);
+  });
+
   it("keeps one abstract where nothing declares the property", async () => {
     const { outputs } = await Emitter.compile(`${service}
       @discriminator("kind") model Fish { size: int32; } op read(): Fish;

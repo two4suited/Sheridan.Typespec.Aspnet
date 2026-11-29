@@ -127,6 +127,8 @@ With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves 
 
 Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. `@operationId` names an operation when `@typespec/openapi` is installed.
 
+A `@discriminated` union is described as `@typespec/openapi3` describes it: `oneOf` its cases, with a discriminator that maps each name to a case. A case in an envelope has a component named after the union and the case, such as `PetDog`.
+
 Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)), among them:
 
 - Operations sharing a verb and route appear once, with the id of one of them.
