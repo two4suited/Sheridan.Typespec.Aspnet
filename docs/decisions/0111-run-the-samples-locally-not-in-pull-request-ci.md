@@ -20,7 +20,7 @@ decision-makers: Brian Sheridan
 
 Chosen option: "Run them locally before each push, and in CI only for a release", because a local run takes far less time than CI's and, since pull requests merge without waiting for CI ([0084](0084-merge-without-waiting-for-checks.md)), is already the check sure to finish first. Releases are rare and a published npm version cannot be replaced, so the release workflow still runs every sample.
 
-This supersedes [0086](0086-run-samples-side-by-side.md). Samples still run side by side and can be named. It also replaces what earlier records say about CI compiling the samples.
+This supersedes [0086](0086-run-samples-side-by-side.md), but carries forward the rest of its decision: samples run side by side and can be named, each run copies the .NET test projects to a folder of its own, and by default a third as many samples run at once as there are processors, and at least two. It also replaces what earlier records say about CI compiling the samples, including [0006](0006-target-dotnet-11-only.md)'s statement that CI compiles generated output with the .NET 11 SDK: only the release workflow does.
 
 All of them are run before a push that changes what they could be affected by: `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies. They are run again after merging `main` into such a branch. The pull request says whether they passed.
 
