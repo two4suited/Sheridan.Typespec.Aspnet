@@ -100,6 +100,8 @@ public class ServiceTests
 
         public string Path => "/";
 
+        public string PathAndQuery => "/";
+
         public IPAddress? ClientAddress => null;
 
         public List<(string, string)> Added { get; } = [];

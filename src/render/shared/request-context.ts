@@ -26,6 +26,12 @@ public interface IRequestContext
     /// <summary>The path of the request, starting with "/".</summary>
     string Path { get; }
 
+    /// <summary>
+    /// The path and query of the request, escaped as in a URL, such as "/widgets?skip=20". It
+    /// starts with one "/".
+    /// </summary>
+    string PathAndQuery { get; }
+
     /// <summary>The address the request came from, when it is known.</summary>
     global::System.Net.IPAddress? ClientAddress { get; }
 
@@ -82,6 +88,17 @@ internal sealed class HttpRequestContext(IHttpContextAccessor accessor) : global
             var request = Current.Request;
             var path = request.PathBase.Add(request.Path).Value;
             return string.IsNullOrEmpty(path) ? "/" : path;
+        }
+    }
+
+    public string PathAndQuery
+    {
+        get
+        {
+            var request = Current.Request;
+            var path = request.PathBase.Add(request.Path).ToUriComponent();
+            // More than one "/" at the start would make a link name another host.
+            return "/" + path.TrimStart('/') + request.QueryString.ToUriComponent();
         }
     }
 
