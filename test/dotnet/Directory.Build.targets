@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' == 'false' And '$(StubDir)' != ''">
     <Compile Include="$(StubDir)/**/*.cs" LinkBase="Stubs" />
+    <!-- What judges credentials, beside the services. -->
+    <Compile Include="$(StubDir)/../Authentication/**/*.cs" LinkBase="Authentication" />
     <Compile Include="$(MSBuildThisFileDirectory)StubTests.cs" Link="StubTests.cs" />
   </ItemGroup>
 </Project>

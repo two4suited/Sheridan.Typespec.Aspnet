@@ -19,6 +19,8 @@ export function renderApiSetup(
     openapi?: boolean;
     /** True when the spec has schemes the generated code sets up. */
     authentication?: boolean;
+    /** True when a scheme must be configured before the host can start. */
+    configuration?: boolean;
   } = {
     calls: [],
     selector: false,
@@ -139,7 +141,7 @@ export function renderApiSetup(
         this ${application} app)
     {
         RequireServices(app.Services);${
-          endpoints.authentication
+          endpoints.configuration
             ? `\n        global::${rootNamespace}.Authentication.AuthenticationSetup.RequireConfiguration(app.Services);`
             : ""
         }

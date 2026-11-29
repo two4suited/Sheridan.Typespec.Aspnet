@@ -32,16 +32,43 @@ describe("authentication", () => {
     );
   });
 
-  it.each(["", "@useAuth(NoAuth)", '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "key">)'])(
-    "adds nothing for %s",
-    async (auth) => {
-      const outputs = await emit(auth);
+  it.each([
+    [
+      '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">)',
+      "ApiKeyAuth",
+      "builder.AddScheme<ApiKeyOptions",
+    ],
+    ["@useAuth(BasicAuth)", "BasicAuth", "builder.AddScheme<BasicOptions"],
+  ])("has a host judge the credentials of %s", async (auth, name, added) => {
+    const outputs = await emit(auth);
 
-      expect(Object.keys(outputs).join()).not.toContain("Authentication");
-      expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authentication");
-      expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
-    },
-  );
+    expect(getFile(outputs, "Authentication/AuthenticationSetup.cs")).toContain(added);
+    expect(getFile(outputs, "Authentication/Validators.cs")).toContain(
+      `public interface I${name}Validator`,
+    );
+    const setup = getFile(outputs, "DemoApiExtensions.cs");
+    // A host without a validator does not start.
+    expect(setup).toContain(`I${name}Validator`);
+    expect(setup).not.toContain("RequireConfiguration");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+  });
+
+  it("numbers the validators of schemes that would share a name", async () => {
+    const outputs = await emit(`@useAuth(
+      ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)`);
+
+    const written = getFile(outputs, "Authentication/Validators.cs");
+    expect(written).toContain("interface IApiKeyAuthValidator\n");
+    expect(written).toContain("interface IApiKeyAuthValidator2\n");
+  });
+
+  it.each(["", "@useAuth(NoAuth)"])("adds nothing for %s", async (auth) => {
+    const outputs = await emit(auth);
+
+    expect(Object.keys(outputs).join()).not.toContain("Authentication");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authentication");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+  });
 
   it.each([
     ["{}", true],

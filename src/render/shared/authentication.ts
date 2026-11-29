@@ -1,5 +1,9 @@
-// JWT bearer authentication for the schemes of `@useAuth`, configured by the host (ADR 0098).
+// Authentication for the schemes of `@useAuth`: JWT bearer handlers, which the host configures
+// (ADR 0098), and handlers for API keys and Basic, which ask a validator of the host (ADR 0099).
 import type { ApiModel, AuthSchemeModel } from "../../model/types.js";
+import { pascalCase } from "../../naming/identifiers.js";
+import type { ProjectFile } from "../../scaffold/projects.js";
+import type { Registration } from "./stubs.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
 const isBearer = (scheme: AuthSchemeModel) =>
@@ -7,42 +11,192 @@ const isBearer = (scheme: AuthSchemeModel) =>
   scheme.type === "openIdConnect" ||
   (scheme.type === "http" && scheme.scheme?.toLowerCase() === "bearer");
 
-/** The names of the schemes a bearer token signs a caller in with, each once. */
-export function bearerSchemes(model: ApiModel): string[] {
-  const schemes = model.services.flatMap((service) => service.authSchemes).filter(isBearer);
-  return [...new Set(schemes.map((scheme) => scheme.id))];
+const isBasic = (scheme: AuthSchemeModel) =>
+  scheme.type === "http" && scheme.scheme?.toLowerCase() === "basic";
+
+/** A scheme whose credentials a validator of the host judges. */
+export interface ValidatedScheme {
+  id: string;
+  kind: "apiKey" | "basic";
+  /** Where an API key is read from. */
+  in?: string;
+  /** The name of the header, query value or cookie holding an API key. */
+  name?: string;
+  /** The interface a host implements, and the class of its stub. */
+  validator: string;
+}
+
+export interface Schemes {
+  /** The names of the schemes a bearer token signs a caller in with. */
+  bearer: string[];
+  validated: ValidatedScheme[];
+}
+
+/** The schemes of a spec that are generated, each once. */
+export function schemesOf(model: ApiModel): Schemes {
+  const found = new Map<string, AuthSchemeModel>();
+  for (const scheme of model.services.flatMap((service) => service.authSchemes)) {
+    if (!found.has(scheme.id)) found.set(scheme.id, scheme);
+  }
+  const taken = new Set<string>();
+  const validated = [...found.values()]
+    .filter((scheme) => scheme.type === "apiKey" || isBasic(scheme))
+    .map((scheme): ValidatedScheme => {
+      const wanted = `${pascalCase(scheme.id)}Validator`;
+      let validator = wanted;
+      for (let number = 2; taken.has(validator.toLowerCase()); number++) {
+        validator = `${wanted}${number}`;
+      }
+      taken.add(validator.toLowerCase());
+      return scheme.type === "apiKey"
+        ? { id: scheme.id, kind: "apiKey", in: scheme.in, name: scheme.name, validator }
+        : { id: scheme.id, kind: "basic", validator };
+    });
+  return {
+    bearer: [...found.values()].filter(isBearer).map((scheme) => scheme.id),
+    validated,
+  };
+}
+
+/** What a host registers to judge credentials: its stubs or, without them, its own classes. */
+export function validatorRegistrations(
+  schemes: Schemes,
+  rootNamespace: string,
+  host: string,
+  scaffolded = true,
+): Registration[] {
+  return schemes.validated.map(({ validator }) => ({
+    contract: `global::${rootNamespace}.Authentication.I${validator}`,
+    implementation: scaffolded ? `global::${host}.Authentication.${validator}` : `Your${validator}`,
+  }));
+}
+
+const claims = "global::System.Security.Claims.ClaimsPrincipal";
+const task = "global::System.Threading.Tasks.Task";
+const cancellation = "global::System.Threading.CancellationToken cancellationToken";
+
+const parameters = (scheme: ValidatedScheme) =>
+  scheme.kind === "apiKey"
+    ? ["string apiKey", cancellation]
+    : ["string userName", "string password", cancellation];
+
+/** The interfaces a host implements to judge credentials. */
+export function renderValidators(rootNamespace: string, schemes: ValidatedScheme[]): string {
+  const body = schemes.map((scheme) => {
+    const what = scheme.kind === "apiKey" ? "an API key" : "a user name and password";
+    return [
+      `/// <summary>Judges ${what} for the scheme <c>${pascalCase(scheme.id)}</c>.</summary>`,
+      `public interface I${scheme.validator}`,
+      "{",
+      "    /// <summary>",
+      "    /// Who the credentials belong to, or null to refuse them. Give the identity an",
+      "    /// authentication type, or the caller is refused.",
+      "    /// </summary>",
+      `    ${task}<${claims}?> ValidateAsync(`,
+      `        ${parameters(scheme).join(",\n        ")});`,
+      "}",
+    ].join("\n");
+  });
+  return csharpFile(`${rootNamespace}.Authentication`, body.join("\n\n"));
+}
+
+/** A class of the host for each validator, which refuses every credential until written. */
+export function renderValidatorStubs(
+  schemes: ValidatedScheme[],
+  rootNamespace: string,
+  host: string,
+): ProjectFile[] {
+  return schemes.map((scheme) => ({
+    path: `${host}/Authentication/${scheme.validator}.cs`,
+    content: `// Created once by Sheridan.Typespec.Aspnet. This file is yours to change.
+
+namespace ${host}.Authentication;
+
+public class ${scheme.validator} : global::${rootNamespace}.Authentication.I${scheme.validator}
+{
+    // Refuses every credential. Return who they belong to once you have checked them.
+    public ${task}<${claims}?> ValidateAsync(
+        ${parameters(scheme).join(",\n        ")}) =>
+        ${task}.FromResult<${claims}?>(null);
+}
+`,
+  }));
 }
 
 /** Renders the registration of the schemes, and the check that the host configured them. */
-export function renderAuthentication(rootNamespace: string, schemes: string[]): string {
+export function renderAuthentication(rootNamespace: string, schemes: Schemes): string {
+  const { bearer, validated } = schemes;
+  const registrations = validated.map((scheme) => {
+    const options =
+      scheme.kind === "apiKey"
+        ? [
+            `            options.In = ${stringLiteral(scheme.in ?? "header")};`,
+            `            options.KeyName = ${stringLiteral(scheme.name ?? "")};`,
+          ]
+        : [];
+    const given = scheme.kind === "apiKey" ? "key" : "userName, password";
+    const lambda =
+      scheme.kind === "apiKey" ? "(provider, key, stop)" : "(provider, userName, password, stop)";
+    const type = scheme.kind === "apiKey" ? "ApiKey" : "Basic";
+    return [
+      `        builder.AddScheme<${type}Options, ${type}Handler>(${stringLiteral(scheme.id)}, options =>`,
+      "        {",
+      ...options,
+      `            options.Judge = ${lambda} =>`,
+      `                provider.GetRequiredService<I${scheme.validator}>().ValidateAsync(${given}, stop);`,
+      "        });",
+    ].join("\n");
+  });
+  const jwt = bearer.length
+    ? `
+    private static readonly string[] Schemes = [${bearer.map(stringLiteral).join(", ")}];
+`
+    : "";
+  const addJwt = bearer.length
+    ? [
+        "        foreach (var scheme in Schemes)",
+        "        {",
+        "            builder.AddJwtBearer(scheme, _ => { });",
+        "        }",
+      ]
+    : [];
+  const check = bearer.length ? jwtCheck : "";
+  const handlers = [
+    ...(validated.some((s) => s.kind === "apiKey") ? [apiKeyHandler] : []),
+    ...(validated.some((s) => s.kind === "basic") ? [basicHandler] : []),
+  ];
   return csharpFile(
     `${rootNamespace}.Authentication`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
 using global::System.Collections.Generic;
 using global::System.Linq;
-using global::Microsoft.AspNetCore.Authentication.JwtBearer;
+using global::System.Security.Claims;
+using global::System.Text;
+using global::System.Text.Encodings.Web;
+using global::System.Threading;
+using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Authentication;${bearer.length ? "\nusing global::Microsoft.AspNetCore.Authentication.JwtBearer;" : ""}
+using global::Microsoft.AspNetCore.Http;
 using global::Microsoft.Extensions.DependencyInjection;
+using global::Microsoft.Extensions.Logging;
 using global::Microsoft.Extensions.Options;
 
 internal static class AuthenticationSetup
-{
-    private static readonly string[] Schemes = [${schemes.map(stringLiteral).join(", ")}];
-
-    /// <summary>
-    /// Adds a JWT bearer handler for each scheme of the spec. ASP.NET Core configures each from
-    /// the section "Authentication:Schemes:" followed by its name.
-    /// </summary>
+{${jwt}
+    /// <summary>Adds a handler for each scheme of the spec, named after it.</summary>
     public static IServiceCollection AddGeneratedAuthentication(IServiceCollection services)
     {
         var builder = services.AddAuthentication();
-        foreach (var scheme in Schemes)
-        {
-            builder.AddJwtBearer(scheme, _ => { });
-        }
-
+${[...addJwt, ...registrations].join("\n")}
         return services;
-    }
+    }${check}
+}${handlers.join("")}`,
+  );
+}
+
+// ASP.NET Core configures each JWT bearer handler from its section of the settings.
+const jwtCheck = `
 
     /// <summary>Stops a host that has not said whose tokens to accept.</summary>
     public static void RequireConfiguration(IServiceProvider provider)
@@ -78,7 +232,115 @@ internal static class AuthenticationSetup
             || parameters.ValidAudiences?.Any() == true
             || parameters.AudienceValidator is not null;
         return keys && issuer && audience;
-    }
-}`,
-  );
+    }`;
+
+// What a handler makes of what a validator says.
+const judged = `
+        // A principal without an authentication type counts as nobody signed in.
+        return principal?.Identity?.IsAuthenticated == true
+            ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
+            : AuthenticateResult.Fail("The credentials are refused.");`;
+
+const apiKeyHandler = `
+
+internal sealed class ApiKeyOptions : AuthenticationSchemeOptions
+{
+    /// <summary>"header", "query" or "cookie".</summary>
+    public string In { get; set; } = "header";
+
+    public string KeyName { get; set; } = "";
+
+    public Func<IServiceProvider, string, CancellationToken, Task<ClaimsPrincipal?>> Judge { get; set; } =
+        (_, _, _) => Task.FromResult<ClaimsPrincipal?>(null);
 }
+
+/// <summary>Signs in a caller by the API key a request holds.</summary>
+internal sealed class ApiKeyHandler(
+    IOptionsMonitor<ApiKeyOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<ApiKeyOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        string? key;
+        if (Options.In == "cookie")
+        {
+            key = Request.Cookies[Options.KeyName];
+        }
+        else
+        {
+            var values = Options.In == "query" ? Request.Query[Options.KeyName] : Request.Headers[Options.KeyName];
+            if (values.Count > 1)
+            {
+                return AuthenticateResult.Fail("More than one API key is sent.");
+            }
+
+            key = values.Count == 1 ? values[0] : null;
+        }
+
+        if (string.IsNullOrEmpty(key))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var principal = await Options.Judge(Context.RequestServices, key, Context.RequestAborted);${judged}
+    }
+}`;
+
+const basicHandler = `
+
+internal sealed class BasicOptions : AuthenticationSchemeOptions
+{
+    public Func<IServiceProvider, string, string, CancellationToken, Task<ClaimsPrincipal?>> Judge { get; set; } =
+        (_, _, _, _) => Task.FromResult<ClaimsPrincipal?>(null);
+}
+
+/// <summary>Signs in a caller by the user name and password of Basic authentication.</summary>
+internal sealed class BasicHandler(
+    IOptionsMonitor<BasicOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<BasicOptions>(options, logger, encoder)
+{
+    // Refuses bytes that are not text, rather than replacing them.
+    private static readonly UTF8Encoding Text = new(false, true);
+
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var values = Request.Headers.Authorization;
+        if (values.Count != 1
+            || values[0] is not { } header
+            || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        string credentials;
+        try
+        {
+            credentials = Text.GetString(Convert.FromBase64String(header[6..].Trim()));
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException)
+        {
+            return AuthenticateResult.Fail("The credentials cannot be read.");
+        }
+
+        // A user name holds no colon; a password may.
+        var colon = credentials.IndexOf(':');
+        if (colon < 0)
+        {
+            return AuthenticateResult.Fail("The credentials cannot be read.");
+        }
+
+        var principal = await Options.Judge(
+            Context.RequestServices,
+            credentials[..colon],
+            credentials[(colon + 1)..],
+            Context.RequestAborted);${judged}
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        var realm = Scheme.Name.Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"");
+        Response.Headers.Append("WWW-Authenticate", $"Basic realm=\\"{realm}\\", charset=\\"UTF-8\\"");
+        return Task.CompletedTask;
+    }
+}`;

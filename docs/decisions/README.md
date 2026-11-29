@@ -102,3 +102,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0096](0096-warn-that-requirements-are-not-enforced-yet.md) | Warn that declared requirements are not enforced yet | proposed |
 | [0097](0097-fail-startup-without-an-authentication-scheme.md) | Fail at startup when sign-in is required and no scheme is registered | accepted |
 | [0098](0098-configure-jwt-bearer-from-the-frameworks-sections.md) | Configure JWT bearer schemes from ASP.NET Core's own sections | proposed |
+| [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | proposed |

@@ -20,7 +20,13 @@ import { resolveOptions } from "./options.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
-import { bearerSchemes, renderAuthentication } from "./render/shared/authentication.js";
+import {
+  renderAuthentication,
+  renderValidators,
+  renderValidatorStubs,
+  schemesOf,
+  validatorRegistrations,
+} from "./render/shared/authentication.js";
 import { bindingWriter } from "./render/shared/binding.js";
 import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
@@ -196,10 +202,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     });
   }
   // Schemes only matter where there are operations to protect.
-  const schemes = names.services.length > 0 ? bearerSchemes(model) : [];
+  const schemes = names.services.length > 0 ? schemesOf(model) : { bearer: [], validated: [] };
+  const authentication = schemes.bearer.length + schemes.validated.length > 0;
   // Settings name a scheme without regard to case, so two such schemes would share a section.
-  for (const [index, scheme] of schemes.entries()) {
-    const other = schemes.slice(0, index).find((s) => s.toLowerCase() === scheme.toLowerCase());
+  for (const [index, scheme] of schemes.bearer.entries()) {
+    const other = schemes.bearer
+      .slice(0, index)
+      .find((s) => s.toLowerCase() === scheme.toLowerCase());
     if (other) {
       reportDiagnostic(context.program, {
         code: "duplicate-scheme",
@@ -211,38 +220,44 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.hasError()) {
     return;
   }
-  if (schemes.length > 0) {
+  if (authentication) {
     files.push({
       path: "Authentication/AuthenticationSetup.cs",
       content: renderAuthentication(options.rootNamespace, schemes),
     });
   }
+  if (schemes.validated.length > 0) {
+    files.push({
+      path: "Authentication/Validators.cs",
+      content: renderValidators(options.rootNamespace, schemes.validated),
+    });
+  }
+  /** What the host registers: its services, and what judges credentials. */
+  const required = (scaffolded: boolean) => [
+    ...registrations(names, projects.host, scaffolded),
+    ...validatorRegistrations(schemes, options.rootNamespace, projects.host, scaffolded),
+  ];
   files.push({
     path: `${projects.api}ApiExtensions.cs`,
-    content: renderApiSetup(
-      options.rootNamespace,
-      projects.api,
-      registrations(names, projects.host, options.scaffoldHost),
-      {
-        calls: controllers
-          ? []
-          : names.services.map(
-              ({ namespace, endpoints }) =>
-                `global::${namespace}.${endpoints.name}.${endpoints.map}`,
-            ),
-        selector,
-        controllers: controllers && names.services.length > 0,
-        checks: names.services.length > 0,
-        openapi: openapi && names.services.length > 0,
-        authentication: schemes.length > 0,
-      },
-    ),
+    content: renderApiSetup(options.rootNamespace, projects.api, required(options.scaffoldHost), {
+      calls: controllers
+        ? []
+        : names.services.map(
+            ({ namespace, endpoints }) => `global::${namespace}.${endpoints.name}.${endpoints.map}`,
+          ),
+      selector,
+      controllers: controllers && names.services.length > 0,
+      checks: names.services.length > 0,
+      openapi: openapi && names.services.length > 0,
+      authentication,
+      configuration: schemes.bearer.length > 0,
+    }),
   });
   // Nothing is written when the spec holds something that cannot be generated.
   if (context.program.hasError()) {
     return;
   }
-  const project = generatedProject(projects, openapi, schemes.length > 0);
+  const project = generatedProject(projects, openapi, schemes.bearer.length > 0);
   const folder = resolvePath(context.emitterOutputDir, projects.generated);
   const generated = [
     { ...project, path: project.path.slice(projects.generated.length + 1) },
@@ -270,7 +285,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     false,
   );
   await checkReferences(context.program, host, projects, reference, options.scaffoldTests);
-  await checkSettings(context.program, host, projects, schemes);
+  await checkSettings(context.program, host, projects, schemes.bearer);
   const stubs = renderStubs(model, names, services.contracts, services.typeOf, {
     host: projects.host,
     mocks: options.mocks,
@@ -281,11 +296,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       options.rootNamespace,
       reference,
       options.scaffoldTests,
-      registrations(names, projects.host),
+      required(true),
       hasDeprecations(model),
-      schemes,
+      schemes.bearer,
     ),
     ...stubs,
+    ...renderValidatorStubs(schemes.validated, options.rootNamespace, projects.host),
   ]) {
     await writeOnce(context.program, resolvePath(host, file.path), file.content);
   }
