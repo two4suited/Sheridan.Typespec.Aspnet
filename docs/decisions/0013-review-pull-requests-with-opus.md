@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0082
 date: 2026-11-27
 decision-makers: Brian Sheridan
 ---

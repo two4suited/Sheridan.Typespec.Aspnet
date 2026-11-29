@@ -245,7 +245,7 @@ const diagrams = {
     "A version tag creates a GitHub release; a stable one also publishes to npm",
     [
       ["teal", "Notes", ["pull request", "and version"]],
-      ["blue", "Review", ["Claude Opus", "and CI"]],
+      ["blue", "Review", ["Claude", "and CI"]],
       ["violet", "Merge", ["to main"]],
       ["pink", "Tag", ["vX.Y.Z"]],
       ["amber", "Release", ["GitHub", "and npm"]],

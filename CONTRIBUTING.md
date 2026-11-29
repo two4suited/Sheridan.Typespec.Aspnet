@@ -89,11 +89,11 @@ npm run build
 
 ## Pull requests
 
-Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
+Every change lands through a pull request ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent-and-sonnet.md)).
 
 1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
-3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)).
+3. Start a review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md). It uses Sonnet by default; run it with Opus when the pull request changes `src/` or `lib/`. Give it the pull request number, the checkout path and a short summary of the change.
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)):
 
    | Severity | Before merging |
@@ -106,7 +106,7 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 5. Comment the review result on the pull request using this layout ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)):
 
    ```markdown
-   ## Claude Opus review
+   ## Claude review (Sonnet or Opus)
 
    **Result: ✅ ready to merge once CI passes.** 3 findings: 2 fixed, 1 not changed.
 
@@ -118,7 +118,7 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
 
    ### Findings
 
-   | # | | Opus found | Solution |
+   | # | | Reviewer found | Solution |
    |--:|:-:|---|---|
    | 1 | 🔴 | The problem, in one short sentence | ✅ What was changed to fix it |
    | 2 | 🟠 | Another | 📝 What was documented, and the issue that tracks it |

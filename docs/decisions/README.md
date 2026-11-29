@@ -16,7 +16,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0010](0010-separate-generated-and-host-projects.md) | Separate generated code from developer code by project | accepted |
 | [0011](0011-add-authorization-decorators.md) | Add decorators for roles, policies, claims and scopes | accepted |
 | [0012](0012-require-four-advanced-features-for-1-0.md) | Require versioning, pagination, files and streaming for 1.0 | accepted |
-| [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | accepted |
+| [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | superseded by 0082 |
 | [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | superseded by 0069 |
 | [0015](0015-build-the-documentation-site-with-astro.md) | Build the documentation site with Astro | accepted |
 | [0016](0016-pin-alloy-to-the-emitter-framework-version.md) | Hold Alloy to the version the emitter framework supports | superseded by 0047 |
@@ -84,3 +84,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | accepted |
 | [0079](0079-test-against-an-adapted-swagger-petstore.md) | Test against a hand-adapted copy of the Swagger Petstore | accepted |
 | [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted |
+| [0082](0082-review-with-a-slim-agent-and-sonnet.md) | Review pull requests with a slim agent, using Sonnet outside the emitter | accepted |
