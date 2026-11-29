@@ -118,3 +118,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | proposed |
 | [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | proposed |
 | [0114](0114-flatten-unions-of-values.md) | Write the values of nested unions and enums in the union that holds them | proposed |
+| [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | proposed |

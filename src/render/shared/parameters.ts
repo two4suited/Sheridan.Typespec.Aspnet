@@ -154,7 +154,8 @@ internal static class Parameters
         global::${rootNamespace}.Serialization.JsonSetup.Configure(options);
         if (converter is not null)
         {
-            options.Converters.Add(converter);
+            // First, to be used instead of those of the settings.
+            options.Converters.Insert(0, converter);
         }
 
         return options;

@@ -26,6 +26,10 @@ public static class JsonSetup
         options.AllowOutOfOrderMetadataProperties = true;
         // Properties the spec does not declare are ignored.
         options.UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip;
+        // .NET's own formats are not the spec's. A property that declares another encoding names
+        // its converter, which is used instead; these serve lists and dictionaries sent as a body.
+        options.Converters.Add(new Iso8601DurationConverter());
+        options.Converters.Add(new DateTimeConverter());
     }
 
     /// <summary>Applies <see cref="Configure"/> to Minimal API and controller JSON.</summary>

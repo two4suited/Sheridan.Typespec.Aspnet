@@ -81,6 +81,26 @@ public sealed class UtcDateTimeConverter : JsonConverter<DateTimeOffset>
                 "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture));
 }
 
+/// <summary>
+/// RFC 3339, for a date and time that no property declares, such as an item of a list that is a
+/// whole body. The offset is kept, and written as "Z" when it is none.
+/// </summary>
+public sealed class DateTimeConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Rfc3339.Read(ref reader);
+
+    public override void Write(
+        Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
+    {
+        JsonConverter<DateTimeOffset> converter = value.Offset == TimeSpan.Zero
+            ? new UtcDateTimeConverter()
+            : new OffsetDateTimeConverter();
+        converter.Write(writer, value, options);
+    }
+}
+
 /// <summary>RFC 3339 with "Z" or an offset, which is kept.</summary>
 public sealed class OffsetDateTimeConverter : JsonConverter<DateTimeOffset>
 {
@@ -327,7 +347,8 @@ public static class AdditionalJson
         JsonSetup.Configure(options);
         foreach (var converter in converters)
         {
-            options.Converters.Add(converter);
+            // First, to be used instead of those of the settings.
+            options.Converters.Insert(0, converter);
         }
 
         return options;
