@@ -151,8 +151,8 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
       for (const property of member.properties) {
         const held = shape(property.type, property.encoding, xml);
         const before = found.properties.get(property.wireName);
-        // One kind may narrow a property to a literal, which is still written alike.
-        if (before && shapes.get(before.shape)!.kind !== shapes.get(held)!.kind) {
+        // A literal that narrows a property is written alike, so it shares the shape.
+        if (before && before.shape !== held) {
           throw new Refused(`property "${property.wireName}" of several types`);
         }
         if (before) continue;
@@ -196,6 +196,7 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
      * content types.
      */
     of(ref: TypeRef, contentTypes: string[]): { shape: string } | { problem: string } {
+      const before = named.size;
       try {
         const found = shape(ref, undefined, contentTypes.some(isXml));
         const kind = shapes.get(found)!.kind;
@@ -205,6 +206,11 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
         return { shape: `${formats}.${found}` };
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
+        // Shapes left half made would be taken as finished by a later body.
+        for (const [key, name] of [...named].slice(before)) {
+          named.delete(key);
+          shapes.delete(name);
+        }
         return { problem: `${error.message} in a form or XML body` };
       }
     },
@@ -285,6 +291,9 @@ internal sealed class BodyShape(BodyKind kind)
 internal static class BodyFormats
 {
     private const int MaxDepth = 64;
+
+    // An XML body is held whole while it is read, so its size is limited, as a form value's is.
+    private const int MaxXmlBytes = 4 * 1024 * 1024;
 
     private const string Form = "application/x-www-form-urlencoded";
 
@@ -419,26 +428,55 @@ ${links.join("\n")}
 
     private static async Task<JsonNode?> ReadXml(HttpRequest request, BodyShape shape, Encoding? encoding)
     {
-        var buffer = new MemoryStream();
-        await request.Body.CopyToAsync(buffer, request.HttpContext.RequestAborted);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, request.HttpContext.RequestAborted)) > 0)
+        {
+            if (buffer.Length + read > MaxXmlBytes)
+            {
+                throw new BadHttpRequestException("The XML is too large.", 413);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
         if (buffer.Length == 0)
         {
             return null;
         }
 
-        buffer.Position = 0;
         // No document type, so that no entity can be expanded or fetched.
         var settings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
         };
+        XmlReader Open()
+        {
+            var stream = new MemoryStream(buffer.GetBuffer(), 0, (int)buffer.Length, writable: false);
+            return encoding is null
+                ? XmlReader.Create(stream, settings)
+                : XmlReader.Create(new StreamReader(stream, encoding), settings);
+        }
+
         XDocument document;
         try
         {
-            using var reader = encoding is null
-                ? XmlReader.Create(buffer, settings)
-                : XmlReader.Create(new StreamReader(buffer, encoding), settings);
+            // Depth is checked before a tree is built, as reading a deep tree overflows the
+            // stack, which ends the process.
+            using (var depth = Open())
+            {
+                while (depth.Read())
+                {
+                    if (depth.NodeType == XmlNodeType.Element && depth.Depth > MaxDepth)
+                    {
+                        throw new BadHttpRequestException("The XML is nested too deeply.", 400);
+                    }
+                }
+            }
+
+            using var reader = Open();
             document = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
         }
         catch (XmlException exception)
@@ -446,36 +484,31 @@ ${links.join("\n")}
             throw new BadHttpRequestException("The XML cannot be read.", 400, exception);
         }
 
-        return Element(document.Root!, shape, 0);
+        return Element(document.Root!, shape);
     }
 
     // The name of the outermost element is not read.
-    private static JsonNode? Element(XElement element, BodyShape shape, int depth)
+    private static JsonNode? Element(XElement element, BodyShape shape)
     {
-        if (depth > MaxDepth)
-        {
-            throw new BadHttpRequestException("The XML is nested too deeply.", 400);
-        }
-
         var children = element.Elements().ToList();
-        var text = element.Value;
+        var text = children.Count == 0 ? element.Value : "";
         var empty = children.Count == 0 && string.IsNullOrWhiteSpace(text);
         switch (shape.Kind)
         {
             case BodyKind.Array when children.Count > 0 || empty:
                 return new JsonArray(children.Select(
-                    child => Element(child, shape.Item!, depth + 1)).ToArray());
+                    child => Element(child, shape.Item!)).ToArray());
             case BodyKind.Object or BodyKind.Map when children.Count > 0 || empty:
-                return Members(children, shape, depth);
+                return Members(children, shape);
             case BodyKind.Any when children.Count > 0:
-                return Members(children, shape, depth);
+                return Members(children, shape);
             default:
                 // Elements where text belongs are given as an object, which is then refused.
                 return children.Count > 0 ? new JsonObject() : Leaf(text, shape.Kind);
         }
     }
 
-    private static JsonObject Members(List<XElement> children, BodyShape shape, int depth)
+    private static JsonObject Members(List<XElement> children, BodyShape shape)
     {
         var found = new JsonObject();
         foreach (var named in children.GroupBy(child => child.Name.LocalName, StringComparer.Ordinal))
@@ -492,11 +525,11 @@ ${links.join("\n")}
             if (held.Kind == BodyKind.Array || named.Count() > 1)
             {
                 found[named.Key] = new JsonArray(named.Select(
-                    child => Element(child, held.Item ?? held, depth + 1)).ToArray());
+                    child => Element(child, held.Item ?? held)).ToArray());
             }
             else
             {
-                found[named.Key] = Element(named.First(), held, depth + 1);
+                found[named.Key] = Element(named.First(), held);
             }
         }
 

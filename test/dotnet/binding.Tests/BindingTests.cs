@@ -383,15 +383,62 @@ public class BindingTests(Server server) : IClassFixture<Server>
     public Task RefusesABadFormOrXmlBody(string type, string body) =>
         Refuses(Request("POST", "/echo/order", body, type));
 
-    [Fact]
-    public Task RefusesXmlNestedTooDeeply()
-    {
-        var deep = string.Concat(Enumerable.Repeat("<n>", 5000))
-            + string.Concat(Enumerable.Repeat("</n>", 5000));
+    private static string Nested(string name, int levels) =>
+        string.Concat(Enumerable.Repeat($"<{name}>", levels))
+        + string.Concat(Enumerable.Repeat($"</{name}>", levels));
 
-        return Refuses(Request(
-            "POST", "/echo/order",
-            $"<o><code>c</code><count>1</count><paid>true</paid><extras>{deep}</extras></o>", Xml));
+    // A recursive model, so that every level would be read. The deepest would end the process.
+    [Theory]
+    [InlineData(65)]
+    [InlineData(200_000)]
+    public Task RefusesXmlNestedTooDeeply(int levels) => Refuses(
+        Request("POST", "/echo/node", $"<node>{Nested("next", levels)}</node>", Xml));
+
+    [Fact]
+    public async Task ReadsXmlNestedAsDeeplyAsAllowed()
+    {
+        var (status, _) = await Send(
+            Request("POST", "/echo/node", $"<node>{Nested("next", 60)}</node>", Xml));
+
+        Assert.Equal(HttpStatusCode.NotImplemented, status);
+    }
+
+    [Fact]
+    public async Task RefusesXmlTooLarge()
+    {
+        var body = $"<node><name>{new string('a', 5 * 1024 * 1024)}</name></node>";
+        var (status, received) = await Send(Request("POST", "/echo/node", body, Xml));
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, status);
+        Assert.Null(received);
+    }
+
+    [Fact]
+    public Task ReadsAnythingWhereTheSpecSaysUnknown() => Receives(
+        Request("POST", "/echo/node", "<node><extra><a>1</a><b>x</b><b>y</b></extra></node>", Xml),
+        """{"node":{"extra":{"a":"1","b":["x","y"]}}}""");
+
+    [Fact]
+    public async Task ReadsXmlInTheCharacterSetNamed()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/echo/node")
+        {
+            Content = new StringContent("<node><name>café</name></node>", Encoding.Latin1, Xml),
+        };
+
+        await Receives(request, """{"node":{"name":"café"}}""");
+    }
+
+    // The property only the derived model has is read as a number.
+    [Theory]
+    [InlineData(Xml, "<pet><lives>9</lives><kind>cat</kind></pet>")]
+    [InlineData(Form, "lives=9&kind=cat")]
+    public async Task ReadsADerivedModel(string type, string body)
+    {
+        var (status, received) = await Send(Request("POST", "/echo/pet", body, type));
+
+        Assert.Equal(HttpStatusCode.NotImplemented, status);
+        Assert.NotNull(received);
     }
 
     [Fact]

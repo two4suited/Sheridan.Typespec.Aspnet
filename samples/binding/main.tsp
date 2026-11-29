@@ -43,6 +43,12 @@ model Cat extends Pet {
   lives: int32;
 }
 
+model Node {
+  name?: string;
+  next?: Node;
+  extra?: unknown;
+}
+
 /** One of every kind of value a form or XML body holds. */
 model Order {
   code: string;
@@ -78,6 +84,17 @@ interface Echo {
   @route("/order-list")
   @post
   orderList(@header contentType: "application/xml", @body parts: Part[]): void;
+
+  @route("/pet")
+  @post
+  pet(
+    @header contentType: "application/xml" | "application/x-www-form-urlencoded",
+    @body pet: Pet,
+  ): void;
+
+  @route("/node")
+  @post
+  node(@header contentType: "application/xml", @body node: Node): void;
 
   @route("/order-form")
   @post

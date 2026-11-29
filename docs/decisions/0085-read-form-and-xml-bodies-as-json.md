@@ -26,6 +26,7 @@ XML elements are named as JSON properties are, and an array is a repeated elemen
 * Good, because one set of rules reads and checks a body.
 * Bad, because the emitter has to generate the conversion, which has to know the type of each value.
 * Bad, because accepting forms lets another website make a browser send them, which a host signing users in with cookies has to guard against.
+* Neutral, because an XML body is held whole while it is read, so it is limited to 4 MB and 64 levels.
 * Bad, because XML that depends on `@typespec/xml` decorators is not read yet.
 
 ### Confirmation

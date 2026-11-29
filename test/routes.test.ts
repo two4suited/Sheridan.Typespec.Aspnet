@@ -174,6 +174,32 @@ describe("binding", () => {
     expect(getFile(outputs, "Requests/BodyFormats.cs")).toContain('Properties.Add("name"');
   });
 
+  it("reports every XML body that holds something unreadable", async () => {
+    const { found } = await emit(`
+      union U { string, int32 }
+      model A { u: U; }
+      interface Parts {
+        @route("/a") @post a(@header contentType: "application/xml", @body body: A): void;
+        @route("/b") @post b(@header contentType: "application/xml", @body body: A): void;
+      }
+    `);
+
+    expect(found).toEqual(["unsupported-type", "unsupported-type"]);
+  });
+
+  it("refuses derived models that write a property differently", async () => {
+    const { found } = await emit(`
+      @discriminator("kind") model Pet { kind: string; }
+      model Cat extends Pet { kind: "cat"; tags: int32[]; }
+      model Dog extends Pet { kind: "dog"; tags: string[]; }
+      interface Parts {
+        @post send(@header contentType: "application/xml", @body body: Pet): void;
+      }
+    `);
+
+    expect(found).toContain("unsupported-type");
+  });
+
   it("writes no body conversion for JSON alone", async () => {
     const { outputs } = await emit("interface Parts { @post send(@body body: Widget): void; }");
 

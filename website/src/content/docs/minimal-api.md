@@ -71,7 +71,7 @@ A body may declare JSON, `application/x-www-form-urlencoded` and XML (`applicati
 | Model or dictionary | The body's fields; one inside it is written as JSON | Child elements, named by property or key |
 | Required list that is not sent | Empty | Empty |
 
-Fields, elements and attributes the spec does not declare are ignored. XML with a document type, or nested more than 64 deep, is refused. Neither format can send `null`.
+Fields, elements and attributes the spec does not declare are ignored. XML with a document type, or with elements more than 64 below the outermost, is refused with `400`, and XML over 4 MB with `413`. Forms have the limits ASP.NET Core sets, and their field names are merged without regard to case, keeping the first spelling. Neither format can send `null`.
 
 Reported as errors: a form body that is not a model or dictionary, unions whose cases are not written alike, `@discriminated` unions, tuples, merge patches, `@typespec/xml` decorators and XML names set with `@encodedName`. A `string` or `bytes` body sent only as XML is read whole, as text and byte bodies are.
 
