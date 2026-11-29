@@ -165,7 +165,8 @@ async function check(sample, { mocks = false, controllers = false }, log) {
 
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
-  await start(join(host, projects[0]));
+  // A host whose spec names policies starts only once it declares them, which a new one has not.
+  if (sample !== "auth") await start(join(host, projects[0]));
   // What the tests are told of the variant they run against.
   const constant = mocks ? "MOCKS" : controllers ? "CONTROLLERS" : undefined;
   const constants = constant ? [`-p:ExtraConstants=${constant}`] : [];

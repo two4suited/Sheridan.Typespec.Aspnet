@@ -63,6 +63,9 @@ public class CredentialTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "items";
+        builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "items";
+        Declared.Policies(builder.Services);
         builder.Services.AddAuthApi();
         builder.Services.AddSingleton(System.Reflection.DispatchProxy.Create<IItemsService, NoItems>());
         Validators.Add(builder.Services);

@@ -97,4 +97,19 @@ A key is read from the header, query value or cookie the spec names. Keys in a q
 | OAuth2 and OpenID Connect scopes listed in `@useAuth` are enforced | [ADR 0094](/decisions/0094-enforce-oauth2-scopes-of-use-auth/) |
 | An operation with no authentication declared requires sign-in; use `@useAuth(NoAuth)` to open it | [ADR 0095](/decisions/0095-require-sign-in-by-default/) |
 
+## Policies
+
+Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). It answers `401` to a caller nobody signed in, and `403` to one who signed in but does not have what is needed. The server does not apply the policies to its routes yet.
+
+A policy named by `@requiresPolicy` is yours to declare. The app does not start without it:
+
+```csharp
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Adults", policy => policy.RequireClaim("age", "adult"));
+```
+
+- Scopes are read from `scope` and `scp` claims, separated by spaces.
+- Roles and claim types are those your scheme gives the user. JWT bearer renames some claims, such as `sub`, unless `MapInboundClaims` is off.
+- A caller who sends two credentials has the roles and claims of both.
+
 Resource-based checks are planned for after 1.0.

@@ -21,6 +21,10 @@ export function renderApiSetup(
     authentication?: boolean;
     /** True when a scheme must be configured before the host can start. */
     configuration?: boolean;
+    /** True when operations have policies. */
+    authorization?: boolean;
+    /** True when the spec names policies that the host declares. */
+    namedPolicies?: boolean;
   } = {
     calls: [],
     selector: false,
@@ -41,6 +45,11 @@ export function renderApiSetup(
   if (endpoints.authentication) {
     register.push(
       `        global::${rootNamespace}.Authentication.AuthenticationSetup.AddGeneratedAuthentication(services);`,
+    );
+  }
+  if (endpoints.authorization) {
+    register.push(
+      `        global::${rootNamespace}.Authorization.AuthorizationSetup.AddGeneratedAuthorization(services);`,
     );
   }
   const minimal = endpoints.calls.length > 0;
@@ -141,6 +150,10 @@ export function renderApiSetup(
         this ${application} app)
     {
         RequireServices(app.Services);${
+          endpoints.namedPolicies
+            ? `\n        global::${rootNamespace}.Authorization.AuthorizationSetup.RequireNamedPolicies(app.Services);`
+            : ""
+        }${
           endpoints.configuration
             ? `\n        global::${rootNamespace}.Authentication.AuthenticationSetup.RequireConfiguration(app.Services);`
             : ""

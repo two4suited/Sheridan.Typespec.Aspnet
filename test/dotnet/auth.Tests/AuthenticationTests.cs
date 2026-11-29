@@ -43,6 +43,9 @@ public class AuthenticationTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(
             settings.ToDictionary(setting => setting.Name, setting => setting.Value));
+        builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "items";
+        Declared.Policies(builder.Services);
         builder.Services.AddAuthApi();
         builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
         Validators.Add(builder.Services);
