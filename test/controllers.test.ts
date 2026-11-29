@@ -32,7 +32,10 @@ describe("controllers", () => {
     const setup = getFile(outputs, "DemoApiExtensions.cs");
     expect(setup).toContain("AddControllers(services)");
     expect(setup).toContain("MapControllers(app);");
-    expect(setup).not.toContain("AddValidation");
+    expect(setup).toContain("AddValidation");
+    expect(setup).not.toContain("MvcOptions");
+    // Never called, so that validation knows the types of the bodies.
+    expect(getFile(outputs, "WidgetsController.cs")).toContain("void DescribeToValidation(");
     expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
   });
 

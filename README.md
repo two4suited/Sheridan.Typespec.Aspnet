@@ -7,7 +7,7 @@ A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in
 - C# models, enums and unions, with JSON converters, one JSON setup and validation attributes;
 - a service interface with result types for your code to implement, with a context that gives it the request;
 - with the `minimal` style, routes that bind and validate requests, call your services and send their results, with problem details for failures and an OpenAPI document in development;
-- with the `controllers` style, controllers that route requests, call your services and send their results; [validation, errors and OpenAPI](website/src/content/docs/controllers.md#not-available-yet) are not yet as in the `minimal` style;
+- with the `controllers` style, controllers that do the same, apart from the [OpenAPI document](website/src/content/docs/controllers.md#not-available-yet);
 - a solution with a host project that builds and runs, and a stub for each service, registered with dependency injection.
 
 Authentication, versioning, pagination, files and streaming are not generated yet. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).

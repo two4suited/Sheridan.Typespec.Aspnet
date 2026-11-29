@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. The `controllers` style is incomplete: its validation, errors and OpenAPI are not yet as described. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. The `controllers` style is incomplete: its OpenAPI is not yet as described. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. With the `controllers` style, `Add<Name>Api()` registers the controllers, and neither validation nor OpenAPI is set up; MVC checks requests by its own rules. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. With the `controllers` style, `Add<Name>Api()` registers the controllers and validation, and no OpenAPI is set up yet. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
@@ -343,7 +343,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 - Ambiguous unions use `JsonPolymorphic` or a generated classifier ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)).
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
 - A missing `required` member fails while reading JSON, before validation runs. Both styles must report it with the same problem details body.
-- Controllers use MVC model validation, not `AddValidation()`; both styles must reject the same input with the same body, which they do not yet.
+- Controllers validate with `AddValidation()` too, in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)).
 - Controller actions return `IActionResult` ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)).
 - Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 

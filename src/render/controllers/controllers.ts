@@ -66,20 +66,19 @@ function declaration(
   const attribute = attributes[source];
   const sent = (source === "route" && renamed.get(wireName!)) || wireName;
   const named = sent === undefined ? "" : `(Name = ${stringLiteral(sent)})`;
-  // MVC gives a value type its default when nothing is sent, unless it is told to require one.
-  const required =
-    (source === "query" || source === "header") &&
-    type !== "string" &&
-    !type.endsWith("?") &&
-    !type.endsWith("[]");
-  // MVC reads these by rules of its own, so a binder reads them as Minimal APIs do.
-  const text = source === "route" || source === "query" || source === "header";
+  // MVC reads these by rules of its own, so binders read them as Minimal APIs do.
+  // The emitter says what is required, as the host can change what MVC makes of nullability.
+  const optional = type.endsWith("?") || (source !== "body" && type.endsWith("[]"));
+  const required = optional ? "" : "Required";
+  const binder =
+    source === "cancellation"
+      ? undefined
+      : `${required}Wire${source === "body" ? "Body" : "Value"}Binder`;
   const list = [
     ...(attribute ? [`${mvc}.${attribute}Attribute${named}`] : []),
-    ...(text
-      ? [`${mvc}.ModelBinderAttribute(typeof(global::${rootNamespace}.Requests.WireValueBinder))`]
+    ...(binder
+      ? [`${mvc}.ModelBinderAttribute(typeof(global::${rootNamespace}.Requests.${binder}))`]
       : []),
-    ...(required ? [`${mvc}.ModelBinding.BindRequiredAttribute`] : []),
     ...(checks ?? []),
   ];
   return `${list.map((item) => `[${item}] `).join("")}${type} ${name}`;
@@ -130,6 +129,25 @@ function conditionAttributes(rootNamespace: string, found: Condition): string[] 
   ];
 }
 
+/**
+ * A method that is never called. `AddValidation()` learns which types to check from the calls that
+ * map endpoints, so one names the type of each body.
+ */
+function discovery(bodies: string[]): string[] {
+  const builder = "global::Microsoft.AspNetCore.Builder";
+  return [
+    "    // Never called: it tells AddValidation() which types the actions take.",
+    "    internal static void DescribeToValidation(",
+    "        global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)",
+    "    {",
+    ...bodies.map(
+      (type) =>
+        `        ${builder}.EndpointRouteBuilderExtensions.MapPost(routes, "", (${type} body) => { });`,
+    ),
+    "    }",
+  ];
+}
+
 /** Renders the controller of every group. */
 export function renderControllers(
   rootNamespace: string,
@@ -139,6 +157,8 @@ export function renderControllers(
 ): RenderedFile[] {
   return services.map((service) => {
     const { name, file, handlers } = service.endpoints;
+    /** The types of the bodies, which validation must be told of. */
+    const bodies = new Set<string>();
     const routes = service.operations.map((o) => routing.routes.get(o.operation)!);
     const prefix = commonPrefix(routes.map((route) => route.segments));
     const contract = `global::${service.namespace}.${service.name}`;
@@ -147,9 +167,16 @@ export function renderControllers(
 
     const actions = service.operations.map(({ operation, method }, index) => {
       const { binding, arms, responses } = handle(service, index);
+      for (const parameter of binding.parameters) {
+        if (parameter.source === "body") bodies.add(parameter.type);
+      }
       const route = template(routes[index].segments.slice(prefix), renamed);
       const found = routing.conditions.get(operation);
-      const accepts = found?.accepted.length ? found.accepted : binding.accepts;
+      // As ASP.NET Core says of a Minimal API handler that takes a body, so that routing refuses
+      // another content type in both styles.
+      const json = binding.parameters.some((p) => p.source === "body") ? ["application/json"] : [];
+      const declared = binding.accepts.length ? binding.accepts : json;
+      const accepts = found?.accepted.length ? found.accepted : declared;
       const marks = [
         `${mvc}.${verbs[operation.verb]}Attribute${route || !prefix ? `(${stringLiteral(route)})` : ""}`,
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
@@ -187,6 +214,8 @@ export function renderControllers(
       `[${mvc}.ApiControllerAttribute]`,
       // What the spec answers without a body keeps none.
       `[${mvc}.SkipStatusCodePagesAttribute]`,
+      `[global::${rootNamespace}.Requests.ValidateArgumentsAttribute]`,
+      `[global::${rootNamespace}.Requests.RefusedRequestsAttribute]`,
       // An error the spec gives no body has none, where MVC would describe a problem.
       `[${mvc}.ProducesErrorResponseTypeAttribute(typeof(void))]`,
       ...(prefix ? [`[${mvc}.RouteAttribute(${stringLiteral(base)})]`] : []),
@@ -201,6 +230,7 @@ export function renderControllers(
       "#pragma warning disable CS1591",
       actions.join("\n\n"),
       "#pragma warning restore CS1591",
+      ...(bodies.size ? ["", ...discovery([...bodies])] : []),
       "}",
     ];
     return { path: file, content: csharpFile(service.namespace, body.join("\n")) };
@@ -251,23 +281,41 @@ public sealed class BytesActionResult(int statusCode, byte[]? body, string conte
   );
 }
 
-/** The generated model binder, which reads the text of a value as Minimal APIs do. */
+/** The generated binders and filter, which bind and check requests as Minimal APIs do. */
 export function renderActionBinding(rootNamespace: string): string {
   return csharpFile(
     `${rootNamespace}.Requests`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
+using global::System.Collections.Concurrent;
 using global::System.Collections.Generic;
 using global::System.Globalization;
+using global::System.Linq;
+using global::System.Reflection;
+using global::System.Runtime.CompilerServices;
+using global::System.Runtime.ExceptionServices;
+using global::System.Text.Json;
 using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Http;
+using global::Microsoft.AspNetCore.Http.Features;
+using global::Microsoft.AspNetCore.Mvc;
+using global::Microsoft.AspNetCore.Mvc.Controllers;
+using global::Microsoft.AspNetCore.Mvc.Filters;
 using global::Microsoft.AspNetCore.Mvc.ModelBinding;
+using global::Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using global::Microsoft.Extensions.DependencyInjection;
+using global::Microsoft.Extensions.Options;
+using global::Microsoft.Extensions.Validation;
 
 /// <summary>
 /// Reads a value of the route, query or headers as Minimal APIs do: an empty value is kept,
 /// repeated values are joined, and a number or boolean must be one.
 /// </summary>
-internal sealed class WireValueBinder : IModelBinder
+internal class WireValueBinder : IModelBinder
 {
+    /// <summary>True when a request must send the value.</summary>
+    protected virtual bool Required => false;
+
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
         var request = bindingContext.HttpContext.Request;
@@ -289,81 +337,229 @@ internal sealed class WireValueBinder : IModelBinder
         }
 
         var type = bindingContext.ModelType;
+        object? model;
         if (type.IsArray)
         {
             var item = type.GetElementType()!;
             var items = Array.CreateInstance(item, values.Length);
             for (var index = 0; index < values.Length; index++)
             {
-                if (!TryRead(item, values[index] ?? "", out var read))
-                {
-                    return Refuse(bindingContext, name);
-                }
-
-                items.SetValue(read, index);
+                items.SetValue(Read(item, values[index] ?? "", name), index);
             }
 
-            bindingContext.Result = ModelBindingResult.Success(items);
+            model = items;
         }
         else if (values.Length > 0)
         {
             var text = values.Length == 1 ? values[0] ?? "" : string.Join(",", values);
-            if (!TryRead(type, text, out var read))
-            {
-                return Refuse(bindingContext, name);
-            }
-
-            bindingContext.Result = ModelBindingResult.Success(read);
+            model = Read(type, text, name);
+        }
+        else if (Required)
+        {
+            throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
+        }
+        else
+        {
+            return Task.CompletedTask;
         }
 
+        Bound.Set(bindingContext, model);
         return Task.CompletedTask;
     }
 
-    private static Task Refuse(ModelBindingContext context, string name)
-    {
-        context.ModelState.TryAddModelError(context.ModelName, $"The value \\"{name}\\" is not valid.");
-        return Task.CompletedTask;
-    }
-
-    private static bool TryRead(Type type, string text, out object? value)
+    private static object Read(Type type, string text, string name)
     {
         var held = Nullable.GetUnderlyingType(type) ?? type;
-        value = text;
         if (held == typeof(string))
         {
-            return true;
+            return text;
         }
 
         if (held == typeof(bool))
         {
-            var read = bool.TryParse(text, out var flag);
-            value = flag;
-            return read;
+            return bool.TryParse(text, out var flag) ? flag : throw Invalid(name);
         }
 
         return Type.GetTypeCode(held) switch
         {
-            TypeCode.SByte => Number<sbyte>(text, out value),
-            TypeCode.Int16 => Number<short>(text, out value),
-            TypeCode.Int32 => Number<int>(text, out value),
-            TypeCode.Int64 => Number<long>(text, out value),
-            TypeCode.Byte => Number<byte>(text, out value),
-            TypeCode.UInt16 => Number<ushort>(text, out value),
-            TypeCode.UInt32 => Number<uint>(text, out value),
-            TypeCode.UInt64 => Number<ulong>(text, out value),
-            TypeCode.Single => Number<float>(text, out value),
-            TypeCode.Double => Number<double>(text, out value),
-            TypeCode.Decimal => Number<decimal>(text, out value),
+            TypeCode.SByte => Number<sbyte>(text, name),
+            TypeCode.Int16 => Number<short>(text, name),
+            TypeCode.Int32 => Number<int>(text, name),
+            TypeCode.Int64 => Number<long>(text, name),
+            TypeCode.Byte => Number<byte>(text, name),
+            TypeCode.UInt16 => Number<ushort>(text, name),
+            TypeCode.UInt32 => Number<uint>(text, name),
+            TypeCode.UInt64 => Number<ulong>(text, name),
+            TypeCode.Single => Number<float>(text, name),
+            TypeCode.Double => Number<double>(text, name),
+            TypeCode.Decimal => Number<decimal>(text, name),
             _ => throw new InvalidOperationException($"A value of {held} cannot be read."),
         };
     }
 
-    private static bool Number<T>(string text, out object? value)
-        where T : IParsable<T>
+    private static T Number<T>(string text, string name)
+        where T : IParsable<T> =>
+        T.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : throw Invalid(name);
+
+    private static BadHttpRequestException Invalid(string name) =>
+        new($"The value \\"{name}\\" is not valid.");
+}
+
+/// <summary>A value of the route, query or headers that a request must send.</summary>
+internal sealed class RequiredWireValueBinder : WireValueBinder
+{
+    protected override bool Required => true;
+}
+
+/// <summary>A JSON body that a request must send.</summary>
+internal sealed class RequiredWireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions> json)
+    : WireBodyBinder(json)
+{
+    protected override bool Required => true;
+}
+
+/// <summary>Reads a JSON body as Minimal APIs do.</summary>
+internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions> json)
+    : IModelBinder
+{
+    /// <summary>True when a request must send a body.</summary>
+    protected virtual bool Required => false;
+
+    public async Task BindModelAsync(ModelBindingContext bindingContext)
     {
-        var read = T.TryParse(text, CultureInfo.InvariantCulture, out var number);
-        value = number;
-        return read;
+        var context = bindingContext.HttpContext;
+        var request = context.Request;
+        object? model = null;
+        if (context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+        {
+            if (!request.HasJsonContentType())
+            {
+                throw new BadHttpRequestException("A JSON body is expected.", 415);
+            }
+
+            try
+            {
+                model = await request.ReadFromJsonAsync(
+                    bindingContext.ModelType, json.Value.SerializerOptions, context.RequestAborted);
+            }
+            catch (Exception exception) when (exception is JsonException
+                || (exception is NotSupportedException && exception.Source == "System.Text.Json"))
+            {
+                // Also JSON naming no kind of an abstract model.
+                throw new BadHttpRequestException("The body cannot be read.", 400, exception);
+            }
+        }
+
+        if (model is null && Required)
+        {
+            throw new BadHttpRequestException("A body is required.");
+        }
+
+        Bound.Set(bindingContext, model);
+    }
+}
+
+internal static class Bound
+{
+    /// <summary>Gives the action a value, which MVC is not to check.</summary>
+    public static void Set(ModelBindingContext context, object? model)
+    {
+        if (model is not null)
+        {
+            context.ValidationState[model] = new ValidationStateEntry { SuppressValidation = true };
+        }
+
+        context.Result = ModelBindingResult.Success(model);
+    }
+}
+
+/// <summary>
+/// Keeps a refused request from the exception filters of the host, which Minimal APIs do not run,
+/// so that it is answered as there.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class RefusedRequestsAttribute : Attribute, IExceptionFilter
+{
+    public void OnException(ExceptionContext context)
+    {
+        if (context.Exception is BadHttpRequestException or RequestInvalidException)
+        {
+            // Thrown again once the filters are done, for the middleware to answer.
+            context.Result = new Rethrown(ExceptionDispatchInfo.Capture(context.Exception));
+            context.ExceptionHandled = true;
+        }
+    }
+
+    private sealed class Rethrown(ExceptionDispatchInfo exception) : IActionResult
+    {
+        public Task ExecuteResultAsync(ActionContext context)
+        {
+            exception.Throw();
+            return Task.CompletedTask;
+        }
+    }
+}
+
+/// <summary>Checks the arguments of an action with the validation Minimal APIs use.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class ValidateArgumentsAttribute : Attribute, IAsyncActionFilter
+{
+    // Found once for each parameter, as for an endpoint.
+    private static readonly ConditionalWeakTable<
+        ValidationOptions, ConcurrentDictionary<ParameterInfo, IValidatableParameterInfo?>> Known = new();
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var http = context.HttpContext;
+        var options = http.RequestServices.GetRequiredService<IOptions<ValidationOptions>>().Value;
+        var found = new ValidateContext { ValidationOptions = options, ServiceProvider = http.RequestServices };
+        var known = Known.GetOrCreateValue(options);
+        foreach (var parameter in context.ActionDescriptor.Parameters)
+        {
+            if (parameter is ControllerParameterDescriptor { ParameterInfo: var info }
+                && known.GetOrAdd(
+                    info,
+                    asked => options.TryGetValidatableParameterInfo(asked, out var made) ? made : null)
+                    is { } checks)
+            {
+                context.ActionArguments.TryGetValue(parameter.Name, out var value);
+                await checks.ValidateAsync(value, found, http.RequestAborted);
+            }
+        }
+
+        if (found.ValidationErrors is { Count: > 0 } errors)
+        {
+            var messages = errors.ToDictionary(
+                error => error.Key, error => error.Value.Select(found => found.ErrorMessage).ToArray());
+            context.Result = new Invalid(new HttpValidationProblemDetails(messages) { Status = 400 });
+            return;
+        }
+
+        await next();
+    }
+
+    // Written as the validation of Minimal APIs writes it.
+    private sealed class Invalid(HttpValidationProblemDetails problem) : IActionResult
+    {
+        public async Task ExecuteResultAsync(ActionContext context)
+        {
+            var http = context.HttpContext;
+            http.Response.StatusCode = 400;
+            var written = new ProblemDetailsContext { HttpContext = http, ProblemDetails = problem };
+            foreach (var writer in http.RequestServices.GetServices<IProblemDetailsWriter>())
+            {
+                // MVC's own writer leaves out the errors, and Minimal APIs do not have it.
+                if (writer.GetType().Assembly != typeof(ControllerBase).Assembly
+                    && writer.GetType().Namespace?.StartsWith("Microsoft.AspNetCore.Mvc") != true
+                    && writer.CanWrite(written))
+                {
+                    await writer.WriteAsync(written);
+                    return;
+                }
+            }
+
+            await http.Response.WriteAsJsonAsync(problem, http.RequestAborted);
+        }
     }
 }`,
   );
