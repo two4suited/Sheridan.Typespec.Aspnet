@@ -40,6 +40,7 @@ import {
   isExcluded,
   namespacePath,
   scalarOf,
+  typeEncoding,
   TypeCollector,
   type BodyRule,
 } from "./collect-types.js";
@@ -430,6 +431,36 @@ function bodyType(body: HttpPayloadBody) {
   return body.bodyKind === "multipart" ? undefined : body.type;
 }
 
+/**
+ * Warns of dates and durations that a body holds outside any model, with an encoding other than the
+ * one the JSON settings use (ADR 0115).
+ */
+function checkBodyEncoding(
+  program: Program,
+  body: Extract<HttpPayloadBody, { bodyKind: "single" }>,
+) {
+  const property = body.property;
+  // A model's properties declare their own.
+  const scalar = scalarOf(program, body.type);
+  if (!scalar || !body.contentTypes.some((type) => type.includes("json"))) return;
+  let base = scalar;
+  while (base.baseScalar) base = base.baseScalar;
+  const format = ["utcDateTime", "offsetDateTime", "unixTimestamp32"].includes(base.name)
+    ? "RFC 3339"
+    : base.name === "duration"
+      ? "ISO 8601"
+      : undefined;
+  if (!format) return;
+  const encoding = property ? encodingOf(program, property) : typeEncoding(program, body.type);
+  const usual = format === "RFC 3339" ? "rfc3339" : "ISO8601";
+  if (!encoding || (encoding.name === usual && encoding.wireType === "string")) return;
+  reportDiagnostic(program, {
+    code: "body-encoding-not-applied",
+    format: { format },
+    target: property ?? scalar,
+  });
+}
+
 function collectBody(
   program: Program,
   collector: TypeCollector,
@@ -462,6 +493,7 @@ function collectBody(
     case "single": {
       const explicit = body.property !== undefined && isBody(program, body.property);
       const read = () => collector.body(body.type, usage, bodyRule(program, context, explicit));
+      checkBodyEncoding(program, body);
       return {
         kind: "single",
         type: body.property ? collector.at(body.property, read) : read(),

@@ -87,6 +87,9 @@ public sealed class UtcDateTimeConverter : JsonConverter<DateTimeOffset>
 /// </summary>
 public sealed class DateTimeConverter : JsonConverter<DateTimeOffset>
 {
+    private static readonly UtcDateTimeConverter Utc = new();
+    private static readonly OffsetDateTimeConverter Kept = new();
+
     public override DateTimeOffset Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
         Rfc3339.Read(ref reader);
@@ -94,9 +97,7 @@ public sealed class DateTimeConverter : JsonConverter<DateTimeOffset>
     public override void Write(
         Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
     {
-        JsonConverter<DateTimeOffset> converter = value.Offset == TimeSpan.Zero
-            ? new UtcDateTimeConverter()
-            : new OffsetDateTimeConverter();
+        JsonConverter<DateTimeOffset> converter = value.Offset == TimeSpan.Zero ? Utc : Kept;
         converter.Write(writer, value, options);
     }
 }

@@ -28,7 +28,8 @@ Chosen option: "Add converters for `TimeSpan` and `DateTimeOffset` to the genera
 
 * Good, because bodies follow the spec wherever the values are.
 * Bad, because the host's own types follow it too: their `TimeSpan` is written as `PT1M30S`, and a date without an offset is refused. A converter of the host's must come before these, with `Converters.Insert(0, …)`.
-* Bad, because a whole body with another `@encode`, or an `offsetDateTime` of no offset, is not told apart: the first is not applied, and the second is written with `Z`, which means the same.
+* Bad, because a whole body with another `@encode` is not told apart: it is not applied, and `body-encoding-not-applied` warns of it.
+* Bad, because the two kinds of date are not told apart there either: a `utcDateTime` keeps the offset it is given, and an `offsetDateTime` of no offset is written with `Z`. Each means the same instant.
 
 ### Confirmation
 

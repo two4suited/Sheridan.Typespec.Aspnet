@@ -230,6 +230,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`This encoding cannot be generated: ${"what"}.`,
       },
     },
+    "body-encoding-not-applied": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`The encoding of this body cannot be applied, as no property declares its values. They are sent as ${"format"}. Put the values in a model.`,
+      },
+    },
     "default-not-applied": {
       severity: "warning",
       messages: {

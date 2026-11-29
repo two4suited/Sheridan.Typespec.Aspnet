@@ -241,6 +241,33 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
         // OpenAPI cannot see the names an enum's converter reads, so they are listed here.
         ListNames(schema, held);
 
+        // Nor dates and durations there, which the converters of the settings read.
+        if (context.JsonTypeInfo is
+            {
+                Kind: JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary,
+                ElementType: { } timed,
+            }
+            && (Nullable.GetUnderlyingType(timed) ?? timed) is var plainItem
+            && (plainItem == typeof(TimeSpan) || plainItem == typeof(DateTimeOffset))
+            && context.JsonPropertyInfo is null)
+        {
+            var item = new OpenApiSchema
+            {
+                Type = Nullable.GetUnderlyingType(timed) is null
+                    ? JsonSchemaType.String
+                    : JsonSchemaType.String | JsonSchemaType.Null,
+                Format = plainItem == typeof(TimeSpan) ? "duration" : "date-time",
+            };
+            if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Dictionary)
+            {
+                schema.AdditionalProperties = item;
+            }
+            else
+            {
+                schema.Items = item;
+            }
+        }
+
         // Nor does it describe such an enum inside a list or a dictionary.
         if (context.JsonTypeInfo is
             {
