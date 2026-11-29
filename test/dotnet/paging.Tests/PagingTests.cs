@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Paging;
 using Xunit;
@@ -199,6 +200,35 @@ public class PagingTests(Server server) : IClassFixture<Server>
         Assert.Equal(new[] { 3, 4 }, Ids((await Get(page["previous"]!.GetValue<string>())).Page));
         Assert.Equal(start, page["first"]!.GetValue<string>());
         Assert.Equal(new[] { 5 }, Ids((await Get(page["last"]!.GetValue<string>())).Page));
+    }
+
+    private static IRequestContext Context(HttpContext http)
+    {
+        var services = new ServiceCollection();
+        services.AddPagingApi();
+        var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = http;
+        return provider.CreateScope().ServiceProvider.GetRequiredService<IRequestContext>();
+    }
+
+    [Fact]
+    public void ALinkCannotNameAnotherHost()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = "//evil.example/x";
+
+        Assert.Equal("/evil.example/x", Context(http).PathAndQuery);
+        Assert.Equal("/evil.example/x?a=1", Context(http).With(("a", "1")).ToString());
+    }
+
+    [Fact]
+    public void ALinkHoldsNoCharacterAUrlCannot()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/x";
+        http.Request.QueryString = new QueryString("?q=\"<a b>\"&kept=%26+1");
+
+        Assert.Equal("/x?q=%22%3Ca%20b%3E%22&kept=%26+1", Context(http).PathAndQuery);
     }
 
     [Fact]

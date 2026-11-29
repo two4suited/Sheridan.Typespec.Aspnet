@@ -135,6 +135,16 @@ describe("pagination", () => {
     expect(Object.keys(outputs).filter((path) => path.endsWith("PageLinks.cs"))).toEqual([]);
   });
 
+  it("renames a namespace of the spec that has the name of the helpers", async () => {
+    const { outputs, found } = await emit(`
+      ${page} @list op list(): Page;
+      namespace PageLinks { model Thing { a: string; } @route("/t") op t(): Thing; }
+    `);
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "PageLinksTypes/Thing.cs")).toContain("namespace Demo.PageLinksTypes;");
+  });
+
   it("renames a type of the spec that has the name of the helpers", async () => {
     const { outputs, found } = await emit(
       `${page} model PageLinks { a: string; } @list op list(): Page; @route("/l") op links(): PageLinks;`,
