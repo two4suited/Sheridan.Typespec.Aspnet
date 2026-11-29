@@ -39,17 +39,38 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 ## Failing scenarios
 
-[`test/conformance/expected.json`](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/test/conformance/expected.json) names every one. Where the cause is known:
+[`test/conformance/expected.json`](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/test/conformance/expected.json) names every one. Each has one of three causes.
 
-| Scenarios | Cause |
+### Faults
+
+| Scenarios | Fault |
 |---|---|
-| An invalid API key, or an OAuth2 request with no token | Answered with `401`, where the scenario expects `403` |
-| An `Accept` header naming none of a response's content types | Answered with `404`, where the scenario expects `400` |
-| Booleans written as `"TRUE"` or `"fAlSe"` | These test what a client accepts. A generated service cannot return such a value |
-| An unknown value of a fixed enum | Refused with `400`, where the scenario expects `500` |
-| A response with a missing or unknown discriminator | These test what a client accepts. A generated service cannot return such a value |
+| `encode/bytes`: a whole body of base64url bytes | The encoding is not applied: such a request is refused with `400`, and a response is written as base64 ([issue 169](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/169)) |
+| `type/model/inheritance/single-discriminator`: a discriminated model with no derived models | It is generated as abstract, so the server cannot read it ([issue 170](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/170)) |
+| `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
 
-The causes of the others, in `encode/bytes`, `encode/datetime`, `payload/head`, `payload/json-merge-patch`, `payload/media-type`, `server/versions/versioned`, `type/model/inheritance/single-discriminator` and `type/model/visibility`, have not been worked out. Some may be limits of the test rather than of the server.
+### Differences kept
+
+These are [proposed to stay](/decisions/0116-keep-some-answers-the-http-specs-do-not-expect/) as they are.
+
+| Scenarios | The server | The scenario expects |
+|---|---|---|
+| `authentication/api-key` and `authentication/oauth2`: invalid or missing credentials | `401` | `403` |
+| `payload/content-negotiation`: an `Accept` header naming none of a response's content types | `404` | `400` |
+| `type/enum/fixed`: an unknown value of a fixed enum | `400` | `500` |
+| `encode/datetime`: a date and time in a response header | `2022-08-26T18:38:00Z` | `2022-08-26T18:38:00.000Z` |
+| `server/versions/versioned`: a version that no parameter typed as the version enum sends | Routes [start with the version](/versioning/) | Routes without it |
+| `payload/json-merge-patch`: `null` for a property of a hand-written patch model that does not allow it | `400` | `null` accepted. Write the body as `MergePatchUpdate<T>`, or add `\| null` |
+
+### Limits of the test
+
+| Scenarios | Limit |
+|---|---|
+| `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
+| `type/model/visibility`: `putReadOnlyModel` | The scenario expects `{}`, and the test sends no body |
+| `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
+| `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
+| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` | These test what a client accepts, as above |
 
 ## Run it
 
