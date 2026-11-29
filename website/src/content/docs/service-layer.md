@@ -108,6 +108,8 @@ builder.Services.AddScoped<global::Demo.IPartsService, global::Demo.Api.Services
 
 `Map<Name>Api()` makes this check. Copy the line above `builder.Build()`.
 
+A spec with `ApiKeyAuth` or `BasicAuth` adds a line for each [validator](/authorization/#api-keys-and-basic-authentication) too, checked in the same way. A spec may also ask your host to [declare policies, or to register a way to sign in](/authorization/).
+
 ## The request
 
 Ask for `IRequestContext` in your service's constructor to see who is calling and what was sent:
