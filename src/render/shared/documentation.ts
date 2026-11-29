@@ -21,7 +21,14 @@ export interface Documentation {
   operation?: string;
 }
 
-const floats: Record<string, string> = { float32: "float", float64: "double" };
+/** The wire types that a document has a format of their own for. */
+const wireFormats: Record<string, string> = {
+  ...Object.fromEntries(
+    ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"].map((n) => [n, n]),
+  ),
+  float32: "float",
+  float64: "double",
+};
 
 /**
  * The type and format a document gives a value sent with an encoding that its C# type does not
@@ -34,7 +41,8 @@ function encoded(encoding: EncodingModel | undefined): string | undefined {
   if (name === "unixTimestamp") return "integer unixtime";
   if (name !== "seconds" && name !== "milliseconds") return undefined;
   const whole = /int/.test(wireType);
-  return `${whole ? "integer" : "number"} ${floats[wireType] ?? wireType}`;
+  // As @typespec/openapi3 does, a wire type such as `integer` is described by the encoding.
+  return `${whole ? "integer" : "number"} ${wireFormats[wireType] ?? name}`;
 }
 
 /** The name of the OpenAPI document of a version, which is part of its address. */

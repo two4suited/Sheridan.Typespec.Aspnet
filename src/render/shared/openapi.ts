@@ -261,13 +261,14 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
 
         operation.Responses = responses;
 
-        // Bytes that are not in JSON are sent as they are.
+        // Bytes that are neither JSON nor text are sent as they are.
         var raw = (operation.RequestBody?.Content ?? new Dictionary<string, IOpenApiMediaType>())
             .Concat(responses.Values.SelectMany(
                 response => response.Content ?? new Dictionary<string, IOpenApiMediaType>()));
         foreach (var (media, sentAs) in raw)
         {
-            if (!media.Contains("json") && sentAs.Schema is OpenApiSchema { Format: "byte" } bytes)
+            if (!media.Contains("json") && !media.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+                && sentAs.Schema is OpenApiSchema { Format: "byte" } bytes)
             {
                 bytes.Format = "binary";
             }

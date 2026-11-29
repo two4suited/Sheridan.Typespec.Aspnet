@@ -127,9 +127,12 @@ With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves 
 
 Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. `@operationId` names an operation when `@typespec/openapi` is installed.
 
-Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)):
+Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)), among them:
 
-- Operations sharing a verb and route appear once.
+- Operations sharing a verb and route appear once, with the id of one of them.
+- A property encoded as a duration in `int32` or `float32` shows `int64` or `double`.
+- A `decimal128` shows the format `decimal`.
+- Dates in a list header show `http-date`, as the server writes them.
 - A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
 - A union response is a component of its own.
 - A `numeric` is described with the format `decimal`.

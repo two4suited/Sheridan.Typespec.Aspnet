@@ -142,6 +142,36 @@ describe("OpenAPI in the generated server", () => {
   });
 });
 
+describe("what a served document is told of an operation", () => {
+  const generated = async (code: string) => {
+    const { outputs } = await EmitterTester.compile(
+      `import "@typespec/http"; using Http; @service namespace Demo; ${code}`,
+    );
+    return getFile(outputs, "DemoEndpoints.cs");
+  };
+
+  it("holds the type and format of an encoded parameter", async () => {
+    const endpoints = await generated(`
+      @get op read(
+        @query @encode("seconds", int32) wait?: duration,
+        @query @encode("seconds", integer) whole?: duration,
+        @query @encode("milliseconds", float) part?: duration,
+        @header since: utcDateTime,
+      ): void;`);
+
+    expect(endpoints).toContain('Encoded: "integer int32"');
+    expect(endpoints).toContain('Encoded: "integer seconds"');
+    expect(endpoints).toContain('Encoded: "number milliseconds"');
+    expect(endpoints).toContain('Encoded: "string http-date"');
+  });
+
+  it("holds a default as JSON, escaped for C#", async () => {
+    const endpoints = await generated(`@get op read(@query text?: string = "a\\"b\\\\c"): void;`);
+
+    expect(endpoints).toContain('Default: "\\"a\\\\\\"b\\\\\\\\c\\""');
+  });
+});
+
 describe("the schemes of a served document", () => {
   const document = async (code: string) => {
     const [{ outputs }, diagnostics] = await EmitterTester.compileAndDiagnose(
