@@ -91,7 +91,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 ## Boundary between generated and developer code
 
-![Planned design: the generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
+![The generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
 
 | Generated project | Host project |
 |---|---|
@@ -323,7 +323,7 @@ Both styles read routes with the shared code in `render/shared/routes.ts`, from 
 
 In the `controllers` style each group gets a class `<Group>Controller`, named in the same way, whose actions take the service from its constructor, route with attributes and switch over its result into action results ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)). `render/shared/responses.ts` decides what each case sends, for both styles. A route parameter MVC reserves, such as `action`, is renamed with a leading `_`.
 
- `render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
+`render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
 
 Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
 
@@ -335,7 +335,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 
 ## HTTP mapping
 
-`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group, or `[SkipStatusCodePages]` on each controller, turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group, turns status code pages off once a request is bound, and `[SkipStatusCodePages]` does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
@@ -347,7 +347,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 - Ambiguous unions use `JsonPolymorphic` or a generated classifier ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)).
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
 - A missing `required` member fails while reading JSON, before validation runs. Both styles report it with the same problem details body.
-- Controllers read JSON bodies with a generated binder and validate with `AddValidation()` in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)). Each declares its types to the validation generator in a method that is never called.
+- Controllers read JSON bodies with a generated binder and validate with `AddValidation()` in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)). Each controller with a body declares its types to the validation generator in a method that is never called.
 - Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 
 ## Regeneration
