@@ -129,9 +129,12 @@ export interface EnumDeclaration extends DeclarationBase {
   members: (Documented & { name: string; value: string | number })[];
 }
 
+/** A case of a union. */
+export type VariantModel = Documented & { name: string | undefined; type: TypeRef };
+
 export interface UnionDeclaration extends DeclarationBase {
   kind: "union";
-  variants: (Documented & { name: string | undefined; type: TypeRef })[];
+  variants: VariantModel[];
   /** Set on a union's body shape, whose cases are body shapes. */
   omitted?: string[];
   /** Set with `omitted` for a request shape, such as "Create". */

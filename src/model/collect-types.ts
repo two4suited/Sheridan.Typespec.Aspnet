@@ -55,6 +55,7 @@ import type {
   TypeDeclaration,
   TypeId,
   TypeRef,
+  VariantModel,
   VersionRef,
 } from "./types.js";
 
@@ -574,6 +575,7 @@ export class TypeCollector {
     }
 
     const [discriminated] = getDiscriminatedUnion(this.program, union);
+    const flat = !discriminated && this.#flatChoices(nonNull);
     const path = (name: string | undefined, index: number) => [
       ...this.#path(union.name, usage),
       name ?? `variant${index + 1}`,
@@ -589,18 +591,69 @@ export class TypeCollector {
           envelopeProperty: discriminated.options.envelopePropertyName,
         },
       }),
-      variants: nonNull.map((variant, index) => {
-        const name = typeof variant.name === "string" ? variant.name : undefined;
-        return {
-          ...documentation(this.program, variant),
-          name,
-          type: shape
-            ? this.body(variant.type, path(name, index), shape.rule)
-            : this.reference(variant.type, path(name, index)),
-        };
-      }),
+      variants:
+        flat ||
+        nonNull.map((variant, index) => {
+          const name = typeof variant.name === "string" ? variant.name : undefined;
+          return {
+            ...documentation(this.program, variant),
+            name,
+            type: shape
+              ? this.body(variant.type, path(name, index), shape.rule)
+              : this.reference(variant.type, path(name, index)),
+          };
+        }),
     }));
     return nullable ? { kind: "nullable", type: reference } : reference;
+  }
+
+  /**
+   * The values of a union that holds other unions or enums of strings or numbers, such as
+   * `union State { "Moving", Done, string }`, as if all were written in it. Undefined for any
+   * other union, and for one that holds none of those.
+   */
+  #flatChoices(variants: UnionVariant[]): VariantModel[] | undefined {
+    const found: VariantModel[] = [];
+    /** Values already taken: the first to name one wins. */
+    const taken = new Set<string | number>();
+    const seen = new Set<Type>();
+    let text = false;
+    let nested = false;
+    const add = (source: Type, name: string | undefined, value: string | number) => {
+      if (taken.has(value)) return;
+      taken.add(value);
+      found.push({
+        ...documentation(this.program, source),
+        name,
+        type: { kind: "literal", value },
+      });
+    };
+    const walk = (variants: UnionVariant[]): boolean =>
+      variants.every((variant) => {
+        const { type } = variant;
+        const name = typeof variant.name === "string" ? variant.name : undefined;
+        if (type.kind === "String" || type.kind === "Number") {
+          add(variant, name, type.value);
+        } else if (type.kind === "Scalar" && type.name === "string" && isBuiltin(type)) {
+          if (!text) found.push({ name, type: { kind: "scalar", name: "string" } });
+          text = true;
+        } else if (type.kind === "Enum") {
+          nested = true;
+          for (const member of type.members.values()) {
+            add(member, member.name, member.value ?? member.name);
+          }
+        } else if (type.kind === "Union" && !getDiscriminatedUnion(this.program, type)[0]) {
+          nested = true;
+          if (seen.has(type)) return true;
+          seen.add(type);
+          // A case that is `null` is not flattened, as it would be lost.
+          return walk([...type.variants.values()]);
+        } else {
+          return false;
+        }
+        return true;
+      });
+    return walk(variants) && nested && taken.size > 0 ? found : undefined;
   }
 
   #scalar(scalar: Scalar, usage: string[]): TypeRef {

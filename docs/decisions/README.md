@@ -117,3 +117,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted |
 | [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | proposed |
 | [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | proposed |
+| [0114](0114-flatten-unions-of-values.md) | Write nested unions of values into the outer union | proposed |

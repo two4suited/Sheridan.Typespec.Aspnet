@@ -72,6 +72,8 @@ function start(project) {
       // The samples that sign callers in need to be told whose tokens to accept.
       Authentication__Schemes__BearerAuth__Authority: "https://login.example.com",
       Authentication__Schemes__BearerAuth__ValidAudiences__0: "sample",
+      Authentication__Schemes__OAuth2Auth__Authority: "https://login.example.com",
+      Authentication__Schemes__OAuth2Auth__ValidAudiences__0: "sample",
     },
   });
   return new Promise((resolve, reject) => {

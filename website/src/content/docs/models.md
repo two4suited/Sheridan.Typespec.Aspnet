@@ -50,6 +50,7 @@ Only models used by an operation are generated.
 |---|---|
 | `enum Color { Red, Green }` | An `enum`; only a declared value, exactly as written, is accepted |
 | `"small" \| "large" \| string` | A record struct: `Size.Small`, or any other string |
+| A union holding unions or enums of such values, such as `union State { "moving", Done, string }` | One `enum` or record struct with every value |
 | `string \| int32` | `union Id(string, int)` |
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
 | `@discriminated` union | A C# union read by its discriminator |

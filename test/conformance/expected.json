@@ -149,8 +149,6 @@
     },
     "type/union": {
       "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON.",
-        "unsupported-type: This type cannot be generated: union whose cases share a C# type.",
         "unsupported-type: This type cannot be generated: union with this mix of values."
       ]
     },
@@ -315,8 +313,6 @@
     },
     "type/union": {
       "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON.",
-        "unsupported-type: This type cannot be generated: union whose cases share a C# type.",
         "unsupported-type: This type cannot be generated: union with this mix of values."
       ]
     },
