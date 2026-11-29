@@ -44,6 +44,7 @@ import {
   type BodyRule,
 } from "./collect-types.js";
 import { exampleOf, operationExamples } from "./examples.js";
+import { reportOutsideOperations } from "./outside.js";
 import { readServices, serverUrl, versioned, type SnapshotVersion } from "./versions.js";
 import type {
   ApiModel,
@@ -61,6 +62,7 @@ import type {
 export function collectModel(program: Program): ApiModel {
   // Also said here, for a spec that does not import this library, which runs no validator.
   checkAuthorization(program);
+  reportOutsideOperations(program);
   const collector = new TypeCollector(program);
   const authorize = authorizationResolver(program);
   const services = readServices(program).map(({ service, version }) => {
@@ -113,7 +115,10 @@ function collectService(
     if (!authorization.anonymous && offersNone) {
       reportDiagnostic(program, { code: "unread-anonymous", target: operation.operation });
     }
-    const collected = collectOperation(program, collector, operation, group.name);
+    const name = group.name;
+    const collected = collector.at(operation.operation, () =>
+      collectOperation(program, collector, operation, name),
+    );
     group.operations.push({
       ...(version ? versioned(program, collected, version, servers) : collected),
       ...authorization,
@@ -148,6 +153,7 @@ function collectScheme(auth: HttpAuth): AuthSchemeModel {
   return {
     id: auth.id,
     type: auth.type,
+    source: auth.model,
     ...(auth.description && { doc: auth.description }),
     ...(auth.type === "http" && { scheme: auth.scheme }),
     ...(auth.type === "apiKey" && { in: auth.in, name: auth.name }),
@@ -301,7 +307,9 @@ function headerParameter(
     name: property.name,
     wireName,
     in: "header",
-    type: collector.reference(property.type, [...usage, property.name]),
+    type: collector.at(property, () =>
+      collector.reference(property.type, [...usage, property.name]),
+    ),
     optional: property.optional,
     explode: false,
     source: property,
@@ -323,7 +331,9 @@ function collectParameter(
     name: property.name,
     wireName: parameter.name,
     in: parameter.type,
-    type: collector.reference(property.type, [...usage, property.name]),
+    type: collector.at(property, () =>
+      collector.reference(property.type, [...usage, property.name]),
+    ),
     optional: property.optional,
     ...(property.defaultValue && {
       default: serializeValueAsJson(program, property.defaultValue, property),
@@ -451,9 +461,10 @@ function collectBody(
       };
     case "single": {
       const explicit = body.property !== undefined && isBody(program, body.property);
+      const read = () => collector.body(body.type, usage, bodyRule(program, context, explicit));
       return {
         kind: "single",
-        type: collector.body(body.type, usage, bodyRule(program, context, explicit)),
+        type: body.property ? collector.at(body.property, read) : read(),
         contentTypes,
       };
     }

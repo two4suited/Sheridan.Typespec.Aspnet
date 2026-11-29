@@ -1,6 +1,37 @@
+import { getSourceLocation, NoTarget, type Diagnostic } from "@typespec/compiler";
 import { expectDiagnostics } from "@typespec/compiler/testing";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { describe, it } from "vitest";
 import { EmitterTester } from "./tester.js";
+
+const service = (code: string) =>
+  `import "@typespec/http"; using Http; @service namespace Demo { ${code} }`;
+
+/** The text a diagnostic points at, or undefined when it points at nothing in a file. */
+function pointedAt({ target }: Diagnostic): string | undefined {
+  if (target === NoTarget) return undefined;
+  const location = getSourceLocation(target);
+  if (!location || location.isSynthetic || location.file.path.startsWith("<")) return undefined;
+  return location.file.text.slice(location.pos, location.end);
+}
+
+/** Compiles a spec holding one unsupported construct, which must be an error at its place. */
+async function refused(code: string, at: string, expected = "unsupported-type") {
+  const [{ outputs }, diagnostics] = await EmitterTester.compileAndDiagnose(service(code));
+  const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+  ok(errors.length > 0, "Expected an error.");
+  strictEqual(errors[0].code, `sheridan-typespec-aspnet/${expected}`);
+  const places = errors.map((error) => {
+    const text = pointedAt(error);
+    ok(text !== undefined, `No source location: ${error.message}`);
+    return text;
+  });
+  ok(
+    places.some((text) => text.includes(at)),
+    `Expected "${at}" in one of: ${places.join(" | ")}`,
+  );
+  deepStrictEqual(Object.keys(outputs), [], "Nothing is written when there is an error.");
+}
 
 describe("diagnostics", () => {
   it("surfaces compiler errors", async () => {
@@ -15,5 +46,100 @@ describe("diagnostics", () => {
     });
 
     expectDiagnostics(diagnostics, { code: "invalid-schema" });
+  });
+});
+
+describe("unsupported constructs", () => {
+  it.each([
+    [
+      "a multipart body",
+      `model Form { name: HttpPart<string>; }
+       @post op send(@header contentType: "multipart/form-data", @multipartBody form: Form): void;`,
+      "form",
+    ],
+    [
+      "a streamed body",
+      `op read(): { @header contentType: "text/event-stream"; @body body: string };`,
+      "read",
+    ],
+    ["a void property", `model M { gone: void; } op read(): M;`, "gone"],
+    ["a list of void", `model M { gone: void[]; } op read(): M;`, "gone"],
+    ["a list of never", `model M { gone: never[]; } op read(): M;`, "gone"],
+    ["a void parameter", `op read(@query gone: void): void;`, "gone"],
+    ["a never parameter", `op read(@query gone: never): void;`, "gone"],
+    ["a void response header", `op read(): { @header gone: void };`, "gone"],
+    ["void as a template argument", `model M<T> { gone: T; } op read(): M<void>;`, "gone"],
+    ["a dictionary of void", `model M is Record<void>; op read(): M;`, "model M"],
+    ["a named list of void", `model L is Array<void>; op read(): L;`, "model L"],
+    ["a tuple", `model M { pair: [string, int32]; } op read(): M;`, "pair"],
+    ["a null property", `model M { gone: null; } op read(): M;`, "gone"],
+    ["a scalar with no base", `scalar odd; model M { gone: odd; } op read(): M;`, "gone"],
+    ["a model in a query", `model M { x: string } op read(@query filter: M): void;`, "filter"],
+  ])("refuses %s where it is written", async (_, code, at) => {
+    await refused(code, at);
+  });
+
+  it("says once that void cannot be a case of a union", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      service(`model M { gone: string | void; } op read(): M;`),
+    );
+    strictEqual(diagnostics.length, 1, diagnostics.map(({ message }) => message).join("\n"));
+  });
+
+  it("points a clash of authentication schemes at the second scheme", async () => {
+    await refused(
+      `model A is ApiKeyAuth<ApiKeyLocation.header, "x"> {}
+       model a is ApiKeyAuth<ApiKeyLocation.header, "y"> {}
+       @route("/one") @useAuth(A) op one(): void;
+       @route("/two") @useAuth(a) op two(): void;`,
+      "model a is",
+      "duplicate-scheme",
+    );
+  });
+});
+
+describe("operations outside the service", () => {
+  const warnings = async (code: string) =>
+    (await EmitterTester.diagnose(`import "@typespec/http"; using Http; ${code}`)).map(
+      (diagnostic) => [diagnostic.code.split("/")[1], pointedAt(diagnostic)],
+    );
+
+  it("warns of each, at its place", async () => {
+    const found = await warnings(`
+      @service namespace Demo { op served(): void; }
+      @route("/a") op atRoot(): void;
+      namespace Other { @route("/b") interface Things { lost(): void; } }`);
+
+    deepStrictEqual(
+      found.map(([code]) => code),
+      ["operation-outside-service", "operation-outside-service"],
+    );
+    ok(found[0][1]!.includes("atRoot"));
+    ok(found[1][1]!.includes("lost"));
+  });
+
+  it("says nothing of those a served operation reuses", async () => {
+    deepStrictEqual(
+      await warnings(`
+        namespace Shared {
+          interface Reading { read(): void; }
+          op ping(): void;
+          op Template<T>(): T;
+          interface Many<T> { all(): T[]; }
+        }
+        @service namespace Demo {
+          @route("/a") interface Things extends Shared.Reading {}
+          @route("/b") op ping is Shared.ping;
+          @route("/c") op one is Shared.Template<string>;
+          @route("/d") interface Names extends Shared.Many<string> {}
+        }`),
+      [],
+    );
+  });
+
+  it("says nothing without a service, as the whole spec is served", async () => {
+    deepStrictEqual(await warnings(`namespace Demo { op read(): void; }`), [
+      ["default-project-name", undefined],
+    ]);
   });
 });

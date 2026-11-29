@@ -1,5 +1,6 @@
 // Authentication for the schemes of `@useAuth`: JWT bearer handlers, which the host configures
 // (ADR 0098), and handlers for API keys and Basic, which ask a validator of the host (ADR 0099).
+import type { Type } from "@typespec/compiler";
 import type { ApiModel, AuthSchemeModel, OperationModel } from "../../model/types.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
@@ -38,6 +39,8 @@ export interface Clash {
   other: string;
   /** True when they have one name but differ, rather than names too alike. */
   differ: boolean;
+  /** The model that declares the second of them. */
+  source: Type;
 }
 
 /** What makes a scheme the scheme it is, to a server. */
@@ -60,12 +63,14 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
     if (same) {
       // Services may share a scheme, but not give one name two meanings.
       const alike = isBearer(same) ? isBearer(scheme) : meaning(same) === meaning(scheme);
-      if (!alike) clashes.push({ scheme: scheme.id, other: same.id, differ: true });
+      if (!alike)
+        clashes.push({ scheme: scheme.id, other: same.id, differ: true, source: scheme.source });
       continue;
     }
     const key = pascalCase(scheme.id).toLowerCase();
     const other = names.get(key);
-    if (other !== undefined) clashes.push({ scheme: scheme.id, other, differ: false });
+    if (other !== undefined)
+      clashes.push({ scheme: scheme.id, other, differ: false, source: scheme.source });
     names.set(key, other ?? scheme.id);
     found.set(scheme.id, scheme);
   }

@@ -5,6 +5,14 @@ description: Errors and warnings the emitter reports, and what to do about them.
 
 Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, nothing usable is generated.
 
+A diagnostic about your spec points at the place that caused it. One about options or the files of your project has no place in the spec.
+
+Some things are left out by design, with nothing reported:
+
+- Types that no operation uses.
+- An `@overload` on the same route as its base, which is the same endpoint: the base's signature is generated.
+- Properties typed `never`, which are never sent.
+
 | Code | Severity | Meaning | What to do |
 |---|---|---|---|
 | `invalid-name` | Error | `project-name` or `root-namespace` is not a C# namespace | Use dot-separated identifiers that are not C# keywords, such as `Acme.Widgets` |
@@ -17,6 +25,7 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `host-reference-stale` | Warning | Your host project does not refer to the generated project | Use the reference path in the message |
 | `solution-missing-project` | Warning | The solution lacks the test project | Add the project in the message to it |
 | `unsupported-type` | Error | The spec uses something that cannot be generated yet, such as a union whose cases cannot be told apart, a property redeclared with another type, or a multipart or streaming body | Change the type at the reported location |
+| `operation-outside-service` | Warning | An operation is declared outside every `@service` namespace, so no server is generated for it. One that a served operation reuses with `is` or `extends` is not reported | Move it into the service, or suppress the warning |
 | `unsupported-route` | Error | ASP.NET Core cannot map the route: a `;`, `.` or `#` path expansion, a parameter name holding `{ } / ? * : =` or used twice, two parameters with nothing between them, or an optional or reserved parameter that is not alone at the end | Change the route |
 | `ambiguous-route` | Error | Operations share a verb and route, and nothing in a request tells two of them apart | Give each a different content type on a required body, or a different fixed value of the same required query parameter or header |
 | `server-path-ignored` | Warning | The `@server` paths of a service differ, or hold a parameter, so [routes start at the root](/minimal-api/#server-paths) | Give every server the same path without parameters, or add the path in your host |

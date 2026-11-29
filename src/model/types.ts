@@ -38,7 +38,8 @@ export type TypeRef =
   | { kind: "enumMember"; enum: TypeId; member: string }
   | { kind: "null" }
   /** The spec says `unknown`. */
-  | { kind: "unknown" };
+  /** `refused` marks a type that cannot be generated and has been reported. */
+  | { kind: "unknown"; refused?: true };
 
 /** How `@encode` says a scalar is written on the wire. */
 export interface EncodingModel {
@@ -228,6 +229,7 @@ export interface AuthSchemeModel extends Documented {
   name?: string;
   openIdConnectUrl?: string;
   flows?: { type: string; authorizationUrl?: string; tokenUrl?: string; refreshUrl?: string }[];
+  source: Type;
 }
 
 /** The API version a group of operations, or a type, was read for. */

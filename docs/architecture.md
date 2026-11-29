@@ -67,7 +67,7 @@ Of paging, only that an operation is marked `@list` is collected: its inputs and
 
 A versioned service is read once for each version, from the snapshot `@typespec/versioning` makes of it (`src/model/versions.ts`). Each is a service of the model with its own groups and types ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md), [ADR 0106](decisions/0106-copy-every-type-and-document-for-each-version.md)). A request chooses the version as the spec declares, or by the start of the path ([ADR 0105](decisions/0105-send-versions-as-the-spec-declares-or-in-the-path.md)): a version in the path is written into the route, and one in the query or a header is a condition of the request selector.
 
-The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic; it is never dropped or typed loosely.
+The model is plain data, except that items keep a reference to their TypeSpec source, used only so diagnostics can point at it. A construct the model cannot represent reports a diagnostic, which points at the place in the spec; it is not typed loosely. What is left out by design is listed on the [diagnostics page](../website/src/content/docs/diagnostics.md), and `src/model/outside.ts` warns of operations declared outside every service ([ADR 0112](decisions/0112-warn-of-operations-outside-the-service.md)).
 
 ## Output layout
 

@@ -248,6 +248,8 @@ export class TypeCollector {
   readonly #unversioned = this.#ids;
   #version: VersionRef | undefined;
   readonly #propertyKeys = new Map<ModelProperty, number>();
+  /** What is being read, to point at when a type has no place of its own, such as `void`. */
+  #site: Type | undefined;
 
   constructor(private readonly program: Program) {}
 
@@ -258,6 +260,27 @@ export class TypeCollector {
   readFor(version: VersionRef | undefined): void {
     this.#version = version;
     this.#ids = version ? new Map() : this.#unversioned;
+  }
+
+  /** Reads types for a declaration, which a diagnostic points at if a type cannot be. */
+  at<T>(site: Type, read: () => T): T {
+    const outer = this.#site;
+    this.#site = site;
+    try {
+      return read();
+    } finally {
+      this.#site = outer;
+    }
+  }
+
+  /**
+   * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
+   * is itself where its contents are written.
+   */
+  #named<T>(model: Model, read: () => T): T {
+    // `Item[]` and `Record<Item>` are instances of the built-in models, written where they are used.
+    const own = model.name && model.name !== "Array" && model.name !== "Record";
+    return own ? this.at(model, read) : read();
   }
 
   reference(type: Type, usage: string[]): TypeRef {
@@ -329,9 +352,11 @@ export class TypeCollector {
         ...(encoding && { encoding }),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
-        type: rule
-          ? this.body(property.type, [...usage, property.name], rule)
-          : this.reference(property.type, [...usage, property.name]),
+        type: this.at(property, () =>
+          rule
+            ? this.body(property.type, [...usage, property.name], rule)
+            : this.reference(property.type, [...usage, property.name]),
+        ),
         optional: property.optional,
         ...(property.defaultValue && {
           default: serializeValueAsJson(this.program, property.defaultValue, property),
@@ -365,10 +390,12 @@ export class TypeCollector {
     }
     if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
-      return { kind: "array", element: this.body(type.indexer.value, usage, rule) };
+      const element = () => this.body(type.indexer.value, usage, rule);
+      return { kind: "array", element: this.#named(type, element) };
     }
     if (isPlainRecord(this.program, type)) {
-      return { kind: "record", value: this.body(type.indexer!.value, usage, rule) };
+      const value = () => this.body(type.indexer!.value, usage, rule);
+      return { kind: "record", value: this.#named(type, value) };
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
@@ -403,7 +430,9 @@ export class TypeCollector {
         ...(base?.kind === "named" && { base: base.id }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         properties: this.properties(model, this.#path(name, usage), rule),
-        ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
+        ...(extra && {
+          additionalProperties: this.at(model, () => this.body(extra, [...usage, "value"], rule)),
+        }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
         ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         isError: isErrorModel(this.program, model),
@@ -487,11 +516,13 @@ export class TypeCollector {
   #model(model: Model, usage: string[]): TypeRef {
     // `Item[]`, `Array<Item>` and `model Items is Array<Item>` are all just arrays.
     if (isArrayModelType(this.program, model)) {
-      return { kind: "array", element: this.reference(model.indexer.value, usage) };
+      const element = () => this.reference(model.indexer.value, usage);
+      return { kind: "array", element: this.#named(model, element) };
     }
     // A record with nothing else declared is a dictionary.
     if (isPlainRecord(this.program, model)) {
-      return { kind: "record", value: this.reference(model.indexer!.value, usage) };
+      const value = () => this.reference(model.indexer!.value, usage);
+      return { kind: "record", value: this.#named(model, value) };
     }
 
     return this.#declare(model, "", (id) => {
@@ -509,7 +540,9 @@ export class TypeCollector {
         kind: "model",
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
         properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
-        ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
+        ...(extra && {
+          additionalProperties: this.at(model, () => this.reference(extra, [...usage, "value"])),
+        }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
         ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
@@ -653,8 +686,9 @@ export class TypeCollector {
     reportDiagnostic(this.program, {
       code: "unsupported-type",
       format: { kind: what },
-      target: type,
+      // Built-in types such as `void` are written nowhere, so what uses them is shown.
+      target: "node" in type && type.node ? type : (this.#site ?? type),
     });
-    return { kind: "unknown" };
+    return { kind: "unknown", refused: true };
   }
 }
