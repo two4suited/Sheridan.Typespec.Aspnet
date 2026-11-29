@@ -45,7 +45,7 @@ npm run check
 | `npm run test:update` | Builds, then rewrites changed snapshots |
 | `npm run typecheck:test` | Type checks the tests |
 | `npm run smoke` | Compiles `samples/placeholder` with the built emitter, failing on warnings |
-| `npm run compile:samples` | Emits every sample with and without mocks, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. The `widgets` sample is tested through its scaffolded host, and the `openapi` sample compares the served document with `@typespec/openapi3`. Build the emitter first |
+| `npm run compile:samples` | Emits every sample with and without mocks, failing on a TypeSpec warning that is not suppressed, builds its scaffolded solution and starts the host, then builds and tests the C# and its stubs with warnings as errors. For the `services` sample it also runs the scaffolded test project and checks that a switch missing a case fails to build. The `widgets` sample is tested through its scaffolded host, and the `openapi` sample compares the served document with `@typespec/openapi3`. Build the emitter first. Name samples to run only those, as in `npm run compile:samples -- binding petstore`. Samples run side by side, each with its own copy of the test projects under `tsp-output/dotnet/`; set `SAMPLE_JOBS` to change how many run at once |
 | `npm run check` | Runs `format:check`, `lint`, `test`, `typecheck:test` and `smoke` |
 
 ## Layout
@@ -91,7 +91,7 @@ npm run build
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
-1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes.
+1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes, naming the affected samples while working and running all of them before the push.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md) ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)). Give it the pull request number, the checkout path and a short summary of the change.
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)). Make the fixes with Claude Sonnet, not Opus: in a session running Sonnet, or with a subagent set to Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).

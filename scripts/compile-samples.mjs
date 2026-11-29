@@ -1,7 +1,11 @@
-// Emits every sample spec, then builds and tests the C# with warnings as errors.
+// Emits sample specs, then builds and tests the C# with warnings as errors.
 // Needs a built emitter (npm run build) and `dotnet` on the PATH.
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+//
+// Give sample names to run only those: `npm run compile:samples -- binding petstore`.
+// Samples run side by side; SAMPLE_JOBS sets how many at once.
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,8 +20,24 @@ function skipsNullableChecks(path) {
   return generated && !/^#nullable enable\b/m.test(source);
 }
 
-function run(command, args) {
-  execFileSync(command, args, { cwd: root, stdio: "inherit" });
+/** Runs a command, adding what it prints to the log, so that samples do not mix their output. */
+function run(log, command, args, env = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: root, env: { ...process.env, ...env } });
+    const output = [];
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on("data", (data) => output.push(data));
+    }
+    child.on("error", reject);
+    child.on("close", (code) => {
+      const text = Buffer.concat(output).toString();
+      log.push(text);
+      if (code === 0) return resolve(text);
+      const failure = new Error(`Command failed: ${command} ${args.join(" ")}`);
+      failure.output = text;
+      reject(failure);
+    });
+  });
 }
 
 const samples = readdirSync(join(root, "samples"), { withFileTypes: true })
@@ -28,12 +48,13 @@ if (samples.length === 0) {
 }
 
 // A service's caller must be told when a switch over a result leaves out a case.
-function requireExhaustiveResults(tests, properties) {
+async function requireExhaustiveResults(log, tests, properties) {
   const args = ["build", tests, "--no-incremental", "-warnaserror", ...properties];
   try {
-    execFileSync("dotnet", [...args, "-p:ExtraConstants=MISSING_CASE"], { cwd: root });
+    // The errors of this build are expected, so they stay out of the log.
+    await run([], "dotnet", [...args, "-p:ExtraConstants=MISSING_CASE"]);
   } catch (error) {
-    if (String(error.stdout).includes("CS8509")) return;
+    if (error.output?.includes("CS8509")) return;
     throw error;
   }
   throw new Error("A switch missing a result case compiled without CS8509.");
@@ -79,14 +100,13 @@ const openApiEmitter = [
   "@typespec/openapi3.file-type=json",
 ];
 
-async function check(sample, mocks) {
-  console.log(`\n== ${sample}${mocks ? " with mocks" : ""}`);
+async function check(sample, mocks, log) {
   const folder = mocks ? `${sample}-mocks` : sample;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
   rmSync(output, { recursive: true, force: true });
   rmSync(host, { recursive: true, force: true });
-  run(process.execPath, [
+  await run(log, process.execPath, [
     tsp,
     "compile",
     `samples/${sample}`,
@@ -122,13 +142,22 @@ async function check(sample, mocks) {
   }
 
   const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
-  run("dotnet", ["build", join(host, solution), "-warnaserror"]);
-  if (sample === "services") run("dotnet", ["test", join(host, solution), "--no-build"]);
+  await run(log, "dotnet", ["build", join(host, solution), "-warnaserror"]);
+  if (sample === "services") {
+    await run(log, "dotnet", ["test", join(host, solution), "--no-build"]);
+  }
 
   // A sample may have its own .NET tests of the code it generates.
-  const tests = existsSync(join(root, `test/dotnet/${sample}.Tests`))
-    ? `test/dotnet/${sample}.Tests`
-    : "test/dotnet/CompileCheck.Tests";
+  // Each run builds a copy of the test projects, as a build writes beside its project.
+  const copy = join(root, "tsp-output/dotnet", folder);
+  rmSync(copy, { recursive: true, force: true });
+  cpSync(join(root, "test/dotnet"), copy, {
+    recursive: true,
+    filter: (source) => !["bin", "obj"].includes(basename(source)),
+  });
+  const tests = existsSync(join(copy, `${sample}.Tests`))
+    ? join(copy, `${sample}.Tests`)
+    : join(copy, "CompileCheck.Tests");
 
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
@@ -137,8 +166,8 @@ async function check(sample, mocks) {
   if (sample === "widgets") {
     const project = join(host, projects[0], `${projects[0]}.csproj`);
     const given = [`-p:HostProject=${project}`, ...(mocks ? ["-p:ExtraConstants=MOCKS"] : [])];
-    run("dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...given]);
-    run("dotnet", ["test", tests, "--no-build", ...given]);
+    await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...given]);
+    await run(log, "dotnet", ["test", tests, "--no-build", ...given]);
     return;
   }
   const stubs = join(host, projects[0], "Services");
@@ -148,24 +177,50 @@ async function check(sample, mocks) {
     ...(mocks ? ["-p:ExtraConstants=MOCKS"] : []),
   ];
 
-  // Not incremental: each sample swaps the whole set of source files.
-  run("dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
-  if (sample === "openapi") {
-    process.env.OPENAPI_DOCUMENT = join(output, "@typespec/openapi3/openapi.json");
-  }
-  run("dotnet", ["test", tests, "--no-build", ...properties]);
+  await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
+  const env =
+    sample === "openapi"
+      ? { OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json") }
+      : {};
+  await run(log, "dotnet", ["test", tests, "--no-build", ...properties], env);
 
-  if (sample === "services" && !mocks) requireExhaustiveResults(tests, properties);
+  if (sample === "services" && !mocks) await requireExhaustiveResults(log, tests, properties);
 }
 
-try {
-  for (const sample of samples) {
-    // Stubs are written once, so each kind needs a host of its own.
-    for (const mocks of [false, true]) await check(sample, mocks);
-  }
-} catch (error) {
-  // The failing command has already printed its own errors.
-  console.error(`\nFailed: ${error.message}`);
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((name) => !samples.includes(name));
+if (unknown.length > 0) {
+  console.error(`No sample named ${unknown.join(", ")}. Samples: ${samples.join(", ")}.`);
   process.exit(1);
 }
-console.log(`\nCompiled ${samples.length} sample(s).`);
+const chosen = wanted.length > 0 ? [...new Set(wanted)] : samples;
+// Stubs are written once, so each kind needs a host of its own.
+const queue = chosen.flatMap((sample) => [false, true].map((mocks) => ({ sample, mocks })));
+// A build uses several processors itself, so not one run for each.
+const jobs = Number(process.env.SAMPLE_JOBS) || Math.max(2, Math.floor(availableParallelism() / 3));
+const failures = [];
+
+async function work() {
+  // After a failure, runs already started finish and no more start.
+  while (queue.length > 0 && failures.length === 0) {
+    const { sample, mocks } = queue.shift();
+    const name = `${sample}${mocks ? " with mocks" : ""}`;
+    const log = [];
+    const start = Date.now();
+    try {
+      await check(sample, mocks, log);
+      console.log(`\n== ${name} (${Math.round((Date.now() - start) / 1000)}s)\n${log.join("")}`);
+    } catch (error) {
+      console.log(`\n== ${name}\n${log.join("")}`);
+      failures.push(`${name}: ${error.message}`);
+    }
+  }
+}
+
+await Promise.all(Array.from({ length: jobs }, work));
+if (failures.length > 0) {
+  // The failing command has already printed its own errors.
+  console.error(`\nFailed:\n${failures.join("\n")}`);
+  process.exit(1);
+}
+console.log(`\nCompiled ${chosen.length} sample(s).`);
