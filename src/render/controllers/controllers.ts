@@ -67,12 +67,13 @@ function declaration(
   const sent = (source === "route" && renamed.get(wireName!)) || wireName;
   const named = sent === undefined ? "" : `(Name = ${stringLiteral(sent)})`;
   // MVC reads these by rules of its own, so binders read them as Minimal APIs do.
+  // The emitter says what is required, as the host can change what MVC makes of nullability.
+  const optional = type.endsWith("?") || (source !== "body" && type.endsWith("[]"));
+  const required = optional ? "" : "Required";
   const binder =
-    source === "body"
-      ? "WireBodyBinder"
-      : source === "cancellation"
-        ? undefined
-        : "WireValueBinder";
+    source === "cancellation"
+      ? undefined
+      : `${required}Wire${source === "body" ? "Body" : "Value"}Binder`;
   const list = [
     ...(attribute ? [`${mvc}.${attribute}Attribute${named}`] : []),
     ...(binder
@@ -214,6 +215,7 @@ export function renderControllers(
       // What the spec answers without a body keeps none.
       `[${mvc}.SkipStatusCodePagesAttribute]`,
       `[global::${rootNamespace}.Requests.ValidateArgumentsAttribute]`,
+      `[global::${rootNamespace}.Requests.RefusedRequestsAttribute]`,
       // An error the spec gives no body has none, where MVC would describe a problem.
       `[${mvc}.ProducesErrorResponseTypeAttribute(typeof(void))]`,
       ...(prefix ? [`[${mvc}.RouteAttribute(${stringLiteral(base)})]`] : []),
@@ -285,9 +287,13 @@ export function renderActionBinding(rootNamespace: string): string {
     `${rootNamespace}.Requests`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
+using global::System.Collections.Concurrent;
 using global::System.Collections.Generic;
 using global::System.Globalization;
 using global::System.Linq;
+using global::System.Reflection;
+using global::System.Runtime.CompilerServices;
+using global::System.Runtime.ExceptionServices;
 using global::System.Text.Json;
 using global::System.Threading.Tasks;
 using global::Microsoft.AspNetCore.Http;
@@ -305,8 +311,11 @@ using global::Microsoft.Extensions.Validation;
 /// Reads a value of the route, query or headers as Minimal APIs do: an empty value is kept,
 /// repeated values are joined, and a number or boolean must be one.
 /// </summary>
-internal sealed class WireValueBinder : IModelBinder
+internal class WireValueBinder : IModelBinder
 {
+    /// <summary>True when a request must send the value.</summary>
+    protected virtual bool Required => false;
+
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
         var request = bindingContext.HttpContext.Request;
@@ -345,7 +354,7 @@ internal sealed class WireValueBinder : IModelBinder
             var text = values.Length == 1 ? values[0] ?? "" : string.Join(",", values);
             model = Read(type, text, name);
         }
-        else if (bindingContext.ModelMetadata.IsRequired)
+        else if (Required)
         {
             throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
         }
@@ -396,10 +405,26 @@ internal sealed class WireValueBinder : IModelBinder
         new($"The value \\"{name}\\" is not valid.");
 }
 
+/// <summary>A value of the route, query or headers that a request must send.</summary>
+internal sealed class RequiredWireValueBinder : WireValueBinder
+{
+    protected override bool Required => true;
+}
+
+/// <summary>A JSON body that a request must send.</summary>
+internal sealed class RequiredWireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions> json)
+    : WireBodyBinder(json)
+{
+    protected override bool Required => true;
+}
+
 /// <summary>Reads a JSON body as Minimal APIs do.</summary>
-internal sealed class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions> json)
+internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions> json)
     : IModelBinder
 {
+    /// <summary>True when a request must send a body.</summary>
+    protected virtual bool Required => false;
+
     public async Task BindModelAsync(ModelBindingContext bindingContext)
     {
         var context = bindingContext.HttpContext;
@@ -425,7 +450,7 @@ internal sealed class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.
             }
         }
 
-        if (model is null && bindingContext.ModelMetadata.IsRequired)
+        if (model is null && Required)
         {
             throw new BadHttpRequestException("A body is required.");
         }
@@ -448,19 +473,54 @@ internal static class Bound
     }
 }
 
+/// <summary>
+/// Keeps a refused request from the exception filters of the host, which Minimal APIs do not run,
+/// so that it is answered as there.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class RefusedRequestsAttribute : Attribute, IExceptionFilter
+{
+    public void OnException(ExceptionContext context)
+    {
+        if (context.Exception is BadHttpRequestException or RequestInvalidException)
+        {
+            // Thrown again once the filters are done, for the middleware to answer.
+            context.Result = new Rethrown(ExceptionDispatchInfo.Capture(context.Exception));
+            context.ExceptionHandled = true;
+        }
+    }
+
+    private sealed class Rethrown(ExceptionDispatchInfo exception) : IActionResult
+    {
+        public Task ExecuteResultAsync(ActionContext context)
+        {
+            exception.Throw();
+            return Task.CompletedTask;
+        }
+    }
+}
+
 /// <summary>Checks the arguments of an action with the validation Minimal APIs use.</summary>
 [AttributeUsage(AttributeTargets.Class)]
 internal sealed class ValidateArgumentsAttribute : Attribute, IAsyncActionFilter
 {
+    // Found once for each parameter, as for an endpoint.
+    private static readonly ConditionalWeakTable<
+        ValidationOptions, ConcurrentDictionary<ParameterInfo, IValidatableParameterInfo?>> Known = new();
+
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var http = context.HttpContext;
         var options = http.RequestServices.GetRequiredService<IOptions<ValidationOptions>>().Value;
         var found = new ValidateContext { ValidationOptions = options, ServiceProvider = http.RequestServices };
+        var known = Known.GetOrCreateValue(options);
         foreach (var parameter in context.ActionDescriptor.Parameters)
         {
             if (parameter is ControllerParameterDescriptor { ParameterInfo: var info }
-                && options.TryGetValidatableParameterInfo(info, out var checks))
+                && known.GetOrAdd(
+                    info,
+                    asked => options.TryGetValidatableParameterInfo(asked, out var made) ? made : null)
+                    is { } checks)
             {
                 context.ActionArguments.TryGetValue(parameter.Name, out var value);
                 await checks.ValidateAsync(value, found, http.RequestAborted);

@@ -11,6 +11,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+#if CONTROLLERS
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -28,7 +32,7 @@ public class Counter : DispatchProxy
     }
 }
 
-public sealed class Server : IAsyncLifetime
+public class Server : IAsyncLifetime
 {
     private WebApplication? app;
 
@@ -39,6 +43,7 @@ public sealed class Server : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddValidationSampleApi();
+        Change(builder.Services);
         foreach (var type in typeof(IThingsService).Assembly.GetTypes()
             .Where(type => type.IsInterface && type.Name.EndsWith("Service") && type.Name != nameof(IRequestContext)))
         {
@@ -58,6 +63,11 @@ public sealed class Server : IAsyncLifetime
         };
     }
 
+    /// <summary>What a host adds of its own.</summary>
+    protected virtual void Change(IServiceCollection services)
+    {
+    }
+
     public async Task DisposeAsync()
     {
         Client.Dispose();
@@ -67,6 +77,52 @@ public sealed class Server : IAsyncLifetime
         }
     }
 }
+
+#if CONTROLLERS
+/// <summary>A host with MVC settings of its own, which Minimal APIs would not notice.</summary>
+public sealed class ChangedServer : Server
+{
+    private sealed class AnswersEveryException : IExceptionFilter
+    {
+        public void OnException(ExceptionContext context) =>
+            context.Result = new StatusCodeResult(500);
+    }
+
+    protected override void Change(IServiceCollection services) =>
+        services.Configure<MvcOptions>(options =>
+        {
+            options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+            options.Filters.Add(new AnswersEveryException());
+        });
+}
+
+public class ChangedHostTests(ChangedServer server) : IClassFixture<ChangedServer>
+{
+    [Theory]
+    [InlineData("POST", "/things", "")]
+    [InlineData("POST", "/things", "null")]
+    [InlineData("POST", "/things", "[")]
+    [InlineData("POST", "/things", "{}")]
+    [InlineData("POST", "/things", """{"required":"r","code":"a"}""")]
+    [InlineData("POST", "/list", "null")]
+    [InlineData("GET", "/search/ab", null)]
+    [InlineData("GET", "/search/ab?rate=x", null)]
+    [InlineData("GET", "/search/ab?rate=0&tags=a,b,c", null)]
+    public async Task RefusesABadRequestAllTheSame(string method, string path, string? body)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (body is not null)
+        {
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        }
+
+        using var response = await server.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+}
+#endif
 
 public class HttpTests(Server server) : IClassFixture<Server>
 {

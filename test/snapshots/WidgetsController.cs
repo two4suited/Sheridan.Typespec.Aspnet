@@ -10,6 +10,7 @@ namespace Demo;
 [global::Microsoft.AspNetCore.Mvc.ApiControllerAttribute]
 [global::Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute]
 [global::Demo.Requests.ValidateArgumentsAttribute]
+[global::Demo.Requests.RefusedRequestsAttribute]
 [global::Microsoft.AspNetCore.Mvc.ProducesErrorResponseTypeAttribute(typeof(void))]
 [global::Microsoft.AspNetCore.Mvc.RouteAttribute("orgs/{org}/widgets")]
 public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.ControllerBase
@@ -23,8 +24,8 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget[]), 200, "application/json")]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ListAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
-        [global::Microsoft.AspNetCore.Mvc.FromQueryAttribute(Name = "take")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] int take,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromQueryAttribute(Name = "take")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] int take,
         global::System.Threading.CancellationToken cancellationToken)
     {
         var result = await this._service.ListAsync(
@@ -42,8 +43,8 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(404)]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ReadAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string id,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "id")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] string id,
         global::System.Threading.CancellationToken cancellationToken)
     {
         var result = await this._service.ReadAsync(
@@ -62,8 +63,8 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     [global::Microsoft.AspNetCore.Mvc.ConsumesAttribute("application/json")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(201)]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> CreateAsync(
-        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireValueBinder))] string org,
-        [global::Microsoft.AspNetCore.Mvc.FromBodyAttribute] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.WireBodyBinder))] global::Demo.Widget body,
+        [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] string org,
+        [global::Microsoft.AspNetCore.Mvc.FromBodyAttribute] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireBodyBinder))] global::Demo.Widget body,
         global::System.Threading.CancellationToken cancellationToken)
     {
         var result = await this._service.CreateAsync(
