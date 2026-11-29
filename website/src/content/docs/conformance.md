@@ -43,8 +43,7 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 ### Faults
 
-| Scenarios | Fault |
-|---|---|
+None known. The faults found have been fixed.
 
 ### Differences kept
 

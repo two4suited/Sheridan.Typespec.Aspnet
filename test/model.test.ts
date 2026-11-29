@@ -60,7 +60,15 @@ describe("bodies that visibility empties", () => {
       @route("/a") @get op none(@bodyRoot input: Written): void;
       @route("/b") @get op some(@bodyRoot input: Read): void;
       @route("/c") @post op sent(@bodyRoot input: Written): void;
+      model Derived extends Written { @visibility(Lifecycle.Create) size: int32; }
+      @route("/d") @get op derived(@bodyRoot input: Derived): void;
+      @route("/e") @get op typed(
+        @header contentType: "application/json", @bodyRoot input: Written): void;
     `);
+
+    expect(operation(model, "derived").body!.optional).toBe(true);
+    const [contentType] = operation(model, "typed").parameters;
+    expect(contentType.optional).toBe(true);
 
     expect(operation(model, "none").body!.optional).toBe(true);
     expect(operation(model, "some").body!.optional).toBe(false);

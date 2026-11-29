@@ -132,8 +132,12 @@ public class BindingTests(Server server) : IClassFixture<Server>
     }
 
     [Fact]
-    public Task AcceptsNoBodyWhereVisibilityLeavesItNothing() =>
-        Receives(Request("GET", "/echo/unseen"), "{\"input\":null}");
+    public async Task AcceptsNoBodyWhereVisibilityLeavesItNothing()
+    {
+        await Receives(Request("GET", "/echo/unseen"), "{\"input\":null}");
+        // Nor is its content type asked for.
+        await Receives(Request("GET", "/echo/unseen-typed"), "{\"input\":null}");
+    }
 
     private async Task Refuses(HttpRequestMessage request)
     {

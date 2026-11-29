@@ -189,6 +189,9 @@ interface Echo {
   ): void;
   // Nothing of it is visible in a query, so no body need be sent.
   @route("/unseen") @get unseen(@bodyRoot input: Written): void;
+  @route("/unseen-typed")
+  @get
+  unseenTyped(@header contentType: "application/json", @bodyRoot input: Written): void;
   @route("/body") @post body(@body widget: Widget): void;
   @route("/maybe") @post maybe(@body widget?: Widget): void;
   @route("/delete") @delete remove(@body widget: Widget): void;
