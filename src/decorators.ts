@@ -24,7 +24,18 @@ function declare(
   /** True when naming no value means any value. */
   anyValue = false,
 ) {
-  const empty = requirement.claim === "" || requirement.values.includes("");
+  const blank = (value: string) => value.trim() === "";
+  const empty =
+    (requirement.claim !== undefined && blank(requirement.claim)) || requirement.values.some(blank);
+  // A token lists its scopes separated by spaces, so one holding a space could never be met.
+  if (!empty && requirement.kind === "scope" && requirement.values.some((v) => /\s/.test(v))) {
+    reportDiagnostic(context.program, {
+      code: "empty-requirement",
+      messageId: "scope",
+      target: context.decoratorTarget,
+    });
+    return;
+  }
   if (empty || (!anyValue && requirement.values.length === 0)) {
     reportDiagnostic(context.program, {
       code: "empty-requirement",

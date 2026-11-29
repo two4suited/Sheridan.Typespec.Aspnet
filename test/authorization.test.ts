@@ -128,12 +128,75 @@ describe("who may call an operation", () => {
     ["an empty role", '@requiresRole("") op x(): void;', "empty-requirement"],
     ["an empty claim type", '@requiresClaim("") op x(): void;', "empty-requirement"],
     ["an empty claim value", '@requiresClaim("t", "") op x(): void;', "empty-requirement"],
+    ["a blank role", '@requiresRole(" ") op x(): void;', "empty-requirement"],
+    ["a scope holding a space", '@requiresScope("a b") op x(): void;', "empty-requirement"],
     ["a scope decorator naming no scope", "@requiresScope op x(): void;", "empty-requirement"],
     ["a policy decorator naming no policy", "@requiresPolicy op x(): void;", "empty-requirement"],
   ])("refuses %s", async (_, code, expected) => {
     const { errors } = await resolve(`${service} ${code}`);
 
     expect(errors).toEqual([expected]);
+  });
+
+  it.each([
+    ["plain", 'interface Base { @route("/g") x(): void; }', "Lib.Base"],
+    ["templated", 'interface Base<T> { @route("/g") x(): T; }', "Lib.Base<void>"],
+  ])(
+    "applies the service's role to an operation of a %s interface from elsewhere",
+    async (_, base, used) => {
+      const { operations, errors } = await resolve(`
+      namespace Lib { ${base} }
+      @service ${bearer} @requiresRole("d") namespace Demo {
+        interface Child extends ${used} {}
+      }
+    `);
+
+      expect(errors).toEqual([]);
+      expect(operations.find((o) => o.name === "x")!.requirements).toEqual([role("d")]);
+    },
+  );
+
+  it("refuses to drop a role around an interface that extends an anonymous one", async () => {
+    const { errors } = await resolve(`
+      ${open} namespace Lib { interface Base { @route("/g") x(): void; } }
+      @service ${bearer} @requiresRole("d") namespace Demo { interface Child extends Lib.Base {} }
+    `);
+
+    expect(errors).toEqual(["requirement-on-anonymous"]);
+  });
+
+  it("copies with is only what the operation itself declares", async () => {
+    const { operations, errors } = await resolve(`
+      ${service}
+      namespace Kept { @requiresRole("i") interface L { @route("/s") source<T>(): T; } }
+      op x is Kept.L.source<void>;
+    `);
+
+    expect(errors).toEqual([]);
+    expect(operations.find((o) => o.name === "x")!.requirements).toEqual([]);
+  });
+
+  it.each([
+    ["a requirement", '@requiresRole("x")'],
+    ["anonymous calls", open],
+  ])("refuses an overload on the same route declaring %s", async (_, declared) => {
+    const { errors } = await resolve(`
+      ${service}
+      @route("/o") @post op base(@body body: string | int32): void;
+      @overload(base) ${declared} @route("/o") @post op small(@body body: string): void;
+    `);
+
+    expect(errors).toContain("overload-authorization");
+  });
+
+  it("says what is wrong without the emitter collecting a model", async () => {
+    const [, diagnostics] = await Tester.compileAndDiagnose(
+      `${service} @requiresRole("a") ${open} op x(): void;`,
+    );
+
+    expect(diagnostics.map((d) => d.code)).toContain(
+      "sheridan-typespec-aspnet/requirement-on-anonymous",
+    );
   });
 
   it("applies a namespace above two services to both", async () => {
@@ -150,7 +213,7 @@ describe("who may call an operation", () => {
 
   it("keeps values whole, and a claim with none", async () => {
     const found = await one(
-      '@requiresRole("a,b") @requiresPolicy("p", "q") @requiresClaim("tenant") @requiresClaim("level", "1", "2") op x(): void;',
+      '@requiresRole("a,b") @requiresPolicy("p", "q") @requiresClaim("tenant") @requiresClaim("level", "1", "2") @requiresClaim("level", "2", "1") op x(): void;',
     );
 
     expect(found.requirements).toHaveLength(4);

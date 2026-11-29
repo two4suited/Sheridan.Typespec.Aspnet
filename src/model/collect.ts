@@ -31,7 +31,7 @@ import {
   type HttpService,
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
-import { authorizationResolver } from "./authorization.js";
+import { authorizationResolver, checkAuthorization } from "./authorization.js";
 import {
   constraintsOf,
   documentation,
@@ -61,6 +61,8 @@ export function collectModel(program: Program): ApiModel {
   const [services, diagnostics] = getAllHttpServices(program);
   program.reportDiagnostics(diagnostics);
 
+  // Also said here, for a spec that does not import this library, which runs no validator.
+  checkAuthorization(program);
   const collector = new TypeCollector(program);
   const authorize = authorizationResolver(program);
   return {

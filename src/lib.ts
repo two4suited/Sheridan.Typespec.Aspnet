@@ -219,13 +219,14 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: {
         default: paramMessage`@${"decorator"} needs a value that is not empty.`,
+        scope: "A scope cannot hold a space, which separates the scopes of a token.",
       },
     },
     "requirement-on-anonymous": {
       severity: "error",
       messages: {
         default:
-          "This requirement would be ignored, as NoAuth lets anyone call here. Remove it, or declare authentication other than NoAuth.",
+          "This requirement would be ignored, as NoAuth lets anyone call an operation it covers. Remove it, or declare authentication other than NoAuth. Note that @useAuth on an interface does not reach the interfaces that extend it.",
       },
     },
     "combined-no-auth": {
@@ -241,6 +242,13 @@ export const $lib = createTypeSpecLibrary({
         default: "@useAuth names no scheme. Use NoAuth to allow anonymous calls, or name a scheme.",
       },
     },
+    "overload-authorization": {
+      severity: "error",
+      messages: {
+        default:
+          "An overload on the same route is one endpoint with its base, so it cannot declare other authentication or requirements. Declare them on the base operation.",
+      },
+    },
     "authorization-not-enforced": {
       severity: "warning",
       messages: {
@@ -251,6 +259,7 @@ export const $lib = createTypeSpecLibrary({
   },
   state: {
     requirements: { description: "The authorization requirements declared on a target." },
+    reported: { description: "The authorization faults already reported of a declaration." },
   },
   emitter: {
     options: optionsSchema,
