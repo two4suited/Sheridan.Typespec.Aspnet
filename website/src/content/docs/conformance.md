@@ -49,13 +49,15 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Scenarios | Cause |
 |---|---|
-| Durations in an array or dictionary | They are not read or written as ISO 8601 |
+| Durations in an array or dictionary | An ISO 8601 duration sent to the server is refused with `400`. Writing them is not tested, as the test cannot read them either |
 | Dates and times in an array or dictionary | Written with `+00:00` where the scenario expects `Z` |
-| An invalid API key or token | Answered with `401`, where the scenario expects `403` |
+| An invalid API key, or an OAuth2 request with no token | Answered with `401`, where the scenario expects `403` |
+| An `Accept` header naming none of a response's content types | Answered with `404`, where the scenario expects `400` |
+| Booleans written as `"TRUE"` or `"fAlSe"` | These test what a client accepts. A generated service cannot return such a value |
 | An unknown value of a fixed enum | Refused with `400`, where the scenario expects `500` |
 | A response with a missing or unknown discriminator | These test what a client accepts. A generated service cannot return such a value |
 
-The causes of the others, in `encode/boolean`, `encode/bytes`, `encode/datetime`, `payload/content-negotiation`, `payload/head`, `payload/json-merge-patch`, `payload/media-type`, `server/versions/versioned`, `type/model/inheritance/single-discriminator` and `type/model/visibility`, have not been worked out. Some may be limits of the test rather than of the server.
+The causes of the others, in `encode/bytes`, `encode/datetime`, `payload/head`, `payload/json-merge-patch`, `payload/media-type`, `server/versions/versioned`, `type/model/inheritance/single-discriminator` and `type/model/visibility`, have not been worked out. Some may be limits of the test rather than of the server.
 
 ## Run it
 

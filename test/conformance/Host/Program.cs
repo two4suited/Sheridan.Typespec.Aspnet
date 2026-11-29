@@ -80,6 +80,7 @@ public sealed record Expectation(
     string Method,
     string Path,
     Dictionary<string, string[]> Query,
+    Dictionary<string, string> RequestHeaders,
     int Status,
     Dictionary<string, string> Headers,
     string? ContentType,
@@ -99,12 +100,14 @@ public class Fake : DispatchProxy
     {
         var request = accessor.HttpContext!.Request;
         var path = request.Path.Value!.TrimEnd('/');
-        // The most of the query that agrees tells apart scenarios of one route.
+        // The query, then the headers, that agree most tell apart scenarios of one route.
         var expected = expectations
             .Where(found => found.Method.Equals(request.Method, StringComparison.OrdinalIgnoreCase)
                 && Uri.UnescapeDataString(found.Path).TrimEnd('/') == path)
             .OrderByDescending(found => found.Query.Count(pair =>
                 request.Query[pair.Key].SequenceEqual(pair.Value)))
+            .ThenByDescending(found => found.RequestHeaders.Count(pair =>
+                request.Headers[pair.Key] == pair.Value))
             .FirstOrDefault()
             ?? throw new InvalidOperationException($"No scenario expects {request.Method} {path}.");
 

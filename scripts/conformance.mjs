@@ -39,16 +39,21 @@ const named = args.filter((arg) => !arg.startsWith("--"));
 
 const all = readdirSync(join(library, "specs"), { recursive: true })
   .map((path) => path.replaceAll("\\", "/"))
-  .filter((path) => path.endsWith("/main.tsp") && existsSync(mockFile(dirname(path))))
+  .filter((path) => path.endsWith("/main.tsp"))
   .map((path) => dirname(path))
   .sort();
+// Nothing is left out without a word, as an upgrade that moves the mock APIs would otherwise do.
+const unmocked = all.filter((spec) => !existsSync(mockFile(spec)));
+if (all.length === 0 || unmocked.length > 0) {
+  throw new Error(`No scenarios found, or no mock APIs for: ${unmocked.join(", ")}`);
+}
 const unknown = named.filter((name) => !all.includes(name));
 if (unknown.length > 0) throw new Error(`No such scenario spec: ${unknown.join(", ")}`);
 const specs = named.length > 0 ? named : all;
 
-/** Hosts still running, stopped however the run ends. */
-const hosts = new Set();
-process.on("exit", () => hosts.forEach((host) => host.kill()));
+/** Processes still running, stopped however the run ends. */
+const children = new Set();
+process.on("exit", () => children.forEach((child) => child.kill()));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1));
 
 function mockFile(spec) {
@@ -58,10 +63,14 @@ function mockFile(spec) {
 function run(command, commandArgs, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, commandArgs, { cwd: root, ...options });
+    children.add(child);
     let text = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (text += data));
     child.on("error", reject);
-    child.on("close", (code) => resolve({ code, text }));
+    child.on("close", (code) => {
+      children.delete(child);
+      resolve({ code, text });
+    });
   });
 }
 
@@ -90,6 +99,7 @@ function expectations(found, baseUrl) {
   return found.map(({ api }) => {
     const query = expandDyns(api.request?.query ?? {}, config);
     const headers = expandDyns(api.response.headers ?? {}, config);
+    const sent = expandDyns(api.request?.headers ?? {}, config);
     const body = api.response.body;
     const raw = body?.rawContent;
     const content =
@@ -106,6 +116,9 @@ function expectations(found, baseUrl) {
       method: api.method,
       path: path.replaceAll("\\:", ":").split("?")[0],
       query: Object.fromEntries(Object.entries(query).map(([key, value]) => [key, text(value)])),
+      requestHeaders: Object.fromEntries(
+        Object.entries(sent).map(([key, value]) => [key, String(value)]),
+      ),
       status: api.response.status,
       headers: Object.fromEntries(
         Object.entries(headers).map(([key, value]) => [key, String(value)]),
@@ -191,7 +204,7 @@ async function serve(spec, style, folder, found) {
       ),
     },
   });
-  hosts.add(child);
+  children.add(child);
   let log = "";
   try {
     const url = await new Promise((resolve) => {
@@ -226,12 +239,21 @@ async function serve(spec, style, folder, found) {
     writeFileSync(join(folder, "spector.log"), test.text);
     // eslint-disable-next-line no-control-regex
     const plain = test.text.replace(/\u001b\[[0-9;]*m/g, "");
-    const failed = [...plain.matchAll(/✘ Scenario: (\S+)/g)].map(([, name]) => name);
-    if (!/✓ \d+ passed/.test(plain)) throw new Error(`${spec}: Spector did not run.\n${plain}`);
-    return { failed: [...new Set(failed)].sort() };
+    const marked = (mark) =>
+      new Set(
+        [...plain.matchAll(new RegExp(`${mark} Scenario: (\\S+)`, "g"))].map(([, name]) => name),
+      );
+    const failed = marked("✘");
+    const passed = marked("✓");
+    // A scenario Spector says nothing of has not passed.
+    const unjudged = found.filter(({ name }) => !failed.has(name) && !passed.has(name));
+    if (!/✓ \d+ passed/.test(plain) || unjudged.length > 0) {
+      throw new Error(`${spec}: Spector did not run every scenario.\n${plain}`);
+    }
+    return { failed: [...failed].sort() };
   } finally {
     child.kill();
-    hosts.delete(child);
+    children.delete(child);
     writeFileSync(join(folder, "host.log"), log);
   }
 }
@@ -310,6 +332,14 @@ const expected = existsSync(expectedFile) ? JSON.parse(readFileSync(expectedFile
 const comparable = (outcome) =>
   JSON.stringify(serving ? (outcome ?? {}) : { generate: outcome?.generate });
 const actual = shortfalls(results);
+// An outcome expected of a spec that is gone is as wrong as a changed one.
+const gone = Object.values(expected)
+  .flatMap((of) => Object.keys(of))
+  .filter((spec) => !all.includes(spec));
+if (!update && gone.length > 0) {
+  console.error(`test/conformance/expected.json names missing specs: ${gone.join(", ")}`);
+  process.exitCode = 1;
+}
 const different = results.filter(
   ({ spec, style }) => comparable(actual[style]?.[spec]) !== comparable(expected[style]?.[spec]),
 );
@@ -318,6 +348,9 @@ if (update) {
     throw new Error("--update needs --serve and every spec, to write the whole outcome.");
   }
   writeFileSync(expectedFile, `${JSON.stringify(actual, null, 2)}\n`);
+  const prettier = join(root, "node_modules/prettier/bin/prettier.cjs");
+  const formatted = await run(process.execPath, [prettier, "--write", expectedFile]);
+  if (formatted.code !== 0) throw new Error(formatted.text);
 } else if (different.length > 0) {
   for (const { spec, style } of different) {
     console.error(
