@@ -761,7 +761,11 @@ export class TypeCollector {
     if (argument.entityKind === "Indeterminate") return this.reference(argument.type, usage);
     return {
       kind: "value" as const,
-      value: serializeValueAsJson(this.program, argument, argument.type),
+      // A number too large to hold exactly names the instance by its text.
+      value:
+        argument.valueKind === "NumericValue" && argument.value.asNumber() === null
+          ? argument.value.toString()
+          : serializeValueAsJson(this.program, argument, argument.type),
     };
   }
 
