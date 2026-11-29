@@ -19,7 +19,7 @@ npx tsp-openapi3 openapi.json --output-dir petstore
 
 The live document may be newer than 1.0.27. The emitter compiles the converted spec as it is.
 
-The converter leaves out the security schemes, OAuth 2 and an API key. The emitter does not generate [authorization](/authorization/) yet either, so the server does not authenticate anyone.
+The converter leaves out the security schemes, OAuth 2 and an API key, so the sample says `@useAuth(NoAuth)`, which lets anyone call. Without it, the server would [require sign-in](/authorization/).
 
 Responses the spec offers as both JSON and XML are [sent as the first](/minimal-api/), which is JSON except for `loginUser`: it sends its string labelled `application/xml`.
 

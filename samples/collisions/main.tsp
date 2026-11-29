@@ -4,6 +4,7 @@ import "@typespec/http";
 using Http;
 
 @service
+@useAuth(NoAuth)
 namespace Collisions;
 
 model IServiceCollection {

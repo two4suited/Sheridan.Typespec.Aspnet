@@ -102,11 +102,7 @@ export function authorizationResolver(program: Program) {
   const reported = program.stateMap(StateKeys.reported) as Map<Type, Set<string>>;
 
   function report(
-    code:
-      | "empty-authentication"
-      | "combined-no-auth"
-      | "requirement-on-anonymous"
-      | "authorization-not-enforced",
+    code: "empty-authentication" | "combined-no-auth" | "requirement-on-anonymous",
     target: Type,
   ) {
     const codes = reported.get(target) ?? new Set<string>();
@@ -121,10 +117,6 @@ export function authorizationResolver(program: Program) {
     const others = otherNamespaces(operation, found);
     const required = (declaration: Requirable) =>
       declaredRequirements(program, declaration).length > 0;
-    for (const declaration of [...found.flatMap((level) => level.declarations), ...others]) {
-      // Said until the server checks what is required.
-      if (required(declaration)) report("authorization-not-enforced", declaration);
-    }
     for (const { authentication, declarations } of found) {
       // A declaration cannot both allow anonymous calls and require something of the caller.
       if (

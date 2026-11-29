@@ -12,11 +12,11 @@ interface Widgets {
 }
 ```
 
-Shortened, without full type names, the controller is:
+Shortened, without full type names, the controller is, with the [policy](/authorization/) every operation is put under:
 
 ```csharp
 [ApiController]
-[SkipStatusCodePages]
+[BodilessResponses] // Keeps declared responses without a body.
 [ProducesErrorResponseType(typeof(void))]
 [Route("widgets")]
 // And the generated filters and conventions described below.
@@ -27,6 +27,7 @@ public sealed class WidgetsController : ControllerBase
     public WidgetsController(IWidgetsService service) => this._service = service;
 
     [HttpGet("{id}")]
+    [Authorize(Policy = "Spec.Shop.Widgets.read")] // See Authorization.
     [ProducesResponseType(typeof(Widget), 200, "application/json")]
     [ProducesResponseType(404)]
     public async Task<IActionResult> ReadAsync(

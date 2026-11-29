@@ -29,37 +29,31 @@ interface Items {
   byCookie(): string[];
 
   // Each rule has an operation of its own, which the tests call.
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/role")
   @requiresRole("admin", "editor")
   @get
   needsRole(): string[];
 
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/claim")
   @requiresClaim("tenant", "a", "b")
   @get
   needsClaim(): string[];
 
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/any-claim")
   @requiresClaim("badge")
   @get
   needsAnyClaim(): string[];
 
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/scope")
   @requiresScope("items.read", "items.all")
   @get
   needsScope(): string[];
 
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/named")
   @requiresPolicy("Adults", "Staff")
   @get
   needsPolicy(): string[];
 
-  #suppress "sheridan-typespec-aspnet/authorization-not-enforced" "Removed with issue 42."
   @route("/both")
   @requiresRole("admin")
   @requiresScope("items.write")

@@ -8,7 +8,7 @@ namespace Demo;
 
 /// <summary>Routes requests to <c>IWidgetsService</c>.</summary>
 [global::Microsoft.AspNetCore.Mvc.ApiControllerAttribute]
-[global::Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute]
+[global::Demo.Requests.BodilessResponsesAttribute]
 [global::Demo.Requests.ValidateArgumentsAttribute]
 [global::Demo.Requests.RefusedRequestsAttribute]
 [global::Demo.WidgetsController.DocumentationAttribute]
@@ -23,6 +23,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
 
 #pragma warning disable CS1591
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute]
+    [global::Microsoft.AspNetCore.Authorization.AuthorizeAttribute(Policy = "Spec.Demo.Widgets.list")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget[]), 200, "application/json")]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ListAsync(
         [global::Microsoft.AspNetCore.Mvc.FromRouteAttribute(Name = "org")] [global::Microsoft.AspNetCore.Mvc.ModelBinderAttribute(typeof(global::Demo.Requests.RequiredWireValueBinder))] string org,
@@ -41,6 +42,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     }
 
     [global::Microsoft.AspNetCore.Mvc.HttpGetAttribute("{id}")]
+    [global::Microsoft.AspNetCore.Authorization.AuthorizeAttribute(Policy = "Spec.Demo.Widgets.read")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(404)]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> ReadAsync(
@@ -61,6 +63,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
     }
 
     [global::Microsoft.AspNetCore.Mvc.HttpPostAttribute]
+    [global::Microsoft.AspNetCore.Authorization.AuthorizeAttribute(Policy = "Spec.Demo.Widgets.create")]
     [global::Microsoft.AspNetCore.Mvc.ConsumesAttribute("application/json")]
     [global::Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute(201)]
     public async global::System.Threading.Tasks.Task<global::Microsoft.AspNetCore.Mvc.IActionResult> CreateAsync(

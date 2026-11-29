@@ -3,7 +3,8 @@
 // https://petstore3.swagger.io/api/v3/openapi.json, which is licensed under Apache 2.0
 // (LICENSE-APACHE-2.0.txt).
 //
-// The converter also left out the source's security schemes (OAuth 2 and an API key).
+// The converter also left out the source's security schemes (OAuth 2 and an API key), so
+// `@useAuth(NoAuth)` was added by hand to keep its operations open.
 import "@typespec/http";
 import "@typespec/openapi";
 import "@typespec/openapi3";
@@ -22,6 +23,7 @@ using OpenAPI;
  * - [The source API definition for the Pet Store](https://github.com/swagger-api/swagger-petstore/blob/master/src/main/resources/openapi.yaml)
  */
 @service(#{ title: "Swagger Petstore - OpenAPI 3.0" })
+@useAuth(NoAuth)
 @info(#{
   version: "1.0.27",
   contact: #{ email: "apiteam@swagger.io" },

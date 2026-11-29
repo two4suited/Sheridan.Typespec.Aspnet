@@ -13,6 +13,7 @@ const routeBuilder = `${builder}.EndpointRouteBuilderExtensions`;
 const groupType = "global::Microsoft.AspNetCore.Routing.RouteGroupBuilder";
 const withTags = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.WithTags";
 const withMetadata = `${builder}.RoutingEndpointConventionBuilderExtensions.WithMetadata`;
+const authorization = `${builder}.AuthorizationEndpointConventionBuilderExtensions`;
 const withName = `${builder}.RoutingEndpointConventionBuilderExtensions.WithName`;
 const openApi = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions";
 const withSummary = `${openApi}.WithSummary`;
@@ -76,6 +77,8 @@ export interface Handled {
   binding: Binding;
   result: ResultMapping;
   documentation: Documentation;
+  /** The policy a caller must meet, or nothing when anyone may call. */
+  policy: string | undefined;
 }
 
 /** The calls naming and describing the endpoint held in `endpoint`. */
@@ -170,6 +173,13 @@ export function renderEndpoints(
         `        var endpoint${index} = ${call};`,
         ...describe(`endpoint${index}`, handled[index].documentation),
       ];
+      const { policy } = handled[index];
+      // Anonymous is said too, so that a fallback policy of the host does not close the operation.
+      lines.push(
+        policy === undefined
+          ? `        ${authorization}.AllowAnonymous(endpoint${index});`
+          : `        ${authorization}.RequireAuthorization(endpoint${index}, new string[] { ${stringLiteral(policy)} });`,
+      );
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
       if (accepts.length) {
         lines.push(

@@ -22,12 +22,14 @@ public static class WidgetsEndpoints
             endpoint0,
             new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(200, typeof(global::Demo.Widget[]), new string[] { "application/json" }),
             new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget[]), ContentType: "application/json") }));
+        global::Microsoft.AspNetCore.Builder.AuthorizationEndpointConventionBuilderExtensions.RequireAuthorization(endpoint0, new string[] { "Spec.Demo.Widgets.list" });
         var endpoint1 = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet(group, "/{id}", ReadAsync);
         global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithName(endpoint1, "Widgets_read");
         global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(
             endpoint1,
             new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(200, typeof(global::Demo.Widget), new string[] { "application/json" }),
             new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget), ContentType: "application/json") }));
+        global::Microsoft.AspNetCore.Builder.AuthorizationEndpointConventionBuilderExtensions.RequireAuthorization(endpoint1, new string[] { "Spec.Demo.Widgets.read" });
         return group;
     }
 

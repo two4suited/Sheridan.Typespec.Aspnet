@@ -44,6 +44,11 @@ export function renderApiSetup(
     register.push(
       `        global::${rootNamespace}.Authentication.AuthenticationSetup.AddGeneratedAuthentication(services);`,
     );
+  } else if (endpoints.authorization) {
+    // The host registers the scheme. This lets a missing one be told when the API is mapped.
+    register.push(
+      "        global::Microsoft.Extensions.DependencyInjection.AuthenticationServiceCollectionExtensions.AddAuthentication(services);",
+    );
   }
   if (endpoints.authorization) {
     register.push(
@@ -200,7 +205,10 @@ ${register.join("\n")}
         return services;
     }
 
-    /// <summary>Adds the middleware of the API. Call it straight after building the app.</summary>
+    /// <summary>
+    /// Adds the middleware of the API. Call it straight after building the app, with only
+    /// <c>UseCors()</c> before it.
+    /// </summary>
     public static ${application} Use${api}Api(
         this ${application} app)
     {
@@ -214,8 +222,12 @@ ${register.join("\n")}
         // Gives an error without a body, such as an unknown route, a problem as its body.
         global::Microsoft.AspNetCore.Builder.StatusCodePagesExtensions.UseStatusCodePages(app);
         global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);${
-          endpoints.authentication
+          endpoints.authentication || endpoints.authorization
             ? "\n        global::Microsoft.AspNetCore.Builder.AuthAppBuilderExtensions.UseAuthentication(app);"
+            : ""
+        }${
+          endpoints.authorization
+            ? "\n        global::Microsoft.AspNetCore.Builder.AuthorizationAppBuilderExtensions.UseAuthorization(app);"
             : ""
         }
         return app;
