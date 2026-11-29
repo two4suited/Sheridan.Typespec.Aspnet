@@ -19,6 +19,7 @@ Shortened, without full type names, the controller is:
 [SkipStatusCodePages]
 [ProducesErrorResponseType(typeof(void))]
 [Route("widgets")]
+// And the generated filters and conventions described below.
 public sealed class WidgetsController : ControllerBase
 {
     private readonly IWidgetsService _service;
@@ -29,7 +30,7 @@ public sealed class WidgetsController : ControllerBase
     [ProducesResponseType(typeof(Widget), 200, "application/json")]
     [ProducesResponseType(404)]
     public async Task<IActionResult> ReadAsync(
-        [FromRoute(Name = "id")] [ModelBinder(typeof(WireValueBinder))] string id,
+        [FromRoute(Name = "id")] [ModelBinder(typeof(RequiredWireValueBinder))] string id,
         CancellationToken cancellationToken)
     {
         var result = await this._service.ReadAsync(id, cancellationToken);
@@ -56,10 +57,10 @@ Routes are the same as in the [Minimal API style](/minimal-api/#routes), includi
 Requests are read as in the [Minimal API style](/minimal-api/#binding): the same values are accepted and refused, and a service is given the same arguments.
 
 - Actions name where each value comes from, with `[FromRoute]`, `[FromQuery]`, `[FromHeader]` or `[FromBody]`.
-- The text of a route, query or header value is read by the generated `WireValueBinder`, not by MVC's rules, so an empty value is kept and repeated values are joined ([ADR 0088](/decisions/0088-read-controller-values-with-a-generated-binder/)).
+- The text of a route, query or header value is read by the generated `WireValueBinder`, or `RequiredWireValueBinder` for one that must be sent, not by MVC's rules, so an empty value is kept and repeated values are joined ([ADR 0088](/decisions/0088-read-controller-values-with-a-generated-binder/)).
 - [Form and XML bodies](/minimal-api/#form-and-xml-bodies) are turned into JSON by a filter on the action before MVC binds them.
 - `[Consumes]` lists the content types of a body, so that another is refused with 415. `[Produces]` is not used, as each result names its content type ([ADR 0089](/decisions/0089-name-content-types-on-each-result/)).
-- A JSON body is read by the generated `WireBodyBinder`, with the same JSON options and depth as in the Minimal API style. The generated JSON setup is also applied to MVC's JSON options, so your own controllers get it too.
+- A JSON body is read by the generated `WireBodyBinder`, or `RequiredWireBodyBinder`, with the same JSON options and depth as in the Minimal API style. The generated JSON setup is also applied to MVC's JSON options, so your own controllers get it too.
 
 ## Responses
 

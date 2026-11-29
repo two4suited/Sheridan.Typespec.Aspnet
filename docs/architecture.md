@@ -1,10 +1,10 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
-![Planned design: TypeSpec files are collected into one style-neutral intermediate model, which the shared, Minimal API and controller renderers turn into C# files](images/pipeline.png)
+![TypeSpec files are collected into one style-neutral intermediate model, which the shared, Minimal API and controller renderers turn into C# files](images/pipeline.png)
 
 Minimal API and controllers are two consumers of **one** intermediate model ([ADR 0029](decisions/0029-render-both-styles-from-one-intermediate-model.md)).
 
@@ -91,7 +91,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 ## Boundary between generated and developer code
 
-![Planned design: the generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
+![The generated project holds models, service interfaces, endpoints and setup and is rebuilt on every compile. The host project, which references it, holds your services, Program.cs, settings and tests and is created once](images/projects.png)
 
 | Generated project | Host project |
 |---|---|
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. With the `controllers` style, `Add<Name>Api()` registers the controllers too, with the same validation and OpenAPI. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
@@ -111,7 +111,7 @@ The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExten
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.
-- Minimal API: `Add<Name>Api()` calls `AddValidation()` from the generated assembly.
+- Both styles: `Add<Name>Api()` calls `AddValidation()` from the generated assembly.
 - Controllers: `Add<Name>Api()` calls `AddControllers()` and adds the generated assembly as an application part; `Map<Name>Api()` calls `MapControllers()`.
 - When required configuration is missing, startup fails and names the section.
 - The [spike](../spikes/csharp-unions/README.md) host calls OpenAPI setup itself. It is not the target shape.
@@ -219,7 +219,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-In the `minimal` style, `Add<Name>Api()` calls `AddValidation()`, and parameters carry the same attributes; lists and cookies are checked by the handler ([ADR 0075](decisions/0075-validate-with-aspnet-and-check-lists-in-handlers.md)). Constraints of models in a dictionary or union are warned about.
+In both styles `Add<Name>Api()` calls `AddValidation()`, and parameters carry the same attributes; lists and cookies are checked by the handler or action ([ADR 0075](decisions/0075-validate-with-aspnet-and-check-lists-in-handlers.md)). Constraints of models in a dictionary or union are warned about.
 
 Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
@@ -248,7 +248,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
 
-The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; the Minimal API server answers it with 400.
+The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 
 Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 
@@ -319,32 +319,35 @@ A service reaches its request through `IRequestContext`, asked for in its constr
 
 ## Routes
 
-Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template, and starts each with the path the service's servers share, warning when they share none ([ADR 0083](decisions/0083-start-routes-with-the-server-path.md)). In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler binds the inputs, calls the service, and switches over its result into typed results ([ADR 0074](decisions/0074-answer-with-aspnet-result-types.md)), setting declared headers with the generated `Responses/Results.cs`. `render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
+Both styles read routes with the shared code in `render/shared/routes.ts`, from the operation's URI template, and start each with the path the service's servers share, warning when they share none ([ADR 0083](decisions/0083-start-routes-with-the-server-path.md)). In the `minimal` style each group gets a class `<Group>Endpoints`, whose extension maps a route group under the segments its routes share, with a named static handler for each operation ([ADR 0072](decisions/0072-group-endpoints-by-interface.md)). Endpoint classes are named after every interface and result, so they change no other name. A handler binds the inputs, calls the service, and switches over its result into typed results ([ADR 0074](decisions/0074-answer-with-aspnet-result-types.md)), setting declared headers with the generated `Responses/Results.cs`.
 
-Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body and wraps the endpoint to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
+In the `controllers` style each group gets a class `<Group>Controller`, named in the same way, whose actions take the service from its constructor, route with attributes and switch over its result into action results ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)). `render/shared/responses.ts` decides what each case sends, for both styles. A route parameter MVC reserves, such as `action`, is renamed with a leading `_`.
 
-Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
+`render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
+
+Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
+
+Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, which reads attributes from controller actions, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## OpenAPI
 
-`render/minimal/documentation.ts` names each endpoint and attaches what its handler does not show; the generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3`.
+`render/shared/documentation.ts` names each operation and describes what its handler or action does not show. Endpoints are given it by calls, and controller actions by a convention on each controller, beside their `[ProducesResponseType]` attributes ([ADR 0091](decisions/0091-describe-controllers-with-a-convention.md)). The generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3` in both styles.
 
 ## HTTP mapping
 
-`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, and `[SkipStatusCodePages]` does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
 
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
 - Invalid input returns 400 with problem details.
 - Every switch over a result has a `null` arm that throws.
-- Operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
+- Minimal API handlers of operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
 - JSON numbers are read strictly ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)).
 - JSON setup (number handling, converters, classifiers) is applied to the HTTP JSON options, which OpenAPI also reads, and for controllers to the MVC JSON options too.
 - Ambiguous unions use `JsonPolymorphic` or a generated classifier ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)).
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
-- A missing `required` member fails while reading JSON, before validation runs. Both styles must report it with the same problem details body.
-- Controllers validate with `AddValidation()` too, in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)).
-- Controller actions return `IActionResult` ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)).
+- A missing `required` member fails while reading JSON, before validation runs. Both styles report it with the same problem details body.
+- Controllers read JSON bodies with a generated binder and validate with `AddValidation()` in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)). Each controller with a body declares its types to the validation generator in a method that is never called.
 - Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 
 ## Regeneration
