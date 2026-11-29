@@ -28,7 +28,15 @@ export default defineConfig({
         },
       ],
       sidebar: [
-        { label: "Getting started", items: [{ slug: "quick-start" }, { slug: "options" }] },
+        {
+          label: "Getting started",
+          items: [
+            { slug: "quick-start" },
+            { slug: "options" },
+            { slug: "regeneration" },
+            { slug: "migrating" },
+          ],
+        },
         {
           label: "Guides",
           items: [
@@ -42,7 +50,7 @@ export default defineConfig({
             { slug: "files" },
           ],
         },
-        { label: "Examples", items: [{ slug: "petstore" }] },
+        { label: "Examples", items: [{ slug: "samples" }, { slug: "petstore" }] },
         {
           label: "Reference",
           items: [

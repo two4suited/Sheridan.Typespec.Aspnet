@@ -1,51 +1,134 @@
 ---
 title: Quick start
-description: Install the emitter and compile a spec.
+description: From an empty folder to a running ASP.NET Core server.
 ---
 
 :::caution[Early development]
-Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. With `style: controllers` it writes [controllers](/controllers/) instead. Every operation [requires a signed-in caller](/authorization/) unless the spec allows anonymous calls.
+Multipart bodies and streaming are not generated yet. See [conformance](/conformance/) for what is.
 :::
 
-You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18.
+This takes an empty folder to a server you can call. You need:
 
-## Install
+- Node.js 22 or later, with npm
+- the .NET 11 SDK
 
-Add the emitter to your project from npm. For pre-releases and versions before `0.2.0`, see [installing a release](/releases/#installing-a-release).
+## 1. Create a project
 
 ```bash
-npm install --save-dev sheridan-typespec-aspnet
+mkdir widgets
 ```
 
-## Compile
+```bash
+cd widgets
+```
 
 ```bash
-npx tsp compile . --emit sheridan-typespec-aspnet
+npm init -y
+```
+
+```bash
+npm install --save-dev @typespec/compiler@^1.18.0 @typespec/http@^1.18.0 sheridan-typespec-aspnet
+```
+
+For a pre-release or a version before `0.2.0`, see [installing from a GitHub release](#install-from-a-github-release).
+
+## 2. Describe the API
+
+Save this as `main.tsp`:
+
+```typespec
+import "@typespec/http";
+
+using Http;
+
+@service
+@useAuth(NoAuth)
+namespace Widgets;
+
+model Widget {
+  id: string;
+  @minLength(1) name: string;
+}
+
+@route("/widgets")
+interface Store {
+  @get list(): Widget[];
+  @post create(@body widget: Widget): Widget;
+}
+```
+
+`@useAuth(NoAuth)` lets anyone call. Without it, the server [requires a signed-in caller](/authorization/).
+
+Save this as `tspconfig.yaml`:
+
+```yaml
+emit:
+  - sheridan-typespec-aspnet
+options:
+  sheridan-typespec-aspnet:
+    mocks: true
+```
+
+With [`mocks`](/options/), the first version of your services answers with sample data.
+
+## 3. Compile
+
+```bash
+npx tsp compile .
 ```
 
 This writes two things:
 
 | Folder | Contents | Rewritten on compile |
 |---|---|---|
-| `tsp-output/sheridan-typespec-aspnet/<Name>.Generated/` | The generated library | Yes |
-| `server/` | `<Name>.slnx` and the `<Name>.Api` host project | No: each file is created only when missing |
+| `tsp-output/sheridan-typespec-aspnet/Widgets.Generated/` | The generated library | Yes |
+| `server/` | `Widgets.slnx` and the `Widgets.Api` host project | No: each file is created only when missing |
 
-`<Name>` is your service namespace, or `project-name`. See [Options](/options/) to change the folders, to add a test project with `scaffold-tests`, or to turn the host off with `scaffold-host`.
-
-## Build and run
-
-You need the .NET 11 SDK. Compile the spec first, as the solution refers to the generated project:
+## 4. Run
 
 ```bash
-dotnet run --project server/<Name>.Api
+dotnet run --project server/Widgets.Api --urls http://localhost:5199
 ```
 
-The server starts and maps your [routes](/minimal-api/), which call your services. Where the spec declares no authentication, it starts only once you [register a way to sign in](/authorization/#a-spec-that-declares-no-authentication), or the spec says `@useAuth(NoAuth)`. Where it declares some, [configure it](/authorization/#authentication) first, and declare any [policies it names](/authorization/#policies). A stub answers `501 Not Implemented` until you write it, or sample data with [`mocks`](/options/). Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
+## 5. Call it
 
-If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, correct the project reference in `server/<Name>.Api/<Name>.Api.csproj`. If you change the root namespace, update the `using` lines and the `global::` type names in `Program.cs` and in each stub. Renaming the project creates a new solution and host beside the old ones: move your code across. A host file you delete is created again.
+In another terminal:
 
-When the spec drops something, the next compile deletes the generated files for it. Files you add are not deleted, so keep your code out of the generated folder anyway. After renaming the project, delete the old `<Name>.Generated` and `<Name>.Api` folders and `<Name>.slnx` yourself.
+```bash
+curl http://localhost:5199/widgets
+```
+
+```text
+[{"id":"string","name":"string"}]
+```
+
+A request that breaks the spec is refused before your code runs:
+
+```bash
+curl -i -X POST http://localhost:5199/widgets -H "Content-Type: application/json" -d '{"id":"2","name":""}'
+```
+
+It answers `400 Bad Request` with the problem in the body.
+
+## 6. Write your service
+
+Open `server/Widgets.Api/Services/StoreService.cs`. The file is yours: replace the sample data with your code, then run the server again. `Program.cs` [registers](/service-layer/#registration) the class.
+
+When you change the spec, compile again. [Regeneration](/regeneration/) says what is rewritten and what you change by hand.
+
+## Next steps
+
+- [Controllers](/controllers/) instead of Minimal API: set `style: controllers`. See [samples](/samples/).
+- [Service layer](/service-layer/): results, stubs and the request.
+- [Authorization](/authorization/): sign callers in, and say who may call.
+- [Options](/options/): folders, names and a test project.
+
+To read the OpenAPI document at `/openapi/v1.json`, run the server in development, for example with the `ASPNETCORE_ENVIRONMENT` variable set to `Development`.
 
 ## Without the host
 
 With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.
+
+## Install from a GitHub release
+
+Stable versions from `0.2.0` are on npm. Other versions are attached to a GitHub release of this private repository, so you need access to it and the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. [Installing a release](/releases/#installing-a-release) gives the commands.
