@@ -502,7 +502,7 @@ export function bindingWriter(
             : undefined;
         found.parameters.push({
           source: "body",
-          type: decoded ? (body.optional ? "string?" : "string") : type,
+          type: decoded ? (body.optional || type.endsWith("?") ? "string?" : "string") : type,
           name,
           ...(attributes.length && { attributes }),
         });
@@ -510,7 +510,7 @@ export function bindingWriter(
         else {
           const text = free("text");
           found.values.push(
-            body.optional
+            body.optional || type.endsWith("?")
               ? `${name} is { } ${text} ? ${decoded.read(text)} : null`
               : decoded.read(name),
           );

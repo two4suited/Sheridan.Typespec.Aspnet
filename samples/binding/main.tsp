@@ -170,6 +170,19 @@ interface Echo {
   @route("/base64url")
   @post
   base64Url(@header contentType: "application/json", @body @encode("base64url") data: bytes): void;
+  // Compiled in both styles: a response of base64url bytes that may have no body.
+  @route("/base64url-answer")
+  @get
+  base64UrlAnswer(): {
+    @header contentType: "application/json";
+    @body @encode("base64url") data?: bytes;
+  };
+  @route("/base64url-null")
+  @post
+  base64UrlNull(
+    @header contentType: "application/json",
+    @body @encode("base64url") data: bytes | null,
+  ): void;
   @route("/body") @post body(@body widget: Widget): void;
   @route("/maybe") @post maybe(@body widget?: Widget): void;
   @route("/delete") @delete remove(@body widget: Widget): void;

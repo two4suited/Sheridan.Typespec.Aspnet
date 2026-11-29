@@ -5,6 +5,7 @@ import {
   getTags,
   isErrorModel,
   isList,
+  isNullType,
   isVoidType,
   serializeValueAsJson,
   type Model,
@@ -440,7 +441,13 @@ function wholeEncoding(program: Program, body: SingleBody) {
 
 /** True for a body that is bytes written as base64url, which is applied by the handler. */
 function isBase64Url(program: Program, body: SingleBody) {
-  let scalar = body.type.kind === "Scalar" ? body.type : undefined;
+  let type = body.type;
+  // `bytes | null` is bytes too.
+  if (type.kind === "Union") {
+    const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
+    if (others.length === 1) type = others[0].type;
+  }
+  let scalar = type.kind === "Scalar" ? type : undefined;
   while (scalar?.baseScalar) scalar = scalar.baseScalar;
   return scalar?.name === "bytes" && wholeEncoding(program, body)?.name === "base64url";
 }
