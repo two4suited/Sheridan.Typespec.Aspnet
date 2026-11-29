@@ -84,20 +84,6 @@
     "streaming/sse": {
       "generate": ["unsupported-type: This type cannot be generated: streaming body."]
     },
-    "type/array": {
-      "failed": [
-        "Type_Array_DatetimeValue_get",
-        "Type_Array_DurationValue_get",
-        "Type_Array_DurationValue_put"
-      ]
-    },
-    "type/dictionary": {
-      "failed": [
-        "Type_Dictionary_DatetimeValue_get",
-        "Type_Dictionary_DurationValue_get",
-        "Type_Dictionary_DurationValue_put"
-      ]
-    },
     "type/enum/fixed": {
       "failed": ["Type_Enum_Fixed_String_putUnknownValue"]
     },
@@ -244,20 +230,6 @@
     },
     "streaming/sse": {
       "generate": ["unsupported-type: This type cannot be generated: streaming body."]
-    },
-    "type/array": {
-      "failed": [
-        "Type_Array_DatetimeValue_get",
-        "Type_Array_DurationValue_get",
-        "Type_Array_DurationValue_put"
-      ]
-    },
-    "type/dictionary": {
-      "failed": [
-        "Type_Dictionary_DatetimeValue_get",
-        "Type_Dictionary_DurationValue_get",
-        "Type_Dictionary_DurationValue_put"
-      ]
     },
     "type/enum/fixed": {
       "failed": ["Type_Enum_Fixed_String_putUnknownValue"]

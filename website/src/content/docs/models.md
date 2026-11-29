@@ -100,7 +100,7 @@ if (patch.Name.IsSet)
 | A property redeclared by a derived model | An `override`, when the C# type, encoding and JSON name stay the same; otherwise an error |
 | `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
 | `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
-| Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says |
+| Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says, also in a list or dictionary sent as a whole body, except that an `@encode` other than the usual one is [not applied there](/diagnostics/). The generated JSON settings apply this to your own types too |
 
 Names come from your spec in PascalCase. Use `@friendlyName` to choose one, and see [diagnostics](/diagnostics/) for what cannot be generated.
 

@@ -64,6 +64,29 @@ public class RoundTripTests
         RoundTrips(Moment, "1767323045", new UnixTimestamp32Converter());
     }
 
+    /// <summary>What no property declares, such as a list sent as a whole body.</summary>
+    [Fact]
+    public void TheSettingsReadAndWriteDurationsAndDatesAsTheSpecDoes()
+    {
+        var options = new JsonSerializerOptions();
+        JsonSetup.Configure(options);
+
+        void Same<T>(T value, string json)
+        {
+            Assert.Equal(json, JsonSerializer.Serialize(value, options));
+            Assert.Equal(value, JsonSerializer.Deserialize<T>(json, options));
+        }
+
+        Same<TimeSpan?[]>([TimeSpan.FromSeconds(90), null], "[\"PT1M30S\",null]");
+        Same<DateTimeOffset[]>([Moment], "[\"2026-01-02T03:04:05Z\"]");
+        Assert.Equal(
+            "\"2026-01-02T08:04:05\\u002B05:00\"",
+            JsonSerializer.Serialize(Moment.ToOffset(TimeSpan.FromHours(5)), options));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<DateTimeOffset[]>("[\"2026-01-02T03:04:05\"]", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TimeSpan[]>("[\"00:01:30\"]", options));
+    }
+
     private sealed record Dates(
         [property: JsonConverter(typeof(UtcDateTimeConverter))] DateTimeOffset Utc,
         [property: JsonConverter(typeof(OffsetDateTimeConverter))] DateTimeOffset? Local);

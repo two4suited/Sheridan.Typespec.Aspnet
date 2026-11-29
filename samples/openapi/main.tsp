@@ -97,3 +97,10 @@ interface Widgets {
   @put
   note(@path id: string, @header contentType: "text/plain", @body text: string): void;
 }
+
+// Dates and durations that no property declares.
+@route("/times")
+interface Times {
+  @route("/dates") @put dates(@body body: utcDateTime[]): offsetDateTime[];
+  @route("/durations") @put durations(@body body: duration[]): Record<duration>;
+}

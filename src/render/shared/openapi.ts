@@ -241,6 +241,33 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
         // OpenAPI cannot see the names an enum's converter reads, so they are listed here.
         ListNames(schema, held);
 
+        // Nor dates and durations there, which the converters of the settings read.
+        if (context.JsonTypeInfo is
+            {
+                Kind: JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary,
+                ElementType: { } timed,
+            }
+            && (Nullable.GetUnderlyingType(timed) ?? timed) is var plainItem
+            && (plainItem == typeof(TimeSpan) || plainItem == typeof(DateTimeOffset))
+            && context.JsonPropertyInfo is null)
+        {
+            var item = new OpenApiSchema
+            {
+                Type = Nullable.GetUnderlyingType(timed) is null
+                    ? JsonSchemaType.String
+                    : JsonSchemaType.String | JsonSchemaType.Null,
+                Format = plainItem == typeof(TimeSpan) ? "duration" : "date-time",
+            };
+            if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Dictionary)
+            {
+                schema.AdditionalProperties = item;
+            }
+            else
+            {
+                schema.Items = item;
+            }
+        }
+
         // Nor does it describe such an enum inside a list or a dictionary.
         if (context.JsonTypeInfo is
             {
@@ -271,6 +298,11 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
             .GetCustomAttributes(typeof(JsonConverterAttribute), true)
             .OfType<JsonConverterAttribute>()
             .FirstOrDefault()?.ConverterType?.Name;
+        // Where no property names one, the converter of the settings is used.
+        var plain = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
+        converter ??= plain == typeof(TimeSpan) ? "Iso8601DurationConverter"
+            : plain == typeof(DateTimeOffset) ? "DateTimeConverter"
+            : null;
         // A converter of an encoding hides the type from OpenAPI.
         if (schema.Type is null && converter is not null && Encoded(converter) is { } encoded)
         {
@@ -308,7 +340,8 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
 
     private static (JsonSchemaType Type, string Format)? Encoded(string converter) => converter switch
     {
-        "UtcDateTimeConverter" or "OffsetDateTimeConverter" => (JsonSchemaType.String, "date-time"),
+        "UtcDateTimeConverter" or "OffsetDateTimeConverter" or "DateTimeConverter" =>
+            (JsonSchemaType.String, "date-time"),
         "Rfc7231DateTimeConverter" => (JsonSchemaType.String, "http-date"),
         "UnixTimestampConverter" or "UnixTimestamp32Converter" => (JsonSchemaType.Integer, "unixtime"),
         "Iso8601DurationConverter" => (JsonSchemaType.String, "duration"),

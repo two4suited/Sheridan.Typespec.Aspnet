@@ -170,7 +170,7 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters.
+Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters. Where no property declares a value, as in a list sent as a whole body, the JSON settings hold converters for ISO 8601 durations and RFC 3339 dates ([ADR 0115](decisions/0115-convert-durations-and-dates-in-the-json-settings.md)).
 
 ## Models
 

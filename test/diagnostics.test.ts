@@ -98,6 +98,30 @@ describe("unsupported constructs", () => {
   });
 });
 
+describe("encodings of whole bodies", () => {
+  const warned = async (code: string) =>
+    (await EmitterTester.diagnose(service(code))).map(({ code }) => code.split("/")[1]);
+
+  it.each([
+    ["seconds in a list", `@encode("seconds", int32) scalar S extends duration; op r(): S[];`],
+    [
+      "a list of Unix times",
+      `@encode("unixTimestamp", int64) scalar U extends utcDateTime; op r(@body b: U[]): void;`,
+    ],
+  ])("warns that %s is not applied", async (_, code) => {
+    deepStrictEqual(await warned(code), ["body-encoding-not-applied"]);
+  });
+
+  it("says nothing of the usual encodings or of a model", async () => {
+    deepStrictEqual(
+      await warned(`@encode("ISO8601") scalar S extends duration;
+        model M { @encode("seconds", int32) d: duration }
+        @route("/a") op a(): S[]; @route("/b") op b(): M[]; @route("/c") op c(): utcDateTime[];`),
+      [],
+    );
+  });
+});
+
 describe("operations outside the service", () => {
   const warnings = async (code: string) =>
     (await EmitterTester.diagnose(`import "@typespec/http"; using Http; ${code}`)).map(

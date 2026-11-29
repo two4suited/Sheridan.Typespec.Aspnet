@@ -9,8 +9,8 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 51 of 67 | 388 of 818 |
-| Controllers | 51 of 67 | 388 of 818 |
+| Minimal API | 51 of 67 | 394 of 818 |
+| Controllers | 51 of 67 | 394 of 818 |
 
 Both styles fail the same scenarios. 423 scenarios are in a spec that generates.
 
@@ -43,8 +43,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Scenarios | Cause |
 |---|---|
-| Durations in an array or dictionary | An ISO 8601 duration sent to the server is refused with `400`. Writing them is not tested, as the test cannot read them either |
-| Dates and times in an array or dictionary | Written with `+00:00` where the scenario expects `Z` |
 | An invalid API key, or an OAuth2 request with no token | Answered with `401`, where the scenario expects `403` |
 | An `Accept` header naming none of a response's content types | Answered with `404`, where the scenario expects `400` |
 | Booleans written as `"TRUE"` or `"fAlSe"` | These test what a client accepts. A generated service cannot return such a value |
