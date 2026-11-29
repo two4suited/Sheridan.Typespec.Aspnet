@@ -253,7 +253,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         documented.documents,
         documentUnions(
           declared.flatMap(({ union }) => union ?? []),
-          [...names.types.values()].map(({ name }) => name),
+          [...names.types].map(([id, { name }]) => {
+            const version = model.types.get(id)?.version;
+            return { name, ...(version && { version: version.name }) };
+          }),
         ),
       ),
     });

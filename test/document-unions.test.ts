@@ -12,7 +12,10 @@ const union = (envelope: string | undefined, tags: string[]) => ({
 
 describe("the schemas of wrapped union cases", () => {
   const names = (tags: string[], types: string[] = []) =>
-    documentUnions([union("value", tags)], types)[0]
+    documentUnions(
+      [union("value", tags)],
+      types.map((name) => ({ name })),
+    )[0]
       .cases.map(({ schema }) => schema)
       .join(" ");
 
@@ -22,6 +25,15 @@ describe("the schemas of wrapped union cases", () => {
 
   it("do not take the name of a type, or of one another", () => {
     strictEqual(names(["cat", "Cat"], ["PetCat"]), "PetCat2 PetCat3");
+  });
+
+  it("are the same in each version, whose types are apart", () => {
+    const found = documentUnions(
+      ["v1", "v2"].map((version) => ({ ...union("value", ["cat"]), version })),
+      [{ name: "PetCat", version: "v2" }],
+    );
+
+    strictEqual(found.map(({ cases }) => cases[0].schema).join(" "), "PetCat PetCat2");
   });
 
   it("are not needed without an envelope", () => {

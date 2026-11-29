@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -277,7 +278,9 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
                 .Select(choice => choice!["$ref"]!.ToString()).Order(StringComparer.Ordinal)
             let mapping = discriminator["mapping"]!.AsObject()
             let targets = mapping.Select(entry => entry.Value!.ToString()).Order(StringComparer.Ordinal)
-            select $"{schema.Key} by {discriminator["propertyName"]} type={schema.Value["type"]} "
+            // A merge-patch property has a component named after what holds its value.
+            let name = Regex.Replace(schema.Key, "^Optional(Nullable)?Of", "")
+            select $"{name} by {discriminator["propertyName"]} type={schema.Value["type"]} "
                 + (choices.SequenceEqual(targets) ? "" : "(the mapping and the choices differ) ")
                 + string.Join(", ", mapping.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(
                     entry => $"{entry.Key}: " + Shape(

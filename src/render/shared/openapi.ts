@@ -376,7 +376,14 @@ ${
             schema.Properties = inner.Properties;
             schema.Required = inner.Required;
             schema.Enum = inner.Enum;
-        }
+            schema.AnyOf = inner.AnyOf;
+            schema.OneOf = inner.OneOf;
+${
+  unions.length
+    ? `            NameUnion(context, held);
+`
+    : ""
+}        }
 
         // OpenAPI cannot see the names an enum's converter reads, so they are listed here.
         ListNames(schema, held);

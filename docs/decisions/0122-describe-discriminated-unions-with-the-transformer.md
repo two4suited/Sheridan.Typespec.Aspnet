@@ -21,8 +21,9 @@ A `@discriminated` union has a generated converter, so ASP.NET Core serves it as
 Chosen option: "List the cases in the schema transformer", because ASP.NET Core then refers to nested types, derived models and unions that hold themselves as it does everywhere else.
 
 * The generated schema transformer sets `oneOf` to a schema for each case, built by ASP.NET Core. A case in an envelope is an object of the discriminator and the value, named for a component after the union and the case, as `@typespec/openapi3` names it. A name a type has takes a number.
-* It stops where a union is met again while it is being described.
-* A document transformer adds the discriminator and its mapping once the components exist.
+* Each union is described once for a document, and the description is used wherever it is met. It stops where a union is met again while it is being described. Described anew each time, nine unions that hold one another took 100 seconds.
+* A document transformer adds the discriminator and its mapping once the components exist. It adds none where the choices of a component are not those the mapping names: for unions of one name in two namespaces, which share a component, or a host that names components itself.
+* Component names are chosen apart in each version's document. The cases of a copy made for a request or a merge patch are named after the copy, as `PetUpdateCat`, where `@typespec/openapi3` writes `PetCatUpdate`.
 * `recursive-union` no longer follows a cycle through a `@discriminated` union, which ends.
 
 ### Consequences

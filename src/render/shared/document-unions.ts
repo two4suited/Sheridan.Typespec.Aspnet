@@ -12,10 +12,24 @@ export interface DocumentedUnion extends Omit<DiscriminatedUnion, "cases"> {
  * Names the schema of each wrapped case after its union and tag, as @typespec/openapi3 does,
  * without taking the name of a type.
  */
-export function documentUnions(unions: DiscriminatedUnion[], types: string[]): DocumentedUnion[] {
-  const taken = new Set(types.map((name) => name.toLowerCase()));
+export function documentUnions(
+  unions: DiscriminatedUnion[],
+  types: { name: string; version?: string }[],
+): DocumentedUnion[] {
+  const versions = new Map<string | undefined, Set<string>>();
+  /** The names taken in the document of a version: of its types, and of unversioned ones. */
+  const takenIn = (version: string | undefined) => {
+    let taken = versions.get(version);
+    if (!taken) {
+      const held = types.filter((type) => !type.version || type.version === version);
+      taken = new Set(held.map(({ name }) => name.toLowerCase()));
+      versions.set(version, taken);
+    }
+    return taken;
+  };
   return unions.map((union) => {
     if (union.envelope === undefined) return union;
+    const taken = takenIn(union.version);
     return {
       ...union,
       cases: union.cases.map((found) => {
@@ -59,9 +73,16 @@ ${cases.join("\n")}
 ${entries.join("\n")}
     };
 
-    // The unions of each document, by the names of their schemas.
-    private static readonly ConditionalWeakTable<OpenApiDocument, ConcurrentDictionary<string, DiscriminatedUnion>>
-        Found = new();
+    private sealed class DocumentUnions
+    {
+        /// <summary>The unions of a document, by the names of their schemas.</summary>
+        public ConcurrentDictionary<string, DiscriminatedUnion> Named { get; } = new();
+
+        /// <summary>The schemas of the cases of each union already described.</summary>
+        public ConcurrentDictionary<Type, IOpenApiSchema[]> Cases { get; } = new();
+    }
+
+    private static readonly ConditionalWeakTable<OpenApiDocument, DocumentUnions> Found = new();
 
     // The unions being described, so that one holding itself is not followed forever.
     private static readonly AsyncLocal<Type[]?> Describing = new();
@@ -80,7 +101,16 @@ ${entries.join("\n")}
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
         var options = context.JsonTypeInfo.Options;
-        Found.GetOrCreateValue(context.Document!)[SchemaName(options, type)!] = union;
+        var document = Found.GetOrCreateValue(context.Document!);
+        document.Named[SchemaName(options, type)!] = union;
+        // Each union is described once for a document. Described anew wherever it is met, unions
+        // that hold one another would take exponentially longer with each one.
+        if (document.Cases.TryGetValue(type, out var described))
+        {
+            schema.OneOf = [.. described];
+            return;
+        }
+
         var held = Describing.Value ?? [];
         if (held.Contains(type))
         {
@@ -114,7 +144,19 @@ ${entries.join("\n")}
         }
 
         Describing.Value = held;
+        document.Cases[type] = [.. choices];
         schema.OneOf = choices;
+    }
+
+    // The component of a merge-patch property holding a union tells its cases apart too.
+    private static void NameUnion(OpenApiSchemaTransformerContext context, Type wrapper)
+    {
+        var held = wrapper.GetGenericArguments()[0];
+        if (Unions.TryGetValue(Nullable.GetUnderlyingType(held) ?? held, out var union))
+        {
+            Found.GetOrCreateValue(context.Document!)
+                .Named[SchemaName(context.JsonTypeInfo.Options, wrapper)!] = union;
+        }
     }
 
     // Added once every component is made, so that the mapping can refer to them.
@@ -123,7 +165,7 @@ ${entries.join("\n")}
         OpenApiDocumentTransformerContext context,
         CancellationToken cancellationToken)
     {
-        if (!Found.TryGetValue(document, out var unions))
+        if (!Found.TryGetValue(document, out var found))
         {
             return Task.CompletedTask;
         }
@@ -131,7 +173,7 @@ ${entries.join("\n")}
         var options = context.ApplicationServices
             .GetRequiredService<IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions>>()
             .Value.SerializerOptions;
-        foreach (var (name, union) in unions)
+        foreach (var (name, union) in found.Named)
         {
             if (document.Components?.Schemas is not { } schemas
                 || !schemas.TryGetValue(name, out var component)
@@ -140,10 +182,21 @@ ${entries.join("\n")}
                 continue;
             }
 
-            var mapping = union.Cases.ToDictionary(
-                found => found.Tag,
-                found => new OpenApiSchemaReference(
-                    found.Schema ?? SchemaName(options, found.Type)!, document));
+            var names = union.Cases.ToDictionary(
+                one => one.Tag, one => one.Schema ?? SchemaName(options, one.Type)!);
+            // Unions of one name share a component, and a host may name components itself. No
+            // mapping is better than one that leads elsewhere than the choices.
+            var choices = (schema.OneOf ?? [])
+                .OfType<OpenApiSchemaReference>()
+                .Select(choice => choice.Reference.Id)
+                .ToHashSet();
+            if (!choices.SetEquals(names.Values))
+            {
+                continue;
+            }
+
+            var mapping = names.ToDictionary(
+                one => one.Key, one => new OpenApiSchemaReference(one.Value, document));
             schema.Type = JsonSchemaType.Object;
             schema.Discriminator = new OpenApiDiscriminator
             {

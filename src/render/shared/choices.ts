@@ -115,6 +115,8 @@ export interface DiscriminatedUnion {
   type: string;
   /** The union's C# name, which names the schemas of its cases. */
   name: string;
+  /** The name of the version a union was read for, each of which has a document of its own. */
+  version?: string;
   property: string;
   /** The property holding the value, unless the value is the object itself. */
   envelope?: string;
@@ -226,6 +228,7 @@ export function renderChoice(
       documented = {
         type: self,
         name: name.name,
+        ...(union.version && { version: union.version.name }),
         property,
         ...(envelope === "object" && { envelope: envelopeProperty }),
         cases: cases.map((c) => ({ tag: c.tag!, type: c.type })),
