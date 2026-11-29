@@ -1,0 +1,63 @@
+---
+status: accepted
+date: 2026-11-28
+decision-makers: Brian Sheridan
+---
+
+# Add authorization requirements together from parent to child
+
+## Context and Problem Statement
+
+Namespaces, interfaces and operations can each declare requirements, and `@useAuth(NoAuth)` allows anonymous calls. What applies to an operation?
+
+## Considered Options
+
+* Parents and children add together
+* The nearest declaration replaces the others
+
+## Decision Outcome
+
+Chosen option: "Parents and children add together", because adding a rule to a child can then only tighten access.
+
+* An operation must meet the requirements declared on it, its interface and every namespace around it ([ADR 0092](0092-allow-any-value-within-a-decorator.md)).
+* An operation is anonymous when the authentication that applies to it, the nearest `@useAuth` as TypeSpec resolves it, has `NoAuth` as one of its alternatives.
+* An anonymous operation has no requirements: those it would inherit are dropped.
+* A requirement declared on the same declaration as its `NoAuth`, or on an anonymous operation itself, is an error.
+* A child of an anonymous namespace that declares authentication of its own is not anonymous, and inherits every requirement above it.
+
+| Parent | Child | The operation |
+|---|---|---|
+| Authenticated | nothing | Signed in |
+| Authenticated, role `a` | nothing | Role `a` |
+| Authenticated, role `a` | role `b` | Role `a` and role `b` |
+| Authenticated, role `a` | scope `s` or `t` | Role `a`, and scope `s` or `t` |
+| Authenticated, role `a` | `NoAuth` | Anonymous |
+| Authenticated, role `a` | `NoAuth` or Bearer | Anonymous |
+| Authenticated, role `a` | `NoAuth`, role `b` | Error |
+| `NoAuth` | nothing | Anonymous |
+| `NoAuth` | role `a` | Error |
+| `NoAuth` | Bearer | Signed in |
+| `NoAuth`, with role `a` above it | Bearer | Role `a` |
+| `NoAuth` and role `a` on one declaration | anything | Error |
+| No authentication declared | nothing | Signed in ([ADR 0095](0095-require-sign-in-by-default.md)) |
+| No authentication declared | role `a` | Role `a` |
+
+### Consequences
+
+* Good, because access is loosened only by writing `NoAuth`.
+* Bad, because a child cannot relax one inherited requirement; it must be moved from the parent.
+
+### Confirmation
+
+[Issue 37](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/37) tests every row.
+
+## Pros and Cons of the Options
+
+### The nearest declaration replaces the others
+
+* Good, because it matches how `@useAuth` is inherited.
+* Bad, because adding a rule to an operation could silently loosen its access.
+
+## More Information
+
+The owner chose addition, with `NoAuth` alone removing requirements and a requirement on an anonymous operation an error, on 2026-11-28. The agent drafted the cases of optional authentication, of a child of an anonymous namespace, and the table.
