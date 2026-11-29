@@ -15,7 +15,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0009](0009-use-union-types-for-service-results.md) | Return C# union types from service methods | accepted |
 | [0010](0010-separate-generated-and-host-projects.md) | Separate generated code from developer code by project | accepted |
 | [0011](0011-add-authorization-decorators.md) | Add decorators for roles, policies, claims and scopes | accepted |
-| [0012](0012-require-four-advanced-features-for-1-0.md) | Require versioning, pagination, files and streaming for 1.0 | accepted |
+| [0012](0012-require-four-advanced-features-for-1-0.md) | Require versioning, pagination, files and streaming for 1.0 | superseded by 0109 |
 | [0013](0013-review-pull-requests-with-opus.md) | Review pull requests with Claude Opus before merging | accepted |
 | [0014](0014-release-from-tags-without-registry-publishing.md) | Create GitHub releases from tags, without publishing packages | superseded by 0069 |
 | [0015](0015-build-the-documentation-site-with-astro.md) | Build the documentation site with Astro | accepted |
@@ -111,4 +111,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0105](0105-send-versions-as-the-spec-declares-or-in-the-path.md) | Send the version as the spec declares, or in the path | accepted |
 | [0106](0106-copy-every-type-and-document-for-each-version.md) | Copy every type and write a document for each version | proposed |
 | [0107](0107-build-page-links-from-the-request.md) | Build page links from the request | proposed |
-| [0109](0109-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | proposed |
+| [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | proposed |
+| [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
+| [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | proposed |

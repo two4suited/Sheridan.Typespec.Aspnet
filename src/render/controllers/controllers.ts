@@ -251,6 +251,9 @@ export function renderControllers(
           ? `${authorization}.AllowAnonymousAttribute`
           : `${authorization}.AuthorizeAttribute(Policy = ${stringLiteral(policy)})`,
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
+        ...(operation.maxRequestBodySize === undefined
+          ? []
+          : [`${mvc}.RequestSizeLimitAttribute(${operation.maxRequestBodySize})`]),
         ...(binding.converted
           ? [
               // The shape is named, as an attribute cannot hold it.

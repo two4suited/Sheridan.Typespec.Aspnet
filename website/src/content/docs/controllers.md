@@ -76,7 +76,7 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 | Text | `ContentResult` |
 | Bytes | The generated `BytesActionResult` |
 
-JSON is read and written with the HTTP JSON options, as in the Minimal API style, so change them with `ConfigureHttpJsonOptions` ([ADR 0109](/decisions/0109-write-controller-json-with-the-http-options/)). MVC's JSON options and output formatters, which your own controllers use, do not change what the generated ones answer.
+JSON is read and written with the HTTP JSON options, as in the Minimal API style, so change them with `ConfigureHttpJsonOptions` ([ADR 0110](/decisions/0110-write-controller-json-with-the-http-options/)). MVC's JSON options and output formatters, which your own controllers use, do not change what the generated ones answer.
 
 ## Validation and errors
 
