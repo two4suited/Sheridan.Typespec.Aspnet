@@ -22,7 +22,7 @@ What does a service see of a `File` body, so that a large file is not held in me
 Chosen option: "One generated `FileContent` holding a stream, with a `@maxRequestBodySize` decorator", because it keeps services free of HTTP types and large files out of memory.
 
 * `FileContent` has the stream, a content type and a file name. Every file body uses it, textual ones too.
-* A request's content is the request body. Its types are enforced when the spec names them.
+* A request's content is the request body. When the spec names its types, another type or none is refused, and a response may use only those types.
 * A response disposes the stream, sends the content type of the file or else of the spec, and a name as an attachment.
 * The server's size limit applies unless an operation declares `@maxRequestBodySize`.
 * A file inside a JSON body stays a model with base64 contents.

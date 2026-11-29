@@ -70,6 +70,34 @@ public sealed class DownloadHttpResult(int statusCode, ${file}? file, string con
 
     public string ContentType { get; } = file?.ContentType ?? contentType;
 
+    /// <summary>
+    /// Disposes the file with the request, however that ends, and refuses a content type the spec
+    /// does not name. With no types given, any is sent.
+    /// </summary>
+    [return: global::System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(file))]
+    public static ${file}? Held(HttpContext context, ${file}? file, params string[] types)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        context.Response.RegisterForDisposeAsync(file.Content);
+        if (file.ContentType is { } sent && types.Length > 0 && !global::System.Array.Exists(types, type => Includes(type, sent)))
+        {
+            throw new global::System.InvalidOperationException(
+                $"The file is of the type \\"{sent}\\", which the spec does not name.");
+        }
+
+        return file;
+    }
+
+    private static bool Includes(string type, string sent) =>
+        global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(sent, out var found)
+        && !found.MatchesAllTypes
+        && !found.MatchesAllSubTypes
+        && found.IsSubsetOf(global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.Parse(type));
+
     public async global::System.Threading.Tasks.Task ExecuteAsync(HttpContext httpContext)
     {
         var response = httpContext.Response;
@@ -83,6 +111,8 @@ public sealed class DownloadHttpResult(int statusCode, ${file}? file, string con
         try
         {
             response.ContentType = ContentType;
+            // A browser must not take the bytes for another type than the one named.
+            response.Headers.XContentTypeOptions = "nosniff";
             if (File.FileName is { } name)
             {
                 // Escapes the name, which may come from a caller.
@@ -107,11 +137,24 @@ public sealed class DownloadHttpResult(int statusCode, ${file}? file, string con
   );
 }
 
-/** The expression giving a service the file of a request. */
-export function readFile(rootNamespace: string, request: string, optional: boolean): string {
-  const made = `new global::${rootNamespace}.FileContent(${request}.Body) { ContentType = ${request}.ContentType }`;
-  // A request with no body has no file. An empty file is sent with a length of nothing.
-  return optional
-    ? `${request}.ContentType is null && (${request}.ContentLength ?? 0) == 0 ? null : ${made}`
-    : made;
+/**
+ * The expression giving a service the file of a request. `typed` is true when the spec names the
+ * types a file may have, so a request must say which it sends.
+ */
+export function readFile(
+  rootNamespace: string,
+  request: string,
+  optional: boolean,
+  typed: boolean,
+): string {
+  const http = "global::Microsoft.AspNetCore.Http";
+  const file = `new global::${rootNamespace}.FileContent(${request}.Body) { ContentType = ${request}.ContentType }`;
+  // ASP.NET Core refuses another type, but takes a request that names none.
+  const made = typed
+    ? `${request}.ContentType is null ? throw new ${http}.BadHttpRequestException("The request names no content type.", 415) : ${file}`
+    : file;
+  if (!optional) return made;
+  // A request with no body has no file. One sent in chunks has a body of a length not yet known.
+  const body = `${request}.HttpContext.Features.Get<${http}.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody`;
+  return `${request}.ContentType is null && ${body} != true ? null : ${typed ? `(${made})` : made}`;
 }

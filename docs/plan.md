@@ -22,7 +22,7 @@ A new TypeSpec emitter that generates C# ASP.NET Core servers in either **Minima
 | Pull requests | Reviewed with Claude Opus, fixed, then merged |
 | Releases | A version tag creates a GitHub release with notes reviewed in a pull request, and a stable one publishes the package to npm; nothing goes to NuGet |
 | Documentation | Site built with Astro |
-| Required for 1.0 | Versioning, pagination, files and multipart, streaming and SSE |
+| Required for 1.0 | Versioning, pagination, file upload and download ([ADR 0109](decisions/0109-move-multipart-and-streaming-after-1-0.md)) |
 
 ## Research findings that shape the plan
 
@@ -71,7 +71,7 @@ public interface IWidgetsService
 | M3 Minimal API | First end-to-end running server |
 | M4 Controllers | Same behavior in controller style |
 | M5 Authentication and authorization | `@useAuth` plus new authorization decorators |
-| M6 Advanced HTTP features | Versioning, pagination, files, streaming |
+| M6 Advanced HTTP features | Versioning, pagination, files |
 | M7 Release 1.0 | Conformance, docs, 1.0 release |
 | Backlog | After 1.0 |
 
@@ -589,7 +589,7 @@ Review fail-open paths, inheritance mistakes, CORS ordering, error leakage and d
 - [ ] Findings are fixed or tracked
 
 ## Milestone: M6 Advanced HTTP features
-> The four features required for 1.0, in both styles.
+> The advanced features required for 1.0, in both styles. Multipart and streaming moved after 1.0 ([ADR 0109](decisions/0109-move-multipart-and-streaming-after-1-0.md)).
 
 ### H1: API versioning
 Labels: type:feature, area:versioning

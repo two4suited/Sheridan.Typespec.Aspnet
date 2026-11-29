@@ -43,14 +43,16 @@ A name from a caller is not safe as a file path. Check it, or store files under 
 ## Uploads
 
 - `Content` is the request body as it arrives. Read it once, while the request is served, and asynchronously.
-- `ContentType` is the `Content-Type` sent. A `File` of given types, such as `Png`, refuses others with 415. A plain `File` takes any.
+- `ContentType` is the `Content-Type` sent. A `File` of given types, such as `Png`, refuses others, and a request naming none, with 415. A plain `File` takes any.
 - `FileName` is null, as TypeSpec sends no name with a request. Declare a parameter if you need one.
-- An optional file is null when the request has neither a content type nor a body.
+- An optional file is null when the request has neither a content type nor a body. A body sent in chunks counts.
 
 ## Downloads
 
-- The response copies `Content` from its current position and disposes it. A stream that can seek sends its length.
-- `ContentType` replaces the type of the spec, which is sent when it is null: the first the spec names, or `application/octet-stream` (`text/plain` for a textual file).
+- The response copies `Content` from its current position. A stream that can seek sends its length. It is disposed when the request ends, also when it could not be sent.
+- `ContentType` replaces the type of the spec, which is sent when it is null: the first the spec names, or `application/octet-stream` (`text/plain` for a textual file). For a `File` of given types it must be one of them, or the request fails.
+- `X-Content-Type-Options: nosniff` is sent. A plain `File` sends whatever type you give, so do not pass on a type a caller chose, such as `text/html`, unchecked.
+- When one status has files of several types, they share a case: set `ContentType` for any but the first.
 - `FileName` sends `Content-Disposition: attachment`, with the name escaped.
 - Once the response has started, a failure to read the stream cannot change its status: the connection is cut.
 

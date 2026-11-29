@@ -23,6 +23,9 @@ public sealed class Gate
 {
     public TaskCompletionSource Opened { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>The last file a service answered with that a test watches.</summary>
+    public Stream? Sent { get; set; }
+
     public void Reset() => Opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
@@ -129,15 +132,36 @@ public sealed class DocumentsService(Gate gate) : IDocumentsService
             ? "none"
             : $"{(await Read(file.Content, () => { }, cancellationToken)).Size}");
 
-    public Task<DocumentsGeneratedResult> GeneratedAsync(long size, CancellationToken cancellationToken) =>
-        Task.FromResult<DocumentsGeneratedResult>(new DocumentsGeneratedResult.Created(
-            new FileContent(new MemoryStream(new byte[size])), "tag"));
+    public Task<DocumentsGeneratedResult> GeneratedAsync(long size, CancellationToken cancellationToken)
+    {
+        var content = new MemoryStream(new byte[size]);
+        if (size == 99)
+        {
+            gate.Sent = content;
+        }
+
+        return Task.FromResult<DocumentsGeneratedResult>(new DocumentsGeneratedResult.Created(
+            new FileContent(content), size == 99 ? "a\nb" : "tag"));
+    }
 }
 
-public sealed class TypedService : ITypedService
+public sealed class TypedService(Gate gate) : ITypedService
 {
     public Task<TypedImageResult> ImageAsync(FileContent image, CancellationToken cancellationToken) =>
-        Echo(image, copy => (TypedImageResult)new TypedImageResult.Ok(copy), cancellationToken);
+        Echo(
+            image,
+            copy =>
+            {
+                // One byte asks for an answer of a type the spec does not name.
+                if (copy.Content.Length != 1)
+                {
+                    return (TypedImageResult)new TypedImageResult.Ok(copy);
+                }
+
+                gate.Sent = copy.Content;
+                return new TypedImageResult.Ok(copy with { ContentType = "text/html" });
+            },
+            cancellationToken);
 
     public Task<TypedTableResult> TableAsync(FileContent table, CancellationToken cancellationToken) =>
         Echo(table, copy => (TypedTableResult)new TypedTableResult.Ok(copy), cancellationToken);
@@ -205,7 +229,7 @@ public class FileTests(Server server) : IClassFixture<Server>
         return content;
     }
 
-    private static HttpContent Bytes(int length, string type = "application/octet-stream") =>
+    private static HttpContent Bytes(int length, string? type = "application/octet-stream") =>
         Content(new MemoryStream(Enumerable.Repeat((byte)1, length).ToArray()), type);
 
     [Fact]
@@ -271,6 +295,28 @@ public class FileTests(Server server) : IClassFixture<Server>
         Assert.Equal("""{"message":"gone"}""", await response.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    // The header declared beside the file cannot be written.
+    [InlineData("/documents/generated/1?")]
+    // The type is not one the spec names.
+    [InlineData("/typed/image")]
+    public async Task AFileIsDisposedWhenItCannotBeSent(string path)
+    {
+        server.Gate.Sent = null;
+        using var response = path.StartsWith("/typed", StringComparison.Ordinal)
+            ? await server.Client.PutAsync(path, Bytes(1, "image/png"))
+            : await server.Client.GetAsync("/documents/generated/99");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var sent = server.Gate.Sent!;
+        for (var wait = 0; wait < 100 && sent.CanRead; wait++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.False(sent.CanRead);
+    }
+
     [Fact]
     public async Task AFileKeepsItsStatusAndHeaders()
     {
@@ -306,6 +352,15 @@ public class FileTests(Server server) : IClassFixture<Server>
         using var empty = await server.Client.PostAsync("/documents/optional", Bytes(0));
         using var some = await server.Client.PostAsync("/documents/optional", Bytes(3));
 
+        // Sent in chunks, with no type and no length.
+        using var chunks = new HttpRequestMessage(HttpMethod.Post, "/documents/optional")
+        {
+            Content = Bytes(3, null),
+        };
+        chunks.Headers.TransferEncodingChunked = true;
+        using var chunked = await server.Client.SendAsync(chunks);
+
+        Assert.Equal("3", await chunked.Content.ReadAsStringAsync());
         Assert.Equal("none", await none.Content.ReadAsStringAsync());
         Assert.Equal("0", await empty.Content.ReadAsStringAsync());
         Assert.Equal("3", await some.Content.ReadAsStringAsync());
@@ -323,6 +378,9 @@ public class FileTests(Server server) : IClassFixture<Server>
         Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(4, (await response.Content.ReadAsByteArrayAsync()).Length);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, wrong.StatusCode);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        using var unnamed = await server.Client.PutAsync(path, Bytes(4, null));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, unnamed.StatusCode);
     }
 
     [Fact]

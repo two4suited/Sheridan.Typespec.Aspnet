@@ -82,7 +82,17 @@ export function responseWriter(
       const read = `${value}.Body`;
       if (sentBody.kind === "file") {
         const fallback = sentBody.isText ? "text/plain" : "application/octet-stream";
-        result = maker.file(status, read, contentType ?? fallback);
+        // Contents that share a case may name types of their own.
+        const types = response.contents.flatMap((c) =>
+          c.body?.kind === "file" ? c.body.contentTypes : [],
+        );
+        const named = types.includes("*/*") ? [] : [...new Set(types)];
+        const held = [context, read, ...named.map(stringLiteral)].join(", ");
+        result = maker.file(
+          status,
+          `${responses}.DownloadHttpResult.Held(${held})`,
+          contentType ?? fallback,
+        );
       } else if (sent.every(isJson)) {
         result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
       } else if (

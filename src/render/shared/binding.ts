@@ -448,9 +448,10 @@ export function bindingWriter(
     if (body?.kind === "file") {
       usesContext = true;
       found.bodyType = streamType;
-      found.values.push(readFile(rootNamespace, `${context}.Request`, body.optional));
       // Any type is taken where the spec allows any.
-      if (!body.contentTypes.includes("*/*")) found.accepts = body.contentTypes;
+      const typed = !body.contentTypes.includes("*/*");
+      found.values.push(readFile(rootNamespace, `${context}.Request`, body.optional, typed));
+      if (typed) found.accepts = body.contentTypes;
     } else if (body) {
       const name = named.body!;
       const type = signature[operation.parameters.length].type;
