@@ -215,7 +215,8 @@ function collectOperation(
       .map((parameter) => collectParameter(program, collector, parameter, usage)),
     body: requestBody && {
       ...requestBody,
-      optional: body!.property?.optional ?? false,
+      // Nothing can be sent where visibility leaves a body nothing to hold.
+      optional: (body!.property?.optional ?? false) || holdsNothing(collector, requestBody),
       ...(body!.property && withChecks(program, body!.property)),
       ...(body!.property && {
         ...documentation(program, body!.property),
@@ -416,6 +417,19 @@ function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProp
   const inBody = ["body", "bodyRoot", "bodyProperty", "multipartBody"];
   return new Set(
     properties.filter((item) => !inBody.includes(item.kind)).map((item) => item.property),
+  );
+}
+
+/** True for a body shape of a model that lost every property. */
+function holdsNothing(collector: TypeCollector, body: BodyModel): boolean {
+  if (body.kind !== "single" || body.type.kind !== "named") return false;
+  const type = collector.types.get(body.type.id);
+  return (
+    type?.kind === "model" &&
+    Boolean(type.omitted?.length) &&
+    type.properties.length === 0 &&
+    type.base === undefined &&
+    type.additionalProperties === undefined
   );
 }
 

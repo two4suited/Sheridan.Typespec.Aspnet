@@ -52,6 +52,22 @@ async function parameterType(typespec: string, declarations = "") {
   return { model, type: operation(model, "read").parameters[0].type };
 }
 
+describe("bodies that visibility empties", () => {
+  it("are optional, and a body with something left is not", async () => {
+    const model = await collect(`
+      model Written { @visibility(Lifecycle.Create) name: string; }
+      model Read { @visibility(Lifecycle.Create) name: string; id: string; }
+      @route("/a") @get op none(@bodyRoot input: Written): void;
+      @route("/b") @get op some(@bodyRoot input: Read): void;
+      @route("/c") @post op sent(@bodyRoot input: Written): void;
+    `);
+
+    expect(operation(model, "none").body!.optional).toBe(true);
+    expect(operation(model, "some").body!.optional).toBe(false);
+    expect(operation(model, "sent").body!.optional).toBe(false);
+  });
+});
+
 describe("void bodies", () => {
   it("collects a void body as no body, without diagnostics", async () => {
     const [{ program }, diagnostics] = await HttpTester.compileAndDiagnose(`

@@ -131,6 +131,10 @@ public class BindingTests(Server server) : IClassFixture<Server>
         await Receives(Request("POST", "/echo/base64url-null", "null"), "{\"data\":null}");
     }
 
+    [Fact]
+    public Task AcceptsNoBodyWhereVisibilityLeavesItNothing() =>
+        Receives(Request("GET", "/echo/unseen"), "{\"input\":null}");
+
     private async Task Refuses(HttpRequestMessage request)
     {
         var (status, received) = await Send(request);
