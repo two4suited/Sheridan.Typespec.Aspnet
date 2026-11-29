@@ -123,3 +123,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0117](0117-read-a-lone-discriminated-model-as-a-plain-one.md) | Generate a discriminated model that none derives from as a plain one | accepted |
 | [0118](0118-deploy-the-site-to-github-pages.md) | Deploy the documentation site to GitHub Pages | accepted |
 | [0119](0119-read-operation-ids-from-the-openapi-library.md) | Read operation ids from the OpenAPI library when it is installed | proposed |
+| [0120](0120-restore-changed-sample-projects.md) | Restore a sample's scaffolded projects that lost their reference | proposed |

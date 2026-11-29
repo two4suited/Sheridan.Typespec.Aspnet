@@ -4,7 +4,7 @@
 // Give sample names to run only those: `npm run compile:samples -- binding petstore`.
 // Samples run side by side; SAMPLE_JOBS sets how many at once.
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +100,39 @@ function start(project) {
   });
 }
 
+/** The scaffolded projects of a host, each with what the emitter wrote to it. */
+function scaffolded(host) {
+  const projects = readdirSync(host, { recursive: true })
+    .filter((file) => file.endsWith(".csproj"))
+    .map((file) => [join(host, file), readFileSync(join(host, file), "utf8")]);
+  if (projects.length === 0) throw new Error(`No scaffolded projects in ${host}.`);
+  const bare = projects.filter(([, text]) => !text.includes("<ProjectReference "));
+  if (bare.length > 0) {
+    const names = bare.map(([path]) => path).join(", ");
+    throw new Error(`Scaffolded projects without a reference: ${names}`);
+  }
+  return projects;
+}
+
+/**
+ * Puts back a project file that changed since it was scaffolded, and says so. An editor with the
+ * repository open has been seen to take the references out of new projects (issue 174).
+ */
+function restore(log, projects) {
+  const changed = projects.filter(([path, text]) => readFileSync(path, "utf8") !== text);
+  for (const [path, text] of changed) {
+    warn(log, `${path} was changed after it was scaffolded, and is put back.`);
+    writeFileSync(path, text);
+  }
+  return changed.length > 0;
+}
+
+/** Said at once, and again with the sample's output. */
+function warn(log, message) {
+  console.warn(`Warning: ${message}`);
+  log.push(`Warning: ${message}\n`);
+}
+
 const openApiEmitter = [
   "--emit",
   "@typespec/openapi3",
@@ -111,31 +144,45 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
-  // The host goes first: an editor that sees a referenced project deleted may rewrite the host
-  // that refers to it, even after a new one is written.
-  rmSync(host, { recursive: true, force: true });
-  rmSync(output, { recursive: true, force: true });
-  await run(log, process.execPath, [
-    tsp,
-    "compile",
-    `samples/${sample}`,
-    // A sample suppresses the warnings it causes on purpose, so any other one is a fault.
-    "--warn-as-error",
-    "--emit",
-    "sheridan-typespec-aspnet",
-    // One sample compares the document the server serves with the spec's own.
-    ...(sample === "openapi" ? openApiEmitter : []),
-    "--output-dir",
-    output,
-    // Each sample scaffolds a fresh host, which must build as it is.
-    "--option",
-    `sheridan-typespec-aspnet.host-output-dir=${host}`,
-    "--option",
-    `sheridan-typespec-aspnet.mocks=${mocks}`,
-    ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
-    // One sample also scaffolds the test project, to build and run it.
-    ...(sample === "services" ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"] : []),
-  ]);
+  const scaffold = async () => {
+    // The host goes first: an editor that sees a referenced project deleted may rewrite the host
+    // that refers to it, even after a new one is written.
+    rmSync(host, { recursive: true, force: true });
+    rmSync(output, { recursive: true, force: true });
+    await run(log, process.execPath, [
+      tsp,
+      "compile",
+      `samples/${sample}`,
+      // A sample suppresses the warnings it causes on purpose, so any other one is a fault.
+      "--warn-as-error",
+      "--emit",
+      "sheridan-typespec-aspnet",
+      // One sample compares the document the server serves with the spec's own.
+      ...(sample === "openapi" ? openApiEmitter : []),
+      "--output-dir",
+      output,
+      // Each sample scaffolds a fresh host, which must build as it is.
+      "--option",
+      `sheridan-typespec-aspnet.host-output-dir=${host}`,
+      "--option",
+      `sheridan-typespec-aspnet.mocks=${mocks}`,
+      ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
+      // One sample also scaffolds the test project, to build and run it.
+      ...(sample === "services"
+        ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"]
+        : []),
+    ]);
+    return scaffolded(host);
+  };
+  // A project that arrives without its reference is scaffolded once more, as an editor may have
+  // rewritten it as it was written. An emitter that leaves the reference out fails both times.
+  let projectFiles;
+  try {
+    projectFiles = await scaffold();
+  } catch (error) {
+    warn(log, `${error.message}. Scaffolding "${sample}" again.`);
+    projectFiles = await scaffold();
+  }
 
   // An empty folder would compile cleanly and prove nothing.
   const emitted = existsSync(output)
@@ -152,7 +199,16 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   }
 
   const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
-  await run(log, "dotnet", ["build", join(host, solution), "-warnaserror"]);
+  const build = () => run(log, "dotnet", ["build", join(host, solution), "-warnaserror"]);
+  restore(log, projectFiles);
+  try {
+    await build();
+  } catch (error) {
+    // Only a project changed during the build is worth building again.
+    if (!restore(log, projectFiles)) throw error;
+    await build();
+  }
+  restore(log, projectFiles);
   if (sample === "services") {
     await run(log, "dotnet", ["test", join(host, solution), "--no-build"]);
   }
