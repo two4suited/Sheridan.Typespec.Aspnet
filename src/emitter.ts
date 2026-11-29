@@ -1,7 +1,6 @@
 import {
   emitFile,
   getRelativePathFromDirectory,
-  NoTarget,
   resolvePath,
   type EmitContext,
 } from "@typespec/compiler";
@@ -255,12 +254,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       target: operation.source,
     });
   }
-  for (const { scheme, other, differ } of schemes.clashes) {
+  for (const { scheme, other, differ, source } of schemes.clashes) {
     reportDiagnostic(context.program, {
       code: "duplicate-scheme",
       messageId: differ ? "differ" : "default",
       format: { scheme, other },
-      target: NoTarget,
+      target: source,
     });
   }
   if (context.program.hasError()) {

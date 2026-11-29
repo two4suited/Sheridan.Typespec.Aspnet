@@ -169,6 +169,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`This type cannot be generated: ${"kind"}.`,
       },
     },
+    "operation-outside-service": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`"${"name"}" is declared outside every service, so no server is generated for it. Move it into the service namespace, or ignore this if it is not meant to be served.`,
+      },
+    },
     "unsupported-route": {
       severity: "error",
       messages: {

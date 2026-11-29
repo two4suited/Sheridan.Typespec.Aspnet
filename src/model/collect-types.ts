@@ -248,6 +248,8 @@ export class TypeCollector {
   readonly #unversioned = this.#ids;
   #version: VersionRef | undefined;
   readonly #propertyKeys = new Map<ModelProperty, number>();
+  /** What is being read, to point at when a type has no place of its own, such as `void`. */
+  #site: Type | undefined;
 
   constructor(private readonly program: Program) {}
 
@@ -258,6 +260,17 @@ export class TypeCollector {
   readFor(version: VersionRef | undefined): void {
     this.#version = version;
     this.#ids = version ? new Map() : this.#unversioned;
+  }
+
+  /** Reads types for a declaration, which a diagnostic points at if a type cannot be. */
+  at<T>(site: Type, read: () => T): T {
+    const outer = this.#site;
+    this.#site = site;
+    try {
+      return read();
+    } finally {
+      this.#site = outer;
+    }
   }
 
   reference(type: Type, usage: string[]): TypeRef {
@@ -329,9 +342,11 @@ export class TypeCollector {
         ...(encoding && { encoding }),
         name: property.name,
         wireName: resolveEncodedName(this.program, property, "application/json"),
-        type: rule
-          ? this.body(property.type, [...usage, property.name], rule)
-          : this.reference(property.type, [...usage, property.name]),
+        type: this.at(property, () =>
+          rule
+            ? this.body(property.type, [...usage, property.name], rule)
+            : this.reference(property.type, [...usage, property.name]),
+        ),
         optional: property.optional,
         ...(property.defaultValue && {
           default: serializeValueAsJson(this.program, property.defaultValue, property),
@@ -403,7 +418,9 @@ export class TypeCollector {
         ...(base?.kind === "named" && { base: base.id }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         properties: this.properties(model, this.#path(name, usage), rule),
-        ...(extra && { additionalProperties: this.body(extra, [...usage, "value"], rule) }),
+        ...(extra && {
+          additionalProperties: this.at(model, () => this.body(extra, [...usage, "value"], rule)),
+        }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
         ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         isError: isErrorModel(this.program, model),
@@ -509,7 +526,9 @@ export class TypeCollector {
         kind: "model",
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
         properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
-        ...(extra && { additionalProperties: this.reference(extra, [...usage, "value"]) }),
+        ...(extra && {
+          additionalProperties: this.at(model, () => this.reference(extra, [...usage, "value"])),
+        }),
         ...(extraEncoding && { additionalEncoding: extraEncoding }),
         ...(extraConstraints.length > 0 && { additionalConstraints: extraConstraints }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
@@ -653,7 +672,8 @@ export class TypeCollector {
     reportDiagnostic(this.program, {
       code: "unsupported-type",
       format: { kind: what },
-      target: type,
+      // Built-in types such as `void` are written nowhere, so what uses them is shown.
+      target: "node" in type && type.node ? type : (this.#site ?? type),
     });
     return { kind: "unknown" };
   }
