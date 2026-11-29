@@ -101,24 +101,24 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0095](0095-require-sign-in-by-default.md) | Require sign-in for operations unless the spec allows anonymous calls | accepted |
 | [0096](0096-warn-that-requirements-are-not-enforced-yet.md) | Warn that declared requirements are not enforced yet | superseded by 0103 |
 | [0097](0097-fail-startup-without-an-authentication-scheme.md) | Fail at startup when sign-in is required and no scheme is registered | accepted |
-| [0098](0098-configure-jwt-bearer-from-the-frameworks-sections.md) | Configure JWT bearer schemes from ASP.NET Core's own sections | proposed |
-| [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | proposed |
-| [0100](0100-refuse-sign-in-combinations-that-cannot-be-asked.md) | Refuse ways to sign in that cannot be asked of a caller | proposed |
-| [0101](0101-judge-each-operation-with-one-generated-policy.md) | Judge each operation with one generated policy | proposed |
+| [0098](0098-configure-jwt-bearer-from-the-frameworks-sections.md) | Configure JWT bearer schemes from ASP.NET Core's own sections | accepted |
+| [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | accepted |
+| [0100](0100-refuse-sign-in-combinations-that-cannot-be-asked.md) | Refuse ways to sign in that cannot be asked of a caller | accepted |
+| [0101](0101-judge-each-operation-with-one-generated-policy.md) | Judge each operation with one generated policy | accepted |
 | [0102](0102-release-alphas-only-when-asked.md) | Release alphas only when the owner asks | accepted |
-| [0103](0103-guard-every-generated-route.md) | Guard every generated route, and say so where anyone may call | proposed |
-| [0104](0104-say-when-inheritance-opens-an-operation.md) | Say when inheritance opens an operation | proposed |
+| [0103](0103-guard-every-generated-route.md) | Guard every generated route, and say so where anyone may call | accepted |
+| [0104](0104-say-when-inheritance-opens-an-operation.md) | Say when inheritance opens an operation | accepted |
 | [0105](0105-send-versions-as-the-spec-declares-or-in-the-path.md) | Send the version as the spec declares, or in the path | accepted |
-| [0106](0106-copy-every-type-and-document-for-each-version.md) | Copy every type and write a document for each version | proposed |
-| [0107](0107-build-page-links-from-the-request.md) | Build page links from the request | proposed |
-| [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | proposed |
+| [0106](0106-copy-every-type-and-document-for-each-version.md) | Copy every type and write a document for each version | accepted |
+| [0107](0107-build-page-links-from-the-request.md) | Build page links from the request | accepted |
+| [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | accepted |
 | [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
 | [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
 | [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted |
-| [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | proposed |
-| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | proposed |
-| [0114](0114-flatten-unions-of-values.md) | Write the values of nested unions and enums in the union that holds them | proposed |
-| [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | proposed |
-| [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | proposed |
-| [0117](0117-read-a-lone-discriminated-model-as-a-plain-one.md) | Generate a discriminated model that none derives from as a plain one | proposed |
+| [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | accepted |
+| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | accepted |
+| [0114](0114-flatten-unions-of-values.md) | Write the values of nested unions and enums in the union that holds them | accepted |
+| [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | accepted |
+| [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | accepted |
+| [0117](0117-read-a-lone-discriminated-model-as-a-plain-one.md) | Generate a discriminated model that none derives from as a plain one | accepted |
 | [0118](0118-deploy-the-site-to-github-pages.md) | Deploy the documentation site to GitHub Pages | accepted |

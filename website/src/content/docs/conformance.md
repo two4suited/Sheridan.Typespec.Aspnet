@@ -47,7 +47,7 @@ None known. The faults found have been fixed.
 
 ### Differences kept
 
-These are [proposed to stay](/decisions/0116-keep-some-answers-the-http-specs-do-not-expect/) as they are.
+These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not-expect/) by choice.
 
 | Scenarios | The server | The scenario expects |
 |---|---|---|

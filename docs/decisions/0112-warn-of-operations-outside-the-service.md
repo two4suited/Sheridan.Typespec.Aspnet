@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -37,4 +37,4 @@ Chosen option: "Warn of operations outside the service, and document what else i
 
 ## More Information
 
-Proposed by the agent. Builds on [ADR 0109](0109-move-multipart-and-streaming-after-1-0.md), by which multipart bodies and streams stay errors.
+Proposed by the agent. Builds on [ADR 0109](0109-move-multipart-and-streaming-after-1-0.md), by which multipart bodies and streams stay errors. The owner accepted it on 2026-11-29.

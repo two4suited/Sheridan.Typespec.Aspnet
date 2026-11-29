@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -43,4 +43,4 @@ Chosen option: "An error", because a server must never ask less of a caller than
 
 ## More Information
 
-Proposed by the agent.
+Proposed by the agent. The owner accepted it on 2026-11-29.

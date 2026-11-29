@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -56,4 +56,4 @@ The runs compare with the expected outcome. The [conformance page](../../website
 
 ## More Information
 
-Proposed by the agent. The owner approved adding the Spector packages as development dependencies.
+Proposed by the agent. The owner approved adding the Spector packages as development dependencies. The owner accepted it on 2026-11-29.
