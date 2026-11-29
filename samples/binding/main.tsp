@@ -138,6 +138,9 @@ interface Echo {
     @query since?: plainDate = plainDate.fromISO("2020-01-02"),
     @header("x-deep") deep?: boolean = true,
     @cookie theme?: string = "light",
+
+    // Larger than JavaScript holds exactly.
+    @query large?: int64 = 9007199254740993,
   ): void;
 
   @route("/lists")

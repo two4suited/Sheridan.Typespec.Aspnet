@@ -7,7 +7,6 @@ import {
   isList,
   isNullType,
   isVoidType,
-  serializeValueAsJson,
   type Model,
   type ModelProperty,
   type Operation,
@@ -35,6 +34,7 @@ import { reportDiagnostic, StateKeys } from "../lib.js";
 import { authorizationResolver, checkAuthorization } from "./authorization.js";
 import {
   constraintsOf,
+  defaultOf,
   documentation,
   encodingOf,
   heldConstraints,
@@ -360,9 +360,7 @@ function collectParameter(
       collector.reference(property.type, [...usage, property.name]),
     ),
     optional: property.optional,
-    ...(property.defaultValue && {
-      default: serializeValueAsJson(program, property.defaultValue, property),
-    }),
+    ...(property.defaultValue && defaultOf(program, property)),
     explode: "explode" in parameter ? Boolean(parameter.explode) : false,
     ...("allowReserved" in parameter && parameter.allowReserved && { allowReserved: true }),
     source: property,

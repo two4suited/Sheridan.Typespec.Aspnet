@@ -219,7 +219,7 @@ public class BindingTests(Server server) : IClassFixture<Server>
     public Task SuppliesDefaults() => Receives(
         Request("GET", "/echo/defaults"),
         """
-        {"limit":20,"name":"all","color":"dark-blue","since":"2020-01-02","deep":true,"theme":"light"}
+        {"limit":20,"name":"all","color":"dark-blue","since":"2020-01-02","deep":true,"theme":"light","large":9007199254740993}
         """);
 
     [Fact]

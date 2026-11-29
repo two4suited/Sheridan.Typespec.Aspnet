@@ -165,6 +165,14 @@ describe("what a served document is told of an operation", () => {
     expect(endpoints).toContain('Encoded: "string http-date"');
   });
 
+  it("holds a large number as a number", async () => {
+    const endpoints = await generated(
+      `@get op read(@query size?: int64 = 9007199254740993): void;`,
+    );
+
+    expect(endpoints).toContain('Default: "9007199254740993"');
+  });
+
   it("holds a default as JSON, escaped for C#", async () => {
     const endpoints = await generated(`@get op read(@query text?: string = "a\\"b\\\\c"): void;`);
 
