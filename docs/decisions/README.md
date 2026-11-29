@@ -89,7 +89,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
 | [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted |
 | [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | accepted |
-| [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | accepted |
+| [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | superseded by [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) |
 | [0087](0087-return-iactionresult-from-controller-actions.md) | Return IActionResult from controller actions | accepted |
 | [0088](0088-read-controller-values-with-a-generated-binder.md) | Read controller values with a generated binder | accepted |
 | [0089](0089-name-content-types-on-each-result.md) | Name content types on each result, not with Produces | accepted |
@@ -114,3 +114,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | proposed |
 | [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
 | [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
+| [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted |

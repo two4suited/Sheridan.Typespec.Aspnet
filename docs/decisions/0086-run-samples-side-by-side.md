@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---

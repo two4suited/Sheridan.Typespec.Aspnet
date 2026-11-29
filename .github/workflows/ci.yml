@@ -13,14 +13,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # When the output styles exist, run the samples once for each of them.
+  # The samples are run locally, not here (ADR 0111).
   build:
-    name: Build, test and compile generated C#
+    name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,12 +26,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
       - run: npm ci
       - run: npm run check
-      - run: npm run compile:samples
       # Fails a release notes pull request before its tag is pushed.
       - name: Check the release notes for this version
         run: |

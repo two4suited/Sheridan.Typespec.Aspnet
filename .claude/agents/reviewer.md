@@ -13,7 +13,7 @@ You review one pull request before it is merged. Report problems; do not fix the
 2. Start from the diff: `git diff origin/main...HEAD`. Skip generated files and snapshots unless the change to them looks wrong. For release notes, also compare them with `git log <last release tag>..HEAD`.
 3. Read more of a file only where the diff needs it. Search before reading, and read the relevant lines, not whole files.
 4. Look for, in this order: bugs and security problems, broken builds, claims in documents, release notes or decision records that the code does not support, missing tests, and project rules in `AGENTS.md` and `CONTRIBUTING.md` that the change breaks.
-5. CI runs `npm run check` and compiles the samples. Do not rerun them. Run something only to confirm a specific finding or a claim the change makes.
+5. CI runs `npm run check`, and the author runs `npm run compile:samples` locally, as CI does not. Do not rerun them, but report it if a change that [needs the samples](../../CONTRIBUTING.md#pull-requests) does not say they passed. Run something only to confirm a specific finding or a claim the change makes.
 6. Verify each finding before reporting it. Leave out preferences and style the formatter or linter covers.
 
 ## Limits
