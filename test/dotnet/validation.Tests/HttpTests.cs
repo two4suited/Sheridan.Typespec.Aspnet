@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -130,10 +131,7 @@ public class HttpTests(Server server) : IClassFixture<Server>
 
     [Theory]
     [InlineData("/old", """{"name":"abc"}""", "name")]
-#if !CONTROLLERS
-    // Controllers name the errors of a list body otherwise (issue 33).
     [InlineData("/batch", """[{},{}]""", "levels")]
-#endif
     public Task RejectsABrokenBody(string path, string json, string error) =>
         Rejects(Post(path, json), error);
 
@@ -151,6 +149,113 @@ public class HttpTests(Server server) : IClassFixture<Server>
         var json = string.Concat(Enumerable.Repeat("""{"next":""", 40)) + "{}" + new string('}', 40);
 
         return Accepts(Post("/nested", $$"""{"deep":{{json}}}"""));
+    }
+
+    private const string Malformed =
+        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400}""";
+
+    private const string Unsupported =
+        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.16","title":"Unsupported Media Type","status":415}""";
+
+    private static string Errors(string errors) =>
+        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":"""
+        + errors + "}";
+
+    public static TheoryData<string, string, string?, string?, int, string> BadRequests => new()
+    {
+        { "POST", "/things", "{}", "application/json", 400, Malformed },
+        { "POST", "/things", """{"required":5}""", "application/json", 400, Malformed },
+        { "POST", "/things", "{", "application/json", 400, Malformed },
+        { "POST", "/things", "null", "application/json", 400, Malformed },
+        { "POST", "/things", "", "application/json", 400, Malformed },
+        { "POST", "/things", "", null, 400, Malformed },
+        { "POST", "/things", "{}", null, 415, Unsupported },
+        { "POST", "/things", "{}", "text/plain", 415, Unsupported },
+        { "POST", "/pets", "{}", "application/json", 400, Malformed },
+        { "POST", "/pets", """{"kind":"dog"}""", "application/json", 400, Malformed },
+        { "GET", "/search/ab", null, null, 400, Malformed },
+        { "GET", "/search/a?rate=x", null, null, 400, Malformed },
+        {
+            "POST", "/list", """[{"letter":"a"},{"letter":"ab"}]""", "application/json", 400,
+            Errors("""{"levels[1].Letter":["The Letter field has the wrong length."]}""")
+        },
+        {
+            "POST", "/batch", """[{"letter":"ab"},{}]""", "application/json", 400,
+            Errors("""{"levels":["The levels field has the wrong number of items."],"levels[0].Letter":["The Letter field has the wrong length."]}""")
+        },
+        {
+            // Values of a dictionary are checked by neither style.
+            "POST", "/nested", """{"one":{"name":null},"named":{"k":{"name":null}}}""", "application/json", 400,
+            Errors("""{"One.Name":["The Name field is required."]}""")
+        },
+        {
+            "POST", "/note", "abcd", "text/plain", 400,
+            Errors("""{"note":["The note field has the wrong length."]}""")
+        },
+    };
+
+    /// <summary>Both styles answer a bad request with the same status and problem.</summary>
+    [Theory]
+    [MemberData(nameof(BadRequests))]
+    public async Task AnswersABadRequestAlikeInBothStyles(
+        string method, string path, string? body, string? type, int status, string expected)
+    {
+        // Whatever the sender says it accepts. What ASP.NET Core's validation refuses is written
+        // by it, and checked below.
+        var validated = expected.Contains("errors") && path != "/note";
+        foreach (var accept in validated ? new string?[] { null } : [null, "text/plain"])
+        {
+            var request = new HttpRequestMessage(new HttpMethod(method), path);
+            if (body is not null)
+            {
+                request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                if (type is not null)
+                {
+                    request.Content.Headers.ContentType = new(type);
+                }
+            }
+
+            if (accept is not null)
+            {
+                request.Headers.Add("Accept", accept);
+            }
+
+            using var response = await server.Client.SendAsync(request);
+
+            Assert.Equal(status, (int)response.StatusCode);
+            // Routing refuses a content type before any endpoint, as text if that is accepted.
+            if (status == 415 && type is not null && accept is not null)
+            {
+                Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+                continue;
+            }
+
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
+            var found = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+            found.Remove("traceId");
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), found), found.ToJsonString());
+        }
+    }
+
+    // What breaks a single parameter is written by ASP.NET Core itself, which follows Accept.
+    [Theory]
+    [InlineData(null, "application/problem+json")]
+    [InlineData("text/plain", "application/json; charset=utf-8")]
+    public async Task WritesABrokenParameterAsAspNetDoes(string? accept, string type)
+    {
+        var request = Search("/search/a?rate=0");
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
+        }
+
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(type, response.Content.Headers.ContentType?.ToString());
+        Assert.Equal(
+            "The code field has the wrong length.",
+            problem.RootElement.GetProperty("errors").GetProperty("code")[0].GetString());
     }
 
     private static string Levels(int count, string last) =>

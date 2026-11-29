@@ -46,19 +46,10 @@ export function renderApiSetup(
       `        global::Microsoft.Extensions.DependencyInjection.MvcCoreMvcBuilderExtensions.AddApplicationPart(
             global::Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions.AddControllers(services),
             typeof(${api}ApiExtensions).Assembly);`,
-      `        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.MvcOptions>(
-            services, options =>
-            {
-                // Both well over the 64 levels of JSON that are read. MVC counts more levels
-                // than JSON does, also in naming an error, and throws beyond either limit.
-                options.MaxValidationDepth = 200;
-                options.MaxModelBindingRecursionDepth = 200;
-            });`,
-      "        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.JsonOptions>(\n            services, options => options.JsonSerializerOptions.MaxDepth = 64);",
     );
   }
-  // MVC checks controllers itself.
-  const validation = minimal && endpoints.checks;
+  // MVC adds no check of its own: the generated controllers check as Minimal APIs do.
+  const validation = (minimal || endpoints.controllers) && endpoints.checks;
   if (validation) {
     // Called here, in the assembly whose endpoints take the types to be checked.
     // As deep as JSON is read, so that a deep body is judged rather than a fault.
@@ -80,6 +71,31 @@ export function renderApiSetup(
   }
   const controllers = endpoints.controllers
     ? "        global::Microsoft.AspNetCore.Builder.ControllerEndpointRouteBuilderExtensions.MapControllers(app);\n"
+    : "";
+  const write = (result: string) =>
+    endpoints.controllers
+      ? `await WriteProblem(context, ${result});`
+      : `await ${result}.ExecuteAsync(context);`;
+  const writeProblem = endpoints.controllers
+    ? `
+    // MVC writes the problems of its actions its own way, leaving out the errors of a value, so
+    // the action is set aside while a problem is written as for a Minimal API endpoint.
+    private static async global::System.Threading.Tasks.Task WriteProblem(
+        global::Microsoft.AspNetCore.Http.HttpContext context,
+        global::Microsoft.AspNetCore.Http.IResult problem)
+    {
+        var endpoint = global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context);
+        global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.SetEndpoint(context, null);
+        try
+        {
+            await problem.ExecuteAsync(context);
+        }
+        finally
+        {
+            global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.SetEndpoint(context, endpoint);
+        }
+    }
+`
     : "";
   const mapped = endpoints.calls.length
     ? [
@@ -232,7 +248,7 @@ ${
             {
                 [exception.Name] = new string[] { exception.Message },
             };
-            await global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors).ExecuteAsync(context);
+            ${write("global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors)")}
         }
 `
     : ""
@@ -262,11 +278,16 @@ ${
             global::Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
                 logs.CreateLogger("${rootNamespace}"), exception, "The request cannot be read.");
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
-            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)
-                .ExecuteAsync(context);
+            ${
+              endpoints.controllers
+                ? write(
+                    "global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)",
+                  )
+                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)\n                .ExecuteAsync(context);"
+            }
         }
     }
-}`,
+${writeProblem}}`,
     usings,
   );
 }
