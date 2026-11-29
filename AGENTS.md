@@ -33,8 +33,8 @@ Update the documentation with each issue, in the same pull request ([ADR 0048](d
 Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every change. In short:
 
 1. Branch from `main`, run `npm run check`, and open a pull request.
-2. Have the `reviewer` agent review it from your session: with Opus if it changes `src/` or `lib/`, otherwise with Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent-and-sonnet.md)).
-3. Fix the findings. **Always post the review feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging, then check that CI passes.
+2. Have Claude Opus review it from your session, using the `reviewer` agent ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
+3. Fix the findings. **Always post the Opus feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging, then check that CI passes.
 4. Merge, and delete the branch.
 
 Ask the owner before anything that needs their decision.
