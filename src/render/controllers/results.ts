@@ -1,0 +1,87 @@
+// The switch turning the result a service returns into an action result (ADR 0087).
+import type { Program } from "@typespec/compiler";
+import type { ApiModel } from "../../model/types.js";
+import type { HeaderWriter } from "../shared/headers.js";
+import { arm, responseWriter, type ResultMaker } from "../shared/responses.js";
+import type { ServiceContract } from "../shared/services.js";
+import { stringLiteral } from "../shared/writer.js";
+
+const mvc = "global::Microsoft.AspNetCore.Mvc";
+
+/**
+ * The result types of MVC with a body, for the statuses that have one of their own. 201 is left
+ * out, as `CreatedResult` replaces a `Location` header the spec declares.
+ */
+const withBody: Record<number, string> = {
+  200: "OkObjectResult",
+  202: "AcceptedResult",
+  400: "BadRequestObjectResult",
+  404: "NotFoundObjectResult",
+  409: "ConflictObjectResult",
+  422: "UnprocessableEntityObjectResult",
+};
+
+/** A `ControllerBase` helper for each of these statuses without a body. */
+const helpers: Record<number, string> = { 200: "Ok()", 204: "NoContent()" };
+
+export function actionResultWriter(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  headers: HeaderWriter,
+) {
+  const type = `${mvc}.IActionResult`;
+  const bodiless = (code: string) =>
+    `new global::${rootNamespace}.Responses.BodilessActionResult(${code})`;
+
+  const maker: ResultMaker = {
+    empty({ fixed, code }) {
+      // `[ApiController]` gives an error status result a body, which the spec does not declare.
+      if (fixed === undefined || fixed >= 400) {
+        return { type, expression: bodiless(code) };
+      }
+      return { type, expression: `this.${helpers[fixed] ?? `StatusCode(${code})`}` };
+    },
+    json({ fixed, code }, held, body, contentType, nullable) {
+      const own = fixed === undefined ? undefined : withBody[fixed];
+      const location = own === "AcceptedResult" ? "(string?)null, " : "";
+      // The declared type keeps the discriminator of a derived model, and the content type is
+      // set so that the request cannot choose another.
+      const set = [
+        ...(own ? [] : [`StatusCode = ${code}`]),
+        `DeclaredType = typeof(${held})`,
+        `ContentTypes = { ${stringLiteral(contentType ?? "application/json")} }`,
+      ];
+      const made = own ? `${own}(${location}${body})` : `ObjectResult(${body})`;
+      const result = `new ${mvc}.${made} { ${set.join(", ")} }`;
+      // MVC would answer a null value with 204, where the status of the case must be kept.
+      const expression = nullable
+        ? `(${body} is null ? (${type})${bodiless(code)} : ${result})`
+        : result;
+      return { type, expression };
+    },
+    text({ code }, text, contentType) {
+      const charset = /;\s*charset=/i.test(contentType) ? "" : "; charset=utf-8";
+      return {
+        type,
+        expression: `new ${mvc}.ContentResult { Content = ${text}, ContentType = ${stringLiteral(contentType + charset)}, StatusCode = ${code} }`,
+      };
+    },
+    bytes: ({ code }, body, contentType) => ({
+      type,
+      expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${stringLiteral(contentType)})`,
+    }),
+  };
+  const respond = responseWriter(program, model, rootNamespace, headers, maker);
+
+  /** The arms of the switch over an operation's result. `value` is a free name in the action. */
+  return (
+    operation: ServiceContract["operations"][number],
+    value: string,
+    context: string,
+    namespace: string,
+  ): string[] =>
+    respond(operation, value, context).map(({ chosen, expression }) =>
+      arm(namespace, operation, chosen, value, expression),
+    );
+}

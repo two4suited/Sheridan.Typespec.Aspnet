@@ -9,7 +9,15 @@ export function renderApiSetup(
   rootNamespace: string,
   api: string,
   required: Registration[],
-  endpoints: { calls: string[]; selector: boolean; validate?: boolean; openapi?: boolean } = {
+  endpoints: {
+    calls: string[];
+    selector: boolean;
+    /** True when the generated controllers are to be mapped. */
+    controllers?: boolean;
+    /** True when handlers or actions check values themselves. */
+    checks?: boolean;
+    openapi?: boolean;
+  } = {
     calls: [],
     selector: false,
   },
@@ -33,7 +41,16 @@ export function renderApiSetup(
       "        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Routing.RouteHandlerOptions>(\n            services, options => options.ThrowOnBadRequest = true);",
     );
   }
-  if (endpoints.validate) {
+  if (endpoints.controllers) {
+    register.push(
+      `        global::Microsoft.Extensions.DependencyInjection.MvcCoreMvcBuilderExtensions.AddApplicationPart(
+            global::Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions.AddControllers(services),
+            typeof(${api}ApiExtensions).Assembly);`,
+    );
+  }
+  // MVC checks controllers itself.
+  const validation = minimal && endpoints.checks;
+  if (validation) {
     // Called here, in the assembly whose endpoints take the types to be checked.
     // As deep as JSON is read, so that a deep body is judged rather than a fault.
     register.push("        services.AddValidation(options => options.MaxDepth = 64);");
@@ -52,6 +69,9 @@ export function renderApiSetup(
                 global::${rootNamespace}.Routing.RequestSelector>());`,
     );
   }
+  const controllers = endpoints.controllers
+    ? "        global::Microsoft.AspNetCore.Builder.ControllerEndpointRouteBuilderExtensions.MapControllers(app);\n"
+    : "";
   const mapped = endpoints.calls.length
     ? [
         '        var api = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(app, "");',
@@ -69,14 +89,9 @@ export function renderApiSetup(
             ]
           : []),
       ].join("\n") + "\n"
-    : "";
-  const summary = endpoints.calls.length
-    ? `    /// <summary>
+    : controllers;
+  const summary = `    /// <summary>
     /// Maps the routes of the API, after checking that every service is registered.
-    /// </summary>`
-    : `    /// <summary>
-    /// Maps the routes of the API, after checking that every service is registered. No routes are
-    /// generated for this style yet.
     /// </summary>`;
   const isService = "global::Microsoft.Extensions.DependencyInjection.IServiceProviderIsService";
   const application = "global::Microsoft.AspNetCore.Builder.WebApplication";
@@ -118,7 +133,7 @@ ${required
     : `    /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
     public static ${application} Map${api}Api(
         this ${application} app) => app;`;
-  const usings = endpoints.validate ? ["global::Microsoft.Extensions.DependencyInjection"] : [];
+  const usings = validation ? ["global::Microsoft.Extensions.DependencyInjection"] : [];
   return csharpFile(
     rootNamespace,
     `/// <summary>Sets up the generated API in a host.</summary>
@@ -199,7 +214,7 @@ ${
             await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 501).ExecuteAsync(context);
         }
 ${
-  endpoints.validate
+  endpoints.checks
     ? `        catch (global::${rootNamespace}.Requests.RequestInvalidException exception)
             when (!context.Response.HasStarted)
         {

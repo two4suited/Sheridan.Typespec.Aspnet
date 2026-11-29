@@ -1,0 +1,144 @@
+// What each case of a result sends, whatever the style. A style supplies the result types.
+import type { Program } from "@typespec/compiler";
+import { reportDiagnostic } from "../../lib.js";
+import type { ApiModel, ParameterModel } from "../../model/types.js";
+import type { HeaderWriter } from "./headers.js";
+import { isReference } from "./references.js";
+import type { ResultCase, ServiceContract } from "./services.js";
+import { stringLiteral } from "./writer.js";
+
+/** The result of one case: its type and the expression making it. */
+export interface Result {
+  type: string;
+  expression: string;
+}
+
+/** The status of a case: `fixed` is undefined when the service chooses it. */
+export interface Status {
+  fixed: number | undefined;
+  /** The expression giving the status. */
+  code: string;
+}
+
+/** How a style makes each kind of response. */
+export interface ResultMaker {
+  empty(status: Status): Result;
+  /**
+   * `contentType` is the first sent that names no wildcard. `nullable` is true when the service
+   * may give no body.
+   */
+  json(
+    status: Status,
+    type: string,
+    body: string,
+    contentType: string | undefined,
+    nullable: boolean,
+  ): Result;
+  text(status: Status, text: string, contentType: string): Result;
+  bytes(status: Status, body: string, contentType: string): Result;
+}
+
+type Operation = ServiceContract["operations"][number];
+
+const isText = (type: string) => type.toLowerCase().startsWith("text/");
+
+const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
+
+export function responseWriter(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  headers: HeaderWriter,
+  maker: ResultMaker,
+) {
+  const responses = `global::${rootNamespace}.Responses`;
+
+  function respond(
+    found: ResultCase,
+    value: string,
+    context: string,
+    operation: Operation,
+  ): Result | undefined {
+    const { response, content } = found.found;
+    const member = (name: string) => found.members.find((m) => m.name === name);
+    const fixed = typeof response.status === "number" ? response.status : undefined;
+    const status = { fixed, code: fixed === undefined ? `${value}.StatusCode` : String(fixed) };
+    const body = content.body && member("Body");
+    let result: Result;
+
+    if (!body) {
+      result = maker.empty(status);
+    } else {
+      const sent = content.body!.contentTypes;
+      const contentType = sent.find((t) => !t.includes("*"));
+      const sentBody = content.body!;
+      // A nullable value type is a type of its own, which the result must name.
+      const held =
+        sentBody.kind === "single" && isReference(model, sentBody.type)
+          ? body.type.replace(/\?$/, "")
+          : body.type;
+      const bare = body.type.replace(/\?$/, "");
+      const read = `${value}.Body`;
+      if (sent.every(isJson)) {
+        result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
+      } else if (
+        !sent.some(isJson) &&
+        (bare === "string" || (bare !== "byte[]" && sent.every(isText)))
+      ) {
+        // Numbers, dates and the like are written as plain text too.
+        const text =
+          bare === "string" || sentBody.kind !== "single"
+            ? read
+            : headers(
+                {
+                  type: sentBody.type,
+                  wireName: "body",
+                  source: operation.operation.operation.source,
+                },
+                read,
+                body.type,
+              );
+        if (text === undefined) return undefined;
+        result = maker.text(status, text, contentType ?? "text/plain");
+      } else if (bare === "byte[]" && !sent.some(isJson)) {
+        result = maker.bytes(status, read, contentType ?? "application/octet-stream");
+      } else {
+        reportDiagnostic(program, {
+          code: "unsupported-type",
+          format: { kind: `response body sent as ${sent.join(", ")}` },
+          target: operation.operation.operation.source,
+        });
+        return undefined;
+      }
+    }
+
+    let { expression } = result;
+    content.headers.forEach((header: ParameterModel, index) => {
+      const name = found.found.headers[index];
+      const text = headers(header, `${value}.${name}`, member(name)!.type);
+      if (text === undefined) return;
+      expression = `${responses}.ResponseHeaders.With(${expression}, ${context}, ${stringLiteral(header.wireName)}, ${text})`;
+    });
+    return { type: result.type, expression };
+  }
+
+  /** Every case of an operation that can be answered. */
+  return (operation: Operation, value: string, context: string) =>
+    operation.cases.flatMap((chosen) => {
+      const made = respond(chosen, value, context, operation);
+      return made ? [{ chosen, ...made }] : [];
+    });
+}
+
+/** The arm of the switch over a service's result that answers one case. */
+export function arm(
+  namespace: string,
+  operation: Operation,
+  chosen: ResultCase,
+  value: string,
+  expression: string,
+): string {
+  const held = `global::${namespace}.${operation.operation.result.name}.${chosen.found.name}`;
+  const used = expression.includes(`${value}.`);
+  return `${held}${used ? ` ${value}` : ""} => ${expression}`;
+}

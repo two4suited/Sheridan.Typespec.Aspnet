@@ -36,6 +36,8 @@ export interface Binding {
   bodyType?: string;
   /** The expressions making the constraints of each parameter, by its position. */
   checks: Map<number, string[]>;
+  /** How the handler reaches the request's context. */
+  context: string;
   /** Names the handler can use for the service's result and a case of it. */
   result: string;
   found: string;
@@ -67,6 +69,8 @@ export function bindingWriter(
   rootNamespace: string,
   typeOf: TypeText,
   shapes: BodyShapes,
+  /** A controller holds its service and context, so its actions declare neither. */
+  controllers = false,
 ) {
   const parameters = `global::${rootNamespace}.Requests.Parameters`;
 
@@ -394,13 +398,14 @@ export function bindingWriter(
       taken.add(name);
       return name;
     };
-    const serviceName = free("service");
-    const context = free("httpContext");
+    const serviceName = controllers ? "" : free("service");
+    const context = controllers ? "this.HttpContext" : free("httpContext");
     const found: Binding = {
       parameters: [],
       values: [],
       accepts: [],
       checks: new Map(),
+      context,
       result: free("result"),
       found: free("found"),
     };
@@ -468,7 +473,9 @@ export function bindingWriter(
         !types.every(isJson) &&
         (types.some((t) => isJson(t) || isForm(t)) || (held !== "string" && held !== "byte[]"));
       if (body.kind === "single" && (convert || types.every(isJson))) {
-        if (convert) {
+        if (convert && controllers) {
+          refuse("form or XML body in the controllers style", operation.source);
+        } else if (convert) {
           const merge = types.some((t) => t.includes("merge-patch"));
           const read = merge
             ? { problem: "merge patch sent as form or XML too" }
@@ -520,12 +527,10 @@ export function bindingWriter(
       }
     }
 
-    found.parameters.push({
-      source: "service",
-      type: service,
-      name: serviceName,
-    });
-    if (usesContext) {
+    if (!controllers) {
+      found.parameters.push({ source: "service", type: service, name: serviceName });
+    }
+    if (usesContext && !controllers) {
       found.parameters.push({
         source: "context",
         type: "global::Microsoft.AspNetCore.Http.HttpContext",

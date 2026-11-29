@@ -126,15 +126,6 @@ describe("endpoints", () => {
     expect(found).toContain("name-collision");
     expect(getFile(outputs, "PartsEndpoints2.cs")).toContain("MapPartsEndpoints2(");
   });
-
-  it("writes no endpoints for controllers", async () => {
-    const { outputs } = await emit("interface Parts { @get read(): void; }", {
-      style: "controllers",
-    });
-
-    expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
-    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("MapGroup");
-  });
 });
 
 describe("binding", () => {

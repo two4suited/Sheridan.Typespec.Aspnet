@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { HttpTester } from "./tester.js";
+import { getFile } from "./utils.js";
+
+const service = "@service namespace Demo; model Widget { name: string; }";
+
+async function emit(code: string, style = "controllers") {
+  const tester = HttpTester.emit("sheridan-typespec-aspnet", { style });
+  const [{ outputs }, diagnostics] = await tester.compileAndDiagnose(`${service} ${code}`);
+  const found = diagnostics.map((d) => d.code.replace("sheridan-typespec-aspnet/", ""));
+  return { outputs, found };
+}
+
+const widgets = `
+  @route("/orgs/{org}/widgets") interface Widgets {
+    @get list(@path org: string, @query take: int32): Widget[];
+    @route("/{id}") @get read(@path org: string, @path id: string): Widget | {
+      @statusCode status: 404;
+    };
+    @post create(@path org: string, @body body: Widget): { @statusCode status: 201; @header location: url };
+  }
+`;
+
+describe("controllers", () => {
+  it("writes a controller that calls the injected service", async () => {
+    const { outputs, found } = await emit(widgets);
+
+    expect(found).toEqual([]);
+    await expect(getFile(outputs, "WidgetsController.cs")).toMatchFileSnapshot(
+      "snapshots/WidgetsController.cs",
+    );
+    const setup = getFile(outputs, "DemoApiExtensions.cs");
+    expect(setup).toContain("AddControllers(services)");
+    expect(setup).toContain("MapControllers(app);");
+    expect(setup).not.toContain("AddValidation");
+    expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
+  });
+
+  it("changes no service interface or model", async () => {
+    const minimal = (await emit(widgets, "minimal")).outputs;
+    const controllers = (await emit(widgets)).outputs;
+    // What serves HTTP differs; everything a service is written against does not.
+    const serving =
+      /(Endpoints|Controller|ApiExtensions|ActionResults|OpenApi)\.cs$|\.csproj$|generated-files|manifest/i;
+    const kept = (outputs: Record<string, string>) =>
+      Object.fromEntries(Object.entries(outputs).filter(([path]) => !serving.test(path)));
+
+    expect(Object.keys(kept(controllers))).toContain("Demo.Generated/IWidgetsService.cs");
+    expect(kept(controllers)).toEqual(kept(minimal));
+  });
+
+  it("does not describe controllers to OpenAPI yet", async () => {
+    const { outputs } = await emit(widgets);
+
+    expect(Object.keys(outputs).some((path) => path.endsWith("OpenApi.cs"))).toBe(false);
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("OpenApi");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("PackageReference");
+  });
+
+  it("renames a route parameter that MVC reserves, and escapes square brackets", async () => {
+    const { outputs, found } = await emit(
+      'interface Parts { @route("/[all]/{action}") @get read(@path action: string): void; }',
+    );
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsController.cs");
+    expect(written).toContain('"[[all]]/{_action}"');
+    expect(written).toContain('FromRouteAttribute(Name = "_action")');
+  });
+
+  it("marks actions sharing a route with what tells them apart", async () => {
+    const { outputs, found } = await emit(`
+      @route("/s") interface Shared {
+        @sharedRoute @get a(@query kind: "a"): void;
+        @sharedRoute @get b(@query kind: "b"): void;
+        @sharedRoute @post c(@header contentType: "text/plain", @body body: string): void;
+        @sharedRoute @post d(@header contentType: "application/json", @body body: Widget): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "SharedController.cs");
+    expect(written).toContain('RequiresValueAttribute(false, "kind", "a", false)');
+    expect(written).toContain('RequiresContentTypeAttribute("text/plain")');
+    expect(written).toContain('ConsumesAttribute("text/plain", "application/json")');
+    expect(getFile(outputs, "Routing/RequestSelector.cs")).toContain(
+      "class RequiresValueAttribute",
+    );
+  });
+
+  it("writes nothing for a form body yet", async () => {
+    const { outputs, found } = await emit(
+      'interface Parts { @post send(@header contentType: "application/x-www-form-urlencoded", @body body: Widget): void; }',
+    );
+
+    expect(found).toContain("unsupported-type");
+    expect(outputs).toEqual({});
+  });
+});

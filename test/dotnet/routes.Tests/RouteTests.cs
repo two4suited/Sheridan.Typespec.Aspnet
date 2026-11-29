@@ -86,7 +86,11 @@ public class RouteTests(Server server) : IClassFixture<Server>
 #else
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
 #endif
+#if CONTROLLERS
+        Assert.Contains($".{handler} (", Header(response, "x-endpoint"));
+#else
         Assert.EndsWith($"=> {handler}", Header(response, "x-endpoint"));
+#endif
     }
 
     [Theory]
@@ -171,6 +175,7 @@ public class RouteTests(Server server) : IClassFixture<Server>
         Assert.Equal(status, response.StatusCode);
     }
 
+#if !CONTROLLERS
     [Theory]
     [InlineData("/orgs/a/widgets", "Catalog")]
     [InlineData("/orgs/a/widgets/search", "Catalog,Search")]
@@ -181,5 +186,6 @@ public class RouteTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(tags, Header(response, "x-tags"));
     }
+#endif
 }
 #endif

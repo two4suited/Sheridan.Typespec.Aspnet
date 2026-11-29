@@ -7,7 +7,7 @@ hero: {}
 ---
 
 :::caution[Early development]
-The emitter generates Minimal API servers: models, routes, binding, validation, responses, errors, OpenAPI, service interfaces and a host with stubs. Controllers, authentication and advanced HTTP features are not generated yet.
+The emitter generates Minimal API servers: models, routes, binding, validation, responses, errors, OpenAPI, service interfaces and a host with stubs. Controllers are incomplete. Authentication and advanced HTTP features are not generated yet.
 :::
 
 - [Quick start](/quick-start/)
@@ -15,6 +15,7 @@ The emitter generates Minimal API servers: models, routes, binding, validation, 
 - [Generated models](/models/)
 - [Service layer](/service-layer/)
 - [Minimal API](/minimal-api/)
+- [Controllers](/controllers/)
 - [Authorization](/authorization/)
 - [Example: Petstore](/petstore/)
 - [Diagnostics](/diagnostics/)

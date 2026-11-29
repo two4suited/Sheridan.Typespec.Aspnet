@@ -4,7 +4,7 @@ description: The routes the generated server maps.
 ---
 
 :::note
-Controllers, the other style, are planned for milestone M4. Authentication is planned for milestone M5.
+[Controllers](/controllers/), the other style, are incomplete. Authentication is planned for milestone M5.
 :::
 
 With `style: minimal`, the default, each [service interface](/service-layer/) gets an endpoint class, and `Map<Name>Api()` maps them all.

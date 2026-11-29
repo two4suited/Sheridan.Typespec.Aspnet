@@ -4,7 +4,7 @@ description: Where your code goes.
 ---
 
 :::note
-[Minimal API](/minimal-api/) handlers call your services and send their results. Controllers are planned for milestone M4.
+[Minimal API](/minimal-api/) handlers, or [controller](/controllers/) actions, call your services and send their results.
 :::
 
 ![A request is bound and validated by generated code, which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](/images/request-flow.png)

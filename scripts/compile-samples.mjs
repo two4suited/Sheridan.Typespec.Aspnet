@@ -100,8 +100,8 @@ const openApiEmitter = [
   "@typespec/openapi3.file-type=json",
 ];
 
-async function check(sample, mocks, log) {
-  const folder = mocks ? `${sample}-mocks` : sample;
+async function check(sample, { mocks = false, controllers = false }, log) {
+  const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
   rmSync(output, { recursive: true, force: true });
@@ -123,6 +123,7 @@ async function check(sample, mocks, log) {
     `sheridan-typespec-aspnet.host-output-dir=${host}`,
     "--option",
     `sheridan-typespec-aspnet.mocks=${mocks}`,
+    ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
     // One sample also scaffolds the test project, to build and run it.
     ...(sample === "services" ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"] : []),
   ]);
@@ -155,15 +156,17 @@ async function check(sample, mocks, log) {
     recursive: true,
     filter: (source) => !["bin", "obj"].includes(basename(source)),
   });
-  const tests = existsSync(join(copy, `${sample}.Tests`))
-    ? join(copy, `${sample}.Tests`)
-    : join(copy, "CompileCheck.Tests");
+  const own = !controllers || !buildOnlyWithControllers.has(sample);
+  const tests =
+    own && existsSync(join(copy, `${sample}.Tests`))
+      ? join(copy, `${sample}.Tests`)
+      : join(copy, "CompileCheck.Tests");
 
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
   await start(join(host, projects[0]));
   // One sample is tested from end to end through its scaffolded host.
-  if (sample === "widgets") {
+  if (sample === "widgets" && own) {
     const project = join(host, projects[0], `${projects[0]}.csproj`);
     const given = [`-p:HostProject=${project}`, ...(mocks ? ["-p:ExtraConstants=MOCKS"] : [])];
     await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...given]);
@@ -175,17 +178,25 @@ async function check(sample, mocks, log) {
     `-p:GeneratedDir=${output}`,
     ...(existsSync(stubs) ? [`-p:StubDir=${stubs}`] : []),
     ...(mocks ? ["-p:ExtraConstants=MOCKS"] : []),
+    ...(controllers ? ["-p:ExtraConstants=CONTROLLERS"] : []),
   ];
 
   await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
   const env =
-    sample === "openapi"
+    sample === "openapi" && own
       ? { OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json") }
       : {};
   await run(log, "dotnet", ["test", tests, "--no-build", ...properties], env);
 
-  if (sample === "services" && !mocks) await requireExhaustiveResults(log, tests, properties);
+  if (sample === "services" && !mocks && !controllers)
+    await requireExhaustiveResults(log, tests, properties);
 }
+
+// Form and XML bodies are not generated for controllers yet (issue 31).
+const noControllers = new Set(["binding", "petstore"]);
+// Samples whose own tests need what controllers do not do yet (issues 33 to 35). With controllers
+// only their stubs are built and tested.
+const buildOnlyWithControllers = new Set(["openapi", "validation", "widgets"]);
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !samples.includes(name));
@@ -195,7 +206,11 @@ if (unknown.length > 0) {
 }
 const chosen = wanted.length > 0 ? [...new Set(wanted)] : samples;
 // Stubs are written once, so each kind needs a host of its own.
-const queue = chosen.flatMap((sample) => [false, true].map((mocks) => ({ sample, mocks })));
+const queue = chosen.flatMap((sample) =>
+  [{}, { mocks: true }, ...(noControllers.has(sample) ? [] : [{ controllers: true }])].map(
+    (variant) => ({ sample, variant }),
+  ),
+);
 // A build uses several processors itself, so not one run for each.
 const jobs = Number(process.env.SAMPLE_JOBS || Math.max(2, Math.floor(availableParallelism() / 3)));
 // Anything else would start no runs, and report that all had passed.
@@ -210,14 +225,15 @@ const failures = [];
 async function work() {
   // After a failure, runs already started finish and no more start.
   while (queue.length > 0 && failures.length === 0) {
-    const { sample, mocks } = queue.shift();
-    const name = `${sample}${mocks ? " with mocks" : ""}`;
+    const { sample, variant } = queue.shift();
+    const kind = variant.mocks ? " with mocks" : variant.controllers ? " with controllers" : "";
+    const name = `${sample}${kind}`;
     const log = [];
     const start = Date.now();
     // Said first, so that a command that hangs can be traced to its sample.
     console.log(`Started ${name}`);
     try {
-      await check(sample, mocks, log);
+      await check(sample, variant, log);
       console.log(`\n== ${name} (${Math.round((Date.now() - start) / 1000)}s)\n${log.join("")}`);
     } catch (error) {
       console.log(`\n== ${name}\n${log.join("")}`);
