@@ -71,6 +71,8 @@ export interface PropertyModel extends Documented {
   type: TypeRef;
   optional: boolean;
   default?: unknown;
+  /** True when `default` holds a number too large to hold exactly, or a list of them, as text. */
+  largeDefault?: true;
   encoding?: EncodingModel;
   constraints?: Constraints;
   example?: Sample;
@@ -163,6 +165,8 @@ export interface ParameterModel extends Documented {
   type: TypeRef;
   optional: boolean;
   default?: unknown;
+  /** True when `default` holds a number too large to hold exactly, or a list of them, as text. */
+  largeDefault?: true;
   /** For arrays and objects in the query or path: one item per name rather than a joined value. */
   explode: boolean;
   encoding?: EncodingModel;

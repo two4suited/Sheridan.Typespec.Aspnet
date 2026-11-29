@@ -21,6 +21,10 @@ export interface Documentation {
   operation?: string;
 }
 
+/** The JSON of large numbers, held as text, or a list of them. */
+const numbers = (value: unknown): string =>
+  Array.isArray(value) ? `[${value.map(numbers).join(",")}]` : String(value);
+
 /** The wire types that a document has a format of their own for. */
 const wireFormats: Record<string, string> = {
   ...Object.fromEntries(
@@ -167,7 +171,13 @@ export function documentationWriter(
         ...(shown ? [] : [`Type: ${typeOf(plain, reference)}`]),
         ...(input.optional || input.default !== undefined ? [] : ["Required: true"]),
         ...(written ? [`Encoded: ${stringLiteral(written)}`] : []),
-        ...(fallback === undefined ? [] : [`Default: ${stringLiteral(JSON.stringify(fallback))}`]),
+        ...(fallback === undefined
+          ? []
+          : [
+              `Default: ${stringLiteral(
+                input.largeDefault ? numbers(fallback) : JSON.stringify(fallback),
+              )}`,
+            ]),
         ...(binding.checks.get(index)?.length
           ? [
               `Constraints: new global::System.ComponentModel.DataAnnotations.ValidationAttribute[] { ${binding.checks.get(index)!.join(", ")} }`,

@@ -52,6 +52,23 @@ async function parameterType(typespec: string, declarations = "") {
   return { model, type: operation(model, "read").parameters[0].type };
 }
 
+describe("defaults too large to hold exactly", () => {
+  it("are kept as their text, alone or in a list", async () => {
+    const model = await collect(`
+      @route("/a") @get op read(
+        @query size?: int64 = 9007199254740993,
+        @query sizes?: int64[] = #[9007199254740993, 2],
+        @query small?: int32 = 5,
+      ): void;
+    `);
+
+    const [size, sizes, small] = operation(model, "read").parameters;
+    expect([size.default, size.largeDefault]).toEqual(["9007199254740993", true]);
+    expect(sizes.default).toEqual(["9007199254740993", 2]);
+    expect([small.default, small.largeDefault]).toEqual([5, undefined]);
+  });
+});
+
 describe("bodies that visibility empties", () => {
   it("are optional, and a body with something left is not", async () => {
     const model = await collect(`

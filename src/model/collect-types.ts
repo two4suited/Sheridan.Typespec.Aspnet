@@ -60,6 +60,29 @@ import type {
   VersionRef,
 } from "./types.js";
 
+/**
+ * The default of a property as JSON. A number too large to hold exactly is given as its text,
+ * where the compiler would give none.
+ */
+export function defaultOf(program: Program, property: ModelProperty) {
+  const exact = (value: Value): unknown => {
+    if (value.valueKind === "NumericValue") {
+      return value.value.asNumber() ?? value.value.toString();
+    }
+    if (value.valueKind === "ArrayValue") return value.values.map(exact);
+    return undefined;
+  };
+  const value = property.defaultValue!;
+  const large =
+    value.valueKind === "NumericValue"
+      ? value.value.asNumber() === null
+      : value.valueKind === "ArrayValue" &&
+        value.values.some((v) => v.valueKind === "NumericValue" && v.value.asNumber() === null);
+  return large
+    ? { default: exact(value), largeDefault: true as const }
+    : { default: serializeValueAsJson(program, value, property) };
+}
+
 export function namespacePath(namespace: Namespace | undefined): string[] {
   const names: string[] = [];
   for (let current = namespace; current?.name; current = current.namespace) {
@@ -365,9 +388,7 @@ export class TypeCollector {
             : this.reference(property.type, [...usage, property.name]),
         ),
         optional: property.optional,
-        ...(property.defaultValue && {
-          default: serializeValueAsJson(this.program, property.defaultValue, property),
-        }),
+        ...(property.defaultValue && defaultOf(this.program, property)),
         visibility: [...getVisibilityForClass(this.program, property, lifecycle)].map(
           (member) => member.name,
         ),
