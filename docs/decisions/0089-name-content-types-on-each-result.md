@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -37,4 +37,4 @@ The results sample's HTTP tests check the content types of responses in both sty
 
 ## More Information
 
-Proposed by the agent.
+Proposed by the agent. The owner accepted it on 2026-11-28.
