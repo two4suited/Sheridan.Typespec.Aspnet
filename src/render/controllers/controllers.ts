@@ -25,9 +25,29 @@ const attributes: Partial<Record<Source, string>> = {
   body: "FromBody",
 };
 
-/** Route parameters MVC takes for its own use, which are renamed with a leading `_`. */
+/** Route parameters MVC takes for its own use. */
 const reserved = /^(action|area|controller|handler|page)$/i;
-const reservedInRoute = /(\{(?:\*\*)?)(action|area|controller|handler|page)(?=\??\})/gi;
+const parameterInRoute = /(?<!\{)(\{(?:\*\*)?)([^{}?*]+)(?=\??\})/g;
+
+/**
+ * A new name for each reserved parameter of a route: its own with as many leading `_` as it takes
+ * to be unlike the others.
+ */
+function renames(segments: Segment[]): Map<string, string> {
+  const names = segments.flatMap((segment) =>
+    [...segment.text.matchAll(parameterInRoute)].map((found) => found[2]),
+  );
+  const taken = new Set(names.map((name) => name.toLowerCase()));
+  return new Map(
+    names
+      .filter((name) => reserved.test(name))
+      .map((name) => {
+        let wanted = `_${name}`;
+        while (taken.has(wanted.toLowerCase())) wanted = `_${wanted}`;
+        return [name, wanted];
+      }),
+  );
+}
 
 /** What an action reads and answers. */
 export interface Action {
@@ -36,16 +56,12 @@ export interface Action {
   arms: string[];
 }
 
-function declaration({
-  source,
-  wireName,
-  type,
-  name,
-  attributes: checks,
-}: HandlerParameter): string {
+function declaration(
+  { source, wireName, type, name, attributes: checks }: HandlerParameter,
+  renamed: Map<string, string>,
+): string {
   const attribute = attributes[source];
-  const renamed = source === "route" && wireName !== undefined && reserved.test(wireName);
-  const sent = renamed ? `_${wireName}` : wireName;
+  const sent = (source === "route" && renamed.get(wireName!)) || wireName;
   const named = sent === undefined ? "" : `(Name = ${stringLiteral(sent)})`;
   // MVC gives a value type its default when nothing is sent, unless it is told to require one.
   const required =
@@ -64,10 +80,16 @@ function declaration({
 const list = (values: string[]) => values.map(stringLiteral).join(", ");
 
 /** A route template, where square brackets would otherwise name a token. */
-const template = (segments: Segment[]) =>
+const template = (segments: Segment[], renamed: Map<string, string>) =>
   segments
     .map((segment) =>
-      segment.text.replace(reservedInRoute, "$1_$2").replaceAll("[", "[[").replaceAll("]", "]]"),
+      segment.text
+        .replace(
+          parameterInRoute,
+          (_, open: string, name: string) => `${open}${renamed.get(name) ?? name}`,
+        )
+        .replaceAll("[", "[[")
+        .replaceAll("]", "]]"),
     )
     .join("/");
 
@@ -112,10 +134,12 @@ export function renderControllers(
     const routes = service.operations.map((o) => routing.routes.get(o.operation)!);
     const prefix = commonPrefix(routes.map((route) => route.segments));
     const contract = `global::${service.namespace}.${service.name}`;
+    // Renamed across the group, so that the controller's route and its actions agree.
+    const renamed = renames(routes.flatMap((route) => route.segments));
 
     const actions = service.operations.map(({ operation, method }, index) => {
       const { binding, arms } = handle(service, index);
-      const route = template(routes[index].segments.slice(prefix));
+      const route = template(routes[index].segments.slice(prefix), renamed);
       const found = routing.conditions.get(operation);
       const accepts = found?.accepted.length ? found.accepted : binding.accepts;
       const marks = [
@@ -126,7 +150,7 @@ export function renderControllers(
       return [
         ...marks.map((mark) => `    [${mark}]`),
         `    public async ${task}<${mvc}.IActionResult> ${handlers[index]}(`,
-        `${binding.parameters.map((p) => `        ${declaration(p)}`).join(",\n")})`,
+        `${binding.parameters.map((p) => `        ${declaration(p, renamed)}`).join(",\n")})`,
         "    {",
         `        var ${binding.result} = await this._service.${method}(`,
         `${binding.values.map((value) => `            ${value}`).join(",\n")});`,
@@ -139,7 +163,7 @@ export function renderControllers(
       ].join("\n");
     });
 
-    const base = template(routes[0].segments.slice(0, prefix));
+    const base = template(routes[0].segments.slice(0, prefix), renamed);
     const body = [
       `/// <summary>Routes requests to <c>${service.name}</c>.</summary>`,
       `[${mvc}.ApiControllerAttribute]`,

@@ -68,6 +68,20 @@ describe("controllers", () => {
     expect(written).toContain('FromRouteAttribute(Name = "_action")');
   });
 
+  it("renames a reserved parameter to a name no other has", async () => {
+    const { outputs } = await emit(`
+      @route("/a/{action}") interface Parts {
+        @route("/{_action}") @get read(@path action: string, @path _action: string): void;
+      }
+    `);
+
+    const written = getFile(outputs, "PartsController.cs");
+    // The only route of the group, so all of it is the controller's.
+    expect(written).toContain('RouteAttribute("a/{__action}/{_action}")');
+    expect(written).toContain('FromRouteAttribute(Name = "__action")');
+    expect(written).toContain('FromRouteAttribute(Name = "_action")');
+  });
+
   it("marks actions sharing a route with what tells them apart", async () => {
     const { outputs, found } = await emit(`
       @route("/s") interface Shared {

@@ -22,7 +22,8 @@ Chosen option: "`IActionResult`, answered with MVC's action results", because it
 
 * A JSON body uses the status's own type, such as `OkObjectResult`, or `ObjectResult`. The declared type is set, so that a derived model keeps its discriminator, and so is the content type, so that the request's `Accept` header does not choose another.
 * A status below 400 without a body uses `ControllerBase` helpers, such as `NoContent()`.
-* A status of 400 or above without a body, or one the service chooses, uses an empty `ContentResult`. `[ApiController]` would turn `NotFound()` into a problem details body that the spec does not declare.
+* A status of 400 or above without a body, or one the service chooses, uses the generated `BodilessActionResult`, which only sets the status. `[ApiController]` would turn `NotFound()` into a problem details body that the spec does not declare.
+* A JSON body that is `null` also uses `BodilessActionResult`, as MVC would answer it with 204.
 * Text uses `ContentResult`, and bytes a generated `BytesActionResult`.
 * Headers are set by the same generated helper as in the Minimal API style.
 

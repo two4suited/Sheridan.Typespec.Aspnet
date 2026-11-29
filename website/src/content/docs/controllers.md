@@ -50,7 +50,7 @@ public sealed class WidgetsController : ControllerBase
 
 ## Routes
 
-Routes are the same as in the [Minimal API style](/minimal-api/#routes), including server paths and [shared routes](/minimal-api/#shared-routes). A path parameter named `action`, `area`, `controller`, `handler` or `page` appears in the route with a leading `_`, because MVC takes these names for itself. Clients see no difference.
+Routes are the same as in the [Minimal API style](/minimal-api/#routes), including server paths and [shared routes](/minimal-api/#shared-routes). A path parameter named `action`, `area`, `controller`, `handler` or `page` appears in the route with a leading `_` (or more, if that name is taken), because MVC takes these names for itself. Clients see no difference.
 
 ## Responses
 
@@ -71,5 +71,5 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 |---|---|
 | Form and XML request bodies, which are reported as errors | [Issue 31](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/31) |
 | Binding as the spec writes it. MVC's rules apply: for example, an empty query value counts as not sent | [Issue 31](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/31) |
-| The same validation and error bodies as Minimal APIs. Bodies nested more than 32 levels deep are not accepted, and JSON naming no kind of an abstract model is answered with 500 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
+| The same validation and error bodies as Minimal APIs. Bodies nested more than 32 levels deep are answered with 500, and JSON naming no kind of an abstract model is answered with 500 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
 | OpenAPI document | [Issue 34](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/34) |
