@@ -102,9 +102,9 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 | `Add<Name>Api()`, `Use<Name>Api()` and `Map<Name>Api()` | Registration of its service implementations |
 | Validation, JSON, problem details, OpenAPI, auth setup | Settings values and secrets |
 
-**Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)). Beyond that, a host gives what only it can: validators for API keys and Basic, the policies a spec names, a scheme where the spec declares none, and `UseCors()` before `Use<Name>Api()`.
+**Host rule:** all framework registration and pipeline setup lives in the generated extensions. A later feature may need `Program.cs` edited to register a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)), or to give what only a host can: validators for API keys and Basic, the policies a spec names, a scheme where the spec declares none, and `UseCors()` before `Use<Name>Api()`.
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too, and the spec's authentication handlers and policies; `Use<Name>Api()` adds the authentication and authorization middleware, the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
@@ -311,7 +311,7 @@ Each interface gets a class in the host project, such as `Services/WidgetsServic
 
 ### Registration
 
-The scaffolded `Program.cs` registers each stub, and each validator stub, for each request (`AddScoped`). The file is written once, so add a line yourself for a service added later ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
+The scaffolded `Program.cs` registers each stub, and each validator stub, for each request (`AddScoped`). The file is written once, so add a line yourself for a service or validator added later ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
 `Map<Name>Api()` asks `IServiceProviderIsService` about every interface and throws, listing a registration line for each missing one. The line names the stub or, with `scaffold-host` off, a `Your<Group>Service` placeholder that includes any namespace below the root. A stub whose full name a generated type has gets the suffix `Stub`. A line naming a deprecated interface warns unless warnings are turned off around it. It does not build the services: .NET's scope and build validation, on by default in Development, check their dependencies. A container without `IServiceProviderIsService` is not checked.
 

@@ -48,4 +48,4 @@ When the spec drops something, the next compile deletes the generated files for 
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.

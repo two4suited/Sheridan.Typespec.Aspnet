@@ -105,7 +105,7 @@ Both styles accept the same requests and answer them alike. The same [tests](htt
 
 | Difference | In the `controllers` style |
 |---|---|
-| What a handler returns, which unit tests see | `IActionResult`, such as `NotFoundObjectResult`, where a Minimal API handler returns typed results |
+| What a handler returns, which unit tests see | `IActionResult`, such as `NotFoundObjectResult`, where a Minimal API handler returns typed results. An action called directly is not [authorized](/authorization/) either |
 | Endpoint display names, which logs may show | Name the controller and action |
 | JSON settings your host adds | Responses are written with MVC's JSON options and requests read with the HTTP JSON options, where Minimal APIs use the HTTP ones for both. To change both, change both |
 | A path parameter that MVC reserves | Has a leading `_` in the route, which link generation and API explorers see |

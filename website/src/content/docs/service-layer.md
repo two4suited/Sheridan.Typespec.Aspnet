@@ -99,7 +99,7 @@ The first compile writes `Program.cs` with a line for each service, registering 
 builder.Services.AddScoped<global::Demo.IWidgetsService, global::Demo.Api.Services.WidgetsService>();
 ```
 
-Change the second type to use your own class. `Program.cs` is yours and is not changed again, so add a line when the spec gains a service. If you forget, the app does not start:
+Change the second type to use your own class. `Program.cs` is yours and is not changed again, so add a line when the spec gains a service or a [validator](/authorization/#api-keys-and-basic-authentication). If you forget, the app does not start:
 
 ```text
 System.InvalidOperationException: Register an implementation of each service before building the app:
