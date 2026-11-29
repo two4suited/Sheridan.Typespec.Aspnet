@@ -40,7 +40,7 @@ You need the .NET 11 SDK. Compile the spec first, as the solution refers to the 
 dotnet run --project server/<Name>.Api
 ```
 
-The server starts and maps your [routes](/minimal-api/), which call your services. Where the spec declares no authentication, it starts only once you [register a way to sign in](/authorization/#a-spec-that-declares-no-authentication), or the spec says `@useAuth(NoAuth)`. Where it declares some, [configure it](/authorization/#authentication) first. A stub answers `501 Not Implemented` until you write it, or sample data with [`mocks`](/options/). Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
+The server starts and maps your [routes](/minimal-api/), which call your services. Where the spec declares no authentication, it starts only once you [register a way to sign in](/authorization/#a-spec-that-declares-no-authentication), or the spec says `@useAuth(NoAuth)`. Where it declares some, [configure it](/authorization/#authentication) first, and declare any [policies it names](/authorization/#policies). A stub answers `501 Not Implemented` until you write it, or sample data with [`mocks`](/options/). Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, correct the project reference in `server/<Name>.Api/<Name>.Api.csproj`. If you change the root namespace, update the `using` lines and the `global::` type names in `Program.cs` and in each stub. Renaming the project creates a new solution and host beside the old ones: move your code across. A host file you delete is created again.
 
@@ -48,4 +48,4 @@ When the spec drops something, the next compile deletes the generated files for 
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()` and register each service when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.

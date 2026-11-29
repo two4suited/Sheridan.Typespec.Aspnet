@@ -115,6 +115,7 @@ More than six types are nested in `Results<>`. A response with several content t
 | A response your service returns, including `@error` models | As the spec declares, with a body or without one |
 | A request that cannot be read or breaks a constraint | `400` problem |
 | An unknown route, method or content type | `404`, `405` or `415` problem |
+| A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
 | An operation that is not implemented | `501` problem |
 | Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
 
@@ -136,7 +137,7 @@ var response = await WidgetStoreEndpoints.ReadAsync("9", new MemoryStore(), defa
 var missing = Assert.IsType<NotFound<Problem>>(response.Result);
 ```
 
-An operation with one kind of result returns it directly, without `.Result`. To test over HTTP, use `WebApplicationFactory<Program>` on your host and replace services with `ConfigureTestServices`. The [`widgets` sample](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/samples/widgets) and [its tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet/widgets.Tests) show both.
+An operation with one kind of result returns it directly, without `.Result`. A handler called directly is not [authorized](/authorization/): test that over HTTP. To test over HTTP, use `WebApplicationFactory<Program>` on your host and replace services with `ConfigureTestServices`. The [`widgets` sample](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/samples/widgets) and [its tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet/widgets.Tests) show both.
 
 ## Shared routes
 
