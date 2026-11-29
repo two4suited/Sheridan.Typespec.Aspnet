@@ -1,6 +1,6 @@
 // Authentication for the schemes of `@useAuth`: JWT bearer handlers, which the host configures
 // (ADR 0098), and handlers for API keys and Basic, which ask a validator of the host (ADR 0099).
-import type { ApiModel, AuthSchemeModel } from "../../model/types.js";
+import type { ApiModel, AuthSchemeModel, OperationModel } from "../../model/types.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
 import type { Registration } from "./stubs.js";
@@ -82,6 +82,48 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
     validated,
     clashes,
   };
+}
+
+/**
+ * The value of a request a scheme reads, of which a request has one, compared without case as
+ * ASP.NET Core compares names.
+ */
+const reads = (scheme: AuthSchemeModel): string | undefined => {
+  if (scheme.type === "apiKey") return `${scheme.in}:${scheme.name?.toLowerCase()}`;
+  return isBearer(scheme) || isBasic(scheme) ? "header:authorization" : undefined;
+};
+
+/** An operation asking for a way to sign in that no generated server can offer. */
+export interface Unsupported {
+  operation: OperationModel;
+  /** An HTTP scheme with no handler, or nothing for schemes that read the same value. */
+  scheme?: string;
+}
+
+/**
+ * The operations whose ways to sign in cannot be generated. Leaving a scheme out would ask less of
+ * a caller than the spec does, so each is refused (issue 40).
+ */
+export function unsupportedAuthentication(model: ApiModel): Unsupported[] {
+  return model.services.flatMap((service) => {
+    const schemes = new Map(service.authSchemes.map((scheme) => [scheme.id, scheme]));
+    const operations = service.groups.flatMap((group) => group.operations);
+    return operations.flatMap((operation): Unsupported[] => {
+      // Anyone may call it, however else the spec lets them sign in.
+      if (operation.anonymous) return [];
+      for (const option of operation.auth) {
+        const required = option.requirements.map(({ scheme }) => schemes.get(scheme)!);
+        const other = required.find(
+          (scheme) => scheme.type === "http" && !isBearer(scheme) && !isBasic(scheme),
+        );
+        if (other) return [{ operation, scheme: other.scheme }];
+        // A scheme written twice is one scheme.
+        const read = [...new Set(required)].flatMap((scheme) => reads(scheme) ?? []);
+        if (new Set(read).size < read.length) return [{ operation }];
+      }
+      return [];
+    });
+  });
 }
 
 /** What a host registers to judge credentials: its stubs or, without them, its own classes. */

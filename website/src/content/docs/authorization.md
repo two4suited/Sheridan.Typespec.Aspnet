@@ -41,6 +41,17 @@ namespace Admin {
 
 `Add<Name>Api()` adds a handler for each scheme of the spec, named after it, and `Use<Name>Api()` adds the authentication middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
 
+### Combining schemes
+
+| In `@useAuth` | A caller signs in with |
+|---|---|
+| `A \| B` | Either |
+| `[A, B]` | Both |
+| `A \| NoAuth` | Nothing is needed |
+| On an operation or interface | What it declares, in place of what is around it |
+
+Other HTTP schemes, such as Digest, and schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
+
 ### Tokens
 
 Say whose tokens to accept in your host's settings, in the section ASP.NET Core reads ([ADR 0098](/decisions/0098-configure-jwt-bearer-from-the-frameworks-sections/)):
