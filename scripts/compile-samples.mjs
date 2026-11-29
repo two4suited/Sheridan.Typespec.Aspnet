@@ -109,8 +109,10 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
-  rmSync(output, { recursive: true, force: true });
+  // The host goes first: an editor that sees a referenced project deleted may rewrite the host
+  // that refers to it, even after a new one is written.
   rmSync(host, { recursive: true, force: true });
+  rmSync(output, { recursive: true, force: true });
   await run(log, process.execPath, [
     tsp,
     "compile",

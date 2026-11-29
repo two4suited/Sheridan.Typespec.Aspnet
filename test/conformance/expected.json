@@ -22,9 +22,6 @@
     "encode/boolean": {
       "failed": ["Encode_Boolean_Property_falseMixed", "Encode_Boolean_Property_trueUpper"]
     },
-    "encode/bytes": {
-      "failed": ["Encode_Bytes_RequestBody_base64url", "Encode_Bytes_ResponseBody_base64url"]
-    },
     "encode/datetime": {
       "failed": ["Encode_Datetime_ResponseHeader_rfc3339"]
     },
@@ -168,9 +165,6 @@
     },
     "encode/boolean": {
       "failed": ["Encode_Boolean_Property_falseMixed", "Encode_Boolean_Property_trueUpper"]
-    },
-    "encode/bytes": {
-      "failed": ["Encode_Bytes_RequestBody_base64url", "Encode_Bytes_ResponseBody_base64url"]
     },
     "encode/datetime": {
       "failed": ["Encode_Datetime_ResponseHeader_rfc3339"]

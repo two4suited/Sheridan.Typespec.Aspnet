@@ -186,7 +186,8 @@ export interface PartModel {
 }
 
 export type BodyModel =
-  | { kind: "single"; type: TypeRef; contentTypes: string[] }
+  /** `base64url` marks bytes that JSON holds as base64url text, which no property declares. */
+  | { kind: "single"; type: TypeRef; contentTypes: string[]; base64url?: true }
   | { kind: "file"; isText: boolean; contentTypes: string[] }
   | { kind: "multipart"; parts: PartModel[]; contentTypes: string[] };
 
