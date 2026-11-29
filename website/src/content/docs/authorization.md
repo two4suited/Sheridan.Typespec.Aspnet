@@ -50,7 +50,7 @@ namespace Admin {
 | `A \| NoAuth` | Nothing is needed |
 | On an operation or interface | What it declares, in place of what is around it |
 
-Other HTTP schemes, such as Digest, and schemes required together that both read the `Authorization` header, such as `[BearerAuth, BasicAuth]`, are errors, as leaving one out would ask less than the spec does.
+Other HTTP schemes, such as Digest, and schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
 
 ### Tokens
 

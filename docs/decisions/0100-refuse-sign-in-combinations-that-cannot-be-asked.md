@@ -21,7 +21,7 @@ decision-makers: Brian Sheridan
 Chosen option: "An error", because a server must never ask less of a caller than the spec does.
 
 * An HTTP scheme other than Bearer and Basic is an error, in any alternative of an operation that is not anonymous.
-* Requiring together two schemes that read the `Authorization` header is an error, as a request has one.
+* Requiring together two schemes that read the same header, query value or cookie, such as two that read `Authorization`, is an error, as a request has one. A scheme written twice is one scheme.
 * An anonymous operation is not checked, as nothing is asked of its callers.
 
 ### Consequences

@@ -141,7 +141,7 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default: paramMessage`HTTP "${"scheme"}" authentication cannot be generated. Use Bearer, Basic, an API key, OAuth2 or OpenID Connect.`,
         shared:
-          "These schemes cannot all be required, as each reads the Authorization header, of which a request has one. Offer them as alternatives, or move an API key elsewhere.",
+          "These schemes cannot all be required, as they read the same header, query value or cookie, of which a request has one. Offer them as alternatives, or give an API key another name.",
       },
     },
     "duplicate-scheme": {

@@ -135,10 +135,16 @@ describe("authentication", () => {
     "@useAuth(BearerAuth | DigestAuth)",
     "@useAuth([BearerAuth, BasicAuth])",
     '@useAuth([BearerAuth, ApiKeyAuth<ApiKeyLocation.header, "Authorization">])',
+    "@useAuth([Upper, Lower])",
+    "@useAuth([CookieA, CookieB])",
   ])("refuses what it cannot ask of a caller: %s", async (auth) => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`
       @service namespace Demo;
       model DigestAuth { type: AuthType.http; scheme: "digest"; }
+      model Upper is ApiKeyAuth<ApiKeyLocation.header, "X-Key">;
+      model Lower is ApiKeyAuth<ApiKeyLocation.header, "x-key">;
+      model CookieA is ApiKeyAuth<ApiKeyLocation.cookie, "sid">;
+      model CookieB is ApiKeyAuth<ApiKeyLocation.cookie, "SID">;
       interface Parts { ${auth} @get read(): void; }
     `);
 
@@ -152,6 +158,7 @@ describe("authentication", () => {
     'BearerAuth | BasicAuth | ApiKeyAuth<ApiKeyLocation.header, "key">',
     '[BearerAuth, ApiKeyAuth<ApiKeyLocation.header, "key">]',
     "NoAuth | DigestAuth",
+    "[BearerAuth, BearerAuth]",
   ])("takes @useAuth(%s)", async (auth) => {
     const [, diagnostics] = await Emitter.compileAndDiagnose(`
       @service namespace Demo;

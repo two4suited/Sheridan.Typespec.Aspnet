@@ -84,16 +84,19 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
   };
 }
 
-/** True when a scheme reads the Authorization header, of which a request has one. */
-const readsAuthorization = (scheme: AuthSchemeModel) =>
-  scheme.type === "apiKey"
-    ? scheme.in === "header" && scheme.name?.toLowerCase() === "authorization"
-    : isBearer(scheme) || isBasic(scheme);
+/**
+ * The value of a request a scheme reads, of which a request has one, compared without case as
+ * ASP.NET Core compares names.
+ */
+const reads = (scheme: AuthSchemeModel): string | undefined => {
+  if (scheme.type === "apiKey") return `${scheme.in}:${scheme.name?.toLowerCase()}`;
+  return isBearer(scheme) || isBasic(scheme) ? "header:authorization" : undefined;
+};
 
 /** An operation asking for a way to sign in that no generated server can offer. */
 export interface Unsupported {
   operation: OperationModel;
-  /** An HTTP scheme with no handler, or nothing for schemes that share a header. */
+  /** An HTTP scheme with no handler, or nothing for schemes that read the same value. */
   scheme?: string;
 }
 
@@ -114,7 +117,9 @@ export function unsupportedAuthentication(model: ApiModel): Unsupported[] {
           (scheme) => scheme.type === "http" && !isBearer(scheme) && !isBasic(scheme),
         );
         if (other) return [{ operation, scheme: other.scheme }];
-        if (required.filter(readsAuthorization).length > 1) return [{ operation }];
+        // A scheme written twice is one scheme.
+        const read = [...new Set(required)].flatMap((scheme) => reads(scheme) ?? []);
+        if (new Set(read).size < read.length) return [{ operation }];
       }
       return [];
     });
