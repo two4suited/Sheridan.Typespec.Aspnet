@@ -95,6 +95,20 @@ A key is read from the header, query value or cookie the spec names. Keys in a q
 | OAuth2 and OpenID Connect scopes listed in `@useAuth` are enforced | [ADR 0094](/decisions/0094-enforce-oauth2-scopes-of-use-auth/) |
 | An operation with no authentication declared requires sign-in; use `@useAuth(NoAuth)` to open it | [ADR 0095](/decisions/0095-require-sign-in-by-default/) |
 
+## Operations declared elsewhere
+
+TypeSpec reads the authentication of an operation from the operation, its interface and the namespaces around the operation. For one taken with `extends`, those are the namespaces around the source interface; for one copied with `is`, those around the copy. An operation taken from a library may therefore not get what you expect:
+
+| What the spec does | Result |
+|---|---|
+| `extends` an interface that has `@useAuth` | That `@useAuth` is not read; its `@requires...` decorators are |
+| `is` copies an operation | Only the operation's own `@useAuth` and decorators come with it, not those of its interface or namespace |
+| A copy leaves behind a requirement around its source | Warning `unapplied-requirement` |
+| A namespace's `NoAuth` opens an operation whose source asks for a sign-in | Warning `unapplied-authentication` |
+| The service says `NoAuth`, but is not around the operation | Error `unread-anonymous` |
+
+Where it matters, write `@useAuth` on your own interface or operation.
+
 ## Policies
 
 Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, leaving out a part that repeats the one before it and numbered if the name is taken, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). Each route is put under its policy with `RequireAuthorization()`, or `[Authorize]` on a controller action; one the spec leaves open gets `AllowAnonymous()` or `[AllowAnonymous]` ([ADR 0103](/decisions/0103-guard-every-generated-route/)). A caller nobody signed in is answered `401`, and one who signed in but does not have what is needed `403`, each with a [problem](/minimal-api/) as its body.
@@ -115,6 +129,11 @@ builder.Services.AddAuthorizationBuilder()
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
 
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
+- **Call `Map<Name>Api()`.** It checks your policies and the default scheme before the app starts. A host that maps the routes itself skips those checks: a missing policy or default scheme then fails only when a request arrives, and a policy of yours that takes a generated policy's name, or that chooses its own schemes, is not noticed and can let in callers the spec refuses.
+- Serve the API over HTTPS only. The server does not enforce it.
+- A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
+- A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
+- Services of one spec that name a scheme alike share its handler and settings, so a token accepted by one is accepted by the other.
 - A fallback policy of yours applies to your own routes. It does not change the generated ones, open or not. The OpenAPI document of development is a route of its own, which a fallback policy covers.
 - Conventions you add to a group that `Map...Endpoints` returns add to what the spec says; `AllowAnonymous()` there would open the group, whatever the spec says.
 

@@ -58,6 +58,34 @@ public class MixedTests
         Assert.DoesNotContain("Spec.Mixed.Reports.keyed", thrown.Message);
     }
 
+    // A host that serves the routes itself skips what Map...Api() checks.
+    [Theory]
+    [InlineData("/reports/plain", 403)]
+    [InlineData("/reports/keyed", 200)]
+    public async Task TakesNoUnnamedSchemeOfOtherOperationsAtACall(string path, int status)
+    {
+        await using var app = Build(_ => { });
+        MapRoutes(app);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("x-api-key", "right");
+
+        using var response = await client.SendAsync(request);
+
+        var answered = (int)response.StatusCode;
+        Assert.Equal(status, answered == 501 ? 200 : answered);
+    }
+
+    private static void MapRoutes(WebApplication app)
+    {
+#if CONTROLLERS
+        app.MapControllers();
+#else
+        app.MapGroup("").MapReportsEndpoints();
+#endif
+    }
+
     [Theory]
     [InlineData("/reports/plain", null, 401)]
     [InlineData("/reports/plain", "right", 200)]

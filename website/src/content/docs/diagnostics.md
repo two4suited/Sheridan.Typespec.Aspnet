@@ -32,6 +32,9 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `empty-requirement` | Error | An [authorization decorator](/authorization/) names no value or a blank one, or a scope holding a space | Name at least one value, each scope on its own |
 | `overload-authorization` | Error | An overload on the route of its base declares other authentication or requirements | Declare them on the base operation |
 | `requirement-on-anonymous` | Error | A requirement is declared where `NoAuth` lets anyone call, so it would be ignored | Remove it, or declare authentication other than `NoAuth` |
+| `unapplied-authentication` | Warning | A namespace's `NoAuth` opens an operation, though what it [comes from](/authorization/#operations-declared-elsewhere) declares authentication | Declare `@useAuth` on the operation or its interface |
+| `unapplied-requirement` | Warning | `is` copies an operation without a requirement of the interface or namespace [around its source](/authorization/#operations-declared-elsewhere) | Declare it on the operation or around it |
+| `unread-anonymous` | Error | TypeSpec takes the service's `NoAuth` for an operation the service is [not around](/authorization/#operations-declared-elsewhere) | Declare `@useAuth` on the operation or its interface |
 | `combined-no-auth` | Error | `@useAuth` requires `NoAuth` together with another scheme | Offer `NoAuth` as an alternative, or remove it |
 | `empty-authentication` | Error | `@useAuth` names no scheme | Use `NoAuth` to allow anonymous calls, or name a scheme |
 | `host-authentication-missing` | Warning | Your host's settings files do not configure a [scheme](/authorization/#authentication) of the spec | Add the section in the message, or configure the scheme another way |

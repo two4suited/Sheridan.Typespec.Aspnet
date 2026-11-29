@@ -106,9 +106,18 @@ function collectService(
 
     const auth =
       authentication.operationsAuth.get(operation.operation) ?? authentication.defaultAuth;
+    // An operation from an interface declared elsewhere can take the service's `NoAuth` although
+    // nothing around it allows anonymous calls. No server can offer that way to sign in.
+    const authorization = authorize(operation.operation);
+    const offersNone = auth.options.some(
+      (option) => option.all.length === 1 && option.all[0].kind === "noAuth",
+    );
+    if (!authorization.anonymous && offersNone) {
+      reportDiagnostic(program, { code: "unread-anonymous", target: operation.operation });
+    }
     group.operations.push({
       ...collectOperation(program, collector, operation, group.name),
-      ...authorize(operation.operation),
+      ...authorization,
       auth: auth.options.map((option) => ({
         requirements: option.all.map((ref) => ({
           scheme: ref.auth.id,

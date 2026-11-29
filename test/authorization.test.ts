@@ -162,7 +162,55 @@ describe("who may call an operation", () => {
       @service ${bearer} @requiresRole("d") namespace Demo { interface Child extends Lib.Base {} }
     `);
 
-    expect(errors).toEqual(["requirement-on-anonymous"]);
+    expect(errors).toEqual(["requirement-on-anonymous", "unapplied-authentication"]);
+  });
+
+  it.each([
+    [
+      "an interface it extends",
+      `@service ${open} namespace Demo { ${bearer} interface Base { @route("/g") x(): void; }
+        @route("/c") interface Child extends Base {} }`,
+    ],
+    [
+      "the namespace of what it copies",
+      `@service ${open} namespace Demo { op x is Lib.source; }
+        ${bearer} namespace Lib { @route("/g") op source(): void; }`,
+    ],
+    [
+      "an interface whose operation it copies",
+      `@service ${open} namespace Demo { op x is Lib.Base.source; }
+        namespace Lib { ${bearer} interface Base { @route("/g") source(): void; } }`,
+    ],
+    [
+      "the namespace around its interface",
+      `@service ${bearer} namespace Demo { interface Child extends Lib.Base {} }
+        ${open} namespace Lib { interface Base { @route("/g") x(): void; } }`,
+    ],
+  ])("warns when a namespace opens what asks for a sign-in on %s", async (_, code) => {
+    const { errors } = await resolve(code);
+
+    expect(errors).toEqual(["unapplied-authentication"]);
+  });
+
+  it.each(["op", "interface"])("says nothing when NoAuth is on the %s itself", async (where) => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo {
+        ${bearer} interface Base { @route("/g") x(): void; }
+        ${where === "interface" ? open : ""} @route("/c") interface Child extends Base {}
+      }
+      ${where === "op" ? `@@useAuth(Demo.Child.x, NoAuth);` : ""}
+    `);
+
+    expect(errors).toEqual([]);
+  });
+
+  it("refuses the service's NoAuth for an operation it is not around", async () => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo { interface Child extends Lib.Base {} }
+      namespace Lib { interface Base { @route("/g") x(): void; } }
+    `);
+
+    expect(errors).toEqual(["unread-anonymous"]);
   });
 
   it("copies with is only what the operation itself declares", async () => {
@@ -172,8 +220,38 @@ describe("who may call an operation", () => {
       op x is Kept.L.source<void>;
     `);
 
-    expect(errors).toEqual([]);
+    expect(errors).toEqual(["unapplied-requirement"]);
     expect(operations.find((o) => o.name === "x")!.requirements).toEqual([]);
+  });
+
+  it.each([
+    ["anyone", open, ""],
+    ["any signed-in caller", bearer, ""],
+  ])("warns when a copy leaves %s past a role around its source", async (_, auth, extra) => {
+    const { errors } = await resolve(`
+      @service ${auth} namespace Demo { ${extra} op x is Lib.source; }
+      @requiresRole("a") namespace Lib { @route("/g") op source(): void; }
+    `);
+
+    expect(errors).toEqual(["unapplied-requirement"]);
+  });
+
+  it("warns when a copy of a template operation leaves an interface's sign-in", async () => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo { op x is Lib.Base.source<void>; }
+      namespace Lib { ${bearer} interface Base { @route("/g") source<T>(): T; } }
+    `);
+
+    expect(errors).toEqual(["unapplied-authentication"]);
+  });
+
+  it("says nothing when the copy declares what it would leave behind", async () => {
+    const { errors } = await resolve(`
+      @service ${bearer} namespace Demo { @requiresRole("a") op x is Lib.source; }
+      @requiresRole("a") namespace Lib { @route("/g") op source(): void; }
+    `);
+
+    expect(errors).toEqual([]);
   });
 
   it.each([

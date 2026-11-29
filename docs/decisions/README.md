@@ -107,3 +107,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0101](0101-judge-each-operation-with-one-generated-policy.md) | Judge each operation with one generated policy | proposed |
 | [0102](0102-release-alphas-only-when-asked.md) | Release alphas only when the owner asks | accepted |
 | [0103](0103-guard-every-generated-route.md) | Guard every generated route, and say so where anyone may call | proposed |
+| [0104](0104-say-when-inheritance-opens-an-operation.md) | Say when inheritance opens an operation | proposed |
