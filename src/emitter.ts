@@ -30,6 +30,7 @@ import {
 import { bindingWriter } from "./render/shared/binding.js";
 import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
+import { documentSchemes } from "./render/shared/document-schemes.js";
 import { renderFileContent, renderFiles } from "./render/shared/files.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
@@ -222,6 +223,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     }
   }
   if (openapi && names.services.length > 0) {
+    const documented = documentSchemes(model);
+    for (const scheme of documented.conflicts) {
+      reportDiagnostic(context.program, {
+        code: "scheme-documented-once",
+        format: { scheme: scheme.id },
+        target: scheme.source,
+      });
+    }
     files.push({
       path: "Documentation/OpenApi.cs",
       content: renderOpenApi(
@@ -234,14 +243,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
               .flatMap(({ version }) => (version ? [documentName(version.value)] : [])),
           ),
         ],
-        [
-          ...new Map(
-            model.services
-              .flatMap(({ authSchemes }) => authSchemes)
-              .filter(({ type }) => type !== "noAuth")
-              .map((scheme) => [scheme.id, scheme]),
-          ).values(),
-        ],
+        documented.documents,
       ),
     });
   }

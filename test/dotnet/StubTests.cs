@@ -42,6 +42,8 @@ public class StubTests
         builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "sample";
         builder.Configuration["Authentication:Schemes:OAuth2Auth:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:OAuth2Auth:ValidAudiences:0"] = "sample";
+        builder.Configuration["Authentication:Schemes:OpenIdConnectAuth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:OpenIdConnectAuth:ValidAudiences:0"] = "sample";
         // And a way to sign in where its spec declares none.
         builder.Services.AddAuthentication("Stub").AddCookie("Stub");
         // And the policies its spec names.

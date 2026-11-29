@@ -1,4 +1,5 @@
 import type { AuthSchemeModel } from "../../model/types.js";
+import type { DocumentSchemes } from "./document-schemes.js";
 import { stringLiteral } from "./writer.js";
 // What ASP.NET Core cannot read from a handler is told to OpenAPI through endpoint metadata, which
 // a generated transformer applies.
@@ -7,11 +8,11 @@ export function renderOpenApi(
   controllers = false,
   /** The documents of a versioned API, one for each version. */
   documents: string[] = [],
-  /** The ways to sign in that the spec declares, each once. */
-  schemes: AuthSchemeModel[] = [],
+  /** The ways to sign in that each document declares. */
+  schemes: DocumentSchemes[] = [],
 ): string {
   const versioned = documents.length > 0;
-  const secured = schemes.length > 0;
+  const secured = schemes.some((document) => document.schemes.length > 0);
   const declare = secured ? "\n        options.AddDocumentTransformer(DeclareSchemes);" : "";
   // MVC lists several content types for a body, where a Minimal API endpoint lists one.
   const listed = controllers ? "> 0" : "1";
@@ -424,47 +425,59 @@ const flows: Record<string, string> = {
 
 const address = (url: string) => `new Uri(${stringLiteral(url)}, UriKind.RelativeOrAbsolute)`;
 
-/** The C# that adds each scheme to the components of a document. */
-function declareSchemes(schemes: AuthSchemeModel[]): string {
+/** The C# that adds one scheme to the components of a document. */
+function declareScheme(scheme: AuthSchemeModel): string {
   const location = { header: "Header", query: "Query", cookie: "Cookie" };
-  const declared = schemes.map((scheme) => {
-    const parts: string[] = [];
-    if (scheme.doc) parts.push(`Description = ${stringLiteral(scheme.doc)}`);
-    if (scheme.type === "http") {
-      parts.push("Type = SecuritySchemeType.Http", `Scheme = ${stringLiteral(scheme.scheme!)}`);
-    } else if (scheme.type === "apiKey") {
-      parts.push(
-        "Type = SecuritySchemeType.ApiKey",
-        `In = ParameterLocation.${location[scheme.in!]}`,
-        `Name = ${stringLiteral(scheme.name!)}`,
-      );
-    } else if (scheme.type === "openIdConnect") {
-      parts.push(
-        "Type = SecuritySchemeType.OpenIdConnect",
-        `OpenIdConnectUrl = ${address(scheme.openIdConnectUrl!)}`,
-      );
-    } else {
-      const each = (scheme.flows ?? []).map((flow) => {
-        const scopes = flow.scopes
-          .map(({ value, doc }) => `[${stringLiteral(value)}] = ${stringLiteral(doc ?? "")}`)
-          .join(", ");
-        const fields = [
-          ...(flow.authorizationUrl
-            ? [`AuthorizationUrl = ${address(flow.authorizationUrl)}`]
-            : []),
-          ...(flow.tokenUrl ? [`TokenUrl = ${address(flow.tokenUrl)}`] : []),
-          ...(flow.refreshUrl ? [`RefreshUrl = ${address(flow.refreshUrl)}`] : []),
-          `Scopes = new Dictionary<string, string> { ${scopes} }`,
-        ];
-        return `${flows[flow.type]} = new OpenApiOAuthFlow { ${fields.join(", ")} }`;
-      });
-      parts.push(
-        "Type = SecuritySchemeType.OAuth2",
-        `Flows = new OpenApiOAuthFlows { ${each.join(", ")} }`,
-      );
-    }
-    return `        held[${stringLiteral(scheme.id)}] = new OpenApiSecurityScheme { ${parts.join(", ")} };`;
-  });
+  const parts: string[] = [];
+  if (scheme.doc) parts.push(`Description = ${stringLiteral(scheme.doc)}`);
+  if (scheme.type === "http") {
+    parts.push("Type = SecuritySchemeType.Http", `Scheme = ${stringLiteral(scheme.scheme!)}`);
+  } else if (scheme.type === "apiKey") {
+    parts.push(
+      "Type = SecuritySchemeType.ApiKey",
+      `In = ParameterLocation.${location[scheme.in!]}`,
+      `Name = ${stringLiteral(scheme.name!)}`,
+    );
+  } else if (scheme.type === "openIdConnect") {
+    parts.push(
+      "Type = SecuritySchemeType.OpenIdConnect",
+      `OpenIdConnectUrl = ${address(scheme.openIdConnectUrl!)}`,
+    );
+  } else {
+    const each = (scheme.flows ?? []).map((flow) => {
+      const scopes = flow.scopes
+        .map(({ value, doc }) => `[${stringLiteral(value)}] = ${stringLiteral(doc ?? "")}`)
+        .join(", ");
+      const fields = [
+        ...(flow.authorizationUrl ? [`AuthorizationUrl = ${address(flow.authorizationUrl)}`] : []),
+        ...(flow.tokenUrl ? [`TokenUrl = ${address(flow.tokenUrl)}`] : []),
+        ...(flow.refreshUrl ? [`RefreshUrl = ${address(flow.refreshUrl)}`] : []),
+        `Scopes = new Dictionary<string, string> { ${scopes} }`,
+      ];
+      return `${flows[flow.type]} = new OpenApiOAuthFlow { ${fields.join(", ")} }`;
+    });
+    parts.push(
+      "Type = SecuritySchemeType.OAuth2",
+      `Flows = new OpenApiOAuthFlows { ${each.join(", ")} }`,
+    );
+  }
+  return `held[${stringLiteral(scheme.id)}] = new OpenApiSecurityScheme { ${parts.join(", ")} };`;
+}
+
+/** The C# that adds the schemes of each document to its components. */
+function declareSchemes(documents: DocumentSchemes[]): string {
+  const lines = (schemes: AuthSchemeModel[], indent: string) =>
+    schemes.map((scheme) => `${indent}${declareScheme(scheme)}`);
+  const declared = documents.flatMap(({ document, schemes }) =>
+    document === undefined
+      ? lines(schemes, "        ")
+      : [
+          `        if (context.DocumentName == ${stringLiteral(document)})`,
+          "        {",
+          ...lines(schemes, "            "),
+          "        }",
+        ],
+  );
   return `
     private static Task DeclareSchemes(
         OpenApiDocument document,

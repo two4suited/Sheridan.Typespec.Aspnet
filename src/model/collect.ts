@@ -166,10 +166,10 @@ function collectScheme(auth: HttpAuth): AuthSchemeModel {
         ...("authorizationUrl" in flow && { authorizationUrl: flow.authorizationUrl }),
         ...("tokenUrl" in flow && { tokenUrl: flow.tokenUrl }),
         ...(flow.refreshUrl && { refreshUrl: flow.refreshUrl }),
-        scopes: flow.scopes.map(({ value, description }) => ({
-          value,
-          ...(description && { doc: description }),
-        })),
+        // Merging operations' scopes can list one twice.
+        scopes: [...new Map(flow.scopes.map((scope) => [scope.value, scope])).values()].map(
+          ({ value, description }) => ({ value, ...(description && { doc: description }) }),
+        ),
       })),
     }),
   };

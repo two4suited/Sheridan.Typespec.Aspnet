@@ -112,6 +112,17 @@ model Flow {
   scopes: ["read", "write"];
 }
 
+model CodeFlow {
+  type: OAuth2FlowType.authorizationCode;
+  authorizationUrl: "https://login.example.com/authorize";
+  tokenUrl: "https://login.example.com/token";
+  refreshUrl: "https://login.example.com/refresh";
+  scopes: ["admin"];
+}
+
+/** A key with "quotes" and a \\ in its description. */
+model Described is ApiKeyAuth<ApiKeyLocation.query, "code">;
+
 @route("/signed")
 interface Signed {
   @route("/bearer")
@@ -127,9 +138,17 @@ interface Signed {
   @get
   basic(): void;
   @route("/scoped")
-  @useAuth(OAuth2Auth<[Flow], ["read"]>)
+  @useAuth(OAuth2Auth<[Flow, CodeFlow], ["read"]>)
   @get
   scoped(): void;
+  @route("/described")
+  @useAuth(Described)
+  @get
+  described(): void;
+  @route("/connected")
+  @useAuth(OpenIdConnectAuth<"https://login.example.com/.well-known/openid-configuration">)
+  @get
+  connected(): void;
   @route("/either")
   @useAuth(BearerAuth | NoAuth)
   @get

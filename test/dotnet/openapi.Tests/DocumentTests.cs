@@ -37,12 +37,16 @@ public sealed class Documents : IAsyncLifetime
         builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
         builder.Configuration["Authentication:Schemes:OAuth2Auth:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:OAuth2Auth:ValidAudiences:0"] = "sample";
+        builder.Configuration["Authentication:Schemes:OpenIdConnectAuth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:OpenIdConnectAuth:ValidAudiences:0"] = "sample";
         builder.Services.AddOpenApiApi();
         builder.Services.AddSingleton(DispatchProxy.Create<ISignedService, NoService>());
         builder.Services.AddSingleton(
             DispatchProxy.Create<OpenApi.Authentication.IApiKeyAuthValidator, NoService>());
         builder.Services.AddSingleton(
             DispatchProxy.Create<OpenApi.Authentication.IBasicAuthValidator, NoService>());
+        builder.Services.AddSingleton(
+            DispatchProxy.Create<OpenApi.Authentication.IDescribedValidator, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
@@ -222,13 +226,16 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             .Select(scheme => $"{scheme.Key}[{string.Join(",", scheme.Value!.AsArray().Select(s => s!.ToString()))}]")
             .Order(StringComparer.Ordinal));
 
+        // Written with its keys in order, so that only what it says is compared.
+        static string Ordered(JsonNode? node) => node is JsonObject found
+            ? "{" + string.Join(",", found.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => $"{p.Key}:{Ordered(p.Value)}")) + "}"
+            : node?.ToString() ?? "null";
+
         var lines = new List<string>();
         foreach (var scheme in document["components"]?["securitySchemes"]?.AsObject() ?? [])
         {
-            var found = scheme.Value!;
-            lines.Add($"{scheme.Key}: {found["type"]} {found["scheme"]?.ToString().ToLowerInvariant()} "
-                + $"{found["in"]} {found["name"]} {found["flows"]?["implicit"]?["authorizationUrl"]} "
-                + string.Join(",", found["flows"]?["implicit"]?["scopes"]?.AsObject().Select(s => s.Key) ?? []));
+            lines.Add($"{scheme.Key}: {Ordered(scheme.Value)}");
         }
 
         foreach (var (name, operation) in Operations(document))
