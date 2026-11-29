@@ -93,6 +93,12 @@ export function responseWriter(
           `${responses}.DownloadHttpResult.Held(${held})`,
           contentType ?? fallback,
         );
+      } else if (sent.every(isJson) && sentBody.kind === "single" && sentBody.base64url) {
+        const nullable = body.type.endsWith("?");
+        const encoded = `global::System.Buffers.Text.Base64Url.EncodeToString(${read})`;
+        // In parentheses, as a style may test the expression for null.
+        const text = nullable ? `(${read} is null ? null : ${encoded})` : encoded;
+        result = maker.json(status, "string", text, contentType, nullable);
       } else if (sent.every(isJson)) {
         result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
       } else if (
@@ -182,6 +188,8 @@ function bodyType(model: ApiModel, chosen: ResultCase): string | undefined {
   if (!body) return undefined;
   // A document describes the bytes of a file, not the type holding them.
   if (content.body!.kind === "file") return "global::System.IO.Stream";
+  // Base64url bytes are sent as text.
+  if (content.body!.kind === "single" && content.body!.base64url) return "string";
   const reference = content.body!.kind === "single" && isReference(model, content.body!.type);
   // `typeof` cannot name a nullable reference type.
   return reference ? body.type.replace(/\?$/, "") : body.type;

@@ -9,8 +9,8 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 51 of 67 | 394 of 818 |
-| Controllers | 51 of 67 | 394 of 818 |
+| Minimal API | 51 of 67 | 398 of 818 |
+| Controllers | 51 of 67 | 398 of 818 |
 
 Both styles fail the same scenarios. 423 scenarios are in a spec that generates.
 
@@ -45,7 +45,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Scenarios | Fault |
 |---|---|
-| `encode/bytes`: a whole body of base64url bytes | The encoding is not applied: such a request is refused with `400`, and a response is written as base64 ([issue 169](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/169)) |
 | `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
 
 ### Differences kept

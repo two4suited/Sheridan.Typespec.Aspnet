@@ -27,6 +27,7 @@ import {
   isNeverType,
   isNullType,
   isRecordModelType,
+  isTemplateDeclaration,
   isTemplateInstance,
   isUnknownType,
   isVoidType,
@@ -240,6 +241,11 @@ function constraintsOn(
   return entries.length > 0 ? (Object.fromEntries(entries) as Constraints) : undefined;
 }
 
+/** The models that extend one. A template is not a model until it is used. */
+function derivedFrom(model: Model): Model[] {
+  return model.derivedModels.filter((derived) => !isTemplateDeclaration(derived));
+}
+
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
 export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
@@ -441,7 +447,7 @@ export class TypeCollector {
         ...(rule.phase && { phase: rule.phase }),
       };
       if (this.isPolymorphic(model)) {
-        for (const derived of model.derivedModels) this.body(derived, usage, rule);
+        for (const derived of derivedFrom(model)) this.body(derived, usage, rule);
       }
       return declaration;
     });
@@ -475,7 +481,9 @@ export class TypeCollector {
   #discriminator(model: Model) {
     const found = getDiscriminator(this.program, model);
     const alone =
-      found && model.derivedModels.length === 0 && model.properties.has(found.propertyName);
+      found &&
+      derivedFrom(model).length === 0 &&
+      [...walkPropertiesInherited(model)].some((property) => property.name === found.propertyName);
     return alone ? undefined : found;
   }
 
@@ -499,7 +507,7 @@ export class TypeCollector {
     if (type.indexer) this.#lost(type.indexer.value, rule, lost, seen);
     if (type.baseModel) this.#lost(type.baseModel, rule, lost, seen);
     if (this.isPolymorphic(type)) {
-      for (const derived of type.derivedModels) this.#lost(derived, rule, lost, seen);
+      for (const derived of derivedFrom(type)) this.#lost(derived, rule, lost, seen);
     }
     for (const property of type.properties.values()) {
       if (rule.omits(property)) lost.add(property);
@@ -563,7 +571,7 @@ export class TypeCollector {
       // Derived models travel wherever this one does, even if nothing else names them.
       if (discriminator) {
         const include = (type: Model) => {
-          for (const derived of type.derivedModels) {
+          for (const derived of derivedFrom(type)) {
             this.reference(derived, usage);
             include(derived);
           }

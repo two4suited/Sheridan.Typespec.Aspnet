@@ -170,7 +170,7 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters. Where no property declares a value, as in a list sent as a whole body, the JSON settings hold converters for ISO 8601 durations and RFC 3339 dates ([ADR 0115](decisions/0115-convert-durations-and-dates-in-the-json-settings.md)).
+Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters. Where no property declares a value, as in a list sent as a whole body, the JSON settings hold converters for ISO 8601 durations and RFC 3339 dates ([ADR 0115](decisions/0115-convert-durations-and-dates-in-the-json-settings.md)). A body that is only base64url bytes is bound and written as text by its handler.
 
 ## Models
 
@@ -253,7 +253,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Union of types that differ in JSON, such as `string \| int32` | A C# `union` |
 | Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
 | `@discriminated` union | A C# `union` with a converter for its envelope |
-| `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, and that declares the discriminator, is an ordinary record |
+| `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)) |
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 
