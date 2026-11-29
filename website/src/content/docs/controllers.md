@@ -96,3 +96,15 @@ Ranges such as `4XX`, and response headers, have no attribute. The [OpenAPI docu
 ## OpenAPI
 
 With the `openapi` option, on by default, the server serves the same [document](/minimal-api/#openapi) in development, at `/openapi/v1.json`. Each controller holds a convention, `DocumentationAttribute`, which gives its actions the names, summaries, tags and metadata that endpoints are given ([ADR 0091](/decisions/0091-describe-controllers-with-a-convention/)).
+
+## Differences between the styles
+
+Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host:
+
+| Difference | In the `controllers` style |
+|---|---|
+| What a handler returns, which unit tests see | `IActionResult`, such as `NotFoundObjectResult`, where a Minimal API handler returns typed results |
+| Endpoint display names, which logs may show | Name the controller and action |
+| A path parameter that MVC reserves | Has a leading `_` in the route, which link generation and API explorers see |
+| Settings for MVC, such as global filters or `ReturnHttpNotAcceptable` | Apply to the generated controllers as to your own, though not to how [a bad request](#validation-and-errors) is refused |
+| The OpenAPI tag of an operation outside any namespace | The controller's name, where Minimal APIs use the application's |
