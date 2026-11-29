@@ -263,6 +263,8 @@ export interface OperationVersion {
 }
 
 export interface OperationModel extends Documented {
+  /** The `@operationId` of the spec, which names the operation in the served document. */
+  operationId?: string;
   name: string;
   /** Set for operations of a versioned service. */
   version?: OperationVersion;

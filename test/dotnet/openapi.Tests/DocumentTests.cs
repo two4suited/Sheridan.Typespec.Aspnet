@@ -50,6 +50,7 @@ public sealed class Documents : IAsyncLifetime
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
+        builder.Services.AddSingleton(DispatchProxy.Create<IDetailService, NoService>());
         await using var app = builder.Build();
         app.UseOpenApiApi();
         app.MapOpenApiApi();
@@ -105,7 +106,9 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             .Where(choice => choice!["type"]?.ToString() != "null").ToArray();
         if (choices is { Length: 1 })
         {
-            return Shape(document, choices[0], sent, depth);
+            // A default may stand beside a schema that several uses share.
+            var fallback = node["default"] is { } given ? $" default={given}" : "";
+            return Shape(document, choices[0], sent, depth) + fallback;
         }
 
         if (choices is { Length: > 1 })
@@ -127,7 +130,7 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             parts.Add(string.Join("|", types));
         }
 
-        foreach (var name in new[] { "minLength", "maxLength", "pattern", "minimum", "maximum", "minItems", "maxItems" })
+        foreach (var name in new[] { "format", "default", "minLength", "maxLength", "pattern", "minimum", "maximum", "minItems", "maxItems" })
         {
             if (node[name] is { } limit)
             {
@@ -181,6 +184,7 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
 
             if (operation["requestBody"] is { } request)
             {
+                lines.Add($"{name} body required={Resolve(document, request)["required"]?.ToString() ?? "false"}");
                 foreach (var content in Resolve(document, request)["content"]!.AsObject())
                 {
                     lines.Add($"{name} takes {content.Key}: {Shape(document, content.Value!["schema"], true)}");

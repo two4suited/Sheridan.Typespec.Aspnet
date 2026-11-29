@@ -60,6 +60,9 @@ import type {
   TypeRef,
 } from "./types.js";
 
+// A spec that names operations imports the library, so it is installed whenever it is needed.
+const openapi = await import("@typespec/openapi").catch(() => undefined);
+
 /** Reads a compiled program into the style-neutral model. Problems are reported as diagnostics. */
 export function collectModel(program: Program): ApiModel {
   // Also said here, for a spec that does not import this library, which runs no validator.
@@ -202,6 +205,7 @@ function collectOperation(
 
   return {
     ...documentation(program, operation.operation),
+    ...operationId(program, operation.operation),
     ...operationExamples(program, operation.operation),
     ...(isList(program, operation.operation) && { paged: true }),
     ...bodySize(program, operation.operation),
@@ -269,6 +273,11 @@ function collectOperation(
     })),
     source: operation.operation,
   };
+}
+
+function operationId(program: Program, operation: Operation) {
+  const id = openapi?.getOperationId(program, operation);
+  return id === undefined ? {} : { operationId: id };
 }
 
 function bodySize(program: Program, operation: Operation) {

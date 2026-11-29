@@ -1,5 +1,5 @@
 // The name, summary and OpenAPI metadata of each operation, whatever the style.
-import type { ApiModel } from "../../model/types.js";
+import type { ApiModel, EncodingModel } from "../../model/types.js";
 import type { ServiceContract } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
@@ -19,6 +19,30 @@ export interface Documentation {
   produces: string[];
   /** The `DocumentedOperation` read by the generated transformer, when OpenAPI is on. */
   operation?: string;
+}
+
+/** The wire types that a document has a format of their own for. */
+const wireFormats: Record<string, string> = {
+  ...Object.fromEntries(
+    ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"].map((n) => [n, n]),
+  ),
+  float32: "float",
+  float64: "double",
+};
+
+/**
+ * The type and format a document gives a value sent with an encoding that its C# type does not
+ * show, as "type format", or undefined where the type says it.
+ */
+function encoded(encoding: EncodingModel | undefined): string | undefined {
+  if (!encoding) return undefined;
+  const { name, wireType } = encoding;
+  if (name === "rfc7231") return "string http-date";
+  if (name === "unixTimestamp") return "integer unixtime";
+  if (name !== "seconds" && name !== "milliseconds") return undefined;
+  const whole = /int/.test(wireType);
+  // As @typespec/openapi3 does, a wire type such as `integer` is described by the encoding.
+  return `${whole ? "integer" : "number"} ${wireFormats[wireType] ?? name}`;
 }
 
 /** The name of the OpenAPI document of a version, which is part of its address. */
@@ -95,7 +119,9 @@ export function documentationWriter(
             outcomes.every((outcome) =>
               outcome.found.content.headers.some((h) => h.wireName === header.wireName),
             );
-          return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${always})`;
+          const written = encoded(header.encoding);
+          const more = written ? `, Encoded: ${stringLiteral(written)}` : "";
+          return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${always}${more})`;
         });
       const parts = [
         stringLiteral(key),
@@ -130,13 +156,18 @@ export function documentationWriter(
       const required = !input.optional && input.default === undefined;
       // MVC does not say that a value read by a binder must be sent.
       const unsaid = controllers && required && input.in !== "path";
-      if (shown && !declared?.attributes?.length && !unsaid) return [];
+      const written = encoded(input.encoding);
+      const fallback = input.default;
+      const said = shown && !declared?.attributes?.length && !unsaid;
+      if (said && !written && fallback === undefined) return [];
       const reference = isReference(model, input.type);
       const parts = [
         stringLiteral(input.wireName),
         stringLiteral(input.in),
         ...(shown ? [] : [`Type: ${typeOf(plain, reference)}`]),
         ...(input.optional || input.default !== undefined ? [] : ["Required: true"]),
+        ...(written ? [`Encoded: ${stringLiteral(written)}`] : []),
+        ...(fallback === undefined ? [] : [`Default: ${stringLiteral(JSON.stringify(fallback))}`]),
         ...(binding.checks.get(index)?.length
           ? [
               `Constraints: new global::System.ComponentModel.DataAnnotations.ValidationAttribute[] { ${binding.checks.get(index)!.join(", ")} }`,
@@ -171,7 +202,9 @@ export function documentationWriter(
       ...(security.length
         ? [`Security: new ${documentation}.DocumentedScheme[][] { ${security.join(", ")} }`]
         : []),
-      ...(version ? [`Id: ${stringLiteral(id)}`] : []),
+      ...(operation.operationId || version
+        ? [`Id: ${stringLiteral(operation.operationId ?? id)}`]
+        : []),
       ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),
       ...(byHand ? [`Request: ${byHand}`] : []),
