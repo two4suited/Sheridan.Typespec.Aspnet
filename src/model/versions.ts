@@ -126,6 +126,14 @@ export function versioned<T extends Omit<OperationModel, "auth" | "anonymous" | 
       path = replace(path);
       return [];
     }
+    // A cookie would neither choose the version nor be held to it.
+    if (parameter.in === "cookie") {
+      reportDiagnostic(program, {
+        code: "version-cookie",
+        format: { name: parameter.wireName },
+        target: source,
+      });
+    }
     if (parameter.in !== "query" && parameter.in !== "header") return [parameter];
     if (parameter.optional) {
       reportDiagnostic(program, {
@@ -154,6 +162,11 @@ export function versioned<T extends Omit<OperationModel, "auth" | "anonymous" | 
     uriTemplate,
     path,
     parameters,
-    version: { value, required, prefix: !inPath && !inServer && required.length === 0 },
+    version: {
+      value,
+      required,
+      server: !inPath && inServer && required.length === 0,
+      prefix: !inPath && !inServer && required.length === 0,
+    },
   };
 }

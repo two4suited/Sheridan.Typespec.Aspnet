@@ -296,6 +296,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"name"}" says which version a request is for, so it cannot be optional.`,
       },
     },
+    "version-cookie": {
+      severity: "error",
+      messages: {
+        default: paramMessage`"${"name"}" is a cookie typed as the version enum, which cannot choose a version. Send the version in the path, the query or a header.`,
+      },
+    },
     "overload-authorization": {
       severity: "error",
       messages: {

@@ -244,6 +244,8 @@ export interface OperationVersion {
   value: string;
   /** The query values and headers declared with the version enum, which must hold `value`. */
   required: { in: "query" | "header"; name: string }[];
+  /** True when only the server path says it, which routes may not be able to start with. */
+  server: boolean;
   /** True when the spec says nowhere how the version is sent, so the route starts with it. */
   prefix: boolean;
 }

@@ -271,7 +271,9 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
       });
     } else {
       const { version } = operation;
-      const own = version?.prefix ? [literalSegment(encodeURIComponent(version.value))] : [];
+      // A server path that is ignored does not tell the versions apart, so the route does.
+      const unsaid = version?.prefix || (version?.server && prefix.length === 0);
+      const own = unsaid ? [literalSegment(encodeURIComponent(version.value))] : [];
       routes.set(operation, { ...route, segments: [...prefix, ...own, ...route.segments] });
     }
   }

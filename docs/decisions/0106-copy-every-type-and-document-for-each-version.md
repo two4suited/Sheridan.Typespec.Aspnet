@@ -21,7 +21,7 @@ decision-makers: Brian Sheridan
 Chosen option: "Copy every type into each version, with one OpenAPI document for each version", because a change to one version then cannot change another, and one document cannot hold two operations that differ only in a query value or header.
 
 * Each version is read from the snapshot TypeSpec makes of it, into the namespace `<Root>.<Version>`, named after the version enum member. Types declared outside the service go below the version too.
-* Documents are served at `/openapi/<value>.json`, in lower case, with other characters than letters, digits, `.`, `_` and `-` written as `-`. There is no other document. Routes of an unversioned service in the same project are in every one.
+* Documents are served at `/openapi/<value>.json`, in lower case, with other characters than letters, digits, `.`, `_` and `-` written as `-`. There is no other document. Routes of an unversioned service in the same project are in every one, and versions of different services with the same name share one.
 * An operation has the same `operationId` in each document. Its endpoint name, which an application needs to be unique, starts with the version.
 * `@typespec/versioning` is an optional peer dependency.
 

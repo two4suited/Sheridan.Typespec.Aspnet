@@ -1,6 +1,8 @@
 import { expectDiagnosticEmpty, expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
 import { collectModel } from "../dist/src/model/collect.js";
+import { policiesOf } from "../dist/src/render/shared/policies.js";
+import { planRoutes } from "../dist/src/render/shared/routes.js";
 import type {
   ApiModel,
   ModelDeclaration,
@@ -597,6 +599,7 @@ describe("versioning", () => {
     expect(operationsOf(model, 1).get("read")!.version).toEqual({
       value: "2024-01-01",
       required: [],
+      server: false,
       prefix: true,
     });
   });
@@ -645,6 +648,48 @@ describe("versioning", () => {
       "{endpoint}/2024-01-01",
     ]);
     expect(operationsOf(model, 0).get("read")!.version!.prefix).toBe(false);
+  });
+
+  it("says who may call the operations of each version", async () => {
+    const model = await collectVersions(
+      `
+        op read(): string;
+        @route("/open") @useAuth(NoAuth) @added(Versions.v2) op open(): string;
+      `,
+      "@useAuth(BearerAuth)",
+    );
+
+    expect(policiesOf(model).map((policy) => policy.name)).toEqual([
+      "Spec.v1.Demo.read",
+      "Spec.v2.Demo.read",
+    ]);
+    expect(operationsOf(model, 1).get("open")!.anonymous).toBe(true);
+  });
+
+  it("starts routes with the version when the server path holding it is ignored", async () => {
+    const [{ program }] = await HttpTester.import("@typespec/versioning").compileAndDiagnose(
+      versionedSpec(
+        "op read(): string;",
+        '@server("{endpoint}/{version}/{tenant}", "Demo", { endpoint: url, version: Versions, tenant: string })',
+      ),
+    );
+    const routes = planRoutes(program, collectModel(program)).routes;
+
+    expect([...routes.values()].map((route) => route.segments.map((part) => part.text))).toEqual([
+      ["v1"],
+      ["2024-01-01"],
+    ]);
+  });
+
+  it("refuses a version sent in a cookie", async () => {
+    const diagnostics = await EmitterTester.import(
+      "@typespec/http",
+      "@typespec/versioning",
+    ).diagnose(versionedSpec("using Http; op read(@cookie version: Versions): string;"));
+
+    expect(diagnostics.map((found) => found.code)).toContain(
+      "sheridan-typespec-aspnet/version-cookie",
+    );
   });
 
   it("refuses a version that may be left out", async () => {

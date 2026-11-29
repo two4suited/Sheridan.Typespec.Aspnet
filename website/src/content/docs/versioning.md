@@ -43,6 +43,8 @@ Each version has its own namespace, named after the enum member, with its own mo
 | `Shop.V1.IWidgetsService` | `Shop.V2.IWidgetsService`, with `CountAsync` |
 | `Shop.V1.Widget`, with `Title` | `Shop.V2.Widget`, with `Name` and `Color` |
 
+Give members names and values that differ by more than letter case: namespaces that clash are merged with numbered names, and routes that clash are an `ambiguous-route` error.
+
 Every type is copied, whether or not it changes, including types declared outside the service. The host has a stub for each interface, in `Services/V1/` and `Services/V2/`, and registers each. To share behaviour between versions, call common code from both services.
 
 `@added`, `@removed`, `@renamedFrom`, `@madeOptional`, `@madeRequired`, `@typeChangedFrom` and `@returnTypeChangedFrom` shape each version as TypeSpec defines them.
@@ -64,6 +66,8 @@ To declare it, use the version enum as the type of one of these:
 
 - A query value or header must be required; an optional one is an error. It is compared exactly, and is also passed to the service.
 - A path parameter becomes part of the route, so the service takes no input for it.
+- A cookie typed as the version enum is an error.
+- When routes cannot start with the server path, because servers differ or the path keeps another variable, they start with the version instead.
 - Only the version enum counts. A parameter typed `string` is an ordinary input, and the route then starts with the version.
 - Declare it on every operation, for example with a shared model that you spread. An operation without it gets the path prefix.
 
@@ -71,7 +75,7 @@ A request that names no version of a route gets 404. No version is the default.
 
 ## OpenAPI
 
-Each version has its own document, such as `/openapi/v1.json` and `/openapi/v2.json`, served in Development. The name is the value in lower case, with other characters than letters, digits, `.`, `_` and `-` written as `-`.
+Each version has its own document, such as `/openapi/v1.json` and `/openapi/v2.json`, served in Development. Versioned services with the same value, or values that give the same name, share a document. The name is the value in lower case, with other characters than letters, digits, `.`, `_` and `-` written as `-`.
 
 ## Two operations on one route
 

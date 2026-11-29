@@ -21,6 +21,7 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `ambiguous-route` | Error | Operations share a verb and route, and nothing in a request tells two of them apart | Give each a different content type on a required body, or a different fixed value of the same required query parameter or header |
 | `server-path-ignored` | Warning | The `@server` paths of a service differ, or hold a parameter, so [routes start at the root](/minimal-api/#server-paths) | Give every server the same path without parameters, or add the path in your host |
 | `versioning-unavailable` | Error | The service uses `@versioned`, and `@typespec/versioning` cannot be loaded | Install it beside the emitter |
+| `version-cookie` | Error | A cookie is typed as the version enum, which cannot choose a [version](/versioning/) | Send it in the path, query or a header |
 | `optional-version-parameter` | Error | A query parameter or header typed as the version enum is optional, so a request could name no [version](/versioning/) | Make it required |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |
