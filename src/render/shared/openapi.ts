@@ -121,7 +121,7 @@ internal static class OpenApiSetup
         }
 
         if (found.SentAs is { } types
-            && operation.RequestBody is OpenApiRequestBody { Content: { Count: 1 } content } bound)
+            && operation.RequestBody is OpenApiRequestBody { Content: { Count: > 0 } content } bound)
         {
             var only = content.Values.First();
             bound.Content = types.ToDictionary(type => type, _ => only);
@@ -142,6 +142,14 @@ internal static class OpenApiSetup
                         [described.ContentType!] = new OpenApiMediaType { Schema = await Schema(described.Body) },
                     };
                 }
+            }
+
+            // MVC says a default response may be sent in several ways, where the spec names one.
+            else if (described.ContentType is { } only
+                && response.Content is { Count: > 1 } sentIn
+                && sentIn.TryGetValue(only, out var kept))
+            {
+                response.Content = new Dictionary<string, IOpenApiMediaType> { [only] = kept };
             }
 
             foreach (var header in described.Headers ?? [])

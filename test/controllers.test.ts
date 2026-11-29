@@ -69,10 +69,26 @@ describe("controllers", () => {
     expect(kept(controllers)).toEqual(kept(minimal));
   });
 
-  it("does not describe controllers to OpenAPI yet", async () => {
+  it("tells OpenAPI of each action what an endpoint would be told", async () => {
     const { outputs } = await emit(widgets);
 
-    expect(Object.keys(outputs).some((path) => path.endsWith("OpenApi.cs"))).toBe(false);
+    const written = getFile(outputs, "WidgetsController.cs");
+    expect(written).toContain("[global::Demo.WidgetsController.DocumentationAttribute]");
+    expect(written).toContain('EndpointNameMetadata("Widgets_list")');
+    expect(written).toContain('TagsAttribute("Widgets")');
+    expect(written).toContain("Documentation.DocumentedOperation(");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("MapOpenApi(app);");
+    expect(Object.keys(outputs)).toContain("Demo.Generated/Documentation/OpenApi.cs");
+  });
+
+  it("describes nothing to OpenAPI when it is turned off", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", {
+      style: "controllers",
+      openapi: false,
+    });
+    const [{ outputs }] = await tester.compileAndDiagnose(`${service} ${widgets}`);
+
+    expect(getFile(outputs, "WidgetsController.cs")).not.toContain("DocumentedOperation");
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("OpenApi");
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("PackageReference");
   });

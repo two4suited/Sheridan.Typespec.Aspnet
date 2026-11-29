@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. With `style: controllers` it writes [controllers](/controllers/) instead, which are incomplete. Authentication is not generated yet.
+Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. With `style: controllers` it writes [controllers](/controllers/) instead. Authentication is not generated yet.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18.

@@ -192,9 +192,9 @@ async function check(sample, { mocks = false, controllers = false }, log) {
     await requireExhaustiveResults(log, tests, properties);
 }
 
-// Samples whose own tests need what controllers do not do yet (issues 34 and 35). With controllers
+// Samples whose own tests need what controllers do not do yet (issue 35). With controllers
 // only their stubs are built and tested.
-const buildOnlyWithControllers = new Set(["openapi", "widgets"]);
+const buildOnlyWithControllers = new Set(["widgets"]);
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !samples.includes(name));

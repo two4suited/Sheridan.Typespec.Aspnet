@@ -16,7 +16,6 @@ import {
 import { actionResultWriter, responseAttributes } from "./render/controllers/results.js";
 import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
-import { documentationWriter } from "./render/minimal/documentation.js";
 import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
@@ -26,6 +25,7 @@ import { renderConverters } from "./render/shared/converters.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
+import { documentationWriter } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
@@ -79,9 +79,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     );
   }
   const controllers = options.style === "controllers";
-  // The document of controllers is not described yet.
-  const openapi = options.openapi && !controllers;
   const routing = planRoutes(context.program, model);
+  const openapi = options.openapi;
   const selector = routing.conditions.size > 0;
   // A route that cannot be mapped leaves nothing to render.
   if (context.program.hasError()) {
@@ -110,6 +109,23 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     const writes = found.cases.some((c) => c.found.content.headers.length > 0);
     return { found, binding: bind(found.operation, contract, found.parameters, writes) };
   };
+  const serviceGroups = new Set(
+    model.services.flatMap(({ namespace, groups }) =>
+      groups.filter(
+        (group) =>
+          group.kind === "namespace" &&
+          [...group.namespace, group.name].join(".") === namespace.join("."),
+      ),
+    ),
+  );
+  const describe = documentationWriter(model, options.rootNamespace, openapi, controllers);
+  /** What is said of an operation, whichever style serves it. */
+  const documentationOf = (
+    service: ServiceName,
+    found: Parameters<typeof describe>[1],
+    binding: Parameters<typeof describe>[2],
+    // As @typespec/openapi3 does, an operation of the service namespace is named alone.
+  ) => describe(serviceGroups.has(service.group) ? "" : service.group.name, found, binding);
   if (controllers) {
     const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
@@ -119,20 +135,11 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           binding,
           arms: respond(found, binding.found, binding.context, service.namespace),
           responses: responseAttributes(model, found),
+          documentation: documentationOf(service, found, binding),
         };
       }),
     );
   } else {
-    const root = new Set(
-      model.services.flatMap(({ namespace, groups }) =>
-        groups.filter(
-          (group) =>
-            group.kind === "namespace" &&
-            [...group.namespace, group.name].join(".") === namespace.join("."),
-        ),
-      ),
-    );
-    const describe = documentationWriter(model, options.rootNamespace, openapi);
     const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
       ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
@@ -140,9 +147,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         return {
           binding,
           result: respond(found, binding.found, binding.context, service.namespace),
-          // As @typespec/openapi3 does, an operation of the service namespace is named alone.
-          describe: (endpoint) =>
-            describe(root.has(service.group) ? "" : service.group.name, found, binding, endpoint),
+          documentation: documentationOf(service, found, binding),
         };
       }),
     );

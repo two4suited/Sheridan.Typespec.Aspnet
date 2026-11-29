@@ -2,6 +2,7 @@
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
 import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
+import type { Documentation } from "../shared/documentation.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
 import type { ResultMapping } from "./results.js";
@@ -12,6 +13,10 @@ const routeBuilder = `${builder}.EndpointRouteBuilderExtensions`;
 const groupType = "global::Microsoft.AspNetCore.Routing.RouteGroupBuilder";
 const withTags = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions.WithTags";
 const withMetadata = `${builder}.RoutingEndpointConventionBuilderExtensions.WithMetadata`;
+const withName = `${builder}.RoutingEndpointConventionBuilderExtensions.WithName`;
+const openApi = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions";
+const withSummary = `${openApi}.WithSummary`;
+const withDescription = `${openApi}.WithDescription`;
 
 const mapMethods: Record<Exclude<OperationModel["verb"], "head">, string> = {
   get: "MapGet",
@@ -70,8 +75,24 @@ function handler(name: string, method: string, { binding, result }: Handled): st
 export interface Handled {
   binding: Binding;
   result: ResultMapping;
-  /** The calls naming and describing the endpoint held in the given variable. */
-  describe(endpoint: string): string[];
+  documentation: Documentation;
+}
+
+/** The calls naming and describing the endpoint held in `endpoint`. */
+function describe(endpoint: string, found: Documentation): string[] {
+  const { name, summary, description, produces, operation } = found;
+  const lines = [`        ${withName}(${endpoint}, ${stringLiteral(name)});`];
+  if (summary) lines.push(`        ${withSummary}(${endpoint}, ${stringLiteral(summary)});`);
+  if (description) {
+    lines.push(`        ${withDescription}(${endpoint}, ${stringLiteral(description)});`);
+  }
+  if (!operation) return lines;
+  lines.push(
+    `        ${withMetadata}(`,
+    `            ${endpoint},`,
+    `${[...produces, operation].map((item) => `            ${item}`).join(",\n")});`,
+  );
+  return lines;
 }
 
 /** The leading segments every route of a group starts with, which the group's builder takes. */
@@ -147,7 +168,7 @@ export function renderEndpoints(
       const accepts = found?.accepted.length ? [] : handled[index].binding.accepts;
       const lines = [
         `        var endpoint${index} = ${call};`,
-        ...handled[index].describe(`endpoint${index}`),
+        ...describe(`endpoint${index}`, handled[index].documentation),
       ];
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
       if (accepts.length) {
