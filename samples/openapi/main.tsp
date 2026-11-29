@@ -38,6 +38,13 @@ model Change {
   count?: int32;
 }
 
+// Listed first, so that Part is first described as a case of a union.
+@route("/first")
+@get
+op first(): {
+  @body found: Part | Problem;
+};
+
 @route("/changes")
 @patch(#{ implicitOptionality: false })
 op change(@body change: MergePatchUpdate<Change>): void;

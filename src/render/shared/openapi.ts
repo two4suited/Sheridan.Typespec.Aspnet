@@ -251,6 +251,18 @@ ${secured ? declareSchemes(schemes) : ""}
         OpenApiSchemaTransformerContext context,
         CancellationToken cancellationToken)
     {
+        // ASP.NET Core builds the cases of a union without this transformer, and the first use of
+        // a type makes its component. So each case is built here, which applies it.
+        if (context.JsonTypeInfo is { Kind: JsonTypeInfoKind.Union, UnionCases: var cases }
+            && schema.AnyOf is { } choices && choices.Count == cases.Count)
+        {
+            for (var index = 0; index < cases.Count; index++)
+            {
+                choices[index] = await context.GetOrCreateSchemaAsync(
+                    cases[index].CaseType, cancellationToken: cancellationToken);
+            }
+        }
+
         // A merge-patch property is described as the value it may hold.
         var held = context.JsonTypeInfo.Type;
         if (held.IsGenericType && held.Namespace == typeof(global::${rootNamespace}.Serialization.JsonSetup).Namespace
