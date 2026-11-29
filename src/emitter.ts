@@ -25,6 +25,7 @@ import {
   renderValidators,
   renderValidatorStubs,
   schemesOf,
+  unsupportedAuthentication,
   validatorRegistrations,
 } from "./render/shared/authentication.js";
 import { bindingWriter } from "./render/shared/binding.js";
@@ -205,6 +206,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const schemes =
     names.services.length > 0 ? schemesOf(model) : { bearer: [], validated: [], clashes: [] };
   const authentication = schemes.bearer.length + schemes.validated.length > 0;
+  for (const { operation, scheme } of unsupportedAuthentication(model)) {
+    reportDiagnostic(context.program, {
+      code: "unsupported-authentication",
+      messageId: scheme === undefined ? "shared" : "default",
+      format: { scheme: scheme ?? "" },
+      target: operation.source,
+    });
+  }
   for (const { scheme, other, differ } of schemes.clashes) {
     reportDiagnostic(context.program, {
       code: "duplicate-scheme",

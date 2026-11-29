@@ -37,3 +37,4 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `authorization-not-enforced` | Warning | The spec declares a requirement, which the generated server does not check yet | Check it in your host until [authorization](/authorization/) is generated |
 | `host-authentication-missing` | Warning | Your host's settings files do not configure a [scheme](/authorization/#authentication) of the spec | Add the section in the message, or configure the scheme another way |
 | `duplicate-scheme` | Error | Two authentication schemes have one name but differ, or names that differ only in case or punctuation | Declare each as a model with its own name |
+| `unsupported-authentication` | Error | An operation asks for HTTP authentication other than Bearer or Basic, or requires together two schemes that read the `Authorization` header | Use a generated scheme, or offer them as alternatives |

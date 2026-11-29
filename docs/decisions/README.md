@@ -103,3 +103,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0097](0097-fail-startup-without-an-authentication-scheme.md) | Fail at startup when sign-in is required and no scheme is registered | accepted |
 | [0098](0098-configure-jwt-bearer-from-the-frameworks-sections.md) | Configure JWT bearer schemes from ASP.NET Core's own sections | proposed |
 | [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | proposed |
+| [0100](0100-refuse-sign-in-combinations-that-cannot-be-asked.md) | Refuse ways to sign in that cannot be asked of a caller | proposed |

@@ -136,6 +136,14 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
       },
     },
+    "unsupported-authentication": {
+      severity: "error",
+      messages: {
+        default: paramMessage`HTTP "${"scheme"}" authentication cannot be generated. Use Bearer, Basic, an API key, OAuth2 or OpenID Connect.`,
+        shared:
+          "These schemes cannot all be required, as each reads the Authorization header, of which a request has one. Offer them as alternatives, or move an API key elsewhere.",
+      },
+    },
     "duplicate-scheme": {
       severity: "error",
       messages: {
