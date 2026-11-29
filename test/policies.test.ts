@@ -31,7 +31,7 @@ describe("authorization policies", () => {
     expect(written).toContain("Named = [];");
     const setup = getFile(outputs, "DemoApiExtensions.cs");
     expect(setup).toContain("AddGeneratedAuthorization(services);");
-    expect(setup).not.toContain("RequireNamedPolicies");
+    expect(setup).toContain("RequirePolicies(app.Services);");
   });
 
   it("checks that the host declares the policies the spec names", async () => {
@@ -40,9 +40,15 @@ describe("authorization policies", () => {
     const written = getFile(outputs, "Authorization/Policies.cs");
     expect(written).toContain('Named = ["p"];');
     expect(written).toContain('new ClaimNeed("t", [])');
-    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
-      "RequireNamedPolicies(app.Services);",
+  });
+
+  it.each(["Spec.Demo.read", "spec.other"])("refuses the reserved policy name %s", async (name) => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(
+      `@service namespace Demo; @requiresPolicy("${name}") op read(): void;`,
     );
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/reserved-policy");
+    expect(outputs).toEqual({});
   });
 
   it("writes none when every operation is anonymous", async () => {

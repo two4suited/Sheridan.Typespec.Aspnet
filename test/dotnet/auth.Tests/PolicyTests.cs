@@ -106,6 +106,9 @@ public class PolicyTests
     [InlineData("needsClaim", "tenant", "b", 200)]
     [InlineData("needsClaim", "tenant", "c", 403)]
     [InlineData("needsClaim", "other", "a", 403)]
+    // A claim type is compared without case, and its value with it.
+    [InlineData("needsClaim", "Tenant", "a", 200)]
+    [InlineData("needsClaim", "tenant", "A", 403)]
     [InlineData("needsAnyClaim", "badge", "anything", 200)]
     [InlineData("needsAnyClaim", "other", "badge", 403)]
     [InlineData("needsPolicy", "age", "adult", 200)]
@@ -155,7 +158,28 @@ public class PolicyTests
         Assert.Equal(401, await Ask("list", key: "right"));
 
     [Fact]
-    public void DoesNotStartWithoutAPolicyTheSpecNames()
+    public void DoesNotStartWithAPolicyThatChoosesSchemes() =>
+        Refuses("Staff", services => services.AddAuthorizationBuilder()
+            .AddPolicy("Adults", policy => policy.RequireAuthenticatedUser())
+            .AddPolicy("Staff", policy => policy.AddAuthenticationSchemes("QueryKey").RequireAuthenticatedUser()));
+
+    // Declared after the generated ones, it would take its place, whatever the case of its name.
+    [Fact]
+    public void DoesNotStartWithAPolicyInPlaceOfAGeneratedOne() =>
+        Refuses("Spec.Auth.Items.needsRole", services =>
+        {
+            Declared.Policies(services);
+            services.AddAuthorizationBuilder()
+                .AddPolicy("spec.auth.items.NEEDSROLE", policy => policy.RequireAssertion(_ => true));
+        });
+
+    [Fact]
+    public void DoesNotStartWithoutAPolicyTheSpecNames() =>
+        Refuses("Staff", services => services.AddAuthorizationBuilder()
+            .AddPolicy("Adults", policy => policy.RequireAuthenticatedUser()));
+
+    /// <summary>A host declaring these policies stops, saying which is at fault.</summary>
+    private static void Refuses(string named, Action<IServiceCollection> declare)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
@@ -165,11 +189,11 @@ public class PolicyTests
         builder.Services.AddAuthApi();
         builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
         Validators.Add(builder.Services);
-        builder.Services.AddAuthorizationBuilder().AddPolicy("Adults", policy => policy.RequireAuthenticatedUser());
+        declare(builder.Services);
         var app = builder.Build();
 
         var thrown = Assert.Throws<InvalidOperationException>(() => app.MapAuthApi());
 
-        Assert.Contains("Staff", thrown.Message);
+        Assert.Contains(named, thrown.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

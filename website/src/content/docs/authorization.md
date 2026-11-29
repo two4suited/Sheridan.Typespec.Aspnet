@@ -99,9 +99,9 @@ A key is read from the header, query value or cookie the spec names. Keys in a q
 
 ## Policies
 
-Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). It answers `401` to a caller nobody signed in, and `403` to one who signed in but does not have what is needed. The server does not apply the policies to its routes yet.
+Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, leaving out a part that repeats the one before it and numbered if the name is taken, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). It answers `401` to a caller nobody signed in, and `403` to one who signed in but does not have what is needed. The server does not apply the policies to its routes yet.
 
-A policy named by `@requiresPolicy` is yours to declare. The app does not start without it:
+A policy named by `@requiresPolicy` is yours to declare. It is asked about the caller the operation signed in, so it cannot choose authentication schemes of its own, and names starting with `Spec.` belong to the generated policies. The app does not start without it:
 
 ```csharp
 builder.Services.AddAuthorizationBuilder()

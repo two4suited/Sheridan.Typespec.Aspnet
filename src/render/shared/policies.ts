@@ -8,7 +8,16 @@ export interface OperationPolicy {
   operation: OperationModel;
 }
 
-/** One policy for each operation that is not anonymous, named after it. */
+/** Starts the name of every generated policy, which no policy of the host may be called. */
+export const reserved = "Spec.";
+
+/** True for a name that only a generated policy may have. Names ignore case. */
+export const isReserved = (name: string) => name.toLowerCase().startsWith(reserved.toLowerCase());
+
+/**
+ * One policy for each operation that is not anonymous, named after it: its namespaces, group and
+ * name, leaving out a part that repeats the one before, and numbered if that is taken.
+ */
 export function policiesOf(model: ApiModel): OperationPolicy[] {
   const taken = new Set<string>();
   return model.services.flatMap((service) =>
@@ -62,6 +71,7 @@ export function renderPolicies(rootNamespace: string, policies: OperationPolicy[
       `        Add(options, ${stringLiteral(name)}, ${ways(operation)}, [${operation.requirements.map(need).join(", ")}]);`,
   );
   const named = namedPolicies(policies);
+  const generated = policies.map(({ name }) => name);
   return csharpFile(
     `${rootNamespace}.Authorization`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
@@ -81,6 +91,8 @@ internal static class AuthorizationSetup
     // The policies of yours that the spec names.
     private static readonly string[] Named = ${strings(named)};
 
+    private static readonly string[] Generated = ${strings(generated)};
+
     /// <summary>Adds the policy of each operation that needs a signed-in caller.</summary>
     public static IServiceCollection AddGeneratedAuthorization(IServiceCollection services)
     {
@@ -88,18 +100,41 @@ internal static class AuthorizationSetup
         return services.AddAuthorization(AddPolicies);
     }
 
-    /// <summary>Stops a host that has not declared a policy the spec names.</summary>
-    public static void RequireNamedPolicies(IServiceProvider provider)
+    /// <summary>
+    /// Stops a host that has not declared a policy the spec names, or has declared one that could
+    /// not be judged as the spec means.
+    /// </summary>
+    public static void RequirePolicies(IServiceProvider provider)
     {
         var policies = provider.GetRequiredService<IAuthorizationPolicyProvider>();
-        var missing = Named
-            .Where(name => policies.GetPolicyAsync(name).GetAwaiter().GetResult() is null)
-            .ToList();
+        AuthorizationPolicy? Find(string name) => policies.GetPolicyAsync(name).GetAwaiter().GetResult();
+
+        var missing = Named.Where(name => Find(name) is null).ToList();
         if (missing.Count > 0)
         {
             throw new InvalidOperationException(
                 "Declare each policy the spec names, with AddAuthorizationBuilder().AddPolicy(...):\\n"
                 + string.Join("\\n", missing));
+        }
+
+        // A policy of yours is asked about the caller the operation signed in, so schemes of its
+        // own would be passed over, letting in callers it means to refuse.
+        var signing = Named.Where(name => Find(name)!.AuthenticationSchemes.Count > 0).ToList();
+        if (signing.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "A policy the spec names cannot choose authentication schemes. Name the schemes with"
+                + " @useAuth, and remove them from:\\n" + string.Join("\\n", signing));
+        }
+
+        var replaced = Generated
+            .Where(name => Find(name)?.Requirements.OfType<SpecRequirement>().Any() != true)
+            .ToList();
+        if (replaced.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "These policy names are the generated server's. Name your own policies otherwise:\\n"
+                + string.Join("\\n", replaced));
         }
     }
 
@@ -211,7 +246,8 @@ internal sealed class SpecHandler : AuthorizationHandler<SpecRequirement>
                 return roles.Any(user.IsInRole);
             case ClaimNeed { Type: var type, Values: var values }:
                 return user.HasClaim(claim =>
-                    string.Equals(claim.Type, type, StringComparison.Ordinal)
+                    // The type without case, as ASP.NET Core compares it.
+                    string.Equals(claim.Type, type, StringComparison.OrdinalIgnoreCase)
                     && (values.Length == 0 || values.Contains(claim.Value, StringComparer.Ordinal)));
             case ScopeNeed { Scopes: var wanted }:
                 var held = Scopes(user);

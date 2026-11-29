@@ -38,3 +38,4 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `host-authentication-missing` | Warning | Your host's settings files do not configure a [scheme](/authorization/#authentication) of the spec | Add the section in the message, or configure the scheme another way |
 | `duplicate-scheme` | Error | Two authentication schemes have one name but differ, or names that differ only in case or punctuation | Declare each as a model with its own name |
 | `unsupported-authentication` | Error | An operation asks for HTTP authentication other than Bearer or Basic, or requires together two schemes that read the same header, query value or cookie | Use a generated scheme, or offer them as alternatives |
+| `reserved-policy` | Error | `@requiresPolicy` names a policy starting with `Spec.`, which names the generated ones | Call your policy something else |

@@ -23,8 +23,6 @@ export function renderApiSetup(
     configuration?: boolean;
     /** True when operations have policies. */
     authorization?: boolean;
-    /** True when the spec names policies that the host declares. */
-    namedPolicies?: boolean;
   } = {
     calls: [],
     selector: false,
@@ -150,8 +148,8 @@ export function renderApiSetup(
         this ${application} app)
     {
         RequireServices(app.Services);${
-          endpoints.namedPolicies
-            ? `\n        global::${rootNamespace}.Authorization.AuthorizationSetup.RequireNamedPolicies(app.Services);`
+          endpoints.authorization
+            ? `\n        global::${rootNamespace}.Authorization.AuthorizationSetup.RequirePolicies(app.Services);`
             : ""
         }${
           endpoints.configuration
