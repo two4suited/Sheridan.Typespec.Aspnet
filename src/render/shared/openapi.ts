@@ -45,9 +45,12 @@ internal sealed record DocumentedParameter(
     string In,
     Type? Type = null,
     bool Required = false,
-    ValidationAttribute[]? Constraints = null);
+    ValidationAttribute[]? Constraints = null,
+    string? Encoded = null,
+    string? Default = null);
 
-internal sealed record DocumentedHeader(string Name, Type Type, bool Required);
+/// <summary>A response header, with how it is written where its type does not say.</summary>
+internal sealed record DocumentedHeader(string Name, Type Type, bool Required, string? Encoded = null);
 
 /// <summary>A response of the spec, keyed by its status, such as "200", "4XX" or "default".</summary>
 internal sealed record DocumentedResponse(
@@ -67,7 +70,8 @@ internal sealed record DocumentedOperation(
     DocumentedResponse? Request = null,
     bool Deprecated = false,
     string[]? SentAs = null,
-    DocumentedScheme[][]? Security = null${versioned ? ",\n    string? Id = null" : ""});
+    DocumentedScheme[][]? Security = null,
+    string? Id = null);
 
 internal static class OpenApiSetup
 {
@@ -107,7 +111,12 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
             return;
         }
 
-${versioned ? "        if (found.Id is not null)\n        {\n            operation.OperationId = found.Id;\n        }\n\n" : ""}        if (found.Deprecated)
+        if (found.Id is not null)
+        {
+            operation.OperationId = found.Id;
+        }
+
+        if (found.Deprecated)
         {
             operation.Deprecated = true;
         }
@@ -143,9 +152,32 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
                 (parameter as OpenApiParameter)!.Required = true;
             }
 
+            if (described.Encoded is not null)
+            {
+                parameter.Schema = Written(parameter.Schema, described.Encoded);
+            }
+
             if (parameter.Schema is OpenApiSchema schema)
             {
                 Apply(schema, described.Constraints ?? []);
+            }
+
+            if (described.Default is not null && parameter.Schema is OpenApiSchema shown)
+            {
+                var fallback = JsonNode.Parse(described.Default);
+                // An enum is shared by every use of it, so the default goes beside it.
+                if (shown.Enum is { Count: > 0 })
+                {
+                    parameter.Schema = new OpenApiSchema
+                    {
+                        AllOf = new List<IOpenApiSchema> { shown },
+                        Default = fallback,
+                    };
+                }
+                else
+                {
+                    shown.Default = fallback;
+                }
             }
         }
 
@@ -218,7 +250,9 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
                 response.Headers[header.Name] = new OpenApiHeader
                 {
                     Required = header.Required,
-                    Schema = await Schema(header.Type),
+                    Schema = header.Encoded is null
+                        ? await Schema(header.Type)
+                        : Written(await Schema(header.Type), header.Encoded),
                 };
             }
 
@@ -226,6 +260,18 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
         }
 
         operation.Responses = responses;
+
+        // Bytes that are not in JSON are sent as they are.
+        var raw = (operation.RequestBody?.Content ?? new Dictionary<string, IOpenApiMediaType>())
+            .Concat(responses.Values.SelectMany(
+                response => response.Content ?? new Dictionary<string, IOpenApiMediaType>()));
+        foreach (var (media, sentAs) in raw)
+        {
+            if (!media.Contains("json") && sentAs.Schema is OpenApiSchema { Format: "byte" } bytes)
+            {
+                bytes.Format = "binary";
+            }
+        }
 
         if (found.Security is { } ways)
         {
@@ -245,6 +291,29 @@ ${versioned ? "        if (found.Id is not null)\n        {\n            operati
         }
     }
 ${secured ? declareSchemes(schemes) : ""}
+
+    // A value, or each item of a list, with the type and format it is written with.
+    private static IOpenApiSchema Written(IOpenApiSchema? held, string written)
+    {
+        var parts = written.Split(' ');
+        var value = new OpenApiSchema
+        {
+            Type = parts[0] switch
+            {
+                "integer" => JsonSchemaType.Integer,
+                "number" => JsonSchemaType.Number,
+                _ => JsonSchemaType.String,
+            },
+            Format = parts[1],
+        };
+        if (held is OpenApiSchema { Items: not null } list)
+        {
+            list.Items = value;
+            return list;
+        }
+
+        return value;
+    }
 
     private static async Task Constrain(
         OpenApiSchema schema,
@@ -343,10 +412,44 @@ ${secured ? declareSchemes(schemes) : ""}
         converter ??= plain == typeof(TimeSpan) ? "Iso8601DurationConverter"
             : plain == typeof(DateTimeOffset) ? "DateTimeConverter"
             : null;
+        // The formats of the numbers that ASP.NET Core gives none, and its "double" for a decimal.
+        if (schema.Format is null || plain == typeof(decimal))
+        {
+            schema.Format = plain == typeof(sbyte) ? "int8"
+                : plain == typeof(short) ? "int16"
+                : plain == typeof(byte) ? "uint8"
+                : plain == typeof(ushort) ? "uint16"
+                : plain == typeof(decimal) ? "decimal"
+                : null;
+        }
+
+        // A list or dictionary whose items a converter reads has no item schema of its own.
+        var wrapper = context.JsonPropertyInfo?.AttributeProvider?
+            .GetCustomAttributes(typeof(JsonConverterAttribute), true)
+            .OfType<JsonConverterAttribute>()
+            .FirstOrDefault()?.ConverterType;
+        if (wrapper is { IsGenericType: true }
+            && wrapper.GetGenericArguments() is [_, var reads]
+            && Encoded(reads.Name) is { } each)
+        {
+            var item = new OpenApiSchema { Type = each.Type, Format = each.Format };
+            if (wrapper.Name.StartsWith("DictionaryValues", StringComparison.Ordinal))
+            {
+                schema.AdditionalProperties ??= item;
+            }
+            else if (wrapper.Name.Contains("ItemsConverter", StringComparison.Ordinal))
+            {
+                schema.Items ??= item;
+            }
+        }
+
         // A converter of an encoding hides the type from OpenAPI.
         if (schema.Type is null && converter is not null && Encoded(converter) is { } encoded)
         {
-            schema.Type = encoded.Type;
+            // An encoded value may still be null.
+            schema.Type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is null
+                ? encoded.Type
+                : encoded.Type | JsonSchemaType.Null;
             schema.Format = encoded.Format;
         }
 

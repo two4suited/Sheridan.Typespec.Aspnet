@@ -125,7 +125,14 @@ These also apply to endpoints you add to the host. A problem body is written whe
 
 With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves the document at `/openapi/v1.json` in development. It is ASP.NET Core's document, completed with what handlers do not show: cookies, values read as text, response headers and ranges, constraints, encodings and [how to sign in](/authorization/). Endpoints are named `<Group>_<operation>`, or the operation alone in the service namespace.
 
-Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. Operations sharing a verb and route appear once. Some details differ from `@typespec/openapi3`, such as the encodings of headers and query values ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)). `@operationId` is ignored.
+Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. `@operationId` names an operation when `@typespec/openapi` is installed.
+
+Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)):
+
+- Operations sharing a verb and route appear once.
+- A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
+- A union response is a component of its own.
+- A `numeric` is described with the format `decimal`.
 
 ## Testing
 

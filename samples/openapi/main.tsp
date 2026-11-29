@@ -1,8 +1,10 @@
 // The .NET tests in test/dotnet/openapi.Tests compare the document the server serves with the
 // one @typespec/openapi3 writes for this spec.
 import "@typespec/http";
+import "@typespec/openapi";
 
 using Http;
+using OpenAPI;
 
 @service
 @useAuth(NoAuth)
@@ -103,6 +105,53 @@ interface Widgets {
   @route("/{id}/note")
   @put
   note(@path id: string, @header contentType: "text/plain", @body text: string): void;
+}
+
+model Numbers {
+  tiny: int8;
+  wide: uint32;
+  single: float32;
+  exact: decimal;
+  safe: safeint;
+  chosen?: Color | null;
+  @encode("unixTimestamp", int32) seen: utcDateTime | null;
+  waits: duration[];
+}
+
+// What a handler's types do not say of a value.
+@route("/detail")
+interface Detail {
+  @operationId("renamed")
+  @route("/named")
+  @get
+  named(): void;
+
+  @route("/binary")
+  @post
+  binary(@header contentType: "application/octet-stream", @body data: bytes): {
+    @header contentType: "application/octet-stream";
+    @body data: bytes;
+  };
+
+  @route("/values")
+  @get
+  values(
+    @header when: utcDateTime,
+    @header @encode("unixTimestamp", int32) stamp: utcDateTime,
+    @query @encode("seconds", int32) wait?: duration,
+    @query size?: int64 = 5,
+    @query ratio?: float32 = 0.5,
+    @query flag?: boolean = true,
+    @query color?: Color = Color.Red,
+  ): {
+    @header expires: utcDateTime;
+  };
+
+  @route("/maybe") @post maybe(@body body?: Part): void;
+  @route("/either") @get either(): {
+    @body found: Widget | Problem;
+  };
+  @route("/numbers") @get numbers(): Numbers;
 }
 
 // Dates and durations that no property declares.
