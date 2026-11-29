@@ -108,22 +108,22 @@ dotnet run --project tsp-output/petstore/server/SwaggerPetstoreOpenAPI30.Api -- 
 In another terminal:
 
 ```bash
-curl -i http://127.0.0.1:5198/pet/1
+curl -i http://127.0.0.1:5198/api/v3/pet/1
 ```
 
 The server answers `200` with `{"name":"string","photoUrls":["string"]}`. These invalid requests get `400` and do not reach your service:
 
 | Request | What is wrong |
 |---|---|
-| `GET /pet/abc` | The ID is not a number |
-| `GET /pet/findByStatus?status=lost` | `lost` is not a status |
-| `GET /pet/findByStatus?status=pending,sold` | The spec declares one status, whatever its description says |
-| `POST /pet` with the JSON `{"name":"doggie"}` | `photoUrls` is required |
+| `GET /api/v3/pet/abc` | The ID is not a number |
+| `GET /api/v3/pet/findByStatus?status=lost` | `lost` is not a status |
+| `GET /api/v3/pet/findByStatus?status=pending,sold` | The spec declares one status, whatever its description says |
+| `POST /api/v3/pet` with the JSON `{"name":"doggie"}` | `photoUrls` is required |
 
 To send that last request:
 
 ```bash
-curl -i -H "Content-Type: application/json" -d '{"name":"doggie"}' http://127.0.0.1:5198/pet
+curl -i -H "Content-Type: application/json" -d '{"name":"doggie"}' http://127.0.0.1:5198/api/v3/pet
 ```
 
-The routes start at the root. The spec's `@server("/api/v3")` does not add a prefix, so `/api/v3/pet/1` answers `404` ([issue 125](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/125)).
+Every route starts with `/api/v3`, the [path of the spec's `@server`](/minimal-api/#server-paths).

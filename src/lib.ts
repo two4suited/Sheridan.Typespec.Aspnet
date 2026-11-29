@@ -148,6 +148,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`This route cannot be generated: ${"reason"}.`,
       },
     },
+    "server-path-ignored": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Routes start at "/", as the servers do not share one fixed path: ${"paths"}. Give every @server the same path without parameters, or add the path in your host.`,
+      },
+    },
     "ambiguous-route": {
       severity: "error",
       messages: {

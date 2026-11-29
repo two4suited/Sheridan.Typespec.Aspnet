@@ -245,3 +245,43 @@ describe("validation", () => {
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("services.AddValidation(");
   });
 });
+
+describe("server paths", () => {
+  async function routes(servers: string, route = '@route("/pet") op read(): void;') {
+    const tester = Emitter;
+    const [{ outputs }, diagnostics] = await tester.compileAndDiagnose(
+      `${servers} @service namespace Demo; interface Pets { ${route} }`,
+    );
+    const found = diagnostics.map((d) => d.code.replace("sheridan-typespec-aspnet/", ""));
+    return { found, file: getFile(outputs, "PetsEndpoints.cs") };
+  }
+
+  it.each([
+    ['@server("/api/v3")', "/api/v3/pet"],
+    ['@server("/api/v3/")', "/api/v3/pet"],
+    ['@server("https://example.com/api")', "/api/pet"],
+    ['@server("//example.com/api")', "/api/pet"],
+    ['@server("example.com/api")', "/api/pet"],
+    ['@server("{endpoint}/api", "", { endpoint: url })', "/api/pet"],
+    ['@server("https://a.example/api") @server("http://localhost:5000/api")', "/api/pet"],
+    ['@server("https://example.com")', "/pet"],
+    ['@server("{endpoint}", "", { endpoint: url })', "/pet"],
+    ['@server("https://example.com/?q=/x")', "/pet"],
+  ])("starts the routes of %s at its path", async (servers, pattern) => {
+    const { found, file } = await routes(servers);
+
+    expect(found).toEqual([]);
+    expect(file).toContain(`MapGroup(api, "${pattern}")`);
+  });
+
+  it.each([
+    '@server("https://a.example/v1") @server("https://b.example/v2")',
+    '@server("https://a.example/v1") @server("https://b.example")',
+    '@server("https://example.com/{version}", "", { version: string })',
+  ])("leaves the routes of %s at the root, with a warning", async (servers) => {
+    const { found, file } = await routes(servers);
+
+    expect(found).toEqual(["server-path-ignored"]);
+    expect(file).toContain('MapGroup(api, "/pet")');
+  });
+});

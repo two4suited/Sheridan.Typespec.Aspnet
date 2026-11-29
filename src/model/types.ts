@@ -270,6 +270,8 @@ export interface ServiceModel extends Documented {
   servers: { url: string; description?: string }[];
   authSchemes: AuthSchemeModel[];
   groups: GroupModel[];
+  /** The service namespace. */
+  source: Type;
 }
 
 export interface ApiModel {
