@@ -37,6 +37,7 @@ public class StubTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         // A sample that signs callers in needs to be told whose tokens to accept.
         builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
         Extension("Add").Invoke(null, [builder.Services]);
         foreach (var type in Methods.Select(method => method.DeclaringType!).Distinct())
         {

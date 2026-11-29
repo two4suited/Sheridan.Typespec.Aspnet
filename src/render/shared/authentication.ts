@@ -48,25 +48,36 @@ internal static class AuthenticationSetup
     public static void RequireConfiguration(IServiceProvider provider)
     {
         var configured = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>();
-        var missing = Schemes.Where(scheme => !CanCheckTokens(configured.Get(scheme))).ToList();
+        var missing = Schemes.Where(scheme => !CanAcceptTokens(configured.Get(scheme))).ToList();
         if (missing.Count > 0)
         {
             throw new InvalidOperationException(
                 "Say whose tokens to accept, in configuration or in code, for:\\n"
                 + string.Join("\\n", missing.Select(scheme =>
-                    $"Authentication:Schemes:{scheme} (set Authority, or ValidIssuer with SigningKeys)")));
+                    $"Authentication:Schemes:{scheme} (set ValidAudiences, with Authority or with ValidIssuer and SigningKeys)")));
         }
     }
 
-    // A handler needs a source of the keys that sign tokens.
-    private static bool CanCheckTokens(JwtBearerOptions options)
+    // Without keys, an issuer and an audience, a handler would refuse every token.
+    private static bool CanAcceptTokens(JwtBearerOptions options)
     {
         var parameters = options.TokenValidationParameters;
-        return options.ConfigurationManager is not null
-            || options.Configuration is not null
+        // An authority publishes its keys and its issuer.
+        var published = options.ConfigurationManager is not null || options.Configuration is not null;
+        var keys = published
             || parameters.IssuerSigningKey is not null
             || parameters.IssuerSigningKeys?.Any() == true
             || parameters.IssuerSigningKeyResolver is not null;
+        var issuer = published
+            || !parameters.ValidateIssuer
+            || !string.IsNullOrEmpty(parameters.ValidIssuer)
+            || parameters.ValidIssuers?.Any() == true
+            || parameters.IssuerValidator is not null;
+        var audience = !parameters.ValidateAudience
+            || !string.IsNullOrEmpty(parameters.ValidAudience)
+            || parameters.ValidAudiences?.Any() == true
+            || parameters.AudienceValidator is not null;
+        return keys && issuer && audience;
     }
 }`,
   );

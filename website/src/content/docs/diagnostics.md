@@ -36,3 +36,4 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `empty-authentication` | Error | `@useAuth` names no scheme | Use `NoAuth` to allow anonymous calls, or name a scheme |
 | `authorization-not-enforced` | Warning | The spec declares a requirement, which the generated server does not check yet | Check it in your host until [authorization](/authorization/) is generated |
 | `host-authentication-missing` | Warning | Your host's settings files do not configure a [scheme](/authorization/#authentication) of the spec | Add the section in the message, or configure the scheme another way |
+| `duplicate-scheme` | Error | Two authentication schemes differ only in case, so their settings would be one | Rename one |

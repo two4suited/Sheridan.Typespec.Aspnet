@@ -125,10 +125,41 @@ public class AuthenticationTests
     }
 
     [Fact]
-    public async Task StartsWithAnAuthority()
+    public async Task StartsWithAnAuthorityAndAnAudience()
     {
-        await using var app = Build(($"{Section}:Authority", "https://login.example.com"));
+        await using var app = Build(
+            ($"{Section}:Authority", "https://login.example.com"),
+            ($"{Section}:ValidAudiences:0", Audience));
 
         app.MapAuthApi();
+    }
+
+    // Each of these would refuse every token.
+    [Theory]
+    [InlineData("Audience")]
+    [InlineData("Issuer")]
+    [InlineData("Keys")]
+    public async Task DoesNotStartWithoutPartOfTheConfiguration(string left)
+    {
+        var settings = new List<(string Name, string? Value)>();
+        if (left != "Audience")
+        {
+            settings.Add(($"{Section}:ValidAudiences:0", Audience));
+        }
+
+        if (left != "Issuer")
+        {
+            settings.Add(($"{Section}:ValidIssuer", Issuer));
+        }
+
+        if (left != "Keys")
+        {
+            settings.Add(($"{Section}:SigningKeys:0:Issuer", Issuer));
+            settings.Add(($"{Section}:SigningKeys:0:Value", Convert.ToBase64String(Key)));
+        }
+
+        await using var app = Build([.. settings]);
+
+        Assert.Throws<InvalidOperationException>(() => app.MapAuthApi());
     }
 }

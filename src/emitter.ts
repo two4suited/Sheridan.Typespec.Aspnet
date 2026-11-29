@@ -1,6 +1,7 @@
 import {
   emitFile,
   getRelativePathFromDirectory,
+  NoTarget,
   resolvePath,
   type EmitContext,
 } from "@typespec/compiler";
@@ -196,6 +197,20 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   }
   // Schemes only matter where there are operations to protect.
   const schemes = names.services.length > 0 ? bearerSchemes(model) : [];
+  // Settings name a scheme without regard to case, so two such schemes would share a section.
+  for (const [index, scheme] of schemes.entries()) {
+    const other = schemes.slice(0, index).find((s) => s.toLowerCase() === scheme.toLowerCase());
+    if (other) {
+      reportDiagnostic(context.program, {
+        code: "duplicate-scheme",
+        format: { scheme, other },
+        target: NoTarget,
+      });
+    }
+  }
+  if (context.program.hasError()) {
+    return;
+  }
   if (schemes.length > 0) {
     files.push({
       path: "Authentication/AuthenticationSetup.cs",

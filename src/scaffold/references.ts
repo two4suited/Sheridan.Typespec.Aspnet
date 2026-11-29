@@ -81,6 +81,31 @@ export async function checkReferences(
   }
 }
 
+/** Settings as .NET reads them, which may hold comments and trailing commas. */
+function settings(content: string): unknown {
+  // Strings are kept whole, so that what looks like a comment inside one is not removed.
+  const token = /"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
+  const plain = content.replace(token, (found) => (found.startsWith('"') ? found : ""));
+  try {
+    return JSON.parse(plain.replace(/,(?=\s*[}\]])/g, ""));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether settings have a section, whose names .NET compares without case and splits at ":". */
+function hasSection(found: unknown, path: string[]): boolean {
+  if (path.length === 0) return true;
+  if (typeof found !== "object" || found === null) return false;
+  return Object.entries(found).some(([key, value]) => {
+    const parts = key.toLowerCase().split(":");
+    return (
+      parts.every((part, index) => part === path[index]) &&
+      hasSection(value, path.slice(parts.length))
+    );
+  });
+}
+
 /**
  * Reports schemes that the settings of an existing host do not name. They may be configured another
  * way, such as by environment variables, but the host will not start without them.
@@ -98,10 +123,10 @@ export async function checkSettings(
     ),
   );
   if (found[0] === undefined) return;
-  // Names of sections are compared without case, as .NET compares them.
-  const text = found.join("\n").toLowerCase();
+  const parsed = found.map((content) => settings(content ?? "{}"));
   for (const scheme of schemes) {
-    if (!text.includes(`"${scheme.toLowerCase()}"`)) {
+    const section = `authentication:schemes:${scheme.toLowerCase()}`.split(":");
+    if (!parsed.some((one) => hasSection(one, section))) {
       reportDiagnostic(program, {
         code: "host-authentication-missing",
         format: { path, scheme },

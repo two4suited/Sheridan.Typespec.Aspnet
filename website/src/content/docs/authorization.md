@@ -56,7 +56,7 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 }
 ```
 
-A new host has an empty section to fill in. The server does not start until each scheme has an `Authority`, or a `ValidIssuer` with `SigningKeys`, or is configured in code. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
+A new host has an empty section to fill in. The server does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
 ## Who may call an operation
 

@@ -56,4 +56,39 @@ describe("authentication", () => {
 
     expect(diagnostics.some((d) => d.code.endsWith("host-authentication-missing"))).toBe(warns);
   });
+
+  it.each([
+    '// A comment\n{ "Authentication:Schemes:BearerAuth": { "Authority": "https://a.example//x", }, }',
+    '{ "Authentication": { "Schemes": { "BearerAuth": {} } } /* kept */ }',
+  ])("reads settings written as %s", async (settings) => {
+    const [, diagnostics] = await Emitter.files({
+      "server/Demo.Api/appsettings.json": settings,
+    }).compileAndDiagnose(`
+      @service @useAuth(BearerAuth) namespace Demo;
+      interface Parts { @get read(): void; }
+    `);
+
+    expect(diagnostics.map((d) => d.code).join()).not.toContain("host-authentication-missing");
+  });
+
+  it("is not silenced by a value spelled like the scheme", async () => {
+    const [, diagnostics] = await Emitter.files({
+      "server/Demo.Api/appsettings.json": '{ "Other": "BearerAuth" }',
+    }).compileAndDiagnose(`
+      @service @useAuth(BearerAuth) namespace Demo;
+      interface Parts { @get read(): void; }
+    `);
+
+    expect(diagnostics.map((d) => d.code).join()).toContain("host-authentication-missing");
+  });
+
+  it("refuses schemes that differ only in case", async () => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model bearerauth is BearerAuth;
+      @useAuth(BearerAuth | bearerauth) interface Parts { @get read(): void; }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
+  });
 });

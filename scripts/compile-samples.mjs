@@ -71,6 +71,7 @@ function start(project) {
       ASPNETCORE_URLS: "http://127.0.0.1:0",
       // The samples that sign callers in need to be told whose tokens to accept.
       Authentication__Schemes__BearerAuth__Authority: "https://login.example.com",
+      Authentication__Schemes__BearerAuth__ValidAudiences__0: "sample",
     },
   });
   return new Promise((resolve, reject) => {
