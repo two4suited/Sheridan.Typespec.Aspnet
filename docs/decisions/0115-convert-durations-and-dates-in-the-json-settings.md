@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -49,4 +49,4 @@ Chosen option: "Add converters for `TimeSpan` and `DateTimeOffset` to the genera
 
 ## More Information
 
-Proposed by the agent. Follows [ADR 0073](0073-read-inputs-strictly.md).
+Proposed by the agent. Follows [ADR 0073](0073-read-inputs-strictly.md). The owner accepted it on 2026-11-29.

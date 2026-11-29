@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -53,4 +53,4 @@ Chosen option: "One generated `FileContent` holding a stream, with a `@maxReques
 
 ## More Information
 
-Proposed by the agent. Implements [issue 46](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/46).
+Proposed by the agent. Implements [issue 46](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/46). The owner accepted it on 2026-11-29.
