@@ -99,3 +99,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0093](0093-add-requirements-down-the-hierarchy.md) | Add authorization requirements together from parent to child | accepted |
 | [0094](0094-enforce-oauth2-scopes-of-use-auth.md) | Enforce the scopes that useAuth lists | accepted |
 | [0095](0095-require-sign-in-by-default.md) | Require sign-in for operations unless the spec allows anonymous calls | accepted |
+| [0096](0096-warn-that-requirements-are-not-enforced-yet.md) | Warn that declared requirements are not enforced yet | proposed |

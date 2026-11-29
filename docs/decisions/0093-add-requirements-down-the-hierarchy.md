@@ -19,7 +19,7 @@ Namespaces, interfaces and operations can each declare requirements, and `@useAu
 
 Chosen option: "Parents and children add together", because adding a rule to a child can then only tighten access.
 
-* An operation must meet the requirements declared on it, on its interface and every interface that one extends, and on every namespace around it, up to the global namespace, including namespaces above a service ([ADR 0092](0092-allow-any-value-within-a-decorator.md)). An operation declared with `is` also carries the requirements of the operation it copies.
+* An operation must meet the requirements declared on it, on its interface and every interface that one extends, and on every namespace around it, up to the global namespace, including namespaces above a service ([ADR 0092](0092-allow-any-value-within-a-decorator.md)). An operation declared with `is` also carries what the operation it copies declares on itself, not what stands around that one. For an operation from an interface declared in another namespace, the namespaces around both apply.
 * The authentication of an operation is the nearest `@useAuth`, found for each operation as TypeSpec resolves it. A service's default authentication is not used, as it is empty for a service that declares none.
 * An operation is anonymous when one of the alternatives of that authentication consists of `NoAuth` alone.
 * An alternative that holds `NoAuth` together with another scheme, and an empty list in `@useAuth`, are errors.

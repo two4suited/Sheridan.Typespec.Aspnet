@@ -202,6 +202,14 @@ export interface ResponseModel extends Documented {
   contents: ResponseContentModel[];
 }
 
+/** What a caller must have: one of the values, or for a claim with none, the claim. */
+export interface RequirementModel {
+  kind: "role" | "policy" | "claim" | "scope";
+  /** The type of a claim. */
+  claim?: string;
+  values: string[];
+}
+
 /** One way to be authenticated: every requirement must be met. */
 export interface AuthOptionModel {
   requirements: { scheme: string; scopes: string[] }[];
@@ -244,6 +252,10 @@ export interface OperationModel extends Documented {
   responses: ResponseModel[];
   /** Alternatives, any one of which is enough. Empty when the spec says nothing. */
   auth: AuthOptionModel[];
+  /** True when a caller need not sign in, as the spec allows `NoAuth` here. */
+  anonymous: boolean;
+  /** Every one must be met by the caller (ADR 0092). Empty when anonymous. */
+  requirements: RequirementModel[];
   /** What each `@opExample` returns. */
   examples?: Sample[];
   /** The `@summary` of the operation. */

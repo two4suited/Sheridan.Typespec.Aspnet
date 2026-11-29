@@ -36,7 +36,7 @@ Defined in `src/model/types.ts` and filled by `collectModel`.
 |---|---|
 | Service | Namespace, servers, authentication schemes, groups |
 | Group | A TypeSpec interface, or the operations declared directly in a namespace |
-| Operation | Verb, route, parameters, request body, responses, authentication alternatives, docs |
+| Operation | Verb, route, parameters, request body, responses, authentication alternatives, whether it is anonymous, the requirements a caller must meet, docs |
 | Response | Status, range or default, whether it is an error, headers and body per content type |
 | Body | A single value, a file, or multipart parts; a body typed `void` is none |
 | Type | A table of models, enums, unions and custom scalars, referred to by id |
@@ -60,6 +60,8 @@ How TypeSpec constructs appear:
 | An enum member used as a type | A reference to that member |
 | `@discriminated` unions | The union with its discriminator and envelope |
 | Named array and dictionary models | Plain array and record references; their names are not kept |
+
+The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). Nothing enforces this yet.
 
 Not collected yet: paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
 
