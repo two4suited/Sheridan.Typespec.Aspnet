@@ -85,3 +85,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0079](0079-test-against-an-adapted-swagger-petstore.md) | Test against a hand-adapted copy of the Swagger Petstore | accepted |
 | [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted |
 | [0081](0081-finish-the-pre-1-0-backlog-before-controllers.md) | Finish the pre-1.0 backlog before controllers | accepted |
+| [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
