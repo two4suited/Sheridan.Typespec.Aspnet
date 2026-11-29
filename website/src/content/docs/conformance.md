@@ -45,8 +45,9 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Scenarios | Fault |
 |---|---|
-| `encode/bytes`: a whole body of base64url bytes | The encoding is not applied, so such a request is refused with `400` |
-| `type/model/inheritance/single-discriminator`: a discriminated model with no derived models | It is generated as abstract, so the server cannot read it |
+| `encode/bytes`: a whole body of base64url bytes | The encoding is not applied: such a request is refused with `400`, and a response is written as base64 ([issue 169](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/169)) |
+| `type/model/inheritance/single-discriminator`: a discriminated model with no derived models | It is generated as abstract, so the server cannot read it ([issue 170](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/170)) |
+| `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
 
 ### Differences kept
 
@@ -65,11 +66,11 @@ These are [proposed to stay](/decisions/0116-keep-some-answers-the-http-specs-do
 
 | Scenarios | Limit |
 |---|---|
-| `payload/json-merge-patch` and `payload/media-type`: a request with its own content type | Spector's server test sends `application/json` in place of it |
-| `type/model/visibility`: calls without a body | The spec requires a body, and the test sends none |
+| `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
+| `type/model/visibility`: `putReadOnlyModel` | The scenario expects `{}`, and the test sends no body |
 | `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
 | `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
-| A response with a missing or unknown discriminator | These test what a client accepts, as above |
+| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` | These test what a client accepts, as above |
 
 ## Run it
 

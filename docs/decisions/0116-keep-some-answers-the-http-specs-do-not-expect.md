@@ -34,6 +34,7 @@ Chosen option: "Keep these answers, and say so on the conformance page", because
 * Good, because behaviour stays as documented.
 * Bad, because the conformance result counts these as failures.
 * Bad, because a client built to a scenario's expectation sees another status.
+* Bad, because refusing `null` can be argued a fault: [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) reads `null` in a merge patch as removing the member, and such a model can then never clear that property. The same server takes `null` for an entry of a dictionary.
 
 ### Confirmation
 
