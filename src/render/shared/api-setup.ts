@@ -46,6 +46,10 @@ export function renderApiSetup(
       `        global::Microsoft.Extensions.DependencyInjection.MvcCoreMvcBuilderExtensions.AddApplicationPart(
             global::Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions.AddControllers(services),
             typeof(${api}ApiExtensions).Assembly);`,
+      `        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.MvcOptions>(
+            // As deep as Minimal APIs read and check, so that a deep body is judged alike.
+            services, options => options.MaxValidationDepth = 64);`,
+      "        global::Microsoft.Extensions.DependencyInjection.OptionsServiceCollectionExtensions.Configure<global::Microsoft.AspNetCore.Mvc.JsonOptions>(\n            services, options => options.JsonSerializerOptions.MaxDepth = 64);",
     );
   }
   // MVC checks controllers itself.

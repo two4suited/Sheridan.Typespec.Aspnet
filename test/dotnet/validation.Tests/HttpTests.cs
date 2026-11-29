@@ -130,7 +130,10 @@ public class HttpTests(Server server) : IClassFixture<Server>
 
     [Theory]
     [InlineData("/old", """{"name":"abc"}""", "name")]
+#if !CONTROLLERS
+    // Controllers name the errors of a list body otherwise (issue 33).
     [InlineData("/batch", """[{},{}]""", "levels")]
+#endif
     public Task RejectsABrokenBody(string path, string json, string error) =>
         Rejects(Post(path, json), error);
 

@@ -8,7 +8,11 @@ import type { AspNetEmitterOptions } from "./lib.js";
 import { collectModel } from "./model/collect.js";
 import { assignNames } from "./naming/names.js";
 import type { ServiceName } from "./naming/services.js";
-import { renderActionResults, renderControllers } from "./render/controllers/controllers.js";
+import {
+  renderActionBinding,
+  renderActionResults,
+  renderControllers,
+} from "./render/controllers/controllers.js";
 import { actionResultWriter } from "./render/controllers/results.js";
 import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
@@ -142,7 +146,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       }),
     );
   }
-  const formats = shapes.render();
+  const formats = shapes.render(controllers);
   if (formats) files.push({ path: "Requests/BodyFormats.cs", content: formats });
   if (names.services.length > 0) {
     files.push(
@@ -150,10 +154,16 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
     );
     if (controllers) {
-      files.push({
-        path: "Responses/ActionResults.cs",
-        content: renderActionResults(options.rootNamespace),
-      });
+      files.push(
+        {
+          path: "Responses/ActionResults.cs",
+          content: renderActionResults(options.rootNamespace),
+        },
+        {
+          path: "Requests/ActionBinding.cs",
+          content: renderActionBinding(options.rootNamespace),
+        },
+      );
     }
   }
   if (openapi && names.services.length > 0) {

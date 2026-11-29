@@ -4,7 +4,7 @@ description: The controllers the generated server holds.
 ---
 
 :::caution[Incomplete]
-Controllers do not yet match the [Minimal API style](/minimal-api/). See [what is missing](#not-available-yet).
+Controllers do not yet fully match the [Minimal API style](/minimal-api/). See [what is missing](#not-available-yet).
 :::
 
 With `style: controllers`, each [service interface](/service-layer/) gets a controller, named after the group: `IWidgetsService` is served by `WidgetsController`. `Add<Name>Api()` registers the controllers and `Map<Name>Api()` maps them, so the scaffolded host is the same in both styles. Switching style changes no service interface or model.
@@ -30,7 +30,7 @@ public sealed class WidgetsController : ControllerBase
 
     [HttpGet("{id}")]
     public async Task<IActionResult> ReadAsync(
-        [FromRoute(Name = "id")] string id,
+        [FromRoute(Name = "id")] [ModelBinder(typeof(WireValueBinder))] string id,
         CancellationToken cancellationToken)
     {
         var result = await this._service.ReadAsync(id, cancellationToken);
@@ -52,6 +52,16 @@ public sealed class WidgetsController : ControllerBase
 
 Routes are the same as in the [Minimal API style](/minimal-api/#routes), including server paths and [shared routes](/minimal-api/#shared-routes). A path parameter named `action`, `area`, `controller`, `handler` or `page` appears in the route with a leading `_` (or more, if that name is taken), because MVC takes these names for itself. Clients see no difference.
 
+## Binding
+
+Requests are read as in the [Minimal API style](/minimal-api/#binding): the same values are accepted and refused, and a service is given the same arguments.
+
+- Actions name where each value comes from, with `[FromRoute]`, `[FromQuery]`, `[FromHeader]` or `[FromBody]`.
+- The text of a route, query or header value is read by the generated `WireValueBinder`, not by MVC's rules, so an empty value is kept and repeated values are joined ([ADR 0088](/decisions/0088-read-controller-values-with-a-generated-binder/)).
+- [Form and XML bodies](/minimal-api/#form-and-xml-bodies) are turned into JSON by a filter on the action before MVC binds them.
+- `[Consumes]` lists the content types of a body that is not only JSON. `[Produces]` is not used, as each result names its content type ([ADR 0089](/decisions/0089-name-content-types-on-each-result/)).
+- `Add<Name>Api()` reads and checks bodies up to 64 levels deep. This setting of MVC applies to your own controllers too.
+
 ## Responses
 
 Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-from-controller-actions/)). Statuses, headers and bodies are those of the [Minimal API style](/minimal-api/#responses).
@@ -69,7 +79,5 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 
 | Missing | Tracked in |
 |---|---|
-| Form and XML request bodies, which are reported as errors | [Issue 31](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/31) |
-| Binding as the spec writes it. MVC's rules apply: for example, an empty query value counts as not sent | [Issue 31](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/31) |
-| The same validation and error bodies as Minimal APIs. Bodies nested more than 32 levels deep are answered with 500, and JSON naming no kind of an abstract model is answered with 500 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
+| The same validation and error bodies as Minimal APIs. For example, errors in a list body are named otherwise, and JSON naming no kind of an abstract model is answered with 500 | [Issue 33](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/33) |
 | OpenAPI document | [Issue 34](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/34) |

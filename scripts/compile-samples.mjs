@@ -192,11 +192,9 @@ async function check(sample, { mocks = false, controllers = false }, log) {
     await requireExhaustiveResults(log, tests, properties);
 }
 
-// Form and XML bodies are not generated for controllers yet (issue 31).
-const noControllers = new Set(["binding", "petstore"]);
-// Samples whose own tests need what controllers do not do yet (issues 33 to 35). With controllers
+// Samples whose own tests need what controllers do not do yet (issues 34 and 35). With controllers
 // only their stubs are built and tested.
-const buildOnlyWithControllers = new Set(["openapi", "validation", "widgets"]);
+const buildOnlyWithControllers = new Set(["openapi", "widgets"]);
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !samples.includes(name));
@@ -207,9 +205,7 @@ if (unknown.length > 0) {
 const chosen = wanted.length > 0 ? [...new Set(wanted)] : samples;
 // Stubs are written once, so each kind needs a host of its own.
 const queue = chosen.flatMap((sample) =>
-  [{}, { mocks: true }, ...(noControllers.has(sample) ? [] : [{ controllers: true }])].map(
-    (variant) => ({ sample, variant }),
-  ),
+  [{}, { mocks: true }, { controllers: true }].map((variant) => ({ sample, variant })),
 );
 // A build uses several processors itself, so not one run for each.
 const jobs = Number(process.env.SAMPLE_JOBS || Math.max(2, Math.floor(availableParallelism() / 3)));

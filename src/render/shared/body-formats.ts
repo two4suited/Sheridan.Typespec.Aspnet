@@ -37,6 +37,50 @@ type Shape =
 /** Why a body has no form or XML reading. */
 class Refused extends Error {}
 
+/** Wraps the handler of a Minimal API endpoint. */
+const endpointConvention = `    /// <summary>Reads the named content types of an endpoint's body as well as JSON.</summary>
+    public static void Accept(IEndpointConventionBuilder endpoint, BodyShape shape, string[] types)
+    {
+        // Wraps the handler itself, so that it does not matter where middleware sits.
+        endpoint.Finally(built =>
+        {
+            var next = built.RequestDelegate!;
+            built.RequestDelegate = async context =>
+            {
+                await ReadAsJson(context, shape, types);
+                await next(context);
+            };
+        });
+    }
+`;
+
+/** A filter of a controller's action. An attribute cannot hold a shape, so it names one. */
+const actionFilter = (
+  shapes: string[],
+) => `    /// <summary>Reads the named content types of an action's body as well as JSON.</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class ReadAttribute(string shape, params string[] types)
+        : Attribute, IAsyncResourceFilter, IOrderedFilter
+    {
+        // After [Consumes], which judges the content type as it was sent.
+        public int Order => 1;
+
+        // Before MVC binds the body.
+        public async Task OnResourceExecutionAsync(
+            ResourceExecutingContext context, ResourceExecutionDelegate next)
+        {
+            await ReadAsJson(context.HttpContext, Shape(shape), types);
+            await next();
+        }
+    }
+
+    private static BodyShape Shape(string name) => name switch
+    {
+${shapes.map((name) => `        "${name}" => ${name},`).join("\n")}
+        _ => throw new InvalidOperationException($"There is no body shape named {name}."),
+    };
+`;
+
 export function bodyShapes(program: Program, model: ApiModel, rootNamespace: string) {
   /** Shapes by the name of the C# field holding each. */
   const shapes = new Map<string, Shape>();
@@ -215,16 +259,20 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
       }
     },
     /** The generated file, when any body uses it. */
-    render(): string | undefined {
+    render(controllers = false): string | undefined {
       if (shapes.size === 0) return undefined;
-      return renderBodyFormats(rootNamespace, shapes);
+      return renderBodyFormats(rootNamespace, shapes, controllers);
     },
   };
 }
 
 export type BodyShapes = ReturnType<typeof bodyShapes>;
 
-function renderBodyFormats(rootNamespace: string, shapes: Map<string, Shape>): string {
+function renderBodyFormats(
+  rootNamespace: string,
+  shapes: Map<string, Shape>,
+  controllers: boolean,
+): string {
   const fields = [...shapes].map(
     ([name, { kind }]) => `    internal static readonly BodyShape ${name} = new(BodyKind.${kind});`,
   );
@@ -258,7 +306,7 @@ using global::System.Text.RegularExpressions;
 using global::System.Threading.Tasks;
 using global::System.Xml;
 using global::System.Xml.Linq;
-using global::Microsoft.AspNetCore.Builder;
+${controllers ? "using global::Microsoft.AspNetCore.Mvc.Filters;" : "using global::Microsoft.AspNetCore.Builder;"}
 using global::Microsoft.AspNetCore.Http;
 
 internal enum BodyKind
@@ -307,21 +355,7 @@ ${fields.join("\n")}
 ${links.join("\n")}
     }
 
-    /// <summary>Reads the named content types of an endpoint's body as well as JSON.</summary>
-    public static void Accept(IEndpointConventionBuilder endpoint, BodyShape shape, string[] types)
-    {
-        // Wraps the handler itself, so that it does not matter where middleware sits.
-        endpoint.Finally(built =>
-        {
-            var next = built.RequestDelegate!;
-            built.RequestDelegate = async context =>
-            {
-                await ReadAsJson(context, shape, types);
-                await next(context);
-            };
-        });
-    }
-
+${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
     /// <summary>The media type of the request as it was sent, without its parameters.</summary>
     public static string? SentType(HttpRequest request)
     {
