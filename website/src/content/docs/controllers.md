@@ -75,6 +75,16 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 | Text | `ContentResult` |
 | Bytes | The generated `BytesActionResult` |
 
+## Declared responses
+
+Each action declares what it answers, which MVC's API explorer reads:
+
+- `[ProducesResponseType<T>]` for each status with a body, with its content type, and `[ProducesResponseType]` for a status without one. A status with several outcomes declares the first.
+- `[ProducesDefaultResponseType]` for a default response.
+- `[ProducesErrorResponseType(typeof(void))]` on the controller, so that an error without a body is not described as problem details.
+
+Ranges such as `4XX`, and response headers, have no attribute. They are set on the response, and will be described with the [OpenAPI document](#not-available-yet).
+
 ## Not available yet
 
 | Missing | Tracked in |

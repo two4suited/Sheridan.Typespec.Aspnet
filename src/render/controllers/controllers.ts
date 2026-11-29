@@ -54,6 +54,8 @@ export interface Action {
   binding: Binding;
   /** The arms of the switch over the service's result. */
   arms: string[];
+  /** The attributes declaring what the action answers. */
+  responses: string[];
 }
 
 function declaration(
@@ -144,7 +146,7 @@ export function renderControllers(
     const renamed = renames(routes.flatMap((route) => route.segments));
 
     const actions = service.operations.map(({ operation, method }, index) => {
-      const { binding, arms } = handle(service, index);
+      const { binding, arms, responses } = handle(service, index);
       const route = template(routes[index].segments.slice(prefix), renamed);
       const found = routing.conditions.get(operation);
       const accepts = found?.accepted.length ? found.accepted : binding.accepts;
@@ -161,6 +163,7 @@ export function renderControllers(
             ]
           : []),
         ...(found ? conditionAttributes(rootNamespace, found) : []),
+        ...responses,
       ];
       return [
         ...marks.map((mark) => `    [${mark}]`),
@@ -184,6 +187,8 @@ export function renderControllers(
       `[${mvc}.ApiControllerAttribute]`,
       // What the spec answers without a body keeps none.
       `[${mvc}.SkipStatusCodePagesAttribute]`,
+      // An error the spec gives no body has none, where MVC would describe a problem.
+      `[${mvc}.ProducesErrorResponseTypeAttribute(typeof(void))]`,
       ...(prefix ? [`[${mvc}.RouteAttribute(${stringLiteral(base)})]`] : []),
       `public sealed class ${name} : ${mvc}.ControllerBase`,
       "{",

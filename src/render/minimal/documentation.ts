@@ -1,21 +1,14 @@
 // The names, summaries and OpenAPI metadata of each endpoint.
-import type { ApiModel, OperationModel } from "../../model/types.js";
+import type { ApiModel } from "../../model/types.js";
 import type { ServiceContract } from "../shared/services.js";
 import type { Binding } from "../shared/binding.js";
 import { stringLiteral } from "../shared/writer.js";
 import { isReference } from "../shared/references.js";
+import { documentedCases } from "../shared/responses.js";
 
 const builder = "global::Microsoft.AspNetCore.Builder";
 const openApi = "global::Microsoft.AspNetCore.Http.OpenApiRouteHandlerBuilderExtensions";
 const routing = `${builder}.RoutingEndpointConventionBuilderExtensions`;
-
-const statusKey = (status: OperationModel["responses"][number]["status"]) => {
-  if (status === "default") return "default";
-  if (typeof status === "number") return String(status);
-  return status.start % 100 === 0 && status.end === status.start + 99
-    ? `${status.start / 100}XX`
-    : undefined;
-};
 
 /** `typeof` cannot name a nullable reference type. */
 const typeOf = (type: string, reference: boolean) =>
@@ -53,15 +46,8 @@ export function documentationWriter(model: ApiModel, rootNamespace: string, open
     const array = (type: string, items: string[]) =>
       `new ${documentation}.${type}[] { ${items.join(", ")} }`;
     const metadata: string[] = [];
-    const responses = new Map<string, string>();
-    for (const found of contract.cases) {
+    const responses = documentedCases(model, contract).map(({ key, found, body }) => {
       const { response, content } = found.found;
-      const key = statusKey(response.status);
-      if (!key || responses.has(key)) continue;
-      const body = content.body && found.members.find((m) => m.name === "Body");
-      const sent = content.body?.contentTypes.find((t) => !t.includes("*"));
-      const reference = content.body?.kind === "single" && isReference(model, content.body.type);
-      const type = body ? typeOf(body.type, reference) : undefined;
       const headers = content.headers.map((header, index) => {
         const member = found.members.find((m) => m.name === found.found.headers[index])!;
         const held = isReference(model, header.type);
@@ -69,20 +55,20 @@ export function documentationWriter(model: ApiModel, rootNamespace: string, open
       });
       const parts = [
         stringLiteral(key),
-        ...(type
-          ? [`Body: ${type}`, `ContentType: ${stringLiteral(sent ?? "application/json")}`]
+        ...(body
+          ? [`Body: typeof(${body.type})`, `ContentType: ${stringLiteral(body.contentType)}`]
           : []),
         ...(headers.length ? [`Headers: ${array("DocumentedHeader", headers)}`] : []),
       ];
-      responses.set(key, `new ${documentation}.DocumentedResponse(${parts.join(", ")})`);
       // A response without a body is added by the transformer, as `void` has no schema.
-      if (typeof response.status === "number" && type) {
-        const types = `new string[] { ${stringLiteral(sent ?? "application/json")} }`;
+      if (typeof response.status === "number" && body) {
+        const types = `new string[] { ${stringLiteral(body.contentType)} }`;
         metadata.push(
-          `new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(${response.status}, ${type}, ${types})`,
+          `new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(${response.status}, typeof(${body.type}), ${types})`,
         );
       }
-    }
+      return `new ${documentation}.DocumentedResponse(${parts.join(", ")})`;
+    });
 
     // Inputs the handler declares as text, or not at all.
     const parameters = operation.parameters.flatMap((input, index) => {
@@ -117,7 +103,7 @@ export function documentationWriter(model: ApiModel, rootNamespace: string, open
     const types =
       body && !byHand && body.contentTypes.join() !== "application/json" ? body.contentTypes : [];
     const parts = [
-      array("DocumentedResponse", [...responses.values()]),
+      array("DocumentedResponse", responses),
       ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),
       ...(byHand ? [`Request: ${byHand}`] : []),

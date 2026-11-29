@@ -13,7 +13,7 @@ import {
   renderActionResults,
   renderControllers,
 } from "./render/controllers/controllers.js";
-import { actionResultWriter } from "./render/controllers/results.js";
+import { actionResultWriter, responseAttributes } from "./render/controllers/results.js";
 import { reportDiagnostic } from "./lib.js";
 import { resolveOptions } from "./options.js";
 import { documentationWriter } from "./render/minimal/documentation.js";
@@ -118,6 +118,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         return {
           binding,
           arms: respond(found, binding.found, binding.context, service.namespace),
+          responses: responseAttributes(model, found),
         };
       }),
     );

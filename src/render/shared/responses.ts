@@ -142,3 +142,48 @@ export function arm(
   const used = expression.includes(`${value}.`);
   return `${held}${used ? ` ${value}` : ""} => ${expression}`;
 }
+
+const statusKey = (status: Operation["cases"][number]["found"]["response"]["status"]) => {
+  if (status === "default") return "default";
+  if (typeof status === "number") return String(status);
+  return status.start % 100 === 0 && status.end === status.start + 99
+    ? `${status.start / 100}XX`
+    : undefined;
+};
+
+/** What a document says of one response, whatever the style. */
+export interface DocumentedCase {
+  /** Such as "200", "4XX" or "default". */
+  key: string;
+  found: ResultCase;
+  /** The C# type of the body, without the `?` of a reference, and the content type sent. */
+  body?: { type: string; contentType: string };
+}
+
+/**
+ * The first case of each status that can be named in a document, which has one response for each
+ * status.
+ */
+export function documentedCases(model: ApiModel, operation: Operation): DocumentedCase[] {
+  const found = new Map<string, DocumentedCase>();
+  for (const chosen of operation.cases) {
+    const { response, content } = chosen.found;
+    const key = statusKey(response.status);
+    if (!key || found.has(key)) continue;
+    const body = content.body && chosen.members.find((m) => m.name === "Body");
+    const reference = content.body?.kind === "single" && isReference(model, content.body.type);
+    found.set(key, {
+      key,
+      found: chosen,
+      ...(body && {
+        body: {
+          // `typeof` and a type argument cannot name a nullable reference type.
+          type: reference ? body.type.replace(/\?$/, "") : body.type,
+          contentType:
+            content.body!.contentTypes.find((t) => !t.includes("*")) ?? "application/json",
+        },
+      }),
+    });
+  }
+  return [...found.values()];
+}

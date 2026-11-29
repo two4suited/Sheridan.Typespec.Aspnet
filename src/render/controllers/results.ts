@@ -2,7 +2,7 @@
 import type { Program } from "@typespec/compiler";
 import type { ApiModel } from "../../model/types.js";
 import type { HeaderWriter } from "../shared/headers.js";
-import { arm, responseWriter, type ResultMaker } from "../shared/responses.js";
+import { arm, documentedCases, responseWriter, type ResultMaker } from "../shared/responses.js";
 import type { ServiceContract } from "../shared/services.js";
 import { stringLiteral } from "../shared/writer.js";
 
@@ -84,4 +84,26 @@ export function actionResultWriter(
     respond(operation, value, context).map(({ chosen, expression }) =>
       arm(namespace, operation, chosen, value, expression),
     );
+}
+
+/**
+ * The attributes declaring the responses of an action. A range of statuses has none, as MVC names
+ * only single statuses and the default.
+ */
+export function responseAttributes(
+  model: ApiModel,
+  operation: ServiceContract["operations"][number],
+): string[] {
+  return documentedCases(model, operation).flatMap(({ key, body }) => {
+    if (key === "default") {
+      const type = body ? `typeof(${body.type})` : "typeof(void)";
+      return [`${mvc}.ProducesDefaultResponseTypeAttribute(${type})`];
+    }
+    if (!/^\d+$/.test(key)) return [];
+    return [
+      body
+        ? `${mvc}.ProducesResponseTypeAttribute<${body.type}>(${key}, ${stringLiteral(body.contentType)})`
+        : `${mvc}.ProducesResponseTypeAttribute(${key})`,
+    ];
+  });
 }
