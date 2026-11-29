@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+#if CONTROLLERS
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -114,6 +117,8 @@ public class Server : IAsyncLifetime
     protected virtual string Environment => "Production";
 
     public HttpClient Client { get; private set; } = new();
+
+    public IServiceProvider Services => app!.Services;
 
     public async Task InitializeAsync()
     {
@@ -359,6 +364,31 @@ public abstract class ProblemTests(Server server)
         Assert.Equal((409, "application/json", """{"message":"trouble"}"""), (status, type, body));
     }
 }
+
+#if CONTROLLERS
+/// <summary>What MVC reads of the actions, which documents are made from.</summary>
+public sealed class DeclaredResponseTests(Server server) : IClassFixture<Server>
+{
+    [Theory]
+    [InlineData("out/many", "200:Widget 201:Widget 202:Widget 204:- 400:Problem 401:- 403:Problem "
+        + "404:- 409:Problem 418:- 422:- 429:- 500:Problem 503:Problem")]
+    [InlineData("out/create", "201:Widget 202:- 400:Problem")]
+    public void DeclaresEveryStatusAndItsBody(string path, string expected)
+    {
+        var described = server.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>()
+            .ApiDescriptionGroups.Items
+            .SelectMany(group => group.Items)
+            .Single(item => item.RelativePath == path);
+
+        var found = described.SupportedResponseTypes
+            .OrderBy(response => response.StatusCode)
+            .Select(response => $"{response.StatusCode}:"
+                + (response.Type is { } type && type != typeof(void) ? type.Name : "-"));
+
+        Assert.Equal(expected, string.Join(" ", found));
+    }
+}
+#endif
 
 public sealed class ProductionProblemTests(Server server)
     : ProblemTests(server), IClassFixture<Server>

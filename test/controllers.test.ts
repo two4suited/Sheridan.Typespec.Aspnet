@@ -36,6 +36,23 @@ describe("controllers", () => {
     expect(Object.keys(outputs).some((path) => path.endsWith("Endpoints.cs"))).toBe(false);
   });
 
+  it("declares every response on its action", async () => {
+    const { outputs } = await emit(`
+      @error model Problem { message: string; }
+      interface Parts {
+        @get read(): Widget | { @statusCode status: 404 } | Problem;
+      }
+    `);
+
+    const written = getFile(outputs, "PartsController.cs");
+    expect(written).toContain("ProducesErrorResponseTypeAttribute(typeof(void))");
+    expect(written).toContain(
+      'ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")',
+    );
+    expect(written).toContain("ProducesResponseTypeAttribute(404)]");
+    expect(written).toContain("ProducesDefaultResponseTypeAttribute(typeof(global::Demo.Problem))");
+  });
+
   it("changes no service interface or model", async () => {
     const minimal = (await emit(widgets, "minimal")).outputs;
     const controllers = (await emit(widgets)).outputs;

@@ -21,6 +21,7 @@ Shortened, without full type names, the controller is:
 ```csharp
 [ApiController]
 [SkipStatusCodePages]
+[ProducesErrorResponseType(typeof(void))]
 [Route("widgets")]
 public sealed class WidgetsController : ControllerBase
 {
@@ -29,6 +30,8 @@ public sealed class WidgetsController : ControllerBase
     public WidgetsController(IWidgetsService service) => this._service = service;
 
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(Widget), 200, "application/json")]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> ReadAsync(
         [FromRoute(Name = "id")] [ModelBinder(typeof(WireValueBinder))] string id,
         CancellationToken cancellationToken)
@@ -74,6 +77,16 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 | Status of 400 or above without a body, or one the service chooses, or a body that is `null` | The generated `BodilessActionResult`, so that MVC adds no problem body |
 | Text | `ContentResult` |
 | Bytes | The generated `BytesActionResult` |
+
+## Declared responses
+
+Each action declares what it answers, which MVC's API explorer reads:
+
+- `[ProducesResponseType]` for each status: with the type and content type of its body, where it has one. A status with several outcomes declares the first.
+- `[ProducesDefaultResponseType]` for a default response.
+- `[ProducesErrorResponseType(typeof(void))]` on the controller, so that an error without a body is not described as problem details.
+
+Ranges such as `4XX`, and response headers, have no attribute. They are set on the response, and will be described with the [OpenAPI document](#not-available-yet).
 
 ## Not available yet
 
