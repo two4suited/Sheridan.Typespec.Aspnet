@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -61,7 +61,7 @@ How TypeSpec constructs appear:
 | `@discriminated` unions | The union with its discriminator and envelope |
 | Named array and dictionary models | Plain array and record references; their names are not kept |
 
-The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). The generated project sets up JWT bearer handlers for the spec's bearer, OAuth2 and OpenID Connect schemes ([ADR 0098](decisions/0098-configure-jwt-bearer-from-the-frameworks-sections.md)), and for API keys and Basic a handler that asks a validator of the host ([ADR 0099](decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme.md)). It registers a policy for each operation that needs a signed-in caller ([ADR 0101](decisions/0101-judge-each-operation-with-one-generated-policy.md)); nothing requires sign-in or enforces requirements yet.
+The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). The generated project sets up JWT bearer handlers for the spec's bearer, OAuth2 and OpenID Connect schemes ([ADR 0098](decisions/0098-configure-jwt-bearer-from-the-frameworks-sections.md)), and for API keys and Basic a handler that asks a validator of the host ([ADR 0099](decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme.md)). It registers a policy for each operation that needs a signed-in caller ([ADR 0101](decisions/0101-judge-each-operation-with-one-generated-policy.md)); each route is put under its policy, or marked anonymous, and an operation that declares no way to sign in needs a default scheme of the host before the app starts ([ADR 0103](decisions/0103-guard-every-generated-route.md)).
 
 Not collected yet: paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
 
@@ -104,12 +104,12 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
 | `Add<Name>Api()` | `IServiceCollection` | Registers framework services: JSON, problem details, OpenAPI, auth, and validation or controllers |
-| `Use<Name>Api()` | `WebApplication`, called straight after `Build()` | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth |
+| `Use<Name>Api()` | `WebApplication`, called straight after `Build()` | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.
@@ -337,7 +337,7 @@ Operations sharing a verb and route need a fixed query or header value, or disti
 
 ## HTTP mapping
 
-`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, and `[SkipStatusCodePages]` does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)).
+`Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, and a generated resource filter does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)) while a `401` or `403`, answered before either, gets a problem ([ADR 0103](decisions/0103-guard-every-generated-route.md)).
 
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
@@ -368,6 +368,6 @@ Not covered: files written before the manifest existed, and the old generated pr
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks, and its scaffolded host is started in Development |
+| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
 | Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host |

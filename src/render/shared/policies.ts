@@ -36,6 +36,22 @@ export function policiesOf(model: ApiModel): OperationPolicy[] {
   );
 }
 
+/**
+ * The policy an operation's route is put under, or nothing for one anyone may call. Fails rather
+ * than leave open an operation that has no policy.
+ */
+export function accessOf(
+  policies: OperationPolicy[],
+): (operation: OperationModel) => string | undefined {
+  const names = new Map(policies.map(({ operation, name }) => [operation, name]));
+  return (operation) => {
+    if (operation.anonymous) return undefined;
+    const name = names.get(operation);
+    if (name === undefined) throw new Error(`The operation "${operation.name}" has no policy.`);
+    return name;
+  };
+}
+
 /** The policies a host declares itself, which the spec names. */
 export function namedPolicies(policies: OperationPolicy[]): string[] {
   const names = policies.flatMap(({ operation }) =>
@@ -72,6 +88,8 @@ export function renderPolicies(rootNamespace: string, policies: OperationPolicy[
   );
   const named = namedPolicies(policies);
   const generated = policies.map(({ name }) => name);
+  // With no way to sign in declared, only the host's default scheme can sign a caller in.
+  const undeclared = policies.filter(({ operation }) => operation.auth.length === 0);
   return csharpFile(
     `${rootNamespace}.Authorization`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
@@ -91,7 +109,14 @@ internal static class AuthorizationSetup
     // The policies of yours that the spec names.
     private static readonly string[] Named = ${strings(named)};
 
-    private static readonly string[] Generated = ${strings(generated)};
+    private static readonly string[] Generated = ${strings(generated)};${
+      undeclared.length
+        ? `
+
+    // Those whose spec declares no way to sign in.
+    private static readonly string[] Undeclared = ${strings(undeclared.map(({ name }) => name))};`
+        : ""
+    }
 
     /// <summary>Adds the policy of each operation that needs a signed-in caller.</summary>
     public static IServiceCollection AddGeneratedAuthorization(IServiceCollection services)
@@ -105,7 +130,7 @@ internal static class AuthorizationSetup
     /// not be judged as the spec means.
     /// </summary>
     public static void RequirePolicies(IServiceProvider provider)
-    {
+    {${undeclared.length ? "\n        RequireDefaultScheme(provider);\n" : ""}
         var policies = provider.GetRequiredService<IAuthorizationPolicyProvider>();
         AuthorizationPolicy? Find(string name) => policies.GetPolicyAsync(name).GetAwaiter().GetResult();
 
@@ -138,7 +163,26 @@ internal static class AuthorizationSetup
         }
     }
 
-    private static void AddPolicies(AuthorizationOptions options)
+${
+  undeclared.length
+    ? `    // Without a default scheme nobody could call these operations.
+    private static void RequireDefaultScheme(IServiceProvider provider)
+    {
+        var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
+        if (schemes.GetDefaultAuthenticateSchemeAsync().GetAwaiter().GetResult() is null
+            || schemes.GetDefaultChallengeSchemeAsync().GetAwaiter().GetResult() is null)
+        {
+            throw new InvalidOperationException(
+                "Operations need a signed-in caller, but there is no default authentication scheme. "
+                + "Register one with AddAuthentication, naming it the default when there are several, "
+                + "or add @useAuth(NoAuth) to the spec where anyone may call:\\n"
+                + string.Join("\\n", Undeclared));
+        }
+    }
+
+`
+    : ""
+}    private static void AddPolicies(AuthorizationOptions options)
     {
 ${added.join("\n")}
     }

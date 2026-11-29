@@ -55,6 +55,51 @@ describe("authorization policies", () => {
     const outputs = await emit("@useAuth(NoAuth) op read(): void;");
 
     expect(Object.keys(outputs).join()).not.toContain("Policies.cs");
-    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authorization");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Auth");
+  });
+
+  const routes = `
+    @route("/a") @useAuth(BearerAuth) op read(): void;
+    @route("/b") @useAuth(NoAuth) op open(): void;
+  `;
+
+  it("puts each route under its policy, or says anyone may call it", async () => {
+    const written = getFile(await emit(routes), "DemoEndpoints.cs");
+
+    expect(written).toContain(
+      'AuthorizationEndpointConventionBuilderExtensions.RequireAuthorization(endpoint0, new string[] { "Spec.Demo.read" });',
+    );
+    expect(written).toContain("AllowAnonymous(endpoint1);");
+  });
+
+  it("does the same with controllers", async () => {
+    const [{ outputs }] = await HttpTester.import("sheridan-typespec-aspnet")
+      .using("AspNet")
+      .emit("sheridan-typespec-aspnet", { style: "controllers" })
+      .compileAndDiagnose(`@service namespace Demo; ${routes}`);
+
+    const written = getFile(outputs, "DemoController.cs");
+    expect(written).toContain('AuthorizeAttribute(Policy = "Spec.Demo.read")]');
+    expect(written).toContain(
+      "[global::Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute]",
+    );
+  });
+
+  it("signs callers in before it authorizes them", async () => {
+    const setup = getFile(await emit(routes), "DemoApiExtensions.cs");
+
+    expect(setup.indexOf("UseAuthentication(app)")).toBeGreaterThan(0);
+    expect(setup.indexOf("UseAuthorization(app)")).toBeGreaterThan(
+      setup.indexOf("UseAuthentication(app)"),
+    );
+  });
+
+  it("asks for a default scheme only where the spec declares no way to sign in", async () => {
+    const without = getFile(await emit("op read(): void;"), "Authorization/Policies.cs");
+    const withOne = getFile(await emit(routes), "Authorization/Policies.cs");
+
+    expect(without).toContain('Undeclared = ["Spec.Demo.read"];');
+    expect(without).toContain("RequireDefaultScheme(provider);");
+    expect(withOne).not.toContain("RequireDefaultScheme");
   });
 });

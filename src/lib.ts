@@ -276,13 +276,6 @@ export const $lib = createTypeSpecLibrary({
           "An overload on the same route is one endpoint with its base, so it cannot declare other authentication or requirements. Declare them on the base operation.",
       },
     },
-    "authorization-not-enforced": {
-      severity: "warning",
-      messages: {
-        default:
-          "The generated server does not check this requirement yet, so it does not limit who can call. Check it in your host until authorization is generated.",
-      },
-    },
   },
   state: {
     requirements: { description: "The authorization requirements declared on a target." },

@@ -3,9 +3,7 @@ title: Authorization
 description: Authentication from the spec, plus roles, policies and claims.
 ---
 
-:::caution[Not enforced yet]
-The server sets up [authentication](#authentication), but does not yet require anyone to sign in, and does not check requirements. Anyone can call it. A compile warns about declared requirements with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
-:::
+The generated server enforces what the spec says, in both styles. **Every operation requires a signed-in caller unless the spec allows anonymous calls**: put `@useAuth(NoAuth)` on a namespace, interface or operation to open it.
 
 TypeSpec's `@useAuth` describes authentication. This library adds decorators for what a signed-in caller must have, on namespaces, interfaces and operations:
 
@@ -39,7 +37,7 @@ namespace Admin {
 
 ## Authentication
 
-`Add<Name>Api()` adds a handler for each scheme of the spec, named after it, and `Use<Name>Api()` adds the authentication middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
+`Add<Name>Api()` adds a handler for each scheme of the spec, named after it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
 
 ### Combining schemes
 
@@ -99,7 +97,7 @@ A key is read from the header, query value or cookie the spec names. Keys in a q
 
 ## Policies
 
-Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, leaving out a part that repeats the one before it and numbered if the name is taken, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). It answers `401` to a caller nobody signed in, and `403` to one who signed in but does not have what is needed. The server does not apply the policies to its routes yet.
+Each operation that is not anonymous gets a policy, `Spec.<namespace>.<group>.<operation>`, leaving out a part that repeats the one before it and numbered if the name is taken, in `Authorization/Policies.cs` ([ADR 0101](/decisions/0101-judge-each-operation-with-one-generated-policy/)). Each route is put under its policy with `RequireAuthorization()`, or `[Authorize]` on a controller action; one the spec leaves open gets `AllowAnonymous()` or `[AllowAnonymous]` ([ADR 0103](/decisions/0103-guard-every-generated-route/)). A caller nobody signed in is answered `401`, and one who signed in but does not have what is needed `403`, each with a [problem](/minimal-api/) as its body.
 
 A policy named by `@requiresPolicy` is yours to declare. It is asked about the caller the operation signed in, so it cannot choose authentication schemes of its own, and names starting with `Spec.` belong to the generated policies. The app does not start without it:
 
@@ -111,5 +109,21 @@ builder.Services.AddAuthorizationBuilder()
 - Scopes are read from `scope` and `scp` claims, separated by spaces.
 - Roles and claim types are those your scheme gives the user. JWT bearer renames some claims, such as `sub`, unless `MapInboundClaims` is off.
 - A caller who sends two credentials has the roles and claims of both.
+
+## In your host
+
+`Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
+
+- **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
+- A fallback policy of yours applies to your own routes. It does not change the generated ones, open or not. The OpenAPI document of development is a route of its own, which a fallback policy covers.
+- Conventions you add to a group that `Map...Endpoints` returns add to what the spec says; `AllowAnonymous()` there would open the group, whatever the spec says.
+
+### A spec that declares no authentication
+
+The server then has no scheme of its own, so register one, such as `builder.Services.AddAuthentication().AddJwtBearer()`. With several, name the default one in `AddAuthentication`. Without a default scheme the app does not start, and lists the operations that need one ([ADR 0097](/decisions/0097-fail-startup-without-an-authentication-scheme/)). The same applies to single operations that nothing around declares authentication for.
+
+## Upgrading
+
+Earlier versions required nobody to sign in. A spec without `@useAuth` now closes every operation: add `@useAuth(NoAuth)` where anyone may call, or register a scheme in your host.
 
 Resource-based checks are planned for after 1.0.

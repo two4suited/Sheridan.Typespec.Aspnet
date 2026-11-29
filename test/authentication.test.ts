@@ -87,7 +87,7 @@ describe("authentication", () => {
     const outputs = await emit(auth);
 
     expect(Object.keys(outputs).join()).not.toContain("Authentication");
-    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authentication");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("AddGeneratedAuthentication");
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
   });
 

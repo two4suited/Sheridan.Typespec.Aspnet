@@ -38,7 +38,7 @@ import { documentationWriter } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
-import { isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
+import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
@@ -142,6 +142,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       binding,
       (routing.conditions.get(found.operation.operation)?.accepted.length ?? 0) > 0,
     );
+  const policies = names.services.length > 0 ? policiesOf(model) : [];
+  const policyOf = accessOf(policies);
   if (controllers) {
     const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
@@ -151,6 +153,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           binding,
           arms: respond(found, binding.found, binding.context, service.namespace),
           responses: responseAttributes(model, found),
+          policy: policyOf(found.operation.operation),
           documentation: documentationOf(service, found, binding),
         };
       }),
@@ -164,6 +167,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           binding,
           result: respond(found, binding.found, binding.context, service.namespace),
           documentation: documentationOf(service, found, binding),
+          policy: policyOf(found.operation.operation),
         };
       }),
     );
@@ -238,7 +242,6 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       content: renderValidators(options.rootNamespace, schemes.validated),
     });
   }
-  const policies = names.services.length > 0 ? policiesOf(model) : [];
   for (const { operation } of policies) {
     for (const requirement of operation.requirements) {
       for (const name of requirement.kind === "policy" ? requirement.values : []) {

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -18,7 +19,10 @@ using Xunit;
 
 namespace Auth.Tests;
 
-/// <summary>Each generated policy, asked of callers it allows and callers it refuses.</summary>
+/// <summary>
+/// The routes of the API, called by callers it allows and callers it refuses. Both styles are
+/// tested with these (see compile-samples).
+/// </summary>
 public class PolicyTests
 {
     private const string Issuer = "https://issuer.example.com";
@@ -37,9 +41,34 @@ public class PolicyTests
                 new SymmetricSecurityKey(Key), SecurityAlgorithms.HmacSha256),
         });
 
-    /// <summary>The status an endpoint under a policy answers with.</summary>
+    private static readonly Dictionary<string, string> Routes = new()
+    {
+        ["list"] = "/items",
+        ["byHeader"] = "/items/by-header",
+        ["byQuery"] = "/items/by-query",
+        ["byCookie"] = "/items/by-cookie",
+        ["byPassword"] = "/items/by-password",
+        ["needsRole"] = "/items/role",
+        ["needsClaim"] = "/items/claim",
+        ["needsAnyClaim"] = "/items/any-claim",
+        ["needsScope"] = "/items/scope",
+        ["needsPolicy"] = "/items/named",
+        ["needsBoth"] = "/items/both",
+        ["listedScopes"] = "/items/listed-scopes",
+        ["needsTwo"] = "/items/two",
+        ["open"] = "/items/open",
+    };
+
+    /// <summary>
+    /// The status the route of an operation answers with, as 200 when the caller reaches the
+    /// service. A caller who does not is answered with a problem.
+    /// </summary>
     private static async Task<int> Ask(
-        string operation, string? token = null, string? key = null, bool mapped = true)
+        string operation,
+        string? token = null,
+        string? key = null,
+        bool mapped = true,
+        Action<IServiceCollection>? also = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -61,14 +90,13 @@ public class PolicyTests
             builder.Services.Configure<JwtBearerOptions>(scheme, options => options.MapInboundClaims = mapped);
         }
 
+        also?.Invoke(builder.Services);
         await using var app = builder.Build();
         app.UseAuthApi();
-        app.UseAuthorization();
-        app.MapGet("/asked", () => "yes").RequireAuthorization($"Spec.Auth.Items.{operation}");
         app.MapAuthApi();
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/asked");
+        using var request = new HttpRequestMessage(HttpMethod.Get, Routes[operation]);
         if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -80,11 +108,40 @@ public class PolicyTests
         }
 
         using var response = await client.SendAsync(request);
-        return (int)response.StatusCode;
+        var status = (int)response.StatusCode;
+        if (status is 401 or 403)
+        {
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        }
+
+        // The service of these tests says it is not implemented, which only a caller let in hears.
+        return status == 501 ? 200 : status;
     }
+
+    [Fact]
+    public async Task LetsAnyoneCallWhatTheSpecLeavesOpen()
+    {
+        Assert.Equal(200, await Ask("open"));
+        Assert.Equal(200, await Ask("open", "not a token"));
+    }
+
+    // A policy of the host for routes that say nothing must not close those said to be open.
+    [Fact]
+    public async Task KeepsAnOpenRouteOpenUnderAFallbackPolicy() =>
+        Assert.Equal(200, await Ask(
+            "open",
+            also: services => services.AddAuthorizationBuilder()
+                .SetFallbackPolicy(new AuthorizationPolicyBuilder("BearerAuth").RequireAuthenticatedUser().Build())));
 
     [Theory]
     [InlineData("list")]
+    [InlineData("byHeader")]
+    [InlineData("byQuery")]
+    [InlineData("byCookie")]
+    [InlineData("byPassword")]
+    [InlineData("needsClaim")]
+    [InlineData("needsAnyClaim")]
+    [InlineData("needsBoth")]
     [InlineData("needsRole")]
     [InlineData("needsScope")]
     [InlineData("needsPolicy")]
@@ -152,6 +209,12 @@ public class PolicyTests
     [InlineData(true, "wrong", 403)]
     public async Task NeedsEverySchemeRequiredTogether(bool token, string? key, int status) =>
         Assert.Equal(status, await Ask("needsTwo", token ? Token() : null, key));
+
+    [Theory]
+    [InlineData("byHeader", "right", 200)]
+    [InlineData("byHeader", "wrong", 401)]
+    public async Task AsksAValidatorAboutAKey(string operation, string key, int status) =>
+        Assert.Equal(status, await Ask(operation, key: key));
 
     [Fact]
     public async Task RefusesTheCredentialsOfAnotherOperation() =>

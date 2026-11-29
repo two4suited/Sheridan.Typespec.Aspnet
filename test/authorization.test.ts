@@ -8,9 +8,9 @@ const Tester = HttpTester.import("sheridan-typespec-aspnet").using("AspNet");
 async function resolve(code: string) {
   const [{ program }, compiled] = await Tester.compileAndDiagnose(code);
   const model = collectModel(program);
-  const found = [...compiled, ...program.diagnostics]
-    .map((diagnostic) => diagnostic.code.replace("sheridan-typespec-aspnet/", ""))
-    .filter((code) => code !== "authorization-not-enforced");
+  const found = [...compiled, ...program.diagnostics].map((diagnostic) =>
+    diagnostic.code.replace("sheridan-typespec-aspnet/", ""),
+  );
   const operations = model.services.flatMap((s) => s.groups).flatMap((g) => g.operations);
   return { operations, errors: [...new Set(found)] };
 }
@@ -225,18 +225,6 @@ describe("who may call an operation", () => {
       claim: "level",
       values: ["1", "2"],
     });
-  });
-
-  it("warns that a requirement is not enforced yet, once for each declaration", async () => {
-    const [{ program }] = await Tester.compileAndDiagnose(
-      `${service} @requiresRole("a") namespace P { op x(): void; @route("/y") op y(): void; }`,
-    );
-    collectModel(program);
-
-    const warnings = program.diagnostics.filter((d) =>
-      d.code.endsWith("authorization-not-enforced"),
-    );
-    expect(warnings).toHaveLength(1);
   });
 
   // The alternatives of the table of ADR 0094 are kept for the server to enforce.

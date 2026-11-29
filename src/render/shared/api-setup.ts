@@ -44,6 +44,11 @@ export function renderApiSetup(
     register.push(
       `        global::${rootNamespace}.Authentication.AuthenticationSetup.AddGeneratedAuthentication(services);`,
     );
+  } else if (endpoints.authorization) {
+    // The host registers the scheme. This lets a missing one be told when the API is mapped.
+    register.push(
+      "        global::Microsoft.Extensions.DependencyInjection.AuthenticationServiceCollectionExtensions.AddAuthentication(services);",
+    );
   }
   if (endpoints.authorization) {
     register.push(
@@ -214,8 +219,12 @@ ${register.join("\n")}
         // Gives an error without a body, such as an unknown route, a problem as its body.
         global::Microsoft.AspNetCore.Builder.StatusCodePagesExtensions.UseStatusCodePages(app);
         global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);${
-          endpoints.authentication
+          endpoints.authentication || endpoints.authorization
             ? "\n        global::Microsoft.AspNetCore.Builder.AuthAppBuilderExtensions.UseAuthentication(app);"
+            : ""
+        }${
+          endpoints.authorization
+            ? "\n        global::Microsoft.AspNetCore.Builder.AuthorizationAppBuilderExtensions.UseAuthorization(app);"
             : ""
         }
         return app;

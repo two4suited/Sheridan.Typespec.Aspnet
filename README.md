@@ -7,9 +7,10 @@ A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in
 - C# models, enums and unions, with JSON converters, one JSON setup and validation attributes;
 - a service interface with result types for your code to implement, with a context that gives it the request;
 - Minimal API routes or, with the `controllers` style, controllers, which bind and validate requests, call your services and send their results, with problem details for failures and an OpenAPI document in development;
+- authentication handlers and an authorization policy for each operation, applied to its route;
 - a solution with a host project that builds and runs, and a stub for each service, registered with dependency injection.
 
-Versioning, pagination, files and streaming are not generated yet. Of [authentication and authorization](website/src/content/docs/authorization.md), authentication is set up and the decorators can be declared, but nothing is enforced yet. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
+It also sets up [authentication and authorization](website/src/content/docs/authorization.md) from the spec: every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`. Versioning, pagination, files and streaming are not generated yet. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
 Install it from npm (links to files and issues here need access to the repository):
 

@@ -8,6 +8,7 @@ import type { Condition, Routing, Segment } from "../shared/routes.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
 
 const mvc = "global::Microsoft.AspNetCore.Mvc";
+const authorization = "global::Microsoft.AspNetCore.Authorization";
 const task = "global::System.Threading.Tasks.Task";
 
 const verbs: Record<OperationModel["verb"], string> = {
@@ -58,6 +59,8 @@ export interface Action {
   /** The attributes declaring what the action answers. */
   responses: string[];
   documentation: Documentation;
+  /** The policy a caller must meet, or nothing when anyone may call. */
+  policy: string | undefined;
 }
 
 function declaration(
@@ -227,7 +230,7 @@ export function renderControllers(
     const renamed = renames(routes.flatMap((route) => route.segments));
 
     const actions = service.operations.map(({ operation, method }, index) => {
-      const { binding, arms, responses, documentation } = handle(service, index);
+      const { binding, arms, responses, documentation, policy } = handle(service, index);
       const own = [...new Set([...tags, ...(operation.tags ?? [])])];
       described.push([handlers[index], metadata(documentation, own)]);
       for (const parameter of binding.parameters) {
@@ -242,6 +245,10 @@ export function renderControllers(
       const accepts = found?.accepted.length ? found.accepted : declared;
       const marks = [
         `${mvc}.${verbs[operation.verb]}Attribute${route || !prefix ? `(${stringLiteral(route)})` : ""}`,
+        // Anonymous is said too, so that a fallback policy of the host does not close the operation.
+        policy === undefined
+          ? `${authorization}.AllowAnonymousAttribute`
+          : `${authorization}.AuthorizeAttribute(Policy = ${stringLiteral(policy)})`,
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
         ...(binding.converted
           ? [
@@ -275,8 +282,7 @@ export function renderControllers(
     const body = [
       `/// <summary>Routes requests to <c>${service.name}</c>.</summary>`,
       `[${mvc}.ApiControllerAttribute]`,
-      // What the spec answers without a body keeps none.
-      `[${mvc}.SkipStatusCodePagesAttribute]`,
+      `[global::${rootNamespace}.Requests.BodilessResponsesAttribute]`,
       `[global::${rootNamespace}.Requests.ValidateArgumentsAttribute]`,
       `[global::${rootNamespace}.Requests.RefusedRequestsAttribute]`,
       `[global::${service.namespace}.${name}.${conventionName}]`,
@@ -362,6 +368,7 @@ using global::System.Runtime.CompilerServices;
 using global::System.Runtime.ExceptionServices;
 using global::System.Text.Json;
 using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Diagnostics;
 using global::Microsoft.AspNetCore.Http;
 using global::Microsoft.AspNetCore.Http.Features;
 using global::Microsoft.AspNetCore.Mvc;
@@ -563,6 +570,27 @@ internal sealed class RefusedRequestsAttribute : Attribute, IExceptionFilter
             exception.Throw();
             return Task.CompletedTask;
         }
+    }
+}
+
+/// <summary>
+/// Keeps a response of an action without a body, as the spec answers it. A request refused before
+/// the action, such as a caller who may not call it, still gets a problem.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class BodilessResponsesAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        var pages = context.HttpContext.Features.Get<IStatusCodePagesFeature>();
+        if (pages is not null)
+        {
+            pages.Enabled = false;
+        }
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
     }
 }
 

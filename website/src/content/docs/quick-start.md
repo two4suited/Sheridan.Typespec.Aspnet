@@ -4,7 +4,7 @@ description: Install the emitter and compile a spec.
 ---
 
 :::caution[Early development]
-Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. With `style: controllers` it writes [controllers](/controllers/) instead. Authentication is not generated yet.
+Compiling writes a [Minimal API](/minimal-api/) server that calls your services, and a host that [registers](/service-layer/#registration) a [stub](/service-layer/#stubs) for each one. With `style: controllers` it writes [controllers](/controllers/) instead. Every operation [requires a signed-in caller](/authorization/) unless the spec allows anonymous calls.
 :::
 
 You need Node.js 22 or later, a TypeSpec project with `@typespec/compiler` and `@typespec/http` 1.18.
@@ -40,7 +40,7 @@ You need the .NET 11 SDK. Compile the spec first, as the solution refers to the 
 dotnet run --project server/<Name>.Api
 ```
 
-The server starts and maps your [routes](/minimal-api/), which call your services. A stub answers `501 Not Implemented` until you write it, or sample data with [`mocks`](/options/). Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
+The server starts and maps your [routes](/minimal-api/), which call your services. Where the spec declares no authentication, it starts only once you [register a way to sign in](/authorization/#a-spec-that-declares-no-authentication), or the spec says `@useAuth(NoAuth)`. Where it declares some, [configure it](/authorization/#authentication) first. A stub answers `501 Not Implemented` until you write it, or sample data with [`mocks`](/options/). Write your services starting from the stubs in `<Name>.Api/Services/`, which `Program.cs` [registers](/service-layer/#registration).
 
 If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet build`, locally and in CI. If you move the output folder, correct the project reference in `server/<Name>.Api/<Name>.Api.csproj`. If you change the root namespace, update the `using` lines and the `global::` type names in `Program.cs` and in each stub. Renaming the project creates a new solution and host beside the old ones: move your code across. A host file you delete is created again.
 
