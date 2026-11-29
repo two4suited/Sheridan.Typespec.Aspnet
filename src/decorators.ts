@@ -64,6 +64,16 @@ export const $decorators = {
     ) {
       declare(context, target, "requiresClaim", { kind: "claim", claim, values }, true);
     },
+    maxRequestBodySize(context: DecoratorContext, target: Operation, bytes: number) {
+      if (bytes < 0) {
+        reportDiagnostic(context.program, {
+          code: "negative-body-size",
+          target: context.decoratorTarget,
+        });
+        return;
+      }
+      context.program.stateMap(StateKeys.maxRequestBodySize).set(target, bytes);
+    },
     requiresScope(context: DecoratorContext, target: Requirable, ...values: string[]) {
       declare(context, target, "requiresScope", { kind: "scope", values });
     },

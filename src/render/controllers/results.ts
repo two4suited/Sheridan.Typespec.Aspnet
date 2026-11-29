@@ -67,6 +67,10 @@ export function actionResultWriter(
         expression: `new ${mvc}.ContentResult { Content = ${text}, ContentType = ${stringLiteral(contentType + charset)}, StatusCode = ${code} }`,
       };
     },
+    file: ({ code }, file, contentType) => ({
+      type,
+      expression: `new global::${rootNamespace}.Responses.DownloadActionResult(${code}, ${file}, ${stringLiteral(contentType)})`,
+    }),
     bytes: ({ code }, body, contentType) => ({
       type,
       expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${stringLiteral(contentType)})`,

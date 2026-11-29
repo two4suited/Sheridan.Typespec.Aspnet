@@ -302,6 +302,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"name"}" is a cookie typed as the version enum, which cannot choose a version. Send the version in the path, the query or a header.`,
       },
     },
+    "negative-body-size": {
+      severity: "error",
+      messages: {
+        default: "A request body limit cannot be below zero.",
+      },
+    },
     "overload-authorization": {
       severity: "error",
       messages: {
@@ -313,6 +319,7 @@ export const $lib = createTypeSpecLibrary({
   state: {
     requirements: { description: "The authorization requirements declared on a target." },
     reported: { description: "The authorization faults already reported of a declaration." },
+    maxRequestBodySize: { description: "The largest request body an operation takes." },
   },
   emitter: {
     options: optionsSchema,

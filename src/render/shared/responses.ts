@@ -36,6 +36,7 @@ export interface ResultMaker {
   ): Result;
   text(status: Status, text: string, contentType: string): Result;
   bytes(status: Status, body: string, contentType: string): Result;
+  file(status: Status, file: string, contentType: string): Result;
 }
 
 type Operation = ServiceContract["operations"][number];
@@ -79,7 +80,10 @@ export function responseWriter(
           : body.type;
       const bare = body.type.replace(/\?$/, "");
       const read = `${value}.Body`;
-      if (sent.every(isJson)) {
+      if (sentBody.kind === "file") {
+        const fallback = sentBody.isText ? "text/plain" : "application/octet-stream";
+        result = maker.file(status, read, contentType ?? fallback);
+      } else if (sent.every(isJson)) {
         result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
       } else if (
         !sent.some(isJson) &&
@@ -166,6 +170,8 @@ function bodyType(model: ApiModel, chosen: ResultCase): string | undefined {
   const { content } = chosen.found;
   const body = content.body && chosen.members.find((m) => m.name === "Body");
   if (!body) return undefined;
+  // A document describes the bytes of a file, not the type holding them.
+  if (content.body!.kind === "file") return "global::System.IO.Stream";
   const reference = content.body!.kind === "single" && isReference(model, content.body!.type);
   // `typeof` cannot name a nullable reference type.
   return reference ? body.type.replace(/\?$/, "") : body.type;
@@ -202,7 +208,8 @@ export function documentedCases(model: ApiModel, operation: Operation): Document
         body: {
           type,
           contentType:
-            content.body!.contentTypes.find((t) => !t.includes("*")) ?? "application/json",
+            content.body!.contentTypes.find((t) => !t.includes("*")) ??
+            (content.body!.kind === "file" ? "application/octet-stream" : "application/json"),
         },
       }),
     });

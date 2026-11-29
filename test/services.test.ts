@@ -72,7 +72,6 @@ describe("service interfaces", () => {
   });
 
   it.each([
-    "op read(): File;",
     'op send(@header contentType: "multipart/form-data", @multipartBody body: { a: HttpPart<string> }): void;',
     'op read(): { @header contentType: "text/event-stream"; @body events: string };',
   ])("writes nothing for %s", async (code) => {
@@ -152,5 +151,41 @@ describe("pagination", () => {
 
     expect(found).toContain("name-collision");
     expect(getFile(outputs, "PageLinksModel.cs")).toContain("record PageLinksModel");
+  });
+});
+
+describe("files", () => {
+  it("takes and gives a file as a stream", async () => {
+    const { outputs, found } = await emit("op convert(@bodyRoot source: File): File;");
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "IDemoService.cs")).toContain("global::Demo.FileContent source,");
+    expect(getFile(outputs, "DemoConvertResult.cs")).toContain(
+      "record Ok(global::Demo.FileContent Body)",
+    );
+  });
+
+  it("writes no file types for a spec without files", async () => {
+    const { outputs } = await emit("op read(): Widget;");
+
+    expect(Object.keys(outputs).filter((path) => /File(Content|s)\.cs$/.test(path))).toEqual([]);
+  });
+
+  it("renames a type of the spec that has the name of the file type", async () => {
+    const { found } = await emit(`
+      model FileContent { a: string; }
+      op convert(@bodyRoot source: File): File;
+      @route("/c") op content(): FileContent;
+    `);
+
+    expect(found).toContain("name-collision");
+  });
+
+  it("refuses a request body limit below zero", async () => {
+    const diagnostics = await HttpTester.import("sheridan-typespec-aspnet")
+      .using("AspNet")
+      .diagnose(`${service} @maxRequestBodySize(-1) op convert(@bodyRoot source: File): void;`);
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/negative-body-size" });
   });
 });
