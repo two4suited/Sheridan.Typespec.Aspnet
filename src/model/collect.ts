@@ -4,6 +4,7 @@ import {
   getSummary,
   getTags,
   isErrorModel,
+  isVoidType,
   serializeValueAsJson,
   type Model,
   type ModelProperty,
@@ -161,7 +162,7 @@ function collectOperation(
 ): Omit<OperationModel, "auth"> {
   const name = getFriendlyName(program, operation.operation) ?? operation.operation.name;
   const usage = [group, name];
-  const body = operation.parameters.body;
+  const body = sentBody(operation.parameters.body);
   const outsideRequest = outsideBody(operation.parameters.properties);
   const visibility = resolveRequestVisibility(program, operation.operation, operation.verb);
   const merge = body?.contentTypes.includes("application/merge-patch+json") ?? false;
@@ -212,22 +213,24 @@ function collectOperation(
         response.type,
         ...response.responses.map((content) => content.body && bodyType(content.body)),
       ].some((type) => type !== undefined && isErrorModel(program, type)),
-      contents: response.responses.map((content) => ({
-        headers: Object.entries(content.headers ?? {}).map(([wireName, property]) =>
-          headerParameter(program, collector, wireName, property, [...usage, "response"]),
-        ),
-        ...(content.body?.property?.optional && { bodyOptional: true }),
-        ...(content.body?.property && {
-          bodyDoc: documentation(program, content.body.property).doc,
-          bodyName: content.body.property.name,
-        }),
-        body:
-          content.body &&
-          collectBody(program, collector, content.body, [...usage, "response"], {
-            outside: outsideBody(content.properties),
-            visibility: Visibility.Read,
+      contents: response.responses
+        .map(({ body, ...rest }) => ({ ...rest, body: sentBody(body) }))
+        .map((content) => ({
+          headers: Object.entries(content.headers ?? {}).map(([wireName, property]) =>
+            headerParameter(program, collector, wireName, property, [...usage, "response"]),
+          ),
+          ...(content.body?.property?.optional && { bodyOptional: true }),
+          ...(content.body?.property && {
+            bodyDoc: documentation(program, content.body.property).doc,
+            bodyName: content.body.property.name,
           }),
-      })),
+          body:
+            content.body &&
+            collectBody(program, collector, content.body, [...usage, "response"], {
+              outside: outsideBody(content.properties),
+              visibility: Visibility.Read,
+            }),
+        })),
     })),
     source: operation.operation,
   };
@@ -384,6 +387,11 @@ function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProp
   return new Set(
     properties.filter((item) => !inBody.includes(item.kind)).map((item) => item.property),
   );
+}
+
+/** `@body body: void` declares that nothing is sent, as it does for `@typespec/openapi3`. */
+function sentBody(body: HttpPayloadBody | undefined) {
+  return body?.bodyKind === "single" && isVoidType(body.type) ? undefined : body;
 }
 
 function bodyType(body: HttpPayloadBody) {

@@ -50,6 +50,23 @@ async function parameterType(typespec: string, declarations = "") {
   return { model, type: operation(model, "read").parameters[0].type };
 }
 
+describe("void bodies", () => {
+  it("collects a void body as no body", async () => {
+    const model = await collect(`
+      @post op send(@body body: void): {
+        @statusCode _: 404;
+        @header reason: string;
+        @body body: void;
+      };
+    `);
+    const send = operation(model, "send");
+    expect(send.body).toBeUndefined();
+    expect(send.responses[0].contents).toEqual([
+      { headers: [expect.objectContaining({ wireName: "reason" })], body: undefined },
+    ]);
+  });
+});
+
 describe("services and groups", () => {
   it("describes the service, its servers and its groups", async () => {
     const { program } = await HttpTester.compile(`

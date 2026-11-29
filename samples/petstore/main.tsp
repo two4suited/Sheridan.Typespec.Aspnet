@@ -6,7 +6,6 @@
 // Changed by hand, as the emitter cannot generate the converted form yet:
 // - addPet, updatePet, placeOrder, createUser and updateUser take only JSON. The source also takes
 //   form data, and XML for all of them.
-// - The default error responses declare no body. The converter wrote `@body body: void`.
 //
 // The converter also left out the source's security schemes (OAuth 2 and an API key).
 import "@typespec/http";
@@ -428,5 +427,12 @@ op updateUser(
 namespace GeneratedHelpers {
   @doc(Description)
   @error
-  model DefaultResponse<Description extends valueof string = ""> {}
+  model DefaultResponse<
+    Description extends valueof string = "",
+    Body = void,
+    Headers extends {} = {}
+  > {
+    @body body: Body;
+    ...Headers;
+  }
 }
