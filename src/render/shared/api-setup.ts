@@ -17,6 +17,8 @@ export function renderApiSetup(
     /** True when handlers or actions check values themselves. */
     checks?: boolean;
     openapi?: boolean;
+    /** True when the spec has schemes the generated code sets up. */
+    authentication?: boolean;
   } = {
     calls: [],
     selector: false,
@@ -34,6 +36,11 @@ export function renderApiSetup(
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
   );
+  if (endpoints.authentication) {
+    register.push(
+      `        global::${rootNamespace}.Authentication.AuthenticationSetup.AddGeneratedAuthentication(services);`,
+    );
+  }
   const minimal = endpoints.calls.length > 0;
   if (minimal) {
     // A request that cannot be bound then reaches the middleware, which answers it as a problem.
@@ -131,7 +138,11 @@ export function renderApiSetup(
     public static ${application} Map${api}Api(
         this ${application} app)
     {
-        RequireServices(app.Services);
+        RequireServices(app.Services);${
+          endpoints.authentication
+            ? `\n        global::${rootNamespace}.Authentication.AuthenticationSetup.RequireConfiguration(app.Services);`
+            : ""
+        }
 ${mapped}        return app;
     }
 
@@ -189,7 +200,11 @@ ${register.join("\n")}
 
         // Gives an error without a body, such as an unknown route, a problem as its body.
         global::Microsoft.AspNetCore.Builder.StatusCodePagesExtensions.UseStatusCodePages(app);
-        global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);
+        global::Microsoft.AspNetCore.Builder.UseExtensions.Use(app, Answer);${
+          endpoints.authentication
+            ? "\n        global::Microsoft.AspNetCore.Builder.AuthAppBuilderExtensions.UseAuthentication(app);"
+            : ""
+        }
         return app;
     }
 

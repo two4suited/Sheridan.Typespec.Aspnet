@@ -61,7 +61,7 @@ How TypeSpec constructs appear:
 | `@discriminated` unions | The union with its discriminator and envelope |
 | Named array and dictionary models | Plain array and record references; their names are not kept |
 
-The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). Nothing enforces this yet.
+The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). The generated project sets up JWT bearer handlers for the spec's bearer, OAuth2 and OpenID Connect schemes ([ADR 0098](decisions/0098-configure-jwt-bearer-from-the-frameworks-sections.md)); nothing requires sign-in or enforces requirements yet.
 
 Not collected yet: paging, streaming and API versions. A versioned service is reported as an error. Each is added with the feature that needs it; versioning will give a service one set of groups and types per version ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)).
 

@@ -23,6 +23,7 @@ const frameworkTypes = (
 
 // Namespaces below the root that hold the emitter's own code.
 const ownNamespaces = [
+  "Authentication",
   "Serialization",
   "Validation",
   "Requests",
@@ -110,6 +111,7 @@ export function assignNames(
   namespaces.add(`${rootNamespace}.Routing`.toLowerCase());
   namespaces.add(`${rootNamespace}.Responses`.toLowerCase());
   namespaces.add(`${rootNamespace}.Documentation`.toLowerCase());
+  namespaces.add(`${rootNamespace}.Authentication`.toLowerCase());
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes, ...setupNames].map((name) =>

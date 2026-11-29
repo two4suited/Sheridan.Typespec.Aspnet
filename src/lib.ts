@@ -136,6 +136,18 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
       },
     },
+    "duplicate-scheme": {
+      severity: "error",
+      messages: {
+        default: paramMessage`The authentication schemes "${"other"}" and "${"scheme"}" differ only in case, so their settings would be one. Rename one.`,
+      },
+    },
+    "host-authentication-missing": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`"${"path"}" does not configure the scheme "${"scheme"}". Add "Authentication": { "Schemes": { "${"scheme"}": { "Authority": "…", "ValidAudiences": ["…"] } } }, or configure it another way, or the host will not start.`,
+      },
+    },
     "unsupported-type": {
       severity: "error",
       messages: {
