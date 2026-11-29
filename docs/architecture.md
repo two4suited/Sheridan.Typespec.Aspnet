@@ -374,6 +374,6 @@ Not covered: files written before the manifest existed, and the old generated pr
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Every sample is compiled with warnings as errors in CI, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
+| Generated C# | Every sample is compiled with warnings as errors, locally before a push and by the release workflow, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
 | Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host |

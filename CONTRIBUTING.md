@@ -55,7 +55,7 @@ npm run check
 | `test/` | Tests and the helpers in `tester.ts` and `utils.ts`. Expected files live in `test/snapshots/` |
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "sheridan-typespec-aspnet"` |
-| `samples/` | Specs compiled by CI. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
+| `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
@@ -63,7 +63,7 @@ npm run check
 
 ## Continuous integration
 
-Pull requests run `npm run check`, `npm run compile:samples`, the release notes check for the current version, and a build of the documentation site. To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
+Pull requests and pushes to `main` run `npm run check`, the release notes check for the current version, and a build of the documentation site. They do not run the samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): run those [before pushing](#pull-requests). The release workflow runs them before publishing. To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
 
 Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. On a model it also covers the model's properties, so do not add properties that need their own warning there. Add any other warning you cannot fix at once to [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109), which stays open. The site build and the workflows do not fail on warnings, so read their logs.
 
@@ -91,7 +91,7 @@ npm run build
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
-1. Branch from `main`. Run `npm run check` before pushing; add `npm run compile:samples` when output changes, naming the affected samples while working and running all of them before the push.
+1. Branch from `main`. Run `npm run check` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. Say in the pull request whether they passed.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again when a milestone ends. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md) ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)). Give it the pull request number, the checkout path and a short summary of the change.
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)). Make the fixes with Claude Sonnet, not Opus: in a session running Sonnet, or with a subagent set to Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
