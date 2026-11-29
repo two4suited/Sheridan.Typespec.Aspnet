@@ -269,6 +269,20 @@ export const $lib = createTypeSpecLibrary({
         default: "@useAuth names no scheme. Use NoAuth to allow anonymous calls, or name a scheme.",
       },
     },
+    "unapplied-authentication": {
+      severity: "warning",
+      messages: {
+        default:
+          "Anyone may call this operation, as a namespace says NoAuth, though what it comes from declares authentication, which is not applied. Declare @useAuth on the operation or its interface.",
+      },
+    },
+    "unread-anonymous": {
+      severity: "error",
+      messages: {
+        default:
+          "TypeSpec takes NoAuth for this operation from the service, which is not around it, so whether anyone may call it is unclear. Declare @useAuth on the operation or its interface.",
+      },
+    },
     "overload-authorization": {
       severity: "error",
       messages: {

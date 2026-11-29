@@ -207,6 +207,16 @@ ${
 ${
   generatedSchemes.length
     ? `
+    // Asked of each call too, for a host that serves the routes without Map...Api().
+    internal static async Task<bool> TakesUnchosen(IServiceProvider provider)
+    {
+        var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
+        var authenticate = await schemes.GetDefaultAuthenticateSchemeAsync();
+        var challenge = await schemes.GetDefaultChallengeSchemeAsync();
+        return authenticate is not null && challenge is not null
+            && Unchosen(provider, authenticate, challenge);
+    }
+
     // ASP.NET Core makes the only scheme the default. One the spec declares for other operations
     // is not accepted for these unless the host names it.
     private static bool Unchosen(
@@ -281,7 +291,17 @@ internal sealed class SpecHandler : AuthorizationHandler<SpecRequirement>
         {
             return;
         }
-
+${
+  undeclared.length && generatedSchemes.length
+    ? `
+        if (requirement.Ways.Length == 0
+            && await AuthorizationSetup.TakesUnchosen(http.RequestServices))
+        {
+            return;
+        }
+`
+    : ""
+}
         foreach (var need in requirement.Needs)
         {
             if (!await Meets(http, context.User, need))

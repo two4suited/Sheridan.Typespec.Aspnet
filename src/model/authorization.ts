@@ -69,6 +69,23 @@ function otherNamespaces(operation: Operation, found: Level[]): Namespace[] {
 }
 
 /**
+ * What an operation comes from that is not around it: the interfaces its own extends, the
+ * namespaces around that interface, and what it copies with `is`, with all that stands around it.
+ * TypeSpec reads no `@useAuth` of these.
+ */
+function origins(program: Program, operation: Operation, found: Level[]): Requirable[] {
+  const around = new Set(found.map((level) => level.declarations[0]));
+  const from = found.flatMap((level) => level.declarations.slice(1));
+  from.push(...otherNamespaces(operation, found));
+  for (let source = operation.sourceOperation; source; source = source.sourceOperation) {
+    const own = levels(program, source);
+    from.push(...own.flatMap((level) => level.declarations));
+    from.push(...otherNamespaces(source, own));
+  }
+  return [...new Set(from)].filter((declaration) => !around.has(declaration));
+}
+
+/**
  * Reports every fault of who may call the operations of a spec. An overload on the route of its
  * base is one endpoint with it, so it must say the same.
  */
@@ -102,7 +119,11 @@ export function authorizationResolver(program: Program) {
   const reported = program.stateMap(StateKeys.reported) as Map<Type, Set<string>>;
 
   function report(
-    code: "empty-authentication" | "combined-no-auth" | "requirement-on-anonymous",
+    code:
+      | "empty-authentication"
+      | "combined-no-auth"
+      | "requirement-on-anonymous"
+      | "unapplied-authentication",
     target: Type,
   ) {
     const codes = reported.get(target) ?? new Set<string>();
@@ -144,6 +165,16 @@ export function authorizationResolver(program: Program) {
       const ignored = found.slice(0, declaring + 1).flatMap((level) => level.declarations);
       for (const declaration of [...ignored, ...others]) {
         if (required(declaration)) report("requirement-on-anonymous", declaration);
+      }
+      // Said where the operation opens only because of a namespace, though what it comes from
+      // asks for a sign-in. A `NoAuth` on the operation or its interface says it is meant.
+      const own = operation.interface ? 2 : 1;
+      const asks = (declaration: Requirable) => {
+        const declared = getAuthentication(program, declaration);
+        return declared !== undefined && !allowsAnonymous(declared);
+      };
+      if (declaring >= own && origins(program, operation, found).some(asks)) {
+        report("unapplied-authentication", operation);
       }
       return { anonymous: true, requirements: [] };
     }

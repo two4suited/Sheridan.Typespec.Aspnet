@@ -75,10 +75,20 @@ interface Items {
   @get
   open(): string[];
 
+  // Takes values, which are not to be read or checked for a caller who may not call.
+  @route("/write")
+  @requiresRole("admin")
+  @post
+  write(@body item: Item, @query @maxValue(10) count: int32): void;
+
   @route("/by-password")
   @useAuth(BasicAuth)
   @get
   byPassword(): string[];
+}
+
+model Item {
+  @maxLength(3) name: string;
 }
 
 model Scoped is OAuth2Auth<

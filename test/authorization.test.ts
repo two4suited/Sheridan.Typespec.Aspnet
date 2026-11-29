@@ -162,7 +162,55 @@ describe("who may call an operation", () => {
       @service ${bearer} @requiresRole("d") namespace Demo { interface Child extends Lib.Base {} }
     `);
 
-    expect(errors).toEqual(["requirement-on-anonymous"]);
+    expect(errors).toEqual(["requirement-on-anonymous", "unapplied-authentication"]);
+  });
+
+  it.each([
+    [
+      "an interface it extends",
+      `@service ${open} namespace Demo { ${bearer} interface Base { @route("/g") x(): void; }
+        @route("/c") interface Child extends Base {} }`,
+    ],
+    [
+      "the namespace of what it copies",
+      `@service ${open} namespace Demo { op x is Lib.source; }
+        ${bearer} namespace Lib { @route("/g") op source(): void; }`,
+    ],
+    [
+      "an interface whose operation it copies",
+      `@service ${open} namespace Demo { op x is Lib.Base.source; }
+        namespace Lib { ${bearer} interface Base { @route("/g") source(): void; } }`,
+    ],
+    [
+      "the namespace around its interface",
+      `@service ${bearer} namespace Demo { interface Child extends Lib.Base {} }
+        ${open} namespace Lib { interface Base { @route("/g") x(): void; } }`,
+    ],
+  ])("warns when a namespace opens what asks for a sign-in on %s", async (_, code) => {
+    const { errors } = await resolve(code);
+
+    expect(errors).toEqual(["unapplied-authentication"]);
+  });
+
+  it.each(["op", "interface"])("says nothing when NoAuth is on the %s itself", async (where) => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo {
+        ${bearer} interface Base { @route("/g") x(): void; }
+        ${where === "interface" ? open : ""} @route("/c") interface Child extends Base {}
+      }
+      ${where === "op" ? `@@useAuth(Demo.Child.x, NoAuth);` : ""}
+    `);
+
+    expect(errors).toEqual([]);
+  });
+
+  it("refuses the service's NoAuth for an operation it is not around", async () => {
+    const { errors } = await resolve(`
+      @service ${open} namespace Demo { interface Child extends Lib.Base {} }
+      namespace Lib { interface Base { @route("/g") x(): void; } }
+    `);
+
+    expect(errors).toEqual(["unread-anonymous"]);
   });
 
   it("copies with is only what the operation itself declares", async () => {
