@@ -348,6 +348,8 @@ The transformers also say what C# types do not: `@operationId`, the type and for
 
 ASP.NET Core describes the cases of a union without schema transformers, and the first use of a type makes its component, so the generated transformer builds each case itself.
 
+It cannot describe a union that holds itself through a model, so `recursive-union` refuses one while a document is served ([ADR 0121](decisions/0121-refuse-a-union-that-holds-itself-when-documented.md)).
+
 `render/shared/documentation.ts` names each operation and describes what its handler or action does not show. Endpoints are given it by calls, and controller actions by a convention on each controller, beside their `[ProducesResponseType]` attributes ([ADR 0091](decisions/0091-describe-controllers-with-a-convention.md)). The generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3` in both styles.
 
 ## HTTP mapping

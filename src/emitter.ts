@@ -38,6 +38,7 @@ import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderPageLinks } from "./render/shared/paging.js";
+import { recursiveUnions } from "./render/shared/recursion.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
@@ -223,6 +224,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     }
   }
   if (openapi && names.services.length > 0) {
+    // Each version declares its own copy, so a union is reported once.
+    for (const source of new Set(recursiveUnions(model).map(({ source }) => source))) {
+      reportDiagnostic(context.program, { code: "recursive-union", target: source });
+    }
     const documented = documentSchemes(model);
     for (const scheme of documented.conflicts) {
       reportDiagnostic(context.program, {

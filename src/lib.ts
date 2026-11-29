@@ -136,6 +136,13 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
       },
     },
+    "recursive-union": {
+      severity: "error",
+      messages: {
+        default:
+          "This union holds itself, and ASP.NET Core cannot describe it in an OpenAPI document. Set the openapi option to false, or remove the cycle.",
+      },
+    },
     "scheme-documented-once": {
       severity: "warning",
       messages: {
