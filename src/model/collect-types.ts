@@ -424,7 +424,7 @@ export class TypeCollector {
       const extra = this.#additionalValue(model);
       const extraEncoding = extra && typeEncoding(this.program, extra);
       const extraConstraints = extra ? heldConstraints(this.program, extra, true) : [];
-      const discriminator = getDiscriminator(this.program, model);
+      const discriminator = this.#discriminator(model);
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
@@ -468,10 +468,21 @@ export class TypeCollector {
     return model.indexer?.value ?? fromBase;
   }
 
+  /**
+   * The `@discriminator` of a model that other models are told apart by. A model that none derives
+   * from, and that declares the property itself, is an ordinary model holding it.
+   */
+  #discriminator(model: Model) {
+    const found = getDiscriminator(this.program, model);
+    const alone =
+      found && model.derivedModels.length === 0 && model.properties.has(found.propertyName);
+    return alone ? undefined : found;
+  }
+
   /** True for a model in a `@discriminator` hierarchy. */
   isPolymorphic(model: Model): boolean {
     for (let current: Model | undefined = model; current; current = current.baseModel) {
-      if (getDiscriminator(this.program, current)) return true;
+      if (this.#discriminator(current)) return true;
     }
     return false;
   }
@@ -531,7 +542,7 @@ export class TypeCollector {
       const base = model.baseModel;
       const recordBase = base && isPlainRecord(this.program, base);
       const extra = this.#additionalValue(model);
-      const discriminator = getDiscriminator(this.program, model);
+      const discriminator = this.#discriminator(model);
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
       const name = model.name || undefined;
       const extraEncoding = extra && typeEncoding(this.program, extra);

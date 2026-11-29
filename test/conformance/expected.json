@@ -103,9 +103,7 @@
     "type/model/inheritance/single-discriminator": {
       "failed": [
         "Type_Model_Inheritance_SingleDiscriminator_getMissingDiscriminator",
-        "Type_Model_Inheritance_SingleDiscriminator_getNoSubtypesModel",
-        "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator",
-        "Type_Model_Inheritance_SingleDiscriminator_putNoSubtypesModel"
+        "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
       ]
     },
     "type/model/visibility": {
@@ -250,9 +248,7 @@
     "type/model/inheritance/single-discriminator": {
       "failed": [
         "Type_Model_Inheritance_SingleDiscriminator_getMissingDiscriminator",
-        "Type_Model_Inheritance_SingleDiscriminator_getNoSubtypesModel",
-        "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator",
-        "Type_Model_Inheritance_SingleDiscriminator_putNoSubtypesModel"
+        "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
       ]
     },
     "type/model/visibility": {

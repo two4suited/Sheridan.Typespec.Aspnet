@@ -25,6 +25,17 @@ public class ModelTests
     private static Widget Read(string json) => JsonSerializer.Deserialize<Widget>(json, Options)!;
 
     [Fact]
+    public void ReadsADiscriminatedModelThatNoneDerivesFrom()
+    {
+        const string json = """{"kind":"salmon","size":10}""";
+
+        var fish = JsonSerializer.Deserialize<Fish>(json, Options)!;
+
+        Assert.Equal("salmon", fish.Kind);
+        Assert.Equal(json, JsonSerializer.Serialize(fish, Options));
+    }
+
+    [Fact]
     public void ReadsRequiredPropertiesAndAppliesDefaults()
     {
         var widget = Read(Minimal);

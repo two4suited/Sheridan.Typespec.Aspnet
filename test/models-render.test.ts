@@ -18,6 +18,26 @@ describe("model files", () => {
     await expect(getFile(outputs, "Widget.cs")).toMatchFileSnapshot("snapshots/Widget.cs");
   });
 
+  it("writes a discriminated model that none derives from as a model holding it", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { kind: string; size: int32; }
+      op read(): Fish;
+    `);
+
+    const model = getFile(outputs, "Fish.cs");
+    expect(model).toContain("public sealed record Fish");
+    expect(model).toContain("public required string Kind");
+    expect(model).not.toContain("JsonPolymorphic");
+  });
+
+  it("keeps one abstract where nothing declares the property", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { size: int32; } op read(): Fish;
+    `);
+
+    expect(getFile(outputs, "Fish.cs")).toContain("public abstract record Fish");
+  });
+
   it("uses enumerables when asked", async () => {
     const { outputs } = await Emitter.compile(
       `${service} model Widget { tags: string[]; } op read(): Widget;`,

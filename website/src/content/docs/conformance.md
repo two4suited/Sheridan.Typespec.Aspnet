@@ -46,7 +46,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | Scenarios | Fault |
 |---|---|
 | `encode/bytes`: a whole body of base64url bytes | The encoding is not applied: such a request is refused with `400`, and a response is written as base64 ([issue 169](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/169)) |
-| `type/model/inheritance/single-discriminator`: a discriminated model with no derived models | It is generated as abstract, so the server cannot read it ([issue 170](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/170)) |
 | `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
 
 ### Differences kept
