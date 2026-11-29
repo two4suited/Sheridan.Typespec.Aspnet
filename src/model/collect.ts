@@ -166,6 +166,10 @@ function collectScheme(auth: HttpAuth): AuthSchemeModel {
         ...("authorizationUrl" in flow && { authorizationUrl: flow.authorizationUrl }),
         ...("tokenUrl" in flow && { tokenUrl: flow.tokenUrl }),
         ...(flow.refreshUrl && { refreshUrl: flow.refreshUrl }),
+        scopes: flow.scopes.map(({ value, description }) => ({
+          value,
+          ...(description && { doc: description }),
+        })),
       })),
     }),
   };

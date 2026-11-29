@@ -33,6 +33,12 @@ export function documentationWriter(
 ) {
   const documentation = `global::${rootNamespace}.Documentation`;
   const names = new Set<string>();
+  const anonymous = new Set(
+    model.services
+      .flatMap(({ authSchemes }) => authSchemes)
+      .filter(({ type }) => type === "noAuth")
+      .map(({ id }) => id),
+  );
 
   return function describe(
     group: string,
@@ -150,8 +156,21 @@ export function documentationWriter(
     // Operations sharing a route have one entry, which lists what any of them takes.
     const types =
       body && !byHand && listed && !(controllers && sharesBody) ? body.contentTypes : [];
+    // Each way to sign in lists the schemes it needs. One that needs none lets anyone call.
+    const security = contract.operation.operation.auth.map((option) => {
+      const schemes = option.requirements
+        .filter(({ scheme }) => !anonymous.has(scheme))
+        .map(({ scheme, scopes }) => {
+          const list = scopes.map(stringLiteral).join(", ");
+          return `new ${documentation}.DocumentedScheme(${stringLiteral(scheme)}, new string[] { ${list} })`;
+        });
+      return `new ${documentation}.DocumentedScheme[] { ${schemes.join(", ")} }`;
+    });
     const parts = [
       array("DocumentedResponse", responses),
+      ...(security.length
+        ? [`Security: new ${documentation}.DocumentedScheme[][] { ${security.join(", ")} }`]
+        : []),
       ...(version ? [`Id: ${stringLiteral(id)}`] : []),
       ...(types.length ? [`SentAs: new string[] { ${types.map(stringLiteral).join(", ")} }`] : []),
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),

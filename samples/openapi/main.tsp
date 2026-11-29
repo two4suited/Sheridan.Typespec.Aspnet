@@ -104,3 +104,38 @@ interface Times {
   @route("/dates") @put dates(@body body: utcDateTime[]): offsetDateTime[];
   @route("/durations") @put durations(@body body: duration[]): Record<duration>;
 }
+
+// Each way to sign in, and operations that ask for them in turn.
+model Flow {
+  type: OAuth2FlowType.implicit;
+  authorizationUrl: "https://login.example.com/authorize";
+  scopes: ["read", "write"];
+}
+
+@route("/signed")
+interface Signed {
+  @route("/bearer")
+  @useAuth(BearerAuth)
+  @get
+  bearer(): void;
+  @route("/key")
+  @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">)
+  @get
+  key(): void;
+  @route("/basic")
+  @useAuth(BasicAuth)
+  @get
+  basic(): void;
+  @route("/scoped")
+  @useAuth(OAuth2Auth<[Flow], ["read"]>)
+  @get
+  scoped(): void;
+  @route("/either")
+  @useAuth(BearerAuth | NoAuth)
+  @get
+  either(): void;
+  @route("/both")
+  @useAuth([BearerAuth, ApiKeyAuth<ApiKeyLocation.header, "x-key">])
+  @get
+  both(): void;
+}

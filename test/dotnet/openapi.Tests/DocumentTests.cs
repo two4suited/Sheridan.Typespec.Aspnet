@@ -33,7 +33,16 @@ public sealed class Documents : IAsyncLifetime
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
+        builder.Configuration["Authentication:Schemes:OAuth2Auth:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:OAuth2Auth:ValidAudiences:0"] = "sample";
         builder.Services.AddOpenApiApi();
+        builder.Services.AddSingleton(DispatchProxy.Create<ISignedService, NoService>());
+        builder.Services.AddSingleton(
+            DispatchProxy.Create<OpenApi.Authentication.IApiKeyAuthValidator, NoService>());
+        builder.Services.AddSingleton(
+            DispatchProxy.Create<OpenApi.Authentication.IBasicAuthValidator, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
@@ -199,6 +208,46 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
     {
         var expected = Describe(documents.Expected);
         var served = Describe(documents.Served);
+
+        Assert.True(
+            expected.SequenceEqual(served),
+            "Only in the spec's document:\n" + string.Join("\n", expected.Except(served))
+            + "\nOnly in the served document:\n" + string.Join("\n", served.Except(expected)));
+    }
+
+    /// <summary>The schemes of a document, and the ways to sign in to each operation.</summary>
+    private static string[] Security(JsonNode document)
+    {
+        static string Way(JsonNode? way) => string.Join(" and ", way!.AsObject()
+            .Select(scheme => $"{scheme.Key}[{string.Join(",", scheme.Value!.AsArray().Select(s => s!.ToString()))}]")
+            .Order(StringComparer.Ordinal));
+
+        var lines = new List<string>();
+        foreach (var scheme in document["components"]?["securitySchemes"]?.AsObject() ?? [])
+        {
+            var found = scheme.Value!;
+            lines.Add($"{scheme.Key}: {found["type"]} {found["scheme"]?.ToString().ToLowerInvariant()} "
+                + $"{found["in"]} {found["name"]} {found["flows"]?["implicit"]?["authorizationUrl"]} "
+                + string.Join(",", found["flows"]?["implicit"]?["scopes"]?.AsObject().Select(s => s.Key) ?? []));
+        }
+
+        foreach (var (name, operation) in Operations(document))
+        {
+            var ways = (operation["security"] ?? document["security"])?.AsArray();
+            // No way listed, and one that asks for nothing, both let anyone call.
+            var listed = ways?.Select(Way).Where(way => way.Length > 0).Order(StringComparer.Ordinal).ToArray();
+            lines.Add($"{name}: {(listed is null ? "" : string.Join(" or ", listed))}"
+                + (ways is { Count: > 0 } && ways.Any(way => way!.AsObject().Count == 0) ? " or anyone" : ""));
+        }
+
+        return [.. lines.Order(StringComparer.Ordinal)];
+    }
+
+    [Fact]
+    public void DescribesHowToSignInAsTheSpecDoes()
+    {
+        var expected = Security(documents.Expected);
+        var served = Security(documents.Served);
 
         Assert.True(
             expected.SequenceEqual(served),

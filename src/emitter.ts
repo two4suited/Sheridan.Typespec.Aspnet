@@ -224,13 +224,25 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (openapi && names.services.length > 0) {
     files.push({
       path: "Documentation/OpenApi.cs",
-      content: renderOpenApi(options.rootNamespace, controllers, [
-        ...new Set(
-          model.services
-            .flatMap(({ groups }) => groups.flatMap((group) => group.operations))
-            .flatMap(({ version }) => (version ? [documentName(version.value)] : [])),
-        ),
-      ]),
+      content: renderOpenApi(
+        options.rootNamespace,
+        controllers,
+        [
+          ...new Set(
+            model.services
+              .flatMap(({ groups }) => groups.flatMap((group) => group.operations))
+              .flatMap(({ version }) => (version ? [documentName(version.value)] : [])),
+          ),
+        ],
+        [
+          ...new Map(
+            model.services
+              .flatMap(({ authSchemes }) => authSchemes)
+              .filter(({ type }) => type !== "noAuth")
+              .map((scheme) => [scheme.id, scheme]),
+          ).values(),
+        ],
+      ),
     });
   }
   if (context.program.hasError()) {
