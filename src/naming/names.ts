@@ -7,6 +7,7 @@ import type {
   TypeDeclaration,
   TypeId,
   TypeRef,
+  VersionRef,
 } from "../model/types.js";
 import { pascalCase } from "./identifiers.js";
 import { nameServices, type ServiceName } from "./services.js";
@@ -94,13 +95,13 @@ export function assignNames(
   const taken = new Set<string>();
   const namespaces = new Set<string>();
   for (const type of declarations) {
-    const parts = [rootNamespace, ...relativeNamespace(model, rootNamespace, type.namespace)];
+    const parts = [rootNamespace, ...versionedNamespace(model, rootNamespace, type)];
     for (let length = 1; length <= parts.length; length++) {
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
   }
   for (const group of model.services.flatMap((service) => service.groups)) {
-    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group.namespace)];
+    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group)];
     for (let length = 1; length <= parts.length; length++) {
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
@@ -124,7 +125,7 @@ export function assignNames(
   // Types written by name choose first, so a derived or inline type never takes their name.
   const rank = (type: TypeDeclaration) => (type.name === undefined ? 2 : isShape(type) ? 1 : 0);
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
-    const relative = namespaceOf(model, rootNamespace, type.namespace);
+    const relative = namespaceOf(model, rootNamespace, type);
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
     const candidates = typeCandidates(model, type).map(shorten);
@@ -252,7 +253,7 @@ export function assignNames(
     program,
     model,
     rootNamespace,
-    (namespace) => namespaceOf(model, rootNamespace, namespace),
+    (group) => namespaceOf(model, rootNamespace, group),
     claim,
     describe,
     style,
@@ -262,12 +263,35 @@ export function assignNames(
   return { types: new Map(declarations.map((t) => [t.id, types.get(t.id)!])), members, services };
 }
 
-/** The namespace parts below the root of a type or interface from a namespace of the spec. */
-function namespaceOf(model: ApiModel, rootNamespace: string, namespace: string[]): string[] {
+/** Where a type or interface comes from. */
+interface Placed {
+  namespace: string[];
+  version?: VersionRef;
+}
+
+/** The namespace parts below the root of a type or interface of the spec. */
+function namespaceOf(model: ApiModel, rootNamespace: string, placed: Placed): string[] {
   // A namespace from the spec must not merge with one of the emitter's own.
-  return relativeNamespace(model, rootNamespace, namespace).map((part, index) =>
+  return versionedNamespace(model, rootNamespace, placed).map((part, index) =>
     index === 0 && ownNamespaces.includes(part) ? `${part}Types` : part,
   );
+}
+
+/**
+ * The relative namespace, with that of its version for a versioned service (ADR 0020). The version
+ * follows the namespace of the service, and what is declared outside it goes below the version too.
+ */
+function versionedNamespace(
+  model: ApiModel,
+  rootNamespace: string,
+  { namespace, version }: Placed,
+): string[] {
+  const relative = relativeNamespace(model, rootNamespace, namespace);
+  if (!version) return relative;
+  const service = relativeNamespace(model, rootNamespace, version.service);
+  const inside = version.service.every((part, index) => namespace[index] === part);
+  const below = inside ? relative.slice(service.length) : relative;
+  return [...service, pascalCase(version.name), ...below];
 }
 
 /**
@@ -276,7 +300,9 @@ function namespaceOf(model: ApiModel, rootNamespace: string, namespace: string[]
  * namespace hides the root.
  */
 function relativeNamespace(model: ApiModel, rootNamespace: string, namespace: string[]): string[] {
-  const service = model.services.length === 1 ? model.services[0].namespace : undefined;
+  // The versions of a service share its namespace.
+  const declared = new Set(model.services.map((found) => found.namespace.join(".")));
+  const service = declared.size === 1 ? model.services[0].namespace : undefined;
   if (service?.every((part, index) => namespace[index] === part)) {
     namespace = namespace.slice(service.length);
   } else {

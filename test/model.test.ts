@@ -1,6 +1,8 @@
 import { expectDiagnosticEmpty, expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
 import { collectModel } from "../dist/src/model/collect.js";
+import { policiesOf } from "../dist/src/render/shared/policies.js";
+import { planRoutes } from "../dist/src/render/shared/routes.js";
 import type {
   ApiModel,
   ModelDeclaration,
@@ -540,15 +542,165 @@ describe("details later features need", () => {
   });
 });
 
+const versionedSpec = (body: string, namespace = "") => `
+  using TypeSpec.Versioning;
+  @service @versioned(Versions) ${namespace} namespace Demo;
+  enum Versions { v1, v2: "2024-01-01" }
+  ${body}
+`;
+
+async function collectVersions(body: string, namespace = ""): Promise<ApiModel> {
+  const { program } = await HttpTester.import("@typespec/versioning").compile(
+    versionedSpec(body, namespace),
+  );
+  return collectModel(program);
+}
+
+/** The operations of one version, by name. */
+const operationsOf = (model: ApiModel, version: number) =>
+  new Map(
+    model.services[version].groups
+      .flatMap((group) => group.operations)
+      .map((found) => [found.name, found]),
+  );
+
 describe("versioning", () => {
-  it("reports a versioned service rather than merging its versions", async () => {
-    const diagnostics = await EmitterTester.import("@typespec/versioning").diagnose(`
-      using TypeSpec.Versioning;
-      @service @versioned(Versions) namespace Demo;
-      enum Versions { v1, v2 }
+  it("reads each version as a service with its own operations and types", async () => {
+    const model = await collectVersions(`
+      model A {
+        @renamedFrom(Versions.v2, "old") named: string;
+        @added(Versions.v2) extra?: string;
+      }
+      op read(): A;
+      @added(Versions.v2) @route("/more") op more(): A;
     `);
 
-    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/versioning-unsupported" });
+    expect(model.services.map((service) => service.version)).toEqual([
+      { name: "v1", service: ["Demo"] },
+      { name: "v2", service: ["Demo"] },
+    ]);
+    expect([...operationsOf(model, 0).keys()]).toEqual(["read"]);
+    expect([...operationsOf(model, 1).keys()]).toEqual(["read", "more"]);
+    const shapes = [...model.types.values()]
+      .filter((type) => type.name === "A")
+      .map((type) => [
+        type.version?.name,
+        (type as ModelDeclaration).properties.map((p) => p.name),
+      ]);
+    expect(shapes).toEqual([
+      ["v1", ["old"]],
+      ["v2", ["named", "extra"]],
+    ]);
+  });
+
+  it("starts the route with the version when the spec does not say how it is sent", async () => {
+    const model = await collectVersions("op read(): string;");
+
+    expect(operationsOf(model, 1).get("read")!.version).toEqual({
+      value: "2024-01-01",
+      required: [],
+      server: false,
+      prefix: true,
+    });
+  });
+
+  it("takes a version declared in the query or a header from there", async () => {
+    const model = await collectVersions(`
+      @route("/a") op query(@query("api-version") version: Versions): string;
+      @route("/b") op header(@header("x-version") version: Versions): string;
+    `);
+
+    const found = operationsOf(model, 0);
+    expect(found.get("query")!.version).toMatchObject({
+      required: [{ in: "query", name: "api-version" }],
+      prefix: false,
+    });
+    expect(found.get("header")!.version).toMatchObject({
+      required: [{ in: "header", name: "x-version" }],
+      prefix: false,
+    });
+    expect(found.get("query")!.parameters[0].type).toMatchObject({
+      kind: "enumMember",
+      member: "v1",
+    });
+  });
+
+  it("writes a version in the path into the route, which takes no input for it", async () => {
+    const model = await collectVersions(
+      '@route("/{version}/items") op read(@path version: Versions): string;',
+    );
+
+    expect(operationsOf(model, 1).get("read")).toMatchObject({
+      uriTemplate: "/2024-01-01/items",
+      parameters: [],
+      version: { prefix: false },
+    });
+  });
+
+  it("writes a version in the server path into the server URL", async () => {
+    const model = await collectVersions(
+      "op read(): string;",
+      '@server("{endpoint}/{version}", "Demo", { endpoint: url, version: Versions })',
+    );
+
+    expect(model.services.map((service) => service.servers[0].url)).toEqual([
+      "{endpoint}/v1",
+      "{endpoint}/2024-01-01",
+    ]);
+    expect(operationsOf(model, 0).get("read")!.version!.prefix).toBe(false);
+  });
+
+  it("says who may call the operations of each version", async () => {
+    const model = await collectVersions(
+      `
+        op read(): string;
+        @route("/open") @useAuth(NoAuth) @added(Versions.v2) op open(): string;
+      `,
+      "@useAuth(BearerAuth)",
+    );
+
+    expect(policiesOf(model).map((policy) => policy.name)).toEqual([
+      "Spec.v1.Demo.read",
+      "Spec.v2.Demo.read",
+    ]);
+    expect(operationsOf(model, 1).get("open")!.anonymous).toBe(true);
+  });
+
+  it("starts routes with the version when the server path holding it is ignored", async () => {
+    const [{ program }] = await HttpTester.import("@typespec/versioning").compileAndDiagnose(
+      versionedSpec(
+        "op read(): string;",
+        '@server("{endpoint}/{version}/{tenant}", "Demo", { endpoint: url, version: Versions, tenant: string })',
+      ),
+    );
+    const routes = planRoutes(program, collectModel(program)).routes;
+
+    expect([...routes.values()].map((route) => route.segments.map((part) => part.text))).toEqual([
+      ["v1"],
+      ["2024-01-01"],
+    ]);
+  });
+
+  it("refuses a version sent in a cookie", async () => {
+    const diagnostics = await EmitterTester.import(
+      "@typespec/http",
+      "@typespec/versioning",
+    ).diagnose(versionedSpec("using Http; op read(@cookie version: Versions): string;"));
+
+    expect(diagnostics.map((found) => found.code)).toContain(
+      "sheridan-typespec-aspnet/version-cookie",
+    );
+  });
+
+  it("refuses a version that may be left out", async () => {
+    const diagnostics = await EmitterTester.import(
+      "@typespec/http",
+      "@typespec/versioning",
+    ).diagnose(versionedSpec("using Http; op read(@query version?: Versions): string;"));
+
+    expect(diagnostics.map((found) => found.code)).toContain(
+      "sheridan-typespec-aspnet/optional-version-parameter",
+    );
   });
 });
 

@@ -164,14 +164,14 @@ export function nameServices(
   program: Program,
   model: ApiModel,
   rootNamespace: string,
-  namespaceOf: (namespace: string[]) => string[],
+  namespaceOf: (group: GroupModel) => string[],
   claim: (relative: string[], wanted: string, target: Type) => { name: string; file: string },
   describe: (ref: TypeRef) => string,
   style: "minimal" | "controllers" = "minimal",
 ): ServiceName[] {
   const services = model.services.flatMap((service) =>
     service.groups.map((group) => {
-      const relative = namespaceOf(group.namespace);
+      const relative = namespaceOf(group);
       // Operations outside any namespace have a group without a name.
       const groupName = pascalCase(group.name || rootNamespace.split(".").at(-1)!);
       const { name, file } = claim(relative, `I${groupName}Service`, group.source);

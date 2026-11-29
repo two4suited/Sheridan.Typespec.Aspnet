@@ -8,11 +8,9 @@ import {
   serializeValueAsJson,
   type Model,
   type ModelProperty,
-  type Namespace,
   type Program,
 } from "@typespec/compiler";
 import {
-  getAllHttpServices,
   getPatchOptions,
   getServers,
   isBody,
@@ -44,6 +42,7 @@ import {
   type BodyRule,
 } from "./collect-types.js";
 import { exampleOf, operationExamples } from "./examples.js";
+import { readServices, serverUrl, versioned, type SnapshotVersion } from "./versions.js";
 import type {
   ApiModel,
   AuthSchemeModel,
@@ -58,17 +57,15 @@ import type {
 
 /** Reads a compiled program into the style-neutral model. Problems are reported as diagnostics. */
 export function collectModel(program: Program): ApiModel {
-  const [services, diagnostics] = getAllHttpServices(program);
-  program.reportDiagnostics(diagnostics);
-
   // Also said here, for a spec that does not import this library, which runs no validator.
   checkAuthorization(program);
   const collector = new TypeCollector(program);
   const authorize = authorizationResolver(program);
-  return {
-    services: services.map((service) => collectService(program, collector, authorize, service)),
-    types: collector.types,
-  };
+  const services = readServices(program).map(({ service, version }) => {
+    collector.readFor(version?.ref);
+    return collectService(program, collector, authorize, service, version);
+  });
+  return { services, types: collector.types };
 }
 
 function collectService(
@@ -76,12 +73,10 @@ function collectService(
   collector: TypeCollector,
   authorize: ReturnType<typeof authorizationResolver>,
   service: HttpService,
+  version: SnapshotVersion | undefined,
 ): ServiceModel {
-  // Generating a versioned service as one would silently merge its versions.
-  if (isVersioned(service.namespace)) {
-    reportDiagnostic(program, { code: "versioning-unsupported", target: service.namespace });
-  }
   const authentication = resolveAuthentication(service);
+  const servers = getServers(program, service.namespace) ?? [];
   const groups = new Map<HttpOperation["container"], GroupModel>();
 
   for (const operation of service.operations) {
@@ -97,6 +92,7 @@ function collectService(
         name: getFriendlyName(program, container) ?? container.name,
         namespace: namespacePath(container.namespace),
         kind: container.kind === "Interface" ? "interface" : "namespace",
+        ...(version && { version: version.ref }),
         operations: [],
         ...tagList(getAllTags(program, container)),
         source: container,
@@ -115,8 +111,9 @@ function collectService(
     if (!authorization.anonymous && offersNone) {
       reportDiagnostic(program, { code: "unread-anonymous", target: operation.operation });
     }
+    const collected = collectOperation(program, collector, operation, group.name);
     group.operations.push({
-      ...collectOperation(program, collector, operation, group.name),
+      ...(version ? versioned(program, collected, version, servers) : collected),
       ...authorization,
       auth: auth.options.map((option) => ({
         requirements: option.all.map((ref) => ({
@@ -129,9 +126,10 @@ function collectService(
 
   return {
     ...documentation(program, service.namespace),
+    ...(version && { version: version.ref }),
     namespace: namespacePath(service.namespace),
-    servers: (getServers(program, service.namespace) ?? []).map((server) => ({
-      url: server.url,
+    servers: servers.map((server) => ({
+      url: version ? serverUrl(server, version) : server.url,
       ...(server.description && { description: server.description }),
     })),
     authSchemes: authentication.schemes.map(collectScheme),
@@ -142,13 +140,6 @@ function collectService(
 
 function tagList(tags: readonly string[] | undefined) {
   return tags?.length ? { tags: [...tags] } : {};
-}
-
-function isVersioned(namespace: Namespace): boolean {
-  for (let current: Namespace | undefined = namespace; current; current = current.namespace) {
-    if (current.decorators.some((applied) => applied.decorator.name === "$versioned")) return true;
-  }
-  return false;
 }
 
 function collectScheme(auth: HttpAuth): AuthSchemeModel {

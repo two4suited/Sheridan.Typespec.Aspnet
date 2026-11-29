@@ -187,10 +187,10 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`A request cannot tell "${"operation"}" from "${"other"}", which has the same verb and route. Give each a different Content-Type on a required body, or a different fixed value of the same required query parameter or header.`,
       },
     },
-    "versioning-unsupported": {
+    "versioning-unavailable": {
       severity: "error",
       messages: {
-        default: "Versioned services cannot be generated yet.",
+        default: "Install @typespec/versioning to generate a versioned service.",
       },
     },
     "project-name-required": {
@@ -288,6 +288,18 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default:
           "TypeSpec takes NoAuth for this operation from the service, which is not around it, so whether anyone may call it is unclear. Declare @useAuth on the operation or its interface.",
+      },
+    },
+    "optional-version-parameter": {
+      severity: "error",
+      messages: {
+        default: paramMessage`"${"name"}" says which version a request is for, so it cannot be optional.`,
+      },
+    },
+    "version-cookie": {
+      severity: "error",
+      messages: {
+        default: paramMessage`"${"name"}" is a cookie typed as the version enum, which cannot choose a version. Send the version in the path, the query or a header.`,
       },
     },
     "overload-authorization": {

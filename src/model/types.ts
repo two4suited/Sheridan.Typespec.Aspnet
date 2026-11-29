@@ -81,6 +81,8 @@ export interface PropertyModel extends Documented {
 }
 
 interface DeclarationBase extends Documented {
+  /** Set for a type read for one version of a service. */
+  version?: VersionRef;
   id: TypeId;
   /** Undefined for types written inline. */
   name: string | undefined;
@@ -228,8 +230,30 @@ export interface AuthSchemeModel extends Documented {
   flows?: { type: string; authorizationUrl?: string; tokenUrl?: string; refreshUrl?: string }[];
 }
 
+/** The API version a group of operations, or a type, was read for. */
+export interface VersionRef {
+  /** The name of the member of the version enum. */
+  name: string;
+  /** The namespace of the versioned service. */
+  service: string[];
+}
+
+/** How a request says which version it is for (ADR 0105). */
+export interface OperationVersion {
+  /** The value a request names the version by, such as "v1" or "2024-01-01". */
+  value: string;
+  /** The query values and headers declared with the version enum, which must hold `value`. */
+  required: { in: "query" | "header"; name: string }[];
+  /** True when only the server path says it, which routes may not be able to start with. */
+  server: boolean;
+  /** True when the spec says nowhere how the version is sent, so the route starts with it. */
+  prefix: boolean;
+}
+
 export interface OperationModel extends Documented {
   name: string;
+  /** Set for operations of a versioned service. */
+  version?: OperationVersion;
   verb: "get" | "put" | "post" | "patch" | "delete" | "head";
   /** Route, such as "/widgets/{id}". */
   path: string;
@@ -270,6 +294,7 @@ export interface GroupModel extends Documented {
   name: string;
   namespace: string[];
   kind: "interface" | "namespace";
+  version?: VersionRef;
   operations: OperationModel[];
   /** Names given by `@tag` on the group and the namespaces around it. */
   tags?: string[];
@@ -277,6 +302,8 @@ export interface GroupModel extends Documented {
 }
 
 export interface ServiceModel extends Documented {
+  /** Set for one version of a versioned service, which is a service of its own (ADR 0020). */
+  version?: VersionRef;
   /** Empty for operations outside any named namespace, whose group then has an empty name. */
   namespace: string[];
   servers: { url: string; description?: string }[];

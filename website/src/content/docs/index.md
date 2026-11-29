@@ -7,7 +7,7 @@ hero: {}
 ---
 
 :::caution[Early development]
-The emitter generates Minimal API or controller servers: models, routes, binding, validation, responses, errors, OpenAPI, authentication and authorization, service interfaces and a host with stubs. Advanced HTTP features are not generated yet.
+The emitter generates Minimal API or controller servers: models, routes, binding, validation, responses, errors, OpenAPI, authentication and authorization, API versions, service interfaces and a host with stubs. Pagination, files and streaming are not generated yet.
 :::
 
 - [Quick start](/quick-start/)

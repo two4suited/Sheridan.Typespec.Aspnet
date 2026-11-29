@@ -37,6 +37,7 @@ export default defineConfig({
             { slug: "minimal-api" },
             { slug: "controllers" },
             { slug: "authorization" },
+            { slug: "versioning" },
           ],
         },
         { label: "Examples", items: [{ slug: "petstore" }] },

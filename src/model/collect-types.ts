@@ -55,6 +55,7 @@ import type {
   TypeDeclaration,
   TypeId,
   TypeRef,
+  VersionRef,
 } from "./types.js";
 
 export function namespacePath(namespace: Namespace | undefined): string[] {
@@ -243,10 +244,21 @@ export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
   #count = 0;
   /** Declared types, keyed by the TypeSpec type and then by which properties were kept. */
-  readonly #ids = new Map<Type, Map<string, TypeId>>();
+  #ids = new Map<Type, Map<string, TypeId>>();
+  readonly #unversioned = this.#ids;
+  #version: VersionRef | undefined;
   readonly #propertyKeys = new Map<ModelProperty, number>();
 
   constructor(private readonly program: Program) {}
+
+  /**
+   * Says which version is read next. Each version declares its own types, even those that are the
+   * same in all of them (ADR 0020).
+   */
+  readFor(version: VersionRef | undefined): void {
+    this.#version = version;
+    this.#ids = version ? new Map() : this.#unversioned;
+  }
 
   reference(type: Type, usage: string[]): TypeRef {
     if (isUnknownType(type)) return { kind: "unknown" };
@@ -606,6 +618,7 @@ export class TypeCollector {
       name: getFriendlyName(this.program, type) ?? name,
       ...(getFriendlyName(this.program, type) !== undefined && { friendlyName: true }),
       namespace: namespacePath(namespace),
+      ...(this.#version && { version: this.#version }),
       templateArguments: args.map((argument) => this.#templateArgument(argument, usage)),
       usage,
       source: type,

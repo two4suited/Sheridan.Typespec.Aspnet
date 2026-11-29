@@ -24,7 +24,8 @@ export function policiesOf(model: ApiModel): OperationPolicy[] {
     service.groups.flatMap((group) =>
       group.operations.flatMap((operation) => {
         if (operation.anonymous) return [];
-        const wanted = ["Spec", ...group.namespace, group.name, operation.name]
+        const version = group.version?.name ?? "";
+        const wanted = ["Spec", version, ...group.namespace, group.name, operation.name]
           .filter((part, index, parts) => part && part !== parts[index - 1])
           .join(".");
         let name = wanted;
