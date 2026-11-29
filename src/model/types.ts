@@ -258,6 +258,8 @@ export interface OperationModel extends Documented {
   /** Route, such as "/widgets/{id}". */
   path: string;
   uriTemplate: string;
+  /** True for an operation marked `@list`, which returns one page of a list. */
+  paged?: boolean;
   /** True when other operations share this verb and route, and must be told apart. */
   sharedRoute: boolean;
   /** For PATCH: true when every property is treated as optional. */
