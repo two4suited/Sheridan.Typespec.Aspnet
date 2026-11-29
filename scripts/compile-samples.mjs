@@ -163,10 +163,10 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   // The stubs of the host are compiled into the tests and run there.
   const projects = readdirSync(host).filter((name) => name.endsWith(".Api"));
   await start(join(host, projects[0]));
-  // One sample is tested from end to end through its scaffolded host.
   // What the tests are told of the variant they run against.
   const constant = mocks ? "MOCKS" : controllers ? "CONTROLLERS" : undefined;
   const constants = constant ? [`-p:ExtraConstants=${constant}`] : [];
+  // One sample is tested from end to end through its scaffolded host.
   if (sample === "widgets") {
     const project = join(host, projects[0], `${projects[0]}.csproj`);
     const given = [`-p:HostProject=${project}`, ...constants];
