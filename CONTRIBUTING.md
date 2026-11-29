@@ -108,7 +108,7 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
    ```markdown
    ## Claude Opus review
 
-   **Result: ✅ ready to merge once CI passes.** 3 findings: 2 fixed, 1 not changed.
+   **Result: ✅ ready to merge.** 3 findings: 2 fixed, 1 not changed.
 
    | Severity | Found | ✅ Fixed | 📝 Documented | ➖ Not changed |
    |---|---:|---:|---:|---:|
@@ -130,7 +130,7 @@ Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review
    ```
 
    One row per finding, most severe first, each with its solution: what was done, not only that it was done. Link the issue for anything deferred.
-6. Merge only when CI passes. The repository's plan does not allow requiring this, so check it yourself.
+6. Merge once GitHub reports the pull request able to merge and no check has failed, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Fix a failure that shows up on `main` first.
 7. Delete the branch. GitHub removes the remote one on merge ([ADR 0018](docs/decisions/0018-delete-branches-after-merge.md)).
 
 ## Releases

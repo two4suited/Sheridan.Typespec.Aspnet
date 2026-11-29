@@ -1,7 +1,7 @@
 // ASP.NET Core route templates, and how operations sharing one are told apart.
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
-import type { ApiModel, OperationModel, TypeRef } from "../../model/types.js";
+import type { ApiModel, OperationModel, ServiceModel, TypeRef } from "../../model/types.js";
 
 export interface Segment {
   /** As written in an ASP.NET Core route template. */
@@ -41,6 +41,39 @@ function decode(text: string): string {
   } catch {
     return text;
   }
+}
+
+/** A segment of a route that holds only text. */
+function literalSegment(text: string): Segment {
+  return { text: decode(text).replaceAll("{", "{{").replaceAll("}", "}}"), trailing: false };
+}
+
+/**
+ * The path of a server URL, without its last `/`. A URL that does not start with `/` starts with
+ * its host, or with a parameter standing for one.
+ */
+function pathOf(url: string): string {
+  const [address] = url.split(/[?#]/);
+  const rest = address.replace(/^([^/]*:)?\/\//, "");
+  const from = rest !== address || !address.startsWith("/") ? rest.indexOf("/") : 0;
+  return from < 0 ? "" : rest.slice(from).replace(/\/+$/, "");
+}
+
+/**
+ * The segments every route of a service starts with: the path its servers agree on. Nothing is
+ * added, with a warning, when they differ or the path holds a parameter.
+ */
+function serverPrefix(program: Program, service: ServiceModel): Segment[] {
+  const paths = [...new Set(service.servers.map((server) => pathOf(server.url)))];
+  if (paths.length > 1 || paths[0]?.includes("{")) {
+    reportDiagnostic(program, {
+      code: "server-path-ignored",
+      format: { paths: paths.map((path) => `"${path || "/"}"`).join(", ") },
+      target: service.source,
+    });
+    return [];
+  }
+  return (paths[0] ?? "").split("/").filter(Boolean).map(literalSegment);
 }
 
 /** Reads the URI template of an operation. Returns what is wrong when ASP.NET Core cannot map it. */
@@ -222,8 +255,13 @@ export interface Routing {
 /** Reads every route, and works out how requests reach operations that share one. */
 export function planRoutes(program: Program, model: ApiModel): Routing {
   const routes = new Map<OperationModel, Route>();
-  const operations = model.services.flatMap((s) => s.groups.flatMap((group) => group.operations));
-  for (const operation of operations) {
+  const operations = model.services.flatMap((service) => {
+    const prefix = serverPrefix(program, service);
+    return service.groups.flatMap((group) =>
+      group.operations.map((operation) => ({ operation, prefix })),
+    );
+  });
+  for (const { operation, prefix } of operations) {
     const route = parseRoute(operation);
     if (typeof route === "string") {
       reportDiagnostic(program, {
@@ -232,7 +270,7 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
         target: operation.source,
       });
     } else {
-      routes.set(operation, route);
+      routes.set(operation, { ...route, segments: [...prefix, ...route.segments] });
     }
   }
 

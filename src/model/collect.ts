@@ -121,6 +121,7 @@ function collectService(
     })),
     authSchemes: authentication.schemes.map(collectScheme),
     groups: [...groups.values()],
+    source: service.namespace,
   };
 }
 
