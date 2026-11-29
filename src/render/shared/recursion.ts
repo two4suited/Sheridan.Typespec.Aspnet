@@ -20,16 +20,24 @@ function named(ref: TypeRef): string[] {
   }
 }
 
+/** The type a case of a union is, when the schema of the union follows it. */
+function direct(ref: TypeRef): string[] {
+  if (ref.kind === "nullable") return direct(ref.type);
+  return ref.kind === "named" ? [ref.id] : [];
+}
+
 /**
- * The C# unions that hold themselves, through any models, lists and dictionaries between. The schema
- * ASP.NET Core makes of one never ends, so a request for the document fails. A model that holds
- * itself, and a `@discriminated` union, are described otherwise and are not of these.
+ * The C# unions that hold themselves, through models and the lists and dictionaries those hold. The
+ * schema ASP.NET Core makes of one never ends: a request for the document fails, or the process
+ * stops. These end, and are not of them: a model that holds itself, a `@discriminated` union, a
+ * cycle through a case that is a list, through additional properties, which the schema leaves out,
+ * or through a merge-patch model, whose properties it does not look into.
  */
 export function recursiveUnions(model: ApiModel): UnionDeclaration[] {
   const next = (id: string): string[] => {
     const type = model.types.get(id);
-    if (type?.kind === "union") return type.variants.flatMap(({ type }) => named(type));
-    if (type?.kind !== "model") return [];
+    if (type?.kind === "union") return type.variants.flatMap(({ type }) => direct(type));
+    if (type?.kind !== "model" || type.patch) return [];
     const derived = type.discriminator
       ? [...model.types.values()].flatMap((other) =>
           other.kind === "model" && other.base === id ? [other.id] : [],
@@ -37,7 +45,6 @@ export function recursiveUnions(model: ApiModel): UnionDeclaration[] {
       : [];
     return [
       ...type.properties.flatMap((property) => named(property.type)),
-      ...(type.additionalProperties ? named(type.additionalProperties) : []),
       ...(type.base ? [type.base] : []),
       ...derived,
     ];

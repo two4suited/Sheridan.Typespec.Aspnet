@@ -123,6 +123,49 @@ describe("unions that hold themselves", () => {
     expect(await found(code, false)).toEqual([]);
   });
 
+  it.each([
+    [
+      "a discriminated model",
+      `@discriminator("kind") model Base { kind: string; }
+      model Node extends Base { kind: "node"; next?: Tree; name: string; } union Tree { Node, string }`,
+    ],
+    [
+      "a base model",
+      "model Held { next?: Tree; } model Node extends Held { name: string; } union Tree { Node, string }",
+    ],
+  ])("are refused through %s", async (_, types) => {
+    expect(await found(`${types} model Wrap { tree: Tree } op read(): Wrap;`)).toEqual([
+      "recursive-union",
+    ]);
+  });
+
+  it("are reported once, with a merge patch beside them", async () => {
+    const code = `model Node { name: string; next?: Tree; } union Tree { Node, string }
+      model Wrap { tree?: Tree; }
+      @route("/a") op read(): Wrap;
+      @route("/b") @patch op write(@body body: MergePatchUpdate<Wrap>): void;`;
+
+    expect(await found(code)).toEqual(["recursive-union"]);
+  });
+
+  it.each([
+    [
+      "a case that is a list",
+      "model Node { next?: Tree; name: string; } union Tree { Node[], string }",
+    ],
+    [
+      "additional properties",
+      "model Node { name: string; ...Record<Tree> } union Tree { Node, string }",
+    ],
+    [
+      "a discriminated union",
+      `model Node { next?: Tree; } model Leaf { size: int32; }
+      @discriminated union Tree { node: Node, leaf: Leaf }`,
+    ],
+  ])("are not seen through %s", async (_, types) => {
+    expect(await found(`${types} model Wrap { tree: Tree } op read(): Wrap;`)).toEqual([]);
+  });
+
   it("do not take in a model that holds itself, or a union that does not", async () => {
     const code = `model Node { name: string; next?: Node; } union Either { Node, string }
       model Wrap { found: Either } op read(): Wrap;`;

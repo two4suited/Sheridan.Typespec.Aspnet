@@ -53,6 +53,6 @@ Some things are left out by design, with nothing reported:
 | `host-authentication-missing` | Warning | Your host's settings files do not configure a [scheme](/authorization/#authentication) of the spec | Add the section in the message, or configure the scheme another way |
 | `duplicate-scheme` | Error | Two authentication schemes have one name but differ, or names that differ only in case or punctuation | Declare each as a model with its own name |
 | `unsupported-authentication` | Error | An operation asks for HTTP authentication other than Bearer or Basic, or requires together two schemes that read the same header, query value or cookie | Use a generated scheme, or offer them as alternatives |
-| `recursive-union` | Error | A union holds itself, through a model, list or dictionary, and the OpenAPI document cannot describe it | Set [`openapi`](/options/) to `false`, or remove the cycle |
+| `recursive-union` | Error | A union holds itself through a model, or a list or dictionary in a model, and asking for the OpenAPI document would fail or stop the server | Set [`openapi`](/options/) to `false`, or remove the cycle |
 | `scheme-documented-once` | Warning | Services sharing a document declare an authentication scheme of one name differently, and the served document describes it once | Name the schemes apart |
 | `reserved-policy` | Error | `@requiresPolicy` names a policy starting with `Spec.`, which names the generated ones | Call your policy something else |
