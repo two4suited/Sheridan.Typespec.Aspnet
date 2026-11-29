@@ -357,6 +357,43 @@ public sealed class BytesActionResult(int statusCode, byte[]? body, string conte
         global::Microsoft.AspNetCore.Mvc.ActionContext context) =>
         ((global::Microsoft.AspNetCore.Http.IResult)new BytesHttpResult(StatusCode, Body, ContentType))
             .ExecuteAsync(context.HttpContext);
+}
+
+/// <summary>
+/// Writes a JSON body with the HTTP JSON options, as Minimal APIs do, where MVC would use its own.
+/// </summary>
+public sealed class HttpJsonOutputFormatter
+    : global::Microsoft.AspNetCore.Mvc.Formatters.IOutputFormatter
+{
+    // One for each set of options, so for each application.
+    private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<
+        global::System.Text.Json.JsonSerializerOptions,
+        global::Microsoft.AspNetCore.Mvc.Formatters.SystemTextJsonOutputFormatter> Known = new();
+
+    private HttpJsonOutputFormatter()
+    {
+    }
+
+    public static HttpJsonOutputFormatter Instance { get; } = new();
+
+    public bool CanWriteResult(
+        global::Microsoft.AspNetCore.Mvc.Formatters.OutputFormatterCanWriteContext context) =>
+        For(context).CanWriteResult(context);
+
+    public global::System.Threading.Tasks.Task WriteAsync(
+        global::Microsoft.AspNetCore.Mvc.Formatters.OutputFormatterWriteContext context) =>
+        For(context).WriteAsync(context);
+
+    private static global::Microsoft.AspNetCore.Mvc.Formatters.SystemTextJsonOutputFormatter For(
+        global::Microsoft.AspNetCore.Mvc.Formatters.OutputFormatterCanWriteContext context)
+    {
+        var json = (global::Microsoft.Extensions.Options.IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions>)
+            context.HttpContext.RequestServices.GetService(
+                typeof(global::Microsoft.Extensions.Options.IOptions<global::Microsoft.AspNetCore.Http.Json.JsonOptions>))!;
+        return Known.GetValue(
+            json.Value.SerializerOptions,
+            static options => new global::Microsoft.AspNetCore.Mvc.Formatters.SystemTextJsonOutputFormatter(options));
+    }
 }`,
   );
 }

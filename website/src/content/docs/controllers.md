@@ -69,12 +69,14 @@ Actions return `IActionResult` ([ADR 0087](/decisions/0087-return-iactionresult-
 
 | Response | Result |
 |---|---|
-| JSON body | The status's own type, such as `OkObjectResult`, or `ObjectResult` |
+| JSON body | The status's own type, such as `OkObjectResult`, or `ObjectResult`, written by the generated `HttpJsonOutputFormatter` |
 | 200 or 204 without a body | `Ok()` or `NoContent()` |
 | Another status below 400 without a body | `StatusCode(...)` |
 | Status of 400 or above without a body, or one the service chooses, or a body that is `null` | The generated `BodilessActionResult`, so that MVC adds no problem body |
 | Text | `ContentResult` |
 | Bytes | The generated `BytesActionResult` |
+
+JSON is read and written with the HTTP JSON options, as in the Minimal API style, so change them with `ConfigureHttpJsonOptions` ([ADR 0109](/decisions/0109-write-controller-json-with-the-http-options/)). MVC's JSON options and output formatters, which your own controllers use, do not change what the generated ones answer.
 
 ## Validation and errors
 
@@ -107,7 +109,6 @@ Both styles accept the same requests and answer them alike. The same [tests](htt
 |---|---|
 | What a handler returns, which unit tests see | `IActionResult`, such as `NotFoundObjectResult`, where a Minimal API handler returns typed results. An action called directly is not [authorized](/authorization/) either |
 | Endpoint display names, which logs may show | Name the controller and action |
-| JSON settings your host adds | Responses are written with MVC's JSON options and requests read with the HTTP JSON options, where Minimal APIs use the HTTP ones for both. To change both, change both |
 | A path parameter that MVC reserves | Has a leading `_` in the route, which link generation and API explorers see |
 | Settings for MVC, such as global filters or `ReturnHttpNotAcceptable` | Apply to the generated controllers as to your own, though not to how [a bad request](#validation-and-errors) is refused |
 | The OpenAPI tag of an operation outside any namespace | The controller's name, where Minimal APIs use the application's |

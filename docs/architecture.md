@@ -197,7 +197,7 @@ Typed additional properties are read and written through a second member, `__Add
 
 ## JSON setup
 
-`Serialization/JsonSetup.cs` is the one place that sets how JSON is read and written. `AddGeneratedJson()` applies it to the HTTP options, which Minimal APIs and OpenAPI use, and to the MVC options for controllers; `JsonSetup.Configure(options)` applies it elsewhere.
+`Serialization/JsonSetup.cs` is the one place that sets how JSON is read and written. `AddGeneratedJson()` applies it to the HTTP options, which Minimal APIs and OpenAPI use, and to the MVC options for your own controllers. Generated controllers read and write with the HTTP options too ([ADR 0109](decisions/0109-write-controller-json-with-the-http-options.md)); `JsonSetup.Configure(options)` applies it elsewhere.
 
 | Setting | Value |
 |---|---|
@@ -349,7 +349,7 @@ A versioned API has one document for each version, which its route groups or con
 - Every switch over a result has a `null` arm that throws.
 - Minimal API handlers of operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
 - JSON numbers are read strictly ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)).
-- JSON setup (number handling, converters, classifiers) is applied to the HTTP JSON options, which OpenAPI also reads, and for controllers to the MVC JSON options too.
+- JSON setup (number handling, converters, classifiers) is applied to the HTTP JSON options, which generated endpoints, controllers and OpenAPI use, and to the MVC JSON options for your own controllers.
 - Ambiguous unions use `JsonPolymorphic` or a generated classifier ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)).
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
 - A missing `required` member fails while reading JSON, before validation runs. Both styles report it with the same problem details body.

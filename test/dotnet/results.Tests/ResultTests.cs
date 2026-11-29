@@ -120,6 +120,11 @@ public class Server : IAsyncLifetime
 
     public IServiceProvider Services => app!.Services;
 
+    /// <summary>What a host adds to the generated registrations.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
+    }
+
     public async Task InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder(
@@ -127,6 +132,7 @@ public class Server : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddResultsApi();
         builder.Services.AddScoped<IOutService, OutService>();
+        Configure(builder.Services);
         app = builder.Build();
         app.UseResultsApi();
         app.MapResultsApi();
@@ -297,6 +303,48 @@ public class ResultTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(500, status);
         Assert.DoesNotContain("name", body);
+    }
+}
+
+/// <summary>A host with JSON settings of its own.</summary>
+public sealed class OwnJsonServer : Server
+{
+    protected override void Configure(IServiceCollection services) =>
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.WriteIndented = true;
+            options.SerializerOptions.NewLine = "\n";
+            options.SerializerOptions.AllowTrailingCommas = true;
+        });
+}
+
+/// <summary>Both styles follow the HTTP JSON options, for requests and responses.</summary>
+public sealed class OwnJsonTests(OwnJsonServer server) : IClassFixture<OwnJsonServer>
+{
+    [Theory]
+    [InlineData(200, "application/json", "name", "sprocket")]
+    [InlineData(201, "application/json", "name", "sprocket")]
+    [InlineData(202, "application/json", "name", "sprocket")]
+    [InlineData(400, "application/json", "message", "trouble")]
+    [InlineData(403, "application/json", "message", "trouble")]
+    [InlineData(503, "application/problem+json", "message", "trouble")]
+    public async Task WritesResponsesWithThem(int status, string type, string name, string value)
+    {
+        using var response = await server.Client.GetAsync($"/out/many?status={status}");
+
+        Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            $"{{\n  \"{name}\": \"{value}\"\n}}", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ReadsRequestsWithThem()
+    {
+        var content = new StringContent("{\"kind\":\"cat\",}", Encoding.UTF8, "application/json");
+
+        using var response = await server.Client.PostAsync("/out/pet", content);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 }
 

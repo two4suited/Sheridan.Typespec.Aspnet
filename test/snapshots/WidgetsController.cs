@@ -36,7 +36,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
             cancellationToken);
         return result switch
         {
-            global::Demo.WidgetsListResult.Ok found => new global::Microsoft.AspNetCore.Mvc.OkObjectResult(found.Body) { DeclaredType = typeof(global::Demo.Widget[]), ContentTypes = { "application/json" } },
+            global::Demo.WidgetsListResult.Ok found => new global::Microsoft.AspNetCore.Mvc.OkObjectResult(found.Body) { DeclaredType = typeof(global::Demo.Widget[]), ContentTypes = { "application/json" }, Formatters = { global::Demo.Responses.HttpJsonOutputFormatter.Instance } },
             null => throw new global::System.InvalidOperationException("The service returned no result."),
         };
     }
@@ -56,7 +56,7 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
             cancellationToken);
         return result switch
         {
-            global::Demo.WidgetsReadResult.Ok found => new global::Microsoft.AspNetCore.Mvc.OkObjectResult(found.Body) { DeclaredType = typeof(global::Demo.Widget), ContentTypes = { "application/json" } },
+            global::Demo.WidgetsReadResult.Ok found => new global::Microsoft.AspNetCore.Mvc.OkObjectResult(found.Body) { DeclaredType = typeof(global::Demo.Widget), ContentTypes = { "application/json" }, Formatters = { global::Demo.Responses.HttpJsonOutputFormatter.Instance } },
             global::Demo.WidgetsReadResult.NotFound => new global::Demo.Responses.BodilessActionResult(404),
             null => throw new global::System.InvalidOperationException("The service returned no result."),
         };
