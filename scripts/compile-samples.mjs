@@ -189,10 +189,13 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   ];
 
   await run(log, "dotnet", ["build", tests, "--no-incremental", "-warnaserror", ...properties]);
-  const env =
-    sample === "openapi"
-      ? { OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json") }
-      : {};
+  const env = {
+    ...(sample === "openapi" && {
+      OPENAPI_DOCUMENT: join(output, "@typespec/openapi3/openapi.json"),
+    }),
+    // A versioned sample serves a document for each version, named after it.
+    ...(sample === "resource-manager" && { DOCUMENT_NAME: "2024-01-01" }),
+  };
   await run(log, "dotnet", ["test", tests, "--no-build", ...properties], env);
 
   if (sample === "services" && !mocks && !controllers)

@@ -249,7 +249,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
-| Union holding unions or enums of strings or numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |
+| Union of two or more cases holding unions or enums, all strings or all whole numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |
 | Union of types that differ in JSON, such as `string \| int32` | A C# `union` |
 | Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
 | `@discriminated` union | A C# `union` with a converter for its envelope |

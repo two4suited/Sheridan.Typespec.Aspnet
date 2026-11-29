@@ -20,7 +20,8 @@ Azure Resource Manager specs build a provisioning state from another union of st
 
 Chosen option: "Write every value in the outer union", because on the wire it is one set of strings or numbers.
 
-* Where a union holds another union or an enum, and every value in the whole of it is a string literal, a number literal, an enum member or `string`, it is generated as if all were written in it: a closed `enum`, or an open record struct.
+* Where a union of two or more cases holds another union or an enum, and the whole of it is either strings (literals and enum members, with or without `string`) or whole numbers, it is generated as if all were written in it: a closed `enum`, or an open record struct.
+* Any other, such as numbers with `string`, or a union with an enum as its only case, is a C# union as before.
 * A value written twice is kept once, under the first name.
 * A union holding `null` below the top, a `@discriminated` union or anything else is treated as before.
 * The nested type is still generated where something else uses it.
@@ -32,7 +33,7 @@ Chosen option: "Write every value in the outer union", because on the wire it is
 
 ### Confirmation
 
-`test/regressions.test.ts` and the `regressions` and `arm` samples.
+`test/regressions.test.ts` and the `regressions` and `resource-manager` samples.
 
 ## Pros and Cons of the Options
 

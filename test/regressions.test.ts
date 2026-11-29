@@ -16,12 +16,16 @@ function sources(outputs: Record<string, string>): [string, string][] {
 /** A name made by numbering, such as `Model13`, in place of one saying what the type is. */
 const numbered = /\b(?:class|record|interface|enum|struct|union) (?:Model|Union|Anonymous)\d+\b/;
 
-/** Namespaces a file may refer to: the framework's, and those the spec generates. */
+/**
+ * References outside the framework and what the spec generates, whether by a `using` or by a name
+ * written in full.
+ */
 function strangers(outputs: Record<string, string>, root: string): string[] {
+  const known = new RegExp(`^(System|Microsoft|${root.replaceAll(".", "\\.")})(\\.|$)`);
   return sources(outputs).flatMap(([path, text]) =>
-    [...text.matchAll(/^using (?:static )?(?:global::)?([\w.]+);/gm)]
+    [...text.matchAll(/(?:^using (?:static )?(?:global::)?|global::)([\w.]+)/gm)]
       .map(([, name]) => name)
-      .filter((name) => !/^(System|Microsoft)(\.|$)/.test(name) && !name.startsWith(root))
+      .filter((name) => !known.test(name))
       .map((name) => `${path}: ${name}`),
   );
 }
@@ -34,7 +38,9 @@ describe("regressions", () => {
     outputs = await emit(sample("regressions"));
   });
 
-  it("12618: generates a model, its service and no stray namespace statement", () => {
+  // The fault was in a new project, which only `npm run compile:samples` builds. The snapshot of
+  // its `Program.cs` in test/scaffold.test.ts holds no namespace statement.
+  it("12618: no generated file declares a second namespace", () => {
     ok(file("Widget.cs").includes("record Widget"));
     for (const [path, text] of sources(outputs)) {
       const namespaces = text.match(/^namespace [\w.]+;/gm) ?? [];
@@ -84,6 +90,7 @@ describe("regressions", () => {
 
   it("11448: a type written without a name is named after its use", () => {
     ok(file("OperationsStartRequest.cs").includes("record OperationsStartRequest"));
+    ok(file("OperationsStartResponse.cs").includes("record OperationsStartResponse"));
     ok(file("OperationsCheckResponseResult.cs").includes("record OperationsCheckResponseResult"));
     for (const [path, text] of sources(outputs)) {
       ok(!numbered.test(text), `${path} declares a numbered name`);
@@ -132,6 +139,22 @@ describe("a large Resource Manager spec", () => {
 });
 
 describe("a union of unions of values", () => {
+  it.each([
+    ["numbers and any string", `enum Level { low: 1, high: 2 } union Outer { Level, string }`],
+    [
+      "enums of strings and of numbers",
+      `enum Colour { red, green } enum Level { low: 1, high: 2 } union Outer { Colour, Level }`,
+    ],
+    ["number literals and any string", `union Level { 1, 2 } union Outer { Level, string }`],
+    ["one case alone", `enum Colour { red, green } union Outer { Colour }`],
+  ])("stays a C# union of %s", async (_, types) => {
+    const outputs = await emit(
+      `import "@typespec/http"; using Http; @service namespace Demo; ${types}
+       model M { value: Outer } @get op read(): M;`,
+    );
+    ok(getFile(outputs, "Outer.cs").includes("public union Outer("));
+  });
+
   const spec = (types: string) =>
     `import "@typespec/http"; using Http; @service namespace Demo; ${types}
      model M { value: Outer } @get op read(): M;`;

@@ -62,12 +62,8 @@ public class StubTests
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         // A versioned spec has a document for each version, named after it, in place of "v1".
-        var response = await client.GetAsync("/openapi/v1.json");
-        if (!response.IsSuccessStatusCode)
-        {
-            response = await client.GetAsync("/openapi/2024-01-01.json");
-        }
-
+        var document = Environment.GetEnvironmentVariable("DOCUMENT_NAME") ?? "v1";
+        using var response = await client.GetAsync($"/openapi/{document}.json");
         var text = await response.Content.ReadAsStringAsync();
 
         // A spec without operations has nothing to describe.

@@ -608,9 +608,10 @@ export class TypeCollector {
   }
 
   /**
-   * The values of a union that holds other unions or enums of strings or numbers, such as
-   * `union State { "Moving", Done, string }`, as if all were written in it. Undefined for any
-   * other union, and for one that holds none of those.
+   * The values of a union that holds other unions or enums beside more of its own, such as
+   * `union State { "Moving", Done, string }`, as if all were written in it. They must be all
+   * strings, with or without `string`, or all whole numbers. Undefined for any other union, for
+   * one that holds no union or enum, and for one with a single case.
    */
   #flatChoices(variants: UnionVariant[]): VariantModel[] | undefined {
     const found: VariantModel[] = [];
@@ -653,7 +654,11 @@ export class TypeCollector {
         }
         return true;
       });
-    return walk(variants) && nested && taken.size > 0 ? found : undefined;
+    if (variants.length < 2 || !walk(variants) || !nested) return undefined;
+    const values = [...taken];
+    const strings = values.every((value) => typeof value === "string");
+    const numbers = !text && values.every((value) => Number.isSafeInteger(value));
+    return values.length > 0 && (strings || numbers) ? found : undefined;
   }
 
   #scalar(scalar: Scalar, usage: string[]): TypeRef {
