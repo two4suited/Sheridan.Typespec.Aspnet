@@ -300,4 +300,120 @@ public class BindingTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, status);
     }
+
+    private const string Xml = "application/xml";
+
+    private const string Form = "application/x-www-form-urlencoded";
+
+    private const string Order = """
+        {"code":" 007 ","count":3,"paid":true,"price":1.50,"at":"2024-05-06T07:08:09Z",
+         "wait":90,"big":"9","color":"dark-blue","level":2,"tags":["a","b"],"numbers":[4],
+         "part":{"id":1,"label":"x"},"parts":[{"id":2}],"extras":{"n":5},
+         "pet":{"lives":9},"note":"hi"}
+        """;
+
+    [Theory]
+    [InlineData("application/json", """
+        {"code":" 007 ","count":3,"paid":true,"price":1.50,"at":"2024-05-06T07:08:09Z",
+         "wait":90,"big":"9","color":"dark-blue","level":2,"tags":["a","b"],"numbers":[4],
+         "part":{"id":1,"label":"x"},"parts":[{"id":2}],"extras":{"n":5},
+         "pet":{"lives":9,"kind":"cat"},"note":"hi"}
+        """)]
+    [InlineData(Xml, """
+        <?xml version="1.0"?>
+        <order>
+          <code> 007 </code><count> 3 </count><paid>true</paid><price>1.50</price>
+          <at>2024-05-06T07:08:09Z</at><wait>90</wait><big>9</big><color>dark-blue</color>
+          <level>2</level><tags>a</tags><tags>b</tags><numbers>4</numbers>
+          <part><id>1</id><label>x</label></part><parts><id>2</id></parts>
+          <extras><n>5</n></extras><pet><lives>9</lives><kind>cat</kind></pet><note>hi</note>
+          <unknown>ignored</unknown>
+        </order>
+        """)]
+    [InlineData(Form, "code=+007+&count=3&paid=true&price=1.50&at=2024-05-06T07%3A08%3A09Z"
+        + "&wait=90&big=9&color=dark-blue&level=2&tags=a&tags=b&numbers=4"
+        + "&part=%7B%22id%22%3A1%2C%22label%22%3A%22x%22%7D&parts=%7B%22id%22%3A2%7D"
+        + "&extras=%7B%22n%22%3A5%7D&pet=%7B%22lives%22%3A9%2C%22kind%22%3A%22cat%22%7D"
+        + "&note=hi&unknown=ignored")]
+    public async Task ReadsTheSameValuesFromEveryFormat(string type, string body)
+    {
+        var (status, received) = await Send(Request("POST", "/echo/order", body, type));
+
+        Assert.Equal(HttpStatusCode.NotImplemented, status);
+        using var found = JsonDocument.Parse(received!);
+        // The service is told the media type that was sent.
+        Assert.Contains(type.Split('/')[1], found.RootElement.GetProperty("contentType").GetRawText());
+        using var wanted = JsonDocument.Parse(Order);
+        var order = found.RootElement.GetProperty("order");
+        foreach (var property in wanted.RootElement.EnumerateObject())
+        {
+            var value = order.EnumerateObject().Single(
+                p => p.Name.Equals(property.Name, StringComparison.OrdinalIgnoreCase)).Value;
+            // A derived model is written by the test's own serializer as its base.
+            Assert.True(
+                property.Name is "pet" || JsonElement.DeepEquals(property.Value, value),
+                $"{property.Name}: expected {property.Value.GetRawText()}, got {value.GetRawText()}");
+        }
+    }
+
+    [Theory]
+    [InlineData(Xml, "<o><code>c</code><count>1</count><paid>false</paid></o>")]
+    [InlineData(Form, "code=c&count=1&paid=false")]
+    public Task ReadsARequiredListThatIsNotSentAsEmpty(string type, string body) =>
+        Receives(
+            Request("POST", "/echo/order", body, type),
+            """{"order":{"code":"c","count":1,"paid":false,"tags":[]}}""");
+
+    [Theory]
+    [InlineData(Xml, "<o><code>c</code><count>many</count><paid>false</paid></o>")]
+    [InlineData(Xml, "<o><code>c</code><count>1</count><paid>yes</paid></o>")]
+    [InlineData(Xml, "<o><code>c</code><count>1</count></o>")]
+    [InlineData(Xml, "<o><code>c</code><count>1</count><count>2</count><paid>true</paid></o>")]
+    [InlineData(Xml, "<o><code>c</code><count>1</count><paid>true</paid><note>x</note></o>")]
+    [InlineData(Xml, "<o><code>c</code><count>1</count><paid>true</paid><part>text</part></o>")]
+    [InlineData(Xml, "<o><code><b/></code><count>1</count><paid>true</paid></o>")]
+    [InlineData(Xml, "<o>")]
+    [InlineData(Xml, "<!DOCTYPE o [<!ENTITY e \"x\">]><o><code>&e;</code><count>1</count><paid>true</paid></o>")]
+    [InlineData(Xml, "")]
+    [InlineData(Form, "")]
+    [InlineData(Form, "code=c&count=&paid=false")]
+    [InlineData(Form, "code=c&count=1&count=2&paid=false")]
+    [InlineData(Form, "code=c&count=1&paid=false&part=%7B")]
+    [InlineData(Form, "code=c&count=1&paid=false&note=x")]
+    public Task RefusesABadFormOrXmlBody(string type, string body) =>
+        Refuses(Request("POST", "/echo/order", body, type));
+
+    [Fact]
+    public Task RefusesXmlNestedTooDeeply()
+    {
+        var deep = string.Concat(Enumerable.Repeat("<n>", 5000))
+            + string.Concat(Enumerable.Repeat("</n>", 5000));
+
+        return Refuses(Request(
+            "POST", "/echo/order",
+            $"<o><code>c</code><count>1</count><paid>true</paid><extras>{deep}</extras></o>", Xml));
+    }
+
+    [Fact]
+    public Task ReadsAnXmlListAsTheWholeBody() => Receives(
+        Request("POST", "/echo/order-list", "<parts><part><id>1</id></part><part><id>2</id></part></parts>", Xml),
+        """{"parts":[{"id":1},{"id":2}]}""");
+
+    [Theory]
+    [InlineData("id=4", """{"part":{"id":4}}""")]
+    [InlineData("", """{"part":null}""")]
+    public Task ReadsAFormThatMayBeLeftOut(string body, string expected) =>
+        Receives(Request("POST", "/echo/order-form", body, Form), expected);
+
+    [Theory]
+    [InlineData("/echo/order-form", "{}", "application/json")]
+    [InlineData("/echo/order-list", "[]", "application/json")]
+    [InlineData("/echo/order", "code=c", "text/plain")]
+    public async Task RefusesAnUndeclaredContentType(string path, string body, string type)
+    {
+        var (status, _) = await Send(Request("POST", path, body, type));
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, status);
+    }
 }
+

@@ -143,12 +143,41 @@ describe("binding", () => {
     "op read(@query either: string | int32): void;",
     "op read(@query nested: string[][]): void;",
     "op read(@query @encode(ArrayEncoding.pipeDelimited) ids: string[]): void;",
-    '@post op send(@header contentType: "application/xml", @body body: Widget): void;',
+    '@post op send(@header contentType: "application/x-www-form-urlencoded", @body body: string[]): void;',
+    '@post op send(@header contentType: "application/xml", @body body: Widget | { id: string }): void;',
+    '@post op send(@header contentType: "application/xml", @body body: { @encodedName("application/xml", "N") name: string }): void;',
+    '@post op send(@header contentType: "application/json" | "text/csv", @body body: Widget): void;',
   ])("writes nothing for %s", async (code) => {
     const { outputs, found } = await emit(`interface Parts { ${code} }`);
 
     expect(found).toContain("unsupported-type");
     expect(outputs).toEqual({});
+  });
+
+  it("turns form and XML bodies into JSON before binding them", async () => {
+    const { outputs, found } = await emit(`
+      interface Parts {
+        @post send(
+          @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
+          @body body: Widget,
+        ): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toContain("Requests.BodyFormats.Accept(");
+    expect(written).toContain(
+      'new string[] { "application/xml", "application/x-www-form-urlencoded" }',
+    );
+    expect(written).toContain("BodyFormats.SentType(");
+    expect(getFile(outputs, "Requests/BodyFormats.cs")).toContain('Properties.Add("name"');
+  });
+
+  it("writes no body conversion for JSON alone", async () => {
+    const { outputs } = await emit("interface Parts { @post send(@body body: Widget): void; }");
+
+    expect(Object.keys(outputs)).not.toContain("Demo.Generated/Requests/BodyFormats.cs");
   });
 
   it("reads a date and time header as an HTTP date unless encoded", async () => {

@@ -3,10 +3,6 @@
 // https://petstore3.swagger.io/api/v3/openapi.json, which is licensed under Apache 2.0
 // (LICENSE-APACHE-2.0.txt).
 //
-// Changed by hand, as the emitter cannot generate the converted form yet:
-// - addPet, updatePet, placeOrder, createUser and updateUser take only JSON. The source also takes
-//   form data, and XML for all of them.
-//
 // The converter also left out the source's security schemes (OAuth 2 and an API key).
 import "@typespec/http";
 import "@typespec/openapi";
@@ -106,6 +102,8 @@ model ApiResponse {
 @post
 @summary("Add a new pet to the store.")
 op addPet(
+  @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
+
   /** Create a new pet in the store */
   @body body: Pet,
 ):
@@ -126,6 +124,8 @@ op addPet(
 @put
 @summary("Update an existing pet.")
 op updatePet(
+  @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
+
   /** Update an existent pet in the store */
   @body body: Pet,
 ):
@@ -265,7 +265,10 @@ op getInventory():
 @route("/store/order")
 @post
 @summary("Place an order for a pet.")
-op placeOrder(@body body: Order):
+op placeOrder(
+  @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
+  @body body: Order,
+):
   | Order
   | BadRequestResponse
   | {
@@ -311,6 +314,8 @@ op getOrderById(
 @post
 @summary("Create user.")
 op createUser(
+  @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
+
   /** Created user object */
   @body body: User,
 ):
@@ -415,6 +420,8 @@ op getUserByName(
 op updateUser(
   /** name that need to be deleted */
   @path username: string,
+
+  @header contentType: "application/json" | "application/xml" | "application/x-www-form-urlencoded",
 
   /** Update an existent user in the store */
   @body body: User,

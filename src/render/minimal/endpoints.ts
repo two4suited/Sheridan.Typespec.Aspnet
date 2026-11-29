@@ -157,6 +157,15 @@ export function renderEndpoints(
           `            new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepts)} }, ${handled[index].binding.bodyType}));`,
         );
       }
+      const { converted } = handled[index].binding;
+      if (converted) {
+        lines.push(
+          `        global::${rootNamespace}.Requests.BodyFormats.Accept(`,
+          `            endpoint${index},`,
+          `            ${converted.shape},`,
+          `            new string[] { ${list(converted.types)} });`,
+        );
+      }
       if (found) {
         lines.push(
           `        ${withMetadata}(`,

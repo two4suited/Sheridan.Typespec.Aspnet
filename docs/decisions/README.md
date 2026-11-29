@@ -88,3 +88,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
 | [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted |
+| [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | accepted |

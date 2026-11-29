@@ -28,8 +28,61 @@ model Widget {
   name: string;
 }
 
+model Part {
+  id: int32;
+  label?: string;
+}
+
+@discriminator("kind")
+model Pet {
+  kind: string;
+}
+
+model Cat extends Pet {
+  kind: "cat";
+  lives: int32;
+}
+
+/** One of every kind of value a form or XML body holds. */
+model Order {
+  code: string;
+  count: int32;
+  paid: boolean;
+  price?: decimal;
+  at?: utcDateTime;
+  @encode(DurationKnownEncoding.seconds, int32) wait?: duration;
+  @encode(string) big?: int64;
+  color?: Color;
+  level?: Level;
+  tags: string[];
+  numbers?: int32[];
+  part?: Part;
+  parts?: Part[];
+  extras?: Record<int32>;
+  pet?: Pet;
+  @minLength(2) note?: string;
+}
+
 @route("/echo")
 interface Echo {
+  @route("/order")
+  @post
+  order(
+    @header contentType:
+      | "application/json"
+      | "application/xml"
+      | "application/x-www-form-urlencoded",
+    @body order: Order,
+  ): void;
+
+  @route("/order-list")
+  @post
+  orderList(@header contentType: "application/xml", @body parts: Part[]): void;
+
+  @route("/order-form")
+  @post
+  orderForm(@header contentType: "application/x-www-form-urlencoded", @body part?: Part): void;
+
   @route("/path/{id}/{day}/{color}")
   @get
   path(@path id: int32, @path day: plainDate, @path color: Color): void;

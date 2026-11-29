@@ -87,6 +87,8 @@ export function documentationWriter(model: ApiModel, rootNamespace: string, open
     // Inputs the handler declares as text, or not at all.
     const parameters = operation.parameters.flatMap((input, index) => {
       const given = contract.parameters[index];
+      // OpenAPI says which content types a body takes with the body.
+      if (binding.converted && input.wireName.toLowerCase() === "content-type") return [];
       const declared = binding.parameters.find((p) => p.name === given.name);
       const plain = given.type.replace(/\?$/, "");
       const shown = declared?.type.replace(/\?$/, "") === plain;
