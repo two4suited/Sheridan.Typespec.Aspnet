@@ -32,16 +32,64 @@ describe("authentication", () => {
     );
   });
 
-  it.each(["", "@useAuth(NoAuth)", '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "key">)'])(
-    "adds nothing for %s",
-    async (auth) => {
-      const outputs = await emit(auth);
+  it.each([
+    [
+      '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">)',
+      "ApiKeyAuth",
+      "builder.AddScheme<ApiKeyOptions",
+    ],
+    ["@useAuth(BasicAuth)", "BasicAuth", "builder.AddScheme<BasicOptions"],
+  ])("has a host judge the credentials of %s", async (auth, name, added) => {
+    const outputs = await emit(auth);
 
-      expect(Object.keys(outputs).join()).not.toContain("Authentication");
-      expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authentication");
-      expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
-    },
-  );
+    expect(getFile(outputs, "Authentication/AuthenticationSetup.cs")).toContain(added);
+    expect(getFile(outputs, "Authentication/Validators.cs")).toContain(
+      `public interface I${name}Validator`,
+    );
+    const setup = getFile(outputs, "DemoApiExtensions.cs");
+    // A host without a validator does not start.
+    expect(setup).toContain(`I${name}Validator`);
+    expect(setup).not.toContain("RequireConfiguration");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+  });
+
+  it.each([
+    '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)',
+    "@useAuth(BearerAuth | bearerauth)",
+  ])("refuses schemes it cannot tell apart by name: %s", async (auth) => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model bearerauth is BearerAuth;
+      ${auth} interface Parts { @get read(): void; }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
+  });
+
+  it("refuses one name for different schemes of two services", async () => {
+    const [, diagnostics] = await HttpTester.emit("sheridan-typespec-aspnet", {
+      "project-name": "Both",
+    }).compileAndDiagnose(`
+      @service namespace One {
+        model Key is ApiKeyAuth<ApiKeyLocation.header, "x-one">;
+        @route("/one") @useAuth(Key) op read(): void;
+      }
+      @service namespace Two {
+        model Key is ApiKeyAuth<ApiKeyLocation.query, "two">;
+        @route("/two") @useAuth(Key) op read(): void;
+      }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
+  });
+
+  it.each(["", "@useAuth(NoAuth)"])("adds nothing for %s", async (auth) => {
+    const outputs = await emit(auth);
+
+    expect(Object.keys(outputs).join()).not.toContain("Authentication");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("Authentication");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+  });
 
   it.each([
     ["{}", true],
@@ -80,15 +128,5 @@ describe("authentication", () => {
     `);
 
     expect(diagnostics.map((d) => d.code).join()).toContain("host-authentication-missing");
-  });
-
-  it("refuses schemes that differ only in case", async () => {
-    const [, diagnostics] = await Emitter.compileAndDiagnose(`
-      @service namespace Demo;
-      model bearerauth is BearerAuth;
-      @useAuth(BearerAuth | bearerauth) interface Parts { @get read(): void; }
-    `);
-
-    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
   });
 });

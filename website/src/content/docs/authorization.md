@@ -4,7 +4,7 @@ description: Authentication from the spec, plus roles, policies and claims.
 ---
 
 :::caution[Not enforced yet]
-The server sets up [JWT bearer authentication](#authentication), but does not yet require anyone to sign in, and does not check requirements. Anyone can call it. A compile warns about declared requirements with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
+The server sets up [authentication](#authentication), but does not yet require anyone to sign in, and does not check requirements. Anyone can call it. A compile warns about declared requirements with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
 :::
 
 TypeSpec's `@useAuth` describes authentication. This library adds decorators for what a signed-in caller must have, on namespaces, interfaces and operations:
@@ -39,7 +39,9 @@ namespace Admin {
 
 ## Authentication
 
-For `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth`, `Add<Name>Api()` adds a JWT bearer handler for each scheme, named after it, and `Use<Name>Api()` adds the authentication middleware. API key and Basic authentication are not generated yet.
+`Add<Name>Api()` adds a handler for each scheme of the spec, named after it, and `Use<Name>Api()` adds the authentication middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
+
+### Tokens
 
 Say whose tokens to accept in your host's settings, in the section ASP.NET Core reads ([ADR 0098](/decisions/0098-configure-jwt-bearer-from-the-frameworks-sections/)):
 
@@ -57,6 +59,22 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 ```
 
 A new host has an empty section to fill in. The server does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
+
+### API keys and Basic authentication
+
+For each such scheme the generated project declares an interface, such as `IApiKeyAuthValidator` or `IBasicAuthValidator`, and a new host gets a stub that refuses every credential:
+
+```csharp
+public class ApiKeyAuthValidator : IApiKeyAuthValidator
+{
+    public Task<ClaimsPrincipal?> ValidateAsync(string apiKey, CancellationToken cancellationToken) =>
+        Task.FromResult<ClaimsPrincipal?>(null);
+}
+```
+
+Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
+
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
 
 ## Who may call an operation
 

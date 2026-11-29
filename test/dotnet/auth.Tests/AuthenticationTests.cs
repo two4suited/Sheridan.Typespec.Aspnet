@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,9 +19,10 @@ using Xunit;
 
 namespace Auth.Tests;
 
-public sealed class NoItems : IItemsService
+/// <summary>A service that is never reached.</summary>
+public class NoItems : DispatchProxy
 {
-    public Task<ItemsListResult> ListAsync(CancellationToken cancellationToken) =>
+    protected override object? Invoke(MethodInfo? method, object?[]? args) =>
         throw new NotImplementedException();
 }
 
@@ -42,7 +44,8 @@ public class AuthenticationTests
         builder.Configuration.AddInMemoryCollection(
             settings.ToDictionary(setting => setting.Name, setting => setting.Value));
         builder.Services.AddAuthApi();
-        builder.Services.AddSingleton<IItemsService, NoItems>();
+        builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
+        Validators.Add(builder.Services);
         var app = builder.Build();
         app.UseAuthApi();
         return app;

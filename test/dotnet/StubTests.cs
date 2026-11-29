@@ -39,7 +39,9 @@ public class StubTests
         builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
         Extension("Add").Invoke(null, [builder.Services]);
-        foreach (var type in Methods.Select(method => method.DeclaringType!).Distinct())
+        var validators = typeof(StubTests).Assembly.GetTypes()
+            .Where(type => type.IsClass && (type.Namespace?.EndsWith(".Api.Authentication") ?? false));
+        foreach (var type in Methods.Select(method => method.DeclaringType!).Distinct().Concat(validators))
         {
             builder.Services.AddScoped(Assert.Single(type.GetInterfaces()), type);
         }
