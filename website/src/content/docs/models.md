@@ -54,7 +54,7 @@ Only models used by an operation are generated.
 | `string \| int32` | `union Id(string, int)` |
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
 | `@discriminated` union | A C# union read by its discriminator |
-| `@discriminator` model | An abstract record with a derived record per value |
+| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. In a versioned service this follows the models of each version |
 
 ## JSON
 

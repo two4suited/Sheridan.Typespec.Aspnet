@@ -190,8 +190,16 @@ model Codes {
   ...Record<Big>;
 }
 
+/** Discriminated, with no model deriving from it. */
+@discriminator("kind")
+model Fish {
+  kind: string;
+  size: int32;
+}
+
 @route("/widgets")
 interface Widgets {
+  @route("/fish") @get fish(): Fish;
   @route("/encoded") @get encoded(): Encoded;
   @route("/totals") @get totals(): MoreTotals;
   @route("/moments") @get moments(): Moments;

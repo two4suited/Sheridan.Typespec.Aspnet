@@ -253,7 +253,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Union of types that differ in JSON, such as `string \| int32` | A C# `union` |
 | Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
 | `@discriminated` union | A C# `union` with a converter for its envelope |
-| `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)) |
+| `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)) |
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 

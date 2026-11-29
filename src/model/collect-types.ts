@@ -27,6 +27,7 @@ import {
   isNeverType,
   isNullType,
   isRecordModelType,
+  isTemplateDeclaration,
   isTemplateInstance,
   isUnknownType,
   isVoidType,
@@ -240,6 +241,11 @@ function constraintsOn(
   return entries.length > 0 ? (Object.fromEntries(entries) as Constraints) : undefined;
 }
 
+/** The models that extend one. A template is not a model until it is used. */
+function derivedFrom(model: Model): Model[] {
+  return model.derivedModels.filter((derived) => !isTemplateDeclaration(derived));
+}
+
 /** Turns TypeSpec types into references, declaring named ones in a shared table. */
 export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
@@ -424,7 +430,7 @@ export class TypeCollector {
       const extra = this.#additionalValue(model);
       const extraEncoding = extra && typeEncoding(this.program, extra);
       const extraConstraints = extra ? heldConstraints(this.program, extra, true) : [];
-      const discriminator = getDiscriminator(this.program, model);
+      const discriminator = this.#discriminator(model);
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
@@ -441,7 +447,7 @@ export class TypeCollector {
         ...(rule.phase && { phase: rule.phase }),
       };
       if (this.isPolymorphic(model)) {
-        for (const derived of model.derivedModels) this.body(derived, usage, rule);
+        for (const derived of derivedFrom(model)) this.body(derived, usage, rule);
       }
       return declaration;
     });
@@ -468,10 +474,23 @@ export class TypeCollector {
     return model.indexer?.value ?? fromBase;
   }
 
+  /**
+   * The `@discriminator` of a model that other models are told apart by. A model that none derives
+   * from, and that declares the property itself, is an ordinary model holding it.
+   */
+  #discriminator(model: Model) {
+    const found = getDiscriminator(this.program, model);
+    const alone =
+      found &&
+      derivedFrom(model).length === 0 &&
+      [...walkPropertiesInherited(model)].some((property) => property.name === found.propertyName);
+    return alone ? undefined : found;
+  }
+
   /** True for a model in a `@discriminator` hierarchy. */
   isPolymorphic(model: Model): boolean {
     for (let current: Model | undefined = model; current; current = current.baseModel) {
-      if (getDiscriminator(this.program, current)) return true;
+      if (this.#discriminator(current)) return true;
     }
     return false;
   }
@@ -488,7 +507,7 @@ export class TypeCollector {
     if (type.indexer) this.#lost(type.indexer.value, rule, lost, seen);
     if (type.baseModel) this.#lost(type.baseModel, rule, lost, seen);
     if (this.isPolymorphic(type)) {
-      for (const derived of type.derivedModels) this.#lost(derived, rule, lost, seen);
+      for (const derived of derivedFrom(type)) this.#lost(derived, rule, lost, seen);
     }
     for (const property of type.properties.values()) {
       if (rule.omits(property)) lost.add(property);
@@ -531,7 +550,7 @@ export class TypeCollector {
       const base = model.baseModel;
       const recordBase = base && isPlainRecord(this.program, base);
       const extra = this.#additionalValue(model);
-      const discriminator = getDiscriminator(this.program, model);
+      const discriminator = this.#discriminator(model);
       const baseRef = base && !recordBase ? this.reference(base, usage) : undefined;
       const name = model.name || undefined;
       const extraEncoding = extra && typeEncoding(this.program, extra);
@@ -552,7 +571,7 @@ export class TypeCollector {
       // Derived models travel wherever this one does, even if nothing else names them.
       if (discriminator) {
         const include = (type: Model) => {
-          for (const derived of type.derivedModels) {
+          for (const derived of derivedFrom(type)) {
             this.reference(derived, usage);
             include(derived);
           }

@@ -2,7 +2,7 @@ import { expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
 import { stringLiteral } from "../dist/src/render/shared/writer.js";
 import { HttpTester } from "./tester.js";
-import { getFile } from "./utils.js";
+import { emit, getFile } from "./utils.js";
 
 const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
 const service = "@service namespace Demo;";
@@ -16,6 +16,65 @@ describe("model files", () => {
     `);
 
     await expect(getFile(outputs, "Widget.cs")).toMatchFileSnapshot("snapshots/Widget.cs");
+  });
+
+  it("writes a discriminated model that none derives from as a model holding it", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { kind: string; size: int32; }
+      op read(): Fish;
+    `);
+
+    const model = getFile(outputs, "Fish.cs");
+    expect(model).toContain("public sealed record Fish");
+    expect(model).toContain("public required string Kind");
+    expect(model).not.toContain("JsonPolymorphic");
+  });
+
+  it("counts no template as a model deriving from one", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { kind: string; }
+      model Odd<T> extends Fish { value: T; }
+      op read(): Fish;
+    `);
+
+    expect(getFile(outputs, "Fish.cs")).toContain("public sealed record Fish");
+  });
+
+  it("treats one whose base declares the property as a model holding it", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model Animal { kind: string; }
+      @discriminator("kind") model Fish extends Animal { size: int32; }
+      op read(): Fish;
+    `);
+
+    const model = getFile(outputs, "Fish.cs");
+    expect(model).toContain("record Fish : global::Demo.Animal");
+    expect(model).not.toContain("Kind");
+  });
+
+  it("shapes a hierarchy by the models of each version", async () => {
+    const outputs = await emit(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2 }
+      @discriminator("kind") model Fish { kind: string; }
+      @added(Versions.v2) model Salmon extends Fish { kind: "salmon"; }
+      @route("/{version}") op read(@path version: Versions): Fish;
+    `);
+
+    expect(getFile(outputs, "V1/Fish.cs")).toContain("public sealed record Fish");
+    expect(getFile(outputs, "V2/Fish.cs")).toContain("public abstract record Fish");
+  });
+
+  it("keeps one abstract where nothing declares the property", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { size: int32; } op read(): Fish;
+    `);
+
+    expect(getFile(outputs, "Fish.cs")).toContain("public abstract record Fish");
   });
 
   it("uses enumerables when asked", async () => {

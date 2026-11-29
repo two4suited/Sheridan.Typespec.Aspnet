@@ -9,8 +9,8 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 51 of 67 | 396 of 818 |
-| Controllers | 51 of 67 | 396 of 818 |
+| Minimal API | 51 of 67 | 398 of 818 |
+| Controllers | 51 of 67 | 398 of 818 |
 
 Both styles fail the same scenarios. 423 scenarios are in a spec that generates.
 
@@ -45,7 +45,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Scenarios | Fault |
 |---|---|
-| `type/model/inheritance/single-discriminator`: a discriminated model with no derived models | It is generated as abstract, so the server cannot read it ([issue 170](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/170)) |
 | `type/model/visibility`: `getModel` and `headModel` | A body whose model keeps no properties in a query is still required, so a call without one is refused with `400` |
 
 ### Differences kept
