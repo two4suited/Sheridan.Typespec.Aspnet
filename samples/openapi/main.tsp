@@ -154,6 +154,69 @@ interface Detail {
   @route("/numbers") @get numbers(): Numbers;
 }
 
+model Cat {
+  lives: int32;
+}
+
+model Dog {
+  bark: string;
+}
+
+@discriminated
+union Wrapped {
+  cat: Cat,
+  `big-dog`: Dog,
+  text: string,
+}
+
+@discriminated(#{ envelope: "none", discriminatorPropertyName: "type" })
+union Inline {
+  cat: Cat,
+  dog: Dog,
+}
+
+/** A union that holds itself, which has no end unless it refers to itself. */
+@discriminated
+union Branch {
+  leaf: Cat,
+  fork: Fork,
+}
+
+model Fork {
+  branches: Branch[];
+}
+
+/** Told apart by name, held by a model that only a union case leads to. */
+@discriminated
+union Toy {
+  ball: Ball,
+}
+
+model Ball {
+  size: int32;
+}
+
+model Crate {
+  toy: Toy;
+}
+
+model Kennel {
+  tree?: Branch;
+  packed?: Crate | Cat;
+  gaps?: (Inline | null)[];
+  one: Wrapped;
+  other?: Inline;
+  many: Inline[];
+  maybe: Wrapped | null;
+}
+
+@route("/pets")
+interface Pets {
+  @route("/wrapped") @post wrapped(@body body: Kennel): Kennel;
+  @route("/inline") @post inline(@body body: Inline): Inline;
+  @route("/kennel") @get kennel(): Kennel;
+}
+
 // Dates and durations that no property declares.
 @route("/times")
 interface Times {

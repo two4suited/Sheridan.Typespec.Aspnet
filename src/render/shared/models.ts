@@ -10,7 +10,13 @@ import type {
 import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
 import { pascalCase } from "../../naming/identifiers.js";
-import { memberFor, renderChoice, shapeOf, type ChoiceContext } from "./choices.js";
+import {
+  memberFor,
+  renderChoice,
+  shapeOf,
+  type ChoiceContext,
+  type DiscriminatedUnion,
+} from "./choices.js";
 import { discriminatorValue, lineage } from "./hierarchy.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import { uncheckedConstraints, validationAttributes, holds, unreached } from "./validation.js";
@@ -19,6 +25,8 @@ import { csharpFile, docComment, stringLiteral } from "./writer.js";
 export interface RenderedFile {
   path: string;
   content: string;
+  /** Set for the file of a `@discriminated` union. */
+  union?: DiscriminatedUnion;
 }
 
 interface CSharpType {

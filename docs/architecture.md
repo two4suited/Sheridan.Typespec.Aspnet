@@ -346,9 +346,11 @@ The document declares each scheme of `@useAuth` and the ways to sign in to each 
 
 The transformers also say what C# types do not: `@operationId`, the type and format of a header or query value sent with an encoding, query defaults, formats of small and decimal numbers and of encoded items, and `binary` for bytes outside JSON.
 
-ASP.NET Core describes the cases of a union without schema transformers, and the first use of a type makes its component, so the generated transformer builds each case itself.
+ASP.NET Core describes the cases of a union without schema transformers, and the first use of a type makes its component, so the generated transformer builds each case itself, for an optional union too.
 
-It cannot describe a union that holds itself through a model, so `recursive-union` refuses one while a document is served ([ADR 0121](decisions/0121-refuse-a-union-that-holds-itself-when-documented.md)).
+It sees only a converter for a `@discriminated` union. `render/shared/document-unions.ts` writes the union and its cases into the transformer, which lists a schema for each case as `oneOf` and stops where a union holds itself. ASP.NET Core makes the components from those, and a document transformer then adds the discriminator and its mapping ([ADR 0122](decisions/0122-describe-discriminated-unions-with-the-transformer.md)).
+
+It cannot describe a C# union that holds itself through a model, so `recursive-union` refuses one while a document is served ([ADR 0121](decisions/0121-refuse-a-union-that-holds-itself-when-documented.md)).
 
 `render/shared/documentation.ts` names each operation and describes what its handler or action does not show. Endpoints are given it by calls, and controller actions by a convention on each controller, beside their `[ProducesResponseType]` attributes ([ADR 0091](decisions/0091-describe-controllers-with-a-convention.md)). The generated `Documentation/OpenApi.cs` applies it, and adds constraints and encodings to schemas ([ADR 0077](decisions/0077-describe-operations-with-metadata-and-a-transformer.md)). `test/dotnet/openapi.Tests` compares the served document with `@typespec/openapi3` in both styles.
 

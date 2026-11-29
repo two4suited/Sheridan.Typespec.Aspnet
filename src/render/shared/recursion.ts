@@ -30,13 +30,16 @@ function direct(ref: TypeRef): string[] {
  * The C# unions that hold themselves, through models and the lists and dictionaries those hold. The
  * schema ASP.NET Core makes of one never ends: a request for the document fails, or the process
  * stops. These end, and are not of them: a model that holds itself, a `@discriminated` union, a
- * cycle through a case that is a list, through additional properties, which the schema leaves out,
- * or through a merge-patch model, whose properties it does not look into.
+ * cycle through one, through a case that is a list, through additional properties, which the
+ * schema leaves out, or through a merge-patch model, whose properties it does not look into.
  */
 export function recursiveUnions(model: ApiModel): UnionDeclaration[] {
   const next = (id: string): string[] => {
     const type = model.types.get(id);
-    if (type?.kind === "union") return type.variants.flatMap(({ type }) => direct(type));
+    // The generated transformer describes a `@discriminated` union, and stops where it holds itself.
+    if (type?.kind === "union") {
+      return type.discriminator ? [] : type.variants.flatMap(({ type }) => direct(type));
+    }
     if (type?.kind !== "model" || type.patch) return [];
     const derived = type.discriminator
       ? [...model.types.values()].flatMap((other) =>

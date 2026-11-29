@@ -37,6 +37,7 @@ import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
+import { documentUnions } from "./render/shared/document-unions.js";
 import { renderPageLinks } from "./render/shared/paging.js";
 import { recursiveUnions } from "./render/shared/recursion.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
@@ -88,6 +89,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     options.style,
   );
   const services = renderServices(context.program, model, names, options);
+  const declared = renderModels(context.program, model, names, options);
   const files = [
     {
       path: "Serialization/Converters.cs",
@@ -95,7 +97,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     },
     { path: "Serialization/JsonSetup.cs", content: renderJsonSetup(options.rootNamespace) },
     { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
-    ...renderModels(context.program, model, names, options),
+    ...declared,
     ...services.files,
   ];
   if (names.services.length > 0) {
@@ -249,6 +251,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           ),
         ],
         documented.documents,
+        documentUnions(
+          declared.flatMap(({ union }) => union ?? []),
+          [...names.types.values()].map(({ name }) => name),
+        ),
       ),
     });
   }

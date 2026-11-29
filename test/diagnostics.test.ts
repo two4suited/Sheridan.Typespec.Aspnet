@@ -162,6 +162,11 @@ describe("unions that hold themselves", () => {
       `model Node { next?: Tree; } model Leaf { size: int32; }
       @discriminated union Tree { node: Node, leaf: Leaf }`,
     ],
+    [
+      "a discriminated union on the way",
+      `model Node { via: Knot; } model Leaf { size: int32; } model Held { next?: Tree; }
+      @discriminated union Knot { held: Held, leaf: Leaf } union Tree { Node, string }`,
+    ],
   ])("are not seen through %s", async (_, types) => {
     expect(await found(`${types} model Wrap { tree: Tree } op read(): Wrap;`)).toEqual([]);
   });

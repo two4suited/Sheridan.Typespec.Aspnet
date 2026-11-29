@@ -50,6 +50,7 @@ public sealed class Documents : IAsyncLifetime
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
+        builder.Services.AddSingleton(DispatchProxy.Create<IPetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IDetailService, NoService>());
         await using var app = builder.Build();
         app.UseOpenApiApi();
@@ -264,6 +265,37 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             expected.SequenceEqual(served),
             "Only in the spec's document:\n" + string.Join("\n", expected.Except(served))
             + "\nOnly in the served document:\n" + string.Join("\n", served.Except(expected)));
+    }
+
+    /// <summary>How each union tells its cases apart, and what each name stands for.</summary>
+    private static string[] Discriminators(JsonNode document) =>
+    [
+        .. (from schema in document["components"]!["schemas"]!.AsObject()
+            where schema.Value!["oneOf"] is not null && schema.Value["discriminator"] is not null
+            let discriminator = schema.Value["discriminator"]!
+            let choices = schema.Value["oneOf"]!.AsArray()
+                .Select(choice => choice!["$ref"]!.ToString()).Order(StringComparer.Ordinal)
+            let mapping = discriminator["mapping"]!.AsObject()
+            let targets = mapping.Select(entry => entry.Value!.ToString()).Order(StringComparer.Ordinal)
+            select $"{schema.Key} by {discriminator["propertyName"]} type={schema.Value["type"]} "
+                + (choices.SequenceEqual(targets) ? "" : "(the mapping and the choices differ) ")
+                + string.Join(", ", mapping.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(
+                    entry => $"{entry.Key}: " + Shape(
+                        document, new JsonObject { ["$ref"] = entry.Value!.ToString() }))))
+            .Order(StringComparer.Ordinal),
+    ];
+
+    [Fact]
+    public void TellsTheCasesOfAUnionApartAsTheSpecDoes()
+    {
+        var expected = Discriminators(documents.Expected);
+        var served = Discriminators(documents.Served);
+
+        Assert.NotEmpty(expected);
+        Assert.True(
+            expected.SequenceEqual(served),
+            "In the spec's document:\n" + string.Join("\n", expected)
+            + "\nIn the served document:\n" + string.Join("\n", served));
     }
 
     [Fact]
