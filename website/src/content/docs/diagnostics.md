@@ -29,3 +29,8 @@ Codes are prefixed with `sheridan-typespec-aspnet/`. When there is an error, not
 | `default-not-applied` | Warning | A default value has a type C# cannot write as a literal | Set the value in your service |
 | `constraint-not-checked` | Warning | A constraint applies to a type it cannot be checked on, such as a date range, a pattern .NET cannot run, or one on the items of an array, dictionary, union or additional properties | Check it in your service, or change the pattern |
 | `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |
+| `empty-requirement` | Error | An [authorization decorator](/authorization/) names no value, or an empty one | Name at least one value |
+| `requirement-on-anonymous` | Error | A requirement is declared where `NoAuth` lets anyone call, so it would be ignored | Remove it, or declare authentication other than `NoAuth` |
+| `combined-no-auth` | Error | `@useAuth` requires `NoAuth` together with another scheme | Offer `NoAuth` as an alternative, or remove it |
+| `empty-authentication` | Error | `@useAuth` names no scheme | Use `NoAuth` to allow anonymous calls, or name a scheme |
+| `authorization-not-enforced` | Warning | The spec declares a requirement, which the generated server does not check yet | Check it in your host until [authorization](/authorization/) is generated |

@@ -3,11 +3,39 @@ title: Authorization
 description: Authentication from the spec, plus roles, policies and claims.
 ---
 
-:::note[Not available yet]
-Authentication and authorization are being built in milestone M5. Nothing on this page works yet.
+:::caution[Not enforced yet]
+You can declare requirements, and the compile checks them, but the generated server does not check them, or authentication, yet. Anyone can call it. A compile warns with [`authorization-not-enforced`](/diagnostics/). Enforcement is being built in milestone M5.
 :::
 
-TypeSpec's `@useAuth` describes authentication. This library will add decorators in the `AspNet` namespace for roles, named ASP.NET Core policies, claims and scopes, on namespaces, interfaces and operations.
+TypeSpec's `@useAuth` describes authentication. This library adds decorators for what a signed-in caller must have, on namespaces, interfaces and operations:
+
+```typespec
+import "@typespec/http";
+import "sheridan-typespec-aspnet";
+
+using Http;
+using AspNet;
+
+@useAuth(BearerAuth)
+@service
+namespace Shop;
+
+@requiresRole("staff")
+namespace Admin {
+  @route("/items/{id}")
+  @delete
+  @requiresScope("items.write")
+  op remove(@path id: string): void;
+}
+```
+
+| Decorator | A caller meets it with |
+|---|---|
+| `@requiresRole("a", "b")` | Either role |
+| `@requiresPolicy("a", "b")` | Either named ASP.NET Core policy |
+| `@requiresClaim("type", "a", "b")` | A claim of that type with either value |
+| `@requiresClaim("type")` | A claim of that type, with any value |
+| `@requiresScope("a", "b")` | Either scope |
 
 ## Who may call an operation
 

@@ -31,6 +31,7 @@ import {
   type HttpService,
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
+import { authorizationResolver } from "./authorization.js";
 import {
   constraintsOf,
   documentation,
@@ -61,8 +62,9 @@ export function collectModel(program: Program): ApiModel {
   program.reportDiagnostics(diagnostics);
 
   const collector = new TypeCollector(program);
+  const authorize = authorizationResolver(program);
   return {
-    services: services.map((service) => collectService(program, collector, service)),
+    services: services.map((service) => collectService(program, collector, authorize, service)),
     types: collector.types,
   };
 }
@@ -70,6 +72,7 @@ export function collectModel(program: Program): ApiModel {
 function collectService(
   program: Program,
   collector: TypeCollector,
+  authorize: ReturnType<typeof authorizationResolver>,
   service: HttpService,
 ): ServiceModel {
   // Generating a versioned service as one would silently merge its versions.
@@ -103,6 +106,7 @@ function collectService(
       authentication.operationsAuth.get(operation.operation) ?? authentication.defaultAuth;
     group.operations.push({
       ...collectOperation(program, collector, operation, group.name),
+      ...authorize(operation.operation),
       auth: auth.options.map((option) => ({
         requirements: option.all.map((ref) => ({
           scheme: ref.auth.id,
@@ -160,7 +164,7 @@ function collectOperation(
   collector: TypeCollector,
   operation: HttpOperation,
   group: string,
-): Omit<OperationModel, "auth"> {
+): Omit<OperationModel, "auth" | "anonymous" | "requirements"> {
   const name = getFriendlyName(program, operation.operation) ?? operation.operation.name;
   const usage = [group, name];
   const declared = operation.parameters.body;

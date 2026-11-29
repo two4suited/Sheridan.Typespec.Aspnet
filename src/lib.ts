@@ -215,8 +215,43 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Option "${"option"}" has no effect because scaffold-host is false.`,
       },
     },
+    "empty-requirement": {
+      severity: "error",
+      messages: {
+        default: paramMessage`@${"decorator"} needs a value that is not empty.`,
+      },
+    },
+    "requirement-on-anonymous": {
+      severity: "error",
+      messages: {
+        default:
+          "This requirement would be ignored, as NoAuth lets anyone call here. Remove it, or declare authentication other than NoAuth.",
+      },
+    },
+    "combined-no-auth": {
+      severity: "error",
+      messages: {
+        default:
+          "NoAuth cannot be required together with another scheme. Offer it as an alternative, or remove it.",
+      },
+    },
+    "empty-authentication": {
+      severity: "error",
+      messages: {
+        default: "@useAuth names no scheme. Use NoAuth to allow anonymous calls, or name a scheme.",
+      },
+    },
+    "authorization-not-enforced": {
+      severity: "warning",
+      messages: {
+        default:
+          "The generated server does not check this requirement yet, so it does not limit who can call. Check it in your host until authorization is generated.",
+      },
+    },
   },
-  state: {},
+  state: {
+    requirements: { description: "The authorization requirements declared on a target." },
+  },
   emitter: {
     options: optionsSchema,
   },
