@@ -50,6 +50,40 @@ async function parameterType(typespec: string, declarations = "") {
   return { model, type: operation(model, "read").parameters[0].type };
 }
 
+describe("void bodies", () => {
+  it("collects a void body as no body, without diagnostics", async () => {
+    const [{ program }, diagnostics] = await HttpTester.compileAndDiagnose(`
+      @service namespace Demo;
+      @post op send(@header contentType: "application/json", @body body: void): {
+        @statusCode _: 404;
+        @header reason: string;
+        @body body: void;
+      };
+    `);
+    const model = collectModel(program);
+    expect(diagnostics).toEqual([]);
+    expect(program.diagnostics).toEqual([]);
+    const send = operation(model, "send");
+    expect(send.body).toBeUndefined();
+    expect(send.parameters).toEqual([]);
+    expect(send.responses[0].contents).toEqual([
+      { headers: [expect.objectContaining({ wireName: "reason" })], body: undefined },
+    ]);
+  });
+
+  it("collects the default response tsp-openapi3 writes, and a void body root", async () => {
+    const model = await collect(`
+      @error model Failure<Body = void> { @body body: Body; }
+      op read(@bodyRoot request: void): Failure;
+    `);
+    const read = operation(model, "read");
+    expect(read.body).toBeUndefined();
+    expect(read.responses).toMatchObject([
+      { status: "default", isError: true, contents: [{ body: undefined }] },
+    ]);
+  });
+});
+
 describe("services and groups", () => {
   it("describes the service, its servers and its groups", async () => {
     const { program } = await HttpTester.compile(`

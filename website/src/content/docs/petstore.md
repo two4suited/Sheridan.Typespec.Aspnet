@@ -22,7 +22,6 @@ The live document may be newer than 1.0.27. The emitter rejects parts of that ou
 | Changed by hand | Why |
 |---|---|
 | `addPet`, `updatePet`, `placeOrder`, `createUser` and `updateUser` accept only JSON. The source also accepts XML and form data | A body with several content types is reported as [`unsupported-type`](/diagnostics/) ([issue 123](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/123)) |
-| The default error responses declare no body | The converter writes `@body body: void`, which is reported the same way ([issue 124](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/124)) |
 
 The converter also leaves out the security schemes, OAuth 2 and an API key. The emitter does not generate [authorization](/authorization/) yet either, so the server does not authenticate anyone.
 
