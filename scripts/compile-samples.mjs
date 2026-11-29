@@ -4,7 +4,7 @@
 // Give sample names to run only those: `npm run compile:samples -- binding petstore`.
 // Samples run side by side; SAMPLE_JOBS sets how many at once.
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +100,32 @@ function start(project) {
   });
 }
 
+/** The scaffolded projects of a host, each with what the emitter wrote to it. */
+function scaffolded(host) {
+  const projects = readdirSync(host, { recursive: true })
+    .filter((file) => file.endsWith(".csproj"))
+    .map((file) => [join(host, file), readFileSync(join(host, file), "utf8")]);
+  const bare = projects.filter(([, text]) => !text.includes("<ProjectReference "));
+  if (projects.length === 0 || bare.length > 0) {
+    throw new Error(`Scaffolded projects without a reference in ${host}: ${bare.map(([p]) => p)}`);
+  }
+  return projects;
+}
+
+/**
+ * Puts back a project file that changed since it was scaffolded, and says so. An editor with the
+ * repository open has been seen to take the references out of new projects (issue 174).
+ */
+function restore(log, projects) {
+  for (const [path, text] of projects) {
+    if (readFileSync(path, "utf8") === text) continue;
+    const warning = `Warning: ${path} was changed after it was scaffolded, and is put back.\n`;
+    console.warn(warning.trim());
+    log.push(warning);
+    writeFileSync(path, text);
+  }
+}
+
 const openApiEmitter = [
   "--emit",
   "@typespec/openapi3",
@@ -137,6 +163,8 @@ async function check(sample, { mocks = false, controllers = false }, log) {
     ...(sample === "services" ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"] : []),
   ]);
 
+  const projectFiles = scaffolded(host);
+
   // An empty folder would compile cleanly and prove nothing.
   const emitted = existsSync(output)
     ? readdirSync(output, { recursive: true }) // An editor may restore a new project at once, writing files of its own.
@@ -152,6 +180,7 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   }
 
   const [solution] = readdirSync(host).filter((file) => file.endsWith(".slnx"));
+  restore(log, projectFiles);
   await run(log, "dotnet", ["build", join(host, solution), "-warnaserror"]);
   if (sample === "services") {
     await run(log, "dotnet", ["test", join(host, solution), "--no-build"]);
