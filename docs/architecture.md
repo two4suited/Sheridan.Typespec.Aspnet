@@ -38,7 +38,7 @@ Defined in `src/model/types.ts` and filled by `collectModel`.
 | Group | A TypeSpec interface, or the operations declared directly in a namespace |
 | Operation | Verb, route, parameters, request body, responses, authentication alternatives, docs |
 | Response | Status, range or default, whether it is an error, headers and body per content type |
-| Body | A single value, a file, or multipart parts |
+| Body | A single value, a file, or multipart parts; a body typed `void` is none |
 | Type | A table of models, enums, unions and custom scalars, referred to by id |
 
 How TypeSpec constructs appear:

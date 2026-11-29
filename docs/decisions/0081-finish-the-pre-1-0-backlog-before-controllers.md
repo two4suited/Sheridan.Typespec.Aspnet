@@ -32,6 +32,11 @@ Checked in review.
 
 ## Pros and Cons of the Options
 
+### The backlog, then milestone 4
+
+* Good, because shared behaviour is settled before a second style uses it.
+* Bad, because controllers start later.
+
 ### Milestone 4, then the backlog
 
 * Good, because the second style arrives sooner.

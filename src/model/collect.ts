@@ -162,7 +162,8 @@ function collectOperation(
 ): Omit<OperationModel, "auth"> {
   const name = getFriendlyName(program, operation.operation) ?? operation.operation.name;
   const usage = [group, name];
-  const body = sentBody(operation.parameters.body);
+  const declared = operation.parameters.body;
+  const body = sentBody(declared);
   const outsideRequest = outsideBody(operation.parameters.properties);
   const visibility = resolveRequestVisibility(program, operation.operation, operation.verb);
   const merge = body?.contentTypes.includes("application/merge-patch+json") ?? false;
@@ -189,9 +190,10 @@ function collectOperation(
     implicitOptionality:
       operation.verb === "patch" &&
       Boolean(getPatchOptions(program, operation.operation)?.implicitOptionality),
-    parameters: operation.parameters.parameters.map((parameter) =>
-      collectParameter(program, collector, parameter, usage),
-    ),
+    parameters: operation.parameters.parameters
+      // The content type of a `void` body is not read, as in `@typespec/openapi3`.
+      .filter((parameter) => !declared || body || !isContentType(parameter))
+      .map((parameter) => collectParameter(program, collector, parameter, usage)),
     body: requestBody && {
       ...requestBody,
       optional: body!.property?.optional ?? false,
@@ -392,6 +394,10 @@ function outsideBody(properties: readonly HttpProperty[]): ReadonlySet<ModelProp
 /** `@body body: void` declares that nothing is sent, as it does for `@typespec/openapi3`. */
 function sentBody(body: HttpPayloadBody | undefined) {
   return body?.bodyKind === "single" && isVoidType(body.type) ? undefined : body;
+}
+
+function isContentType(parameter: HttpOperationParameter) {
+  return parameter.type === "header" && parameter.name.toLowerCase() === "content-type";
 }
 
 function bodyType(body: HttpPayloadBody) {

@@ -51,6 +51,8 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 
 Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors.
 
+A request or response body typed `void` is no body, and a `Content-Type` header declared beside a `void` request body is not read. `tsp-openapi3` writes such a body for a `default` response without content.
+
 ## Validation
 
 A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. Handlers check lists, cookies and text bodies themselves. Errors are listed by the name of the C# parameter or property.
@@ -78,7 +80,7 @@ return result switch
 | Bytes | A generated `BytesHttpResult` |
 | Headers | Written on the response in the same formats inputs are read in; lists are separated by commas |
 
-More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error. `@encode` on a text body is ignored. A body typed `void`, as `tsp-openapi3` writes for a response without content, is no body.
+More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error. `@encode` on a text body is ignored.
 
 ## Errors
 
