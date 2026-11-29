@@ -116,6 +116,8 @@ public class CredentialTests
     [InlineData("session=right", "caller")]
     [InlineData("session=wrong", "refused")]
     [InlineData("other=right", "none")]
+    [InlineData("session=right; session=wrong", "refused")]
+    [InlineData("session=wrong; session=right", "refused")]
     public async Task ReadsAKeyFromACookie(string cookie, string who) =>
         Assert.Equal(who, (await Ask("CookieKey", headers: ("Cookie", cookie))).Who);
 

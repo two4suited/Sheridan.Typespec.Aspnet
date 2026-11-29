@@ -202,20 +202,16 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     });
   }
   // Schemes only matter where there are operations to protect.
-  const schemes = names.services.length > 0 ? schemesOf(model) : { bearer: [], validated: [] };
+  const schemes =
+    names.services.length > 0 ? schemesOf(model) : { bearer: [], validated: [], clashes: [] };
   const authentication = schemes.bearer.length + schemes.validated.length > 0;
-  // Settings name a scheme without regard to case, so two such schemes would share a section.
-  for (const [index, scheme] of schemes.bearer.entries()) {
-    const other = schemes.bearer
-      .slice(0, index)
-      .find((s) => s.toLowerCase() === scheme.toLowerCase());
-    if (other) {
-      reportDiagnostic(context.program, {
-        code: "duplicate-scheme",
-        format: { scheme, other },
-        target: NoTarget,
-      });
-    }
+  for (const { scheme, other, differ } of schemes.clashes) {
+    reportDiagnostic(context.program, {
+      code: "duplicate-scheme",
+      messageId: differ ? "differ" : "default",
+      format: { scheme, other },
+      target: NoTarget,
+    });
   }
   if (context.program.hasError()) {
     return;

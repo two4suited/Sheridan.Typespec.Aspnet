@@ -23,13 +23,16 @@ Chosen option: "An interface for each scheme, returning a principal or null", be
 * `I<Scheme>Validator` takes the key, or the user name and password, and returns a `ClaimsPrincipal`, or `null` to refuse. A principal that is not authenticated is refused.
 * A new host's stub returns `null`, so every credential is refused until it is written.
 * The app does not start until each validator is registered.
-* A request with the key or the `Authorization` header more than once is refused. A request without them signs nobody in.
+* A request with the key more than once, in a header, the query or cookies, is refused, as is more than one `Authorization` header holding Basic credentials. A request without them signs nobody in.
+* Schemes are told apart by name alone. Two with names too alike, or one name with two meanings, are an error, so that no validator passes to another scheme when the spec is reordered.
 
 ### Consequences
 
 * Good, because nothing is accepted by default.
 * Bad, because an existing host must add a registration line when the spec gains such a scheme.
 * Bad, because comparing secrets safely and limiting attempts are left to the application.
+* Bad, because a key in a query is often logged, Basic sends the password with every request, and a browser sends a cookie from other sites too. The application has to require HTTPS and protect cookie keys against cross-site requests.
+* Bad, because a spec with two unnamed schemes of one kind has to name them.
 
 ## Pros and Cons of the Options
 

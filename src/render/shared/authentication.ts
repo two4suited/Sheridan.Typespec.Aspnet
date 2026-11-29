@@ -32,22 +32,47 @@ export interface Schemes {
   validated: ValidatedScheme[];
 }
 
-/** The schemes of a spec that are generated, each once. */
-export function schemesOf(model: ApiModel): Schemes {
+/** Two schemes that a server cannot hold both of, and why. */
+export interface Clash {
+  scheme: string;
+  other: string;
+  /** True when they have one name but differ, rather than names too alike. */
+  differ: boolean;
+}
+
+/** What makes a scheme the scheme it is, to a server. */
+const meaning = ({ type, scheme, in: location, name }: AuthSchemeModel) =>
+  JSON.stringify([type, scheme?.toLowerCase(), location, name]);
+
+/**
+ * The schemes of a spec that are generated, each once. Schemes are never told apart by a number,
+ * which would follow their order in the spec, so that a handler's settings or validator would pass
+ * to another scheme when the spec is reordered.
+ */
+export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
   const found = new Map<string, AuthSchemeModel>();
+  /** The first scheme of each name, as far as case and punctuation tell names apart. */
+  const names = new Map<string, string>();
+  const clashes: Clash[] = [];
   for (const scheme of model.services.flatMap((service) => service.authSchemes)) {
-    if (!found.has(scheme.id)) found.set(scheme.id, scheme);
+    if (!isBearer(scheme) && scheme.type !== "apiKey" && !isBasic(scheme)) continue;
+    const same = found.get(scheme.id);
+    if (same) {
+      // Services may share a scheme, but not give one name two meanings.
+      const alike = isBearer(same) ? isBearer(scheme) : meaning(same) === meaning(scheme);
+      if (!alike) clashes.push({ scheme: scheme.id, other: same.id, differ: true });
+      continue;
+    }
+    const key = pascalCase(scheme.id).toLowerCase();
+    const other = names.get(key);
+    if (other !== undefined) clashes.push({ scheme: scheme.id, other, differ: false });
+    names.set(key, other ?? scheme.id);
+    found.set(scheme.id, scheme);
   }
-  const taken = new Set<string>();
   const validated = [...found.values()]
-    .filter((scheme) => scheme.type === "apiKey" || isBasic(scheme))
+    .filter((scheme) => !isBearer(scheme))
     .map((scheme): ValidatedScheme => {
-      const wanted = `${pascalCase(scheme.id)}Validator`;
-      let validator = wanted;
-      for (let number = 2; taken.has(validator.toLowerCase()); number++) {
-        validator = `${wanted}${number}`;
-      }
-      taken.add(validator.toLowerCase());
+      const validator = `${pascalCase(scheme.id)}Validator`;
       return scheme.type === "apiKey"
         ? { id: scheme.id, kind: "apiKey", in: scheme.in, name: scheme.name, validator }
         : { id: scheme.id, kind: "basic", validator };
@@ -55,6 +80,7 @@ export function schemesOf(model: ApiModel): Schemes {
   return {
     bearer: [...found.values()].filter(isBearer).map((scheme) => scheme.id),
     validated,
+    clashes,
   };
 }
 
@@ -264,6 +290,17 @@ internal sealed class ApiKeyHandler(
         string? key;
         if (Options.In == "cookie")
         {
+            // ASP.NET Core keeps one of two cookies of a name, which another site of the domain
+            // could use to choose whose key is sent.
+            var sent = Request.Headers.Cookie
+                .SelectMany(header => (header ?? "").Split(';'))
+                .Count(pair => string.Equals(
+                    pair.Split('=')[0].Trim(), Options.KeyName, StringComparison.OrdinalIgnoreCase));
+            if (sent > 1)
+            {
+                return AuthenticateResult.Fail("More than one API key is sent.");
+            }
+
             key = Request.Cookies[Options.KeyName];
         }
         else
@@ -305,6 +342,12 @@ internal sealed class BasicHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var values = Request.Headers.Authorization;
+        if (values.Count > 1
+            && values.Any(value => value?.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return AuthenticateResult.Fail("More than one Authorization header is sent.");
+        }
+
         if (values.Count != 1
             || values[0] is not { } header
             || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))

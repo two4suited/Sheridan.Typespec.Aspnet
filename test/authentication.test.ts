@@ -53,13 +53,34 @@ describe("authentication", () => {
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
   });
 
-  it("numbers the validators of schemes that would share a name", async () => {
-    const outputs = await emit(`@useAuth(
-      ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)`);
+  it.each([
+    '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)',
+    "@useAuth(BearerAuth | bearerauth)",
+  ])("refuses schemes it cannot tell apart by name: %s", async (auth) => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model bearerauth is BearerAuth;
+      ${auth} interface Parts { @get read(): void; }
+    `);
 
-    const written = getFile(outputs, "Authentication/Validators.cs");
-    expect(written).toContain("interface IApiKeyAuthValidator\n");
-    expect(written).toContain("interface IApiKeyAuthValidator2\n");
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
+  });
+
+  it("refuses one name for different schemes of two services", async () => {
+    const [, diagnostics] = await HttpTester.emit("sheridan-typespec-aspnet", {
+      "project-name": "Both",
+    }).compileAndDiagnose(`
+      @service namespace One {
+        model Key is ApiKeyAuth<ApiKeyLocation.header, "x-one">;
+        @route("/one") @useAuth(Key) op read(): void;
+      }
+      @service namespace Two {
+        model Key is ApiKeyAuth<ApiKeyLocation.query, "two">;
+        @route("/two") @useAuth(Key) op read(): void;
+      }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
   });
 
   it.each(["", "@useAuth(NoAuth)"])("adds nothing for %s", async (auth) => {
@@ -107,15 +128,5 @@ describe("authentication", () => {
     `);
 
     expect(diagnostics.map((d) => d.code).join()).toContain("host-authentication-missing");
-  });
-
-  it("refuses schemes that differ only in case", async () => {
-    const [, diagnostics] = await Emitter.compileAndDiagnose(`
-      @service namespace Demo;
-      model bearerauth is BearerAuth;
-      @useAuth(BearerAuth | bearerauth) interface Parts { @get read(): void; }
-    `);
-
-    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
   });
 });

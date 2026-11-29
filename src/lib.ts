@@ -139,7 +139,8 @@ export const $lib = createTypeSpecLibrary({
     "duplicate-scheme": {
       severity: "error",
       messages: {
-        default: paramMessage`The authentication schemes "${"other"}" and "${"scheme"}" differ only in case, so their settings would be one. Rename one.`,
+        default: paramMessage`The authentication schemes "${"other"}" and "${"scheme"}" have names too alike to tell apart. Declare each as a model with its own name, differing by more than case and punctuation.`,
+        differ: paramMessage`Two authentication schemes are named "${"scheme"}" but differ. Declare each as a model with its own name.`,
       },
     },
     "host-authentication-missing": {
