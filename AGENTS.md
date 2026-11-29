@@ -45,6 +45,6 @@ Follow [the release process](docs/releases/README.md). Pushing a stable version 
 
 **Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 
-Milestone N is released as `v0.N.0`; M0 is `v0.0.1` and M7 is `v1.0.0` ([ADR 0059](docs/decisions/0059-release-each-milestone-as-a-minor-version.md)). At the end of a milestone, roll its alphas into that release, and ask the owner before deleting the alpha releases.
+Milestone N is released as `v0.N.0`; M0 is `v0.0.1` and M7 is `v1.0.0` ([ADR 0059](docs/decisions/0059-release-each-milestone-as-a-minor-version.md)). At the end of a milestone, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
 
-During a milestone, make an alpha release of its version after each issue that changes the emitter, and push its tag without asking ([ADR 0049](docs/decisions/0049-release-an-alpha-after-each-issue.md)). Put the version and release notes in the issue's own pull request, so the review covers them. After the merge, tag, check the release, and tell the owner what was released. Ask before any other release, such as a beta, release candidate or stable version.
+Do not release after each issue ([ADR 0102](docs/decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the release notes; say in its description what is breaking. Make an alpha only when the owner asks for one, and ask before any other release, such as a beta, release candidate or stable version.
