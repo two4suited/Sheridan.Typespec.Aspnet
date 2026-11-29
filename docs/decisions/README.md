@@ -95,3 +95,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0089](0089-name-content-types-on-each-result.md) | Name content types on each result, not with Produces | accepted |
 | [0090](0090-bind-and-validate-controllers-as-minimal-apis-do.md) | Bind bodies and validate in controllers as Minimal APIs do | accepted |
 | [0091](0091-describe-controllers-with-a-convention.md) | Describe controllers to OpenAPI with a convention | accepted |
+| [0092](0092-allow-any-value-within-a-decorator.md) | Allow any value within an authorization decorator, and require every decorator | accepted |
+| [0093](0093-add-requirements-down-the-hierarchy.md) | Add authorization requirements together from parent to child | accepted |
+| [0094](0094-enforce-oauth2-scopes-of-use-auth.md) | Enforce the scopes that useAuth lists | accepted |
+| [0095](0095-require-sign-in-by-default.md) | Require sign-in for operations unless the spec allows anonymous calls | accepted |
