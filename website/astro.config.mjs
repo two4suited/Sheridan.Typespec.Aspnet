@@ -39,6 +39,7 @@ export default defineConfig({
             { slug: "authorization" },
             { slug: "versioning" },
             { slug: "pagination" },
+            { slug: "files" },
           ],
         },
         { label: "Examples", items: [{ slug: "petstore" }] },

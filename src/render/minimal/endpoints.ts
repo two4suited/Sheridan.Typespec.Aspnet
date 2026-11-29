@@ -184,6 +184,13 @@ export function renderEndpoints(
           : `        ${authorization}.RequireAuthorization(endpoint${index}, new string[] { ${stringLiteral(policy)} });`,
       );
       if (own) lines.push(`        ${withTags}(endpoint${index}, ${list(own)});`);
+      if (operation.maxRequestBodySize !== undefined) {
+        lines.push(
+          `        ${withMetadata}(`,
+          `            endpoint${index},`,
+          `            new global::Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(${operation.maxRequestBodySize}));`,
+        );
+      }
       if (accepts.length) {
         lines.push(
           `        ${withMetadata}(`,

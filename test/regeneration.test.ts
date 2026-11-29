@@ -118,7 +118,7 @@ describe("regeneration", () => {
   it("deletes nothing when the spec has an error", async () => {
     const disk = await firstCompile(two);
 
-    const { text } = await compile(`${service} op read(): File;`, disk);
+    const { text } = await compile(`${service} model Bad { value: void; } op read(): Bad;`, disk);
 
     expect(await text(`${output}/IBService.cs`)).toBeDefined();
   });

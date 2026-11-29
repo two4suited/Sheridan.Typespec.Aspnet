@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 that are still to come (files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 that are still to come (multipart and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -298,7 +298,7 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A streaming success case holds `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
 - Interfaces and results do not depend on HTTP result types.
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
-- Files, multipart bodies and streams are not generated yet, and are reported as errors.
+- A file body is a generated `FileContent`, which holds a stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). Multipart bodies and streams are not generated yet, and are reported as errors.
 
 ### Stubs
 
@@ -328,6 +328,8 @@ Both styles read routes with the shared code in `render/shared/routes.ts`, from 
 In the `controllers` style each group gets a class `<Group>Controller`, named in the same way, whose actions take the service from its constructor, route with attributes and switch over its result into action results ([ADR 0087](decisions/0087-return-iactionresult-from-controller-actions.md)). `render/shared/responses.ts` decides what each case sends, for both styles. A route parameter MVC reserves, such as `action`, is renamed with a leading `_`.
 
 `render/shared/binding.ts` decides how each input is read, for both styles; values .NET would read differently are bound as text and read by the generated `Requests/Parameters.cs` with the JSON converters ([ADR 0073](decisions/0073-read-inputs-strictly.md)).
+
+A file body is not bound: the handler or action gives the service the request body, and answers a file with a generated result that copies its stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). `@maxRequestBodySize` becomes request size limit metadata.
 
 Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
 

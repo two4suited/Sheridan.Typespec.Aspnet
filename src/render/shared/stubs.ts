@@ -92,7 +92,7 @@ export function renderStubs(
   names: Names,
   contracts: ServiceContract[],
   typeOf: TypeText,
-  options: { host: string; mocks: boolean },
+  options: { host: string; mocks: boolean; rootNamespace: string },
 ): ProjectFile[] {
   const samples = sampleWriter(model, names, typeOf);
   const deprecated = hasDeprecations(model);
@@ -167,6 +167,9 @@ export function renderStubs(
       let value: string | undefined;
       if (member.name === "StatusCode") {
         value = String(status);
+      } else if (member.name === "Body" && content.body?.kind === "file") {
+        if (member.optional) continue;
+        value = `new global::${options.rootNamespace}.FileContent(new global::System.IO.MemoryStream(global::System.Text.Encoding.UTF8.GetBytes("Sample file.")))`;
       } else if (member.name === "Body" && body) {
         // A body that may be left out is, unless there is an example of it.
         if (member.optional && !found.body) continue;

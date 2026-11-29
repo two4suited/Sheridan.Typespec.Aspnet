@@ -107,7 +107,13 @@ public class StubTests
             var union = task.GetType().GetProperty("Result")!.GetValue(task)!;
             var found = union.GetType().GetProperty("Value")!.GetValue(union)!;
             var body = found.GetType().GetProperty("Body");
-            if (body is not null)
+            // A file is sent as its bytes, not as JSON.
+            if (body is not null && body.PropertyType.Name == "FileContent")
+            {
+                var content = body.PropertyType.GetProperty("Content")!.GetValue(body.GetValue(found));
+                Assert.NotEqual(0, ((global::System.IO.Stream)content!).Length);
+            }
+            else if (body is not null)
             {
                 var json = JsonSerializer.Serialize(body.GetValue(found), body.PropertyType, options);
                 Assert.NotEmpty(json);

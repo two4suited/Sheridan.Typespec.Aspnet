@@ -143,7 +143,7 @@ export function documentationWriter(
     const body = operation.body;
     const byHand =
       body && !binding.parameters.some((p) => p.source === "body")
-        ? `new ${documentation}.DocumentedResponse("body", ${typeOf(contract.parameters[operation.parameters.length].type.replace(/\?$/, ""), true)}, ${stringLiteral(body.contentTypes[0])})`
+        ? `new ${documentation}.DocumentedResponse("body", ${body.kind === "file" ? binding.bodyType : typeOf(contract.parameters[operation.parameters.length].type.replace(/\?$/, ""), true)}, ${stringLiteral(body.contentTypes[0])})`
         : undefined;
     // ASP.NET Core says a body it reads is "application/json", or for a controller also others.
     const listed = controllers || body?.contentTypes.join() !== "application/json";

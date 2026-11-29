@@ -9,6 +9,7 @@ import {
   serializeValueAsJson,
   type Model,
   type ModelProperty,
+  type Operation,
   type Program,
 } from "@typespec/compiler";
 import {
@@ -29,7 +30,7 @@ import {
   type HttpProperty,
   type HttpService,
 } from "@typespec/http";
-import { reportDiagnostic } from "../lib.js";
+import { reportDiagnostic, StateKeys } from "../lib.js";
 import { authorizationResolver, checkAuthorization } from "./authorization.js";
 import {
   constraintsOf,
@@ -187,6 +188,7 @@ function collectOperation(
     ...documentation(program, operation.operation),
     ...operationExamples(program, operation.operation),
     ...(isList(program, operation.operation) && { paged: true }),
+    ...bodySize(program, operation.operation),
     ...tagList(getTags(program, operation.operation)),
     ...(getSummary(program, operation.operation) && {
       summary: getSummary(program, operation.operation),
@@ -245,6 +247,11 @@ function collectOperation(
     })),
     source: operation.operation,
   };
+}
+
+function bodySize(program: Program, operation: Operation) {
+  const bytes: number | undefined = program.stateMap(StateKeys.maxRequestBodySize).get(operation);
+  return bytes === undefined ? {} : { maxRequestBodySize: bytes };
 }
 
 function withEncoding(program: Program, property: ModelProperty) {

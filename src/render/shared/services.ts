@@ -38,7 +38,7 @@ export function renderServices(
   program: Program,
   model: ApiModel,
   names: Names,
-  options: Pick<ResolvedOptions, "collectionType">,
+  options: Pick<ResolvedOptions, "collectionType" | "rootNamespace">,
 ): { files: RenderedFile[]; contracts: ServiceContract[]; typeOf: TypeText } {
   function refuse(what: string, target: Type): undefined {
     reportDiagnostic(program, { code: "unsupported-type", format: { kind: what }, target });
@@ -94,6 +94,7 @@ export function renderServices(
   }
 
   function bodyType(body: BodyModel, target: Type): string | undefined {
+    if (body.kind === "file") return `global::${options.rootNamespace}.FileContent`;
     if (body.contentTypes.some((type) => streaming.includes(type))) {
       return refuse("streaming body", target);
     }

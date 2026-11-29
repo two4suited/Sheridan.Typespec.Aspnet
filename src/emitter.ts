@@ -31,6 +31,7 @@ import {
 import { bindingWriter } from "./render/shared/binding.js";
 import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
+import { renderFileContent, renderFiles } from "./render/shared/files.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
@@ -65,11 +66,24 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const paged = model.services.some(({ groups }) =>
     groups.some((group) => group.operations.some((operation) => operation.paged)),
   );
+  const holdsFiles = model.services.some(({ groups }) =>
+    groups.some((group) =>
+      group.operations.some(
+        ({ body, responses }) =>
+          body?.kind === "file" ||
+          responses.some(({ contents }) => contents.some((c) => c.body?.kind === "file")),
+      ),
+    ),
+  );
   const names = assignNames(
     context.program,
     model,
     options.rootNamespace,
-    [`${projects.api}ApiExtensions`, ...(paged ? ["PageLinks"] : [])],
+    [
+      `${projects.api}ApiExtensions`,
+      ...(paged ? ["PageLinks"] : []),
+      ...(holdsFiles ? ["FileContent"] : []),
+    ],
     options.style,
   );
   const services = renderServices(context.program, model, names, options);
@@ -96,6 +110,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     files.push({ path: "PageLinks.cs", content: renderPageLinks(options.rootNamespace) });
   }
   const controllers = options.style === "controllers";
+  if (holdsFiles) {
+    files.push(
+      { path: "FileContent.cs", content: renderFileContent(options.rootNamespace) },
+      { path: "Responses/Files.cs", content: renderFiles(options.rootNamespace, controllers) },
+    );
+  }
   const routing = planRoutes(context.program, model);
   const openapi = options.openapi;
   const selector = routing.conditions.size > 0;
@@ -123,7 +143,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const read = (service: ServiceName, index: number) => {
     const found = contracts.get(service)!.operations[index];
     const contract = `global::${service.namespace}.${service.name}`;
-    const writes = found.cases.some((c) => c.found.content.headers.length > 0);
+    // Headers are set, and files held until the request ends, through its context.
+    const writes = found.cases.some(
+      (c) => c.found.content.headers.length > 0 || c.found.content.body?.kind === "file",
+    );
     return { found, binding: bind(found.operation, contract, found.parameters, writes) };
   };
   const serviceGroups = new Set(
@@ -339,6 +362,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const stubs = renderStubs(model, names, services.contracts, services.typeOf, {
     host: projects.host,
     mocks: options.mocks,
+    rootNamespace: options.rootNamespace,
   });
   for (const file of [
     ...scaffoldFiles(

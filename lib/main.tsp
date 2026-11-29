@@ -43,3 +43,11 @@ extern dec requiresClaim(
  * @param scopes Any one of these is enough.
  */
 extern dec requiresScope(target: Namespace | Interface | Operation, ...scopes: valueof string[]);
+
+/**
+ * Sets the largest request body an operation takes, in place of the server's limit, which is
+ * about 28 MiB in Kestrel. A larger body is answered with 413.
+ *
+ * @param bytes The limit in bytes.
+ */
+extern dec maxRequestBodySize(target: Operation, bytes: valueof int64);

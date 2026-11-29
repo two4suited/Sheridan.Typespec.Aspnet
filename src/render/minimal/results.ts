@@ -93,6 +93,10 @@ export function resultWriter(
       type: `${results}.ContentHttpResult`,
       expression: `${typed}.Text(${text}, ${stringLiteral(contentType)}, global::System.Text.Encoding.UTF8, ${code})`,
     }),
+    file({ code }, file, contentType) {
+      const type = `${responses}.DownloadHttpResult`;
+      return { type, expression: `new ${type}(${code}, ${file}, ${stringLiteral(contentType)})` };
+    },
     bytes({ code }, body, contentType) {
       const type = `${responses}.BytesHttpResult`;
       return { type, expression: `new ${type}(${code}, ${body}, ${stringLiteral(contentType)})` };

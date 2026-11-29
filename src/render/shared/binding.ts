@@ -5,6 +5,7 @@ import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isXml, type BodyShapes } from "./body-formats.js";
+import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import { holds, uncheckedConstraints, unreached, validationAttributes } from "./validation.js";
@@ -62,6 +63,9 @@ const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
 const bare = (ref: TypeRef): TypeRef => (ref.kind === "nullable" ? bare(ref.type) : ref);
 
 const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
+
+/** What a document and a declared content type say a file holds. */
+const streamType = "typeof(global::System.IO.Stream)";
 
 export function bindingWriter(
   program: Program,
@@ -441,7 +445,14 @@ export function bindingWriter(
     });
 
     const { body } = operation;
-    if (body) {
+    if (body?.kind === "file") {
+      usesContext = true;
+      found.bodyType = streamType;
+      // Any type is taken where the spec allows any.
+      const typed = !body.contentTypes.includes("*/*");
+      found.values.push(readFile(rootNamespace, `${context}.Request`, body.optional, typed));
+      if (typed) found.accepts = body.contentTypes;
+    } else if (body) {
       const name = named.body!;
       const type = signature[operation.parameters.length].type;
       const reference = body.kind !== "single" || isReference(model, body.type);
