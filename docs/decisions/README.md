@@ -116,3 +116,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
 | [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted |
 | [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | proposed |
+| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | proposed |

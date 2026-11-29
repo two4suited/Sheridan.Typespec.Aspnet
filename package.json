@@ -37,7 +37,9 @@
     "test:update": "npm run build && vitest run --update",
     "check": "npm run format:check && npm run lint && npm run test && npm run typecheck:test && npm run smoke",
     "prepack": "npm run build",
-    "compile:samples": "node scripts/compile-samples.mjs"
+    "compile:samples": "node scripts/compile-samples.mjs",
+    "conformance": "node scripts/conformance.mjs",
+    "conformance:serve": "node scripts/conformance.mjs --serve"
   },
   "peerDependencies": {
     "@typespec/compiler": "^1.18.0",
@@ -52,11 +54,19 @@
   "devDependencies": {
     "@types/node": "^22.12.0",
     "@typespec/compiler": "1.18.0",
+    "@typespec/events": "0.88.0",
     "@typespec/http": "1.18.0",
+    "@typespec/http-specs": "0.1.0-alpha.46",
     "@typespec/openapi": "^1.18.0",
     "@typespec/openapi3": "^1.18.0",
     "@typespec/prettier-plugin-typespec": "^1.18.0",
+    "@typespec/rest": "0.88.0",
+    "@typespec/spec-api": "0.1.0-alpha.17",
+    "@typespec/spec-coverage-sdk": "0.1.0-alpha.17",
+    "@typespec/spector": "0.1.0-alpha.31",
+    "@typespec/sse": "0.88.0",
     "@typespec/versioning": "^0.88.0",
+    "@typespec/xml": "0.88.0",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",

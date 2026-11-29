@@ -22,7 +22,9 @@ const folder = (path) => readdirSync(join(root, path)).filter((name) => name.end
 // Repository path of each copied document, mapped to its page.
 const pages = new Map([["docs/architecture.md", "architecture"]]);
 // Written for the site, so it is linked to but not copied.
-const sitePages = new Map([["website/src/content/docs/diagnostics.md", "diagnostics"]]);
+const sitePages = new Map(
+  ["conformance", "diagnostics"].map((page) => [`website/src/content/docs/${page}.md`, page]),
+);
 for (const section of ["decisions", "releases"]) {
   for (const name of folder(`docs/${section}`)) {
     const page = name === "README.md" ? `${section}/index` : `${section}/${name.slice(0, -3)}`;

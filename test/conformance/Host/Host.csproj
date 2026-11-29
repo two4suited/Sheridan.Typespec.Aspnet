@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Serves one http-specs scenario's generated project, for Spector to call. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- A new security advisory should warn, not fail the run. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <DefineConstants Condition="'$(Bearer)' == 'true'">$(DefineConstants);BEARER</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Bearer)' != 'true'">
+    <Compile Remove="Bearer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(GeneratedProject)" />
+  </ItemGroup>
+</Project>
