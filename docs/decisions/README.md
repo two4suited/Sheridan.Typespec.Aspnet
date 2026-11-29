@@ -110,3 +110,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0104](0104-say-when-inheritance-opens-an-operation.md) | Say when inheritance opens an operation | proposed |
 | [0105](0105-send-versions-as-the-spec-declares-or-in-the-path.md) | Send the version as the spec declares, or in the path | accepted |
 | [0106](0106-copy-every-type-and-document-for-each-version.md) | Copy every type and write a document for each version | proposed |
+| [0107](0107-build-page-links-from-the-request.md) | Build page links from the request | proposed |

@@ -36,6 +36,7 @@ import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
+import { renderPageLinks } from "./render/shared/paging.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
@@ -61,11 +62,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
 
   const model = collectModel(context.program);
   const projects = projectNames(options.projectName);
+  const paged = model.services.some(({ groups }) =>
+    groups.some((group) => group.operations.some((operation) => operation.paged)),
+  );
   const names = assignNames(
     context.program,
     model,
     options.rootNamespace,
-    [`${projects.api}ApiExtensions`],
+    [`${projects.api}ApiExtensions`, ...(paged ? ["PageLinks"] : [])],
     options.style,
   );
   const services = renderServices(context.program, model, names, options);
@@ -87,6 +91,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         content: renderHttpRequestContext(options.rootNamespace),
       },
     );
+  }
+  if (paged) {
+    files.push({ path: "PageLinks.cs", content: renderPageLinks(options.rootNamespace) });
   }
   const controllers = options.style === "controllers";
   const routing = planRoutes(context.program, model);

@@ -4,6 +4,7 @@ import {
   getSummary,
   getTags,
   isErrorModel,
+  isList,
   isVoidType,
   serializeValueAsJson,
   type Model,
@@ -185,6 +186,7 @@ function collectOperation(
   return {
     ...documentation(program, operation.operation),
     ...operationExamples(program, operation.operation),
+    ...(isList(program, operation.operation) && { paged: true }),
     ...tagList(getTags(program, operation.operation)),
     ...(getSummary(program, operation.operation) && {
       summary: getSummary(program, operation.operation),

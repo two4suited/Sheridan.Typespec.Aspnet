@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 that are still to come (pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes both styles, except the features of milestone M6 that are still to come (files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -63,7 +63,7 @@ How TypeSpec constructs appear:
 
 The authorization decorators are declared in `lib/main.tsp` and `src/decorators.ts`. `src/model/authorization.ts` resolves who may call each operation from them and `@useAuth` ([ADR 0093](decisions/0093-add-requirements-down-the-hierarchy.md)). The generated project sets up JWT bearer handlers for the spec's bearer, OAuth2 and OpenID Connect schemes ([ADR 0098](decisions/0098-configure-jwt-bearer-from-the-frameworks-sections.md)), and for API keys and Basic a handler that asks a validator of the host ([ADR 0099](decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme.md)). It registers a policy for each operation that needs a signed-in caller ([ADR 0101](decisions/0101-judge-each-operation-with-one-generated-policy.md)); each route is put under its policy, or marked anonymous, and an operation that declares no way to sign in needs a default scheme of the host before the app starts ([ADR 0103](decisions/0103-guard-every-generated-route.md)).
 
-Not collected yet: paging and streaming. Each is added with the feature that needs it.
+Of paging, only that an operation is marked `@list` is collected: its inputs and results are ordinary ones, and a spec with one gets `PageLinks.cs`, which builds relative links from the request ([ADR 0107](decisions/0107-build-page-links-from-the-request.md)). Not collected yet: streaming.
 
 A versioned service is read once for each version, from the snapshot `@typespec/versioning` makes of it (`src/model/versions.ts`). Each is a service of the model with its own groups and types ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md), [ADR 0106](decisions/0106-copy-every-type-and-document-for-each-version.md)). A request chooses the version as the spec declares, or by the start of the path ([ADR 0105](decisions/0105-send-versions-as-the-spec-declares-or-in-the-path.md)): a version in the path is written into the route, and one in the query or a header is a condition of the request selector.
 
@@ -319,7 +319,7 @@ The scaffolded `Program.cs` registers each stub, and each validator stub, for ea
 
 ### Request context
 
-A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations.
+A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path, path and query, and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations.
 
 ## Routes
 

@@ -26,6 +26,12 @@ public interface IRequestContext
     /// <summary>The path of the request, starting with "/".</summary>
     string Path { get; }
 
+    /// <summary>
+    /// The path and query of the request, escaped as in a URL, such as "/widgets?skip=20". It
+    /// starts with one "/".
+    /// </summary>
+    string PathAndQuery { get; }
+
     /// <summary>The address the request came from, when it is known.</summary>
     global::System.Net.IPAddress? ClientAddress { get; }
 
@@ -53,6 +59,7 @@ using global::System.Collections.Generic;
 using global::System.Linq;
 using global::System.Net;
 using global::System.Security.Claims;
+using global::System.Text;
 using global::Microsoft.AspNetCore.Http;
 using global::Microsoft.Extensions.DependencyInjection;
 using global::Microsoft.Extensions.DependencyInjection.Extensions;
@@ -83,6 +90,39 @@ internal sealed class HttpRequestContext(IHttpContextAccessor accessor) : global
             var path = request.PathBase.Add(request.Path).Value;
             return string.IsNullOrEmpty(path) ? "/" : path;
         }
+    }
+
+    public string PathAndQuery
+    {
+        get
+        {
+            var request = Current.Request;
+            var path = request.PathBase.Add(request.Path).ToUriComponent();
+            // More than one "/" at the start would make a link name another host.
+            return "/" + path.TrimStart('/') + Escaped(request.QueryString.ToUriComponent());
+        }
+    }
+
+    // The server accepts characters in a query that a URL cannot hold, such as "<". They are
+    // escaped, and what is already escaped is kept.
+    private static string Escaped(string query)
+    {
+        var escaped = new StringBuilder(query.Length);
+        foreach (var rune in query.EnumerateRunes())
+        {
+            if (rune.IsAscii
+                && (char.IsAsciiLetterOrDigit((char)rune.Value)
+                    || "-._~!$&'()*+,;=:@/?%[]".Contains((char)rune.Value)))
+            {
+                escaped.Append((char)rune.Value);
+            }
+            else
+            {
+                escaped.Append(Uri.EscapeDataString(rune.ToString()));
+            }
+        }
+
+        return escaped.ToString();
     }
 
     public IPAddress? ClientAddress => Current.Connection.RemoteIpAddress;

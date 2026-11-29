@@ -133,6 +133,7 @@ public class WidgetsService(IRequestContext request) : IWidgetsService
 | `User` | The caller, as a `ClaimsPrincipal` |
 | `Headers` | Request headers, by name without regard to case |
 | `TraceIdentifier`, `Method`, `Path`, `ClientAddress` | Details of the request |
+| `PathAndQuery` | The path and query, escaped as in a URL, used to [link between pages](/pagination/) |
 | `AddResponseHeader` | A response header the spec does not declare |
 
 `Headers` is a fresh copy each time you read it, so read it once if you need several. Add response headers before the response starts, and not ones that frame it, such as `Content-Length`.

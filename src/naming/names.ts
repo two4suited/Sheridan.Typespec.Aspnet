@@ -95,13 +95,13 @@ export function assignNames(
   const taken = new Set<string>();
   const namespaces = new Set<string>();
   for (const type of declarations) {
-    const parts = [rootNamespace, ...versionedNamespace(model, rootNamespace, type)];
+    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, type, setupNames)];
     for (let length = 1; length <= parts.length; length++) {
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
   }
   for (const group of model.services.flatMap((service) => service.groups)) {
-    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group)];
+    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group, setupNames)];
     for (let length = 1; length <= parts.length; length++) {
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
@@ -125,7 +125,7 @@ export function assignNames(
   // Types written by name choose first, so a derived or inline type never takes their name.
   const rank = (type: TypeDeclaration) => (type.name === undefined ? 2 : isShape(type) ? 1 : 0);
   for (const type of [...declarations].sort((a, b) => rank(a) - rank(b))) {
-    const relative = namespaceOf(model, rootNamespace, type);
+    const relative = namespaceOf(model, rootNamespace, type, setupNames);
     const namespace = [rootNamespace, ...relative].join(".");
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
     const candidates = typeCandidates(model, type).map(shorten);
@@ -253,7 +253,7 @@ export function assignNames(
     program,
     model,
     rootNamespace,
-    (group) => namespaceOf(model, rootNamespace, group),
+    (group) => namespaceOf(model, rootNamespace, group, setupNames),
     claim,
     describe,
     style,
@@ -270,10 +270,17 @@ interface Placed {
 }
 
 /** The namespace parts below the root of a type or interface of the spec. */
-function namespaceOf(model: ApiModel, rootNamespace: string, placed: Placed): string[] {
-  // A namespace from the spec must not merge with one of the emitter's own.
+function namespaceOf(
+  model: ApiModel,
+  rootNamespace: string,
+  placed: Placed,
+  setupNames: string[],
+): string[] {
+  // A namespace from the spec must not merge with one of the emitter's own, nor take the name of
+  // a class the emitter writes in the root.
+  const own = [...ownNamespaces, ...setupNames];
   return versionedNamespace(model, rootNamespace, placed).map((part, index) =>
-    index === 0 && ownNamespaces.includes(part) ? `${part}Types` : part,
+    index === 0 && own.includes(part) ? `${part}Types` : part,
   );
 }
 

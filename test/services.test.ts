@@ -118,3 +118,39 @@ describe("service interfaces", () => {
     expect(Object.keys(none.outputs)).not.toContain("Demo.Generated/IRequestContext.cs");
   });
 });
+
+describe("pagination", () => {
+  const page = "model Page { @pageItems items: Widget[]; @nextLink next?: url; }";
+
+  it("writes link helpers for a spec with a list", async () => {
+    const { outputs, found } = await emit(`${page} @list op list(@query skip?: int32): Page;`);
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "PageLinks.cs")).toContain("public static class PageLinks");
+  });
+
+  it("writes none for a spec without one", async () => {
+    const { outputs } = await emit("op list(): Widget[];");
+
+    expect(Object.keys(outputs).filter((path) => path.endsWith("PageLinks.cs"))).toEqual([]);
+  });
+
+  it("renames a namespace of the spec that has the name of the helpers", async () => {
+    const { outputs, found } = await emit(`
+      ${page} @list op list(): Page;
+      namespace PageLinks { model Thing { a: string; } @route("/t") op t(): Thing; }
+    `);
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "PageLinksTypes/Thing.cs")).toContain("namespace Demo.PageLinksTypes;");
+  });
+
+  it("renames a type of the spec that has the name of the helpers", async () => {
+    const { outputs, found } = await emit(
+      `${page} model PageLinks { a: string; } @list op list(): Page; @route("/l") op links(): PageLinks;`,
+    );
+
+    expect(found).toContain("name-collision");
+    expect(getFile(outputs, "PageLinksModel.cs")).toContain("record PageLinksModel");
+  });
+});
