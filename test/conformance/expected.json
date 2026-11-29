@@ -78,9 +78,6 @@
         "Server_Versions_Versioned_withoutApiVersion"
       ]
     },
-    "special-words": {
-      "build": ["CS1525: Invalid expression term ','"]
-    },
     "streaming/jsonl": {
       "generate": ["unsupported-type: This type cannot be generated: streaming body."]
     },
@@ -241,9 +238,6 @@
         "Server_Versions_Versioned_withQueryOldApiVersion",
         "Server_Versions_Versioned_withoutApiVersion"
       ]
-    },
-    "special-words": {
-      "build": ["CS1525: Invalid expression term ','"]
     },
     "streaming/jsonl": {
       "generate": ["unsupported-type: This type cannot be generated: streaming body."]

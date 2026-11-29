@@ -26,7 +26,12 @@ describe("identifiers", () => {
   });
 
   it("escapes parameter names that are keywords", () => {
-    expect([parameterName("Id"), parameterName("class")]).toEqual(["id", "@class"]);
+    expect(["Id", "class", "await", "Await"].map(parameterName)).toEqual([
+      "id",
+      "@class",
+      "@await",
+      "@await",
+    ]);
   });
 });
 

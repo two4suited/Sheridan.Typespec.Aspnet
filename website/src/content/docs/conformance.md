@@ -9,8 +9,8 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 51 of 67 | 283 of 818 |
-| Controllers | 51 of 67 | 283 of 818 |
+| Minimal API | 51 of 67 | 388 of 818 |
+| Controllers | 51 of 67 | 388 of 818 |
 
 Both styles fail the same scenarios. 423 scenarios are in a spec that generates.
 
@@ -36,12 +36,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | Unions that cannot be told apart, or mix kinds of value | `type/property/additional-properties`, `type/property/optionality`, `type/property/value-types`, `type/union`, `versioning/removed` |
 | Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |
 | Custom HTTP authentication | `authentication/http/custom` |
-
-## Does not build
-
-| Spec | Why |
-|---|---|
-| `special-words` | A parameter named `await` produces C# that does not compile |
 
 ## Failing scenarios
 
