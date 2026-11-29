@@ -93,6 +93,11 @@ export function responseWriter(
           `${responses}.DownloadHttpResult.Held(${held})`,
           contentType ?? fallback,
         );
+      } else if (sent.every(isJson) && sentBody.kind === "single" && sentBody.base64url) {
+        const nullable = body.type.endsWith("?");
+        const encoded = `global::System.Buffers.Text.Base64Url.EncodeToString(${read})`;
+        const text = nullable ? `${read} is null ? null : ${encoded}` : encoded;
+        result = maker.json(status, "string", text, contentType, nullable);
       } else if (sent.every(isJson)) {
         result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
       } else if (

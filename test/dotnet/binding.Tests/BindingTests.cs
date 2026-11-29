@@ -121,6 +121,14 @@ public class BindingTests(Server server) : IClassFixture<Server>
         }
     }
 
+    [Fact]
+    public async Task ReadsABodyOfBase64UrlBytes()
+    {
+        // Text that standard base64 would not read.
+        await Receives(Request("POST", "/echo/base64url", "\"-_8\""), "{\"data\":\"+/8=\"}");
+        await Refuses(Request("POST", "/echo/base64url", "\"+/8=\""));
+    }
+
     private async Task Refuses(HttpRequestMessage request)
     {
         var (status, received) = await Send(request);

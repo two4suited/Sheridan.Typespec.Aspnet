@@ -431,14 +431,25 @@ function bodyType(body: HttpPayloadBody) {
   return body.bodyKind === "multipart" ? undefined : body.type;
 }
 
+type SingleBody = Extract<HttpPayloadBody, { bodyKind: "single" }>;
+
+/** The encoding of a body that is not a model, from its property or else its type. */
+function wholeEncoding(program: Program, body: SingleBody) {
+  return body.property ? encodingOf(program, body.property) : typeEncoding(program, body.type);
+}
+
+/** True for a body that is bytes written as base64url, which is applied by the handler. */
+function isBase64Url(program: Program, body: SingleBody) {
+  let scalar = body.type.kind === "Scalar" ? body.type : undefined;
+  while (scalar?.baseScalar) scalar = scalar.baseScalar;
+  return scalar?.name === "bytes" && wholeEncoding(program, body)?.name === "base64url";
+}
+
 /**
  * Warns of dates and durations that a body holds outside any model, with an encoding other than the
  * one the JSON settings use (ADR 0115).
  */
-function checkBodyEncoding(
-  program: Program,
-  body: Extract<HttpPayloadBody, { bodyKind: "single" }>,
-) {
+function checkBodyEncoding(program: Program, body: SingleBody) {
   const property = body.property;
   // A model's properties declare their own.
   const scalar = scalarOf(program, body.type);
@@ -451,7 +462,7 @@ function checkBodyEncoding(
       ? "ISO 8601"
       : undefined;
   if (!format) return;
-  const encoding = property ? encodingOf(program, property) : typeEncoding(program, body.type);
+  const encoding = wholeEncoding(program, body);
   const usual = format === "RFC 3339" ? "rfc3339" : "ISO8601";
   if (!encoding || (encoding.name === usual && encoding.wireType === "string")) return;
   reportDiagnostic(program, {
@@ -498,6 +509,7 @@ function collectBody(
         kind: "single",
         type: body.property ? collector.at(body.property, read) : read(),
         contentTypes,
+        ...(isBase64Url(program, body) && { base64url: true as const }),
       };
     }
   }

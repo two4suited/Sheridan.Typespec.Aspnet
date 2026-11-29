@@ -2,6 +2,7 @@
 // scenario expects is read into the generated types and written out again, so Spector judges the
 // routes, the binding of requests and the writing of responses. What a service receives is not
 // judged, as Spector's own server test does not judge it.
+using System.Buffers.Text;
 using System.Globalization;
 using System.Net;
 using System.Reflection;
@@ -178,6 +179,19 @@ public class Fake : DispatchProxy
             }
 
             var text = System.Text.Encoding.UTF8.GetString(bytes);
+            if (type == typeof(byte[]))
+            {
+                try
+                {
+                    return JsonSerializer.Deserialize<byte[]>(text, json);
+                }
+                catch (JsonException)
+                {
+                    // Base64url text, which a body of bytes may be.
+                    return Base64Url.DecodeFromChars(JsonSerializer.Deserialize<string>(text, json));
+                }
+            }
+
             return type == typeof(string) && !isJson
                 ? text
                 : JsonSerializer.Deserialize(text, type, json);

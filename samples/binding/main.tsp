@@ -167,6 +167,9 @@ interface Echo {
   @route("/rest/{+rest}") @get rest(rest: string): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 
+  @route("/base64url")
+  @post
+  base64Url(@header contentType: "application/json", @body @encode("base64url") data: bytes): void;
   @route("/body") @post body(@body widget: Widget): void;
   @route("/maybe") @post maybe(@body widget?: Widget): void;
   @route("/delete") @delete remove(@body widget: Widget): void;

@@ -495,13 +495,26 @@ export function bindingWriter(
             found.accepts = types;
           }
         }
+        // Bytes as base64url are bound as text, which is then decoded.
+        const decoded =
+          body.kind === "single" && body.base64url && !convert
+            ? reader(body.type, { name: "base64url", wireType: "string" }, name, operation.source)
+            : undefined;
         found.parameters.push({
           source: "body",
-          type,
+          type: decoded ? (body.optional ? "string?" : "string") : type,
           name,
           ...(attributes.length && { attributes }),
         });
-        found.values.push(name);
+        if (!decoded) found.values.push(name);
+        else {
+          const text = free("text");
+          found.values.push(
+            body.optional
+              ? `${name} is { } ${text} ? ${decoded.read(text)} : null`
+              : decoded.read(name),
+          );
+        }
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));
