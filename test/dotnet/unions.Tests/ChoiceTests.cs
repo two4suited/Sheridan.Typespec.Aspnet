@@ -35,9 +35,28 @@ public class ChoiceTests
         Assert.Equal("10", Write(Priority.High));
     }
 
+    [Fact]
+    public void ReadsAndWritesEnumsAsDictionaryKeys()
+    {
+        const string json = """{"dark-red":1}""";
+
+        var counts = Read<Dictionary<Color, int>>(json);
+
+        Assert.Equal(1, counts[Color.DarkRed]);
+        Assert.Equal(json, Write(counts));
+        Assert.Throws<JsonException>(() => Write((Color)7));
+    }
+
     [Theory]
     [InlineData(typeof(Color), "\"blue\"")]
     [InlineData(typeof(Color), "0")]
+    [InlineData(typeof(Color), "\"red\"")]
+    [InlineData(typeof(Color), "\"Red,dark-red\"")]
+    [InlineData(typeof(Color), "\" Red\"")]
+    [InlineData(typeof(Color), "\"Red \"")]
+    [InlineData(typeof(Color), "\"DarkRed\"")]
+    [InlineData(typeof(Color), "null")]
+    [InlineData(typeof(Dictionary<Color, int>), "{\"Red,dark-red\":1}")]
     [InlineData(typeof(Priority), "2")]
     [InlineData(typeof(Priority), "\"1\"")]
     [InlineData(typeof(Size), "1")]

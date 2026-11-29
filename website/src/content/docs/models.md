@@ -48,7 +48,7 @@ Only models used by an operation are generated.
 
 | In TypeSpec | In C# |
 |---|---|
-| `enum Color { Red, Green }` | An `enum`; unknown values are rejected, but [comma-separated ones are not yet](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/122) |
+| `enum Color { Red, Green }` | An `enum`; only a declared value, exactly as written, is accepted |
 | `"small" \| "large" \| string` | A record struct: `Size.Small`, or any other string |
 | `string \| int32` | `union Id(string, int)` |
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
