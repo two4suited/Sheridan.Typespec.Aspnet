@@ -69,8 +69,21 @@ export function renderApiSetup(
                 global::${rootNamespace}.Routing.RequestSelector>());`,
     );
   }
+  const document = endpoints.openapi
+    ? [
+        "        // The document describes the API, so only development serves it.",
+        "        if (global::Microsoft.Extensions.Hosting.HostEnvironmentEnvExtensions.IsDevelopment(app.Environment))",
+        "        {",
+        "            global::Microsoft.AspNetCore.Builder.OpenApiEndpointRouteBuilderExtensions.MapOpenApi(app);",
+        "        }",
+        "",
+      ]
+    : [];
   const controllers = endpoints.controllers
-    ? "        global::Microsoft.AspNetCore.Builder.ControllerEndpointRouteBuilderExtensions.MapControllers(app);\n"
+    ? [
+        "        global::Microsoft.AspNetCore.Builder.ControllerEndpointRouteBuilderExtensions.MapControllers(app);",
+        ...document,
+      ].join("\n") + "\n"
     : "";
   const write = (result: string) =>
     endpoints.controllers
@@ -103,16 +116,7 @@ export function renderApiSetup(
         "        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(api, new GeneratedEndpoint());",
         "        global::Microsoft.AspNetCore.Http.EndpointFilterExtensions.AddEndpointFilter(api, Bound);",
         ...endpoints.calls.map((call) => `        ${call}(api);`),
-        ...(endpoints.openapi
-          ? [
-              "        // The document describes the API, so only development serves it.",
-              "        if (global::Microsoft.Extensions.Hosting.HostEnvironmentEnvExtensions.IsDevelopment(app.Environment))",
-              "        {",
-              "            global::Microsoft.AspNetCore.Builder.OpenApiEndpointRouteBuilderExtensions.MapOpenApi(app);",
-              "        }",
-              "",
-            ]
-          : []),
+        ...document,
       ].join("\n") + "\n"
     : controllers;
   const summary = `    /// <summary>

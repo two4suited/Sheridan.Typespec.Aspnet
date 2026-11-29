@@ -3,10 +3,6 @@ title: Controllers
 description: The controllers the generated server holds.
 ---
 
-:::caution[Incomplete]
-Controllers do not yet fully match the [Minimal API style](/minimal-api/). See [what is missing](#not-available-yet).
-:::
-
 With `style: controllers`, each [service interface](/service-layer/) gets a controller, named after the group: `IWidgetsService` is served by `WidgetsController`. `Add<Name>Api()` registers the controllers and `Map<Name>Api()` maps them, so the scaffolded host is the same in both styles. Switching style changes no service interface or model.
 
 ```typespec
@@ -95,10 +91,8 @@ Each action declares what it answers, which MVC's API explorer reads:
 - `[ProducesDefaultResponseType]` for a default response.
 - `[ProducesErrorResponseType(typeof(void))]` on the controller, so that an error without a body is not described as problem details.
 
-Ranges such as `4XX`, and response headers, have no attribute. They are set on the response, and will be described with the [OpenAPI document](#not-available-yet).
+Ranges such as `4XX`, and response headers, have no attribute. The [OpenAPI document](#openapi) holds them.
 
-## Not available yet
+## OpenAPI
 
-| Missing | Tracked in |
-|---|---|
-| OpenAPI document | [Issue 34](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/34) |
+With the `openapi` option, on by default, the server serves the same [document](/minimal-api/#openapi) in development, at `/openapi/v1.json`. Each controller holds a convention, `DocumentationAttribute`, which gives its actions the names, summaries, tags and metadata that endpoints are given ([ADR 0091](/decisions/0091-describe-controllers-with-a-convention/)).

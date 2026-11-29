@@ -11,6 +11,7 @@ namespace Demo;
 [global::Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute]
 [global::Demo.Requests.ValidateArgumentsAttribute]
 [global::Demo.Requests.RefusedRequestsAttribute]
+[global::Demo.WidgetsController.DocumentationAttribute]
 [global::Microsoft.AspNetCore.Mvc.ProducesErrorResponseTypeAttribute(typeof(void))]
 [global::Microsoft.AspNetCore.Mvc.RouteAttribute("orgs/{org}/widgets")]
 public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.ControllerBase
@@ -84,5 +85,46 @@ public sealed class WidgetsController : global::Microsoft.AspNetCore.Mvc.Control
         global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)
     {
         global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapPost(routes, "", (global::Demo.Widget body) => { });
+    }
+
+    /// <summary>Names and describes the actions.</summary>
+    [global::System.AttributeUsage(global::System.AttributeTargets.Class)]
+    internal sealed class DocumentationAttribute : global::System.Attribute, global::Microsoft.AspNetCore.Mvc.ApplicationModels.IControllerModelConvention
+    {
+        public void Apply(global::Microsoft.AspNetCore.Mvc.ApplicationModels.ControllerModel controller)
+        {
+            foreach (var action in controller.Actions)
+            {
+                object[] metadata = action.ActionMethod.Name switch
+                {
+                    "ListAsync" => new object[]
+                    {
+                        new global::Microsoft.AspNetCore.Routing.EndpointNameMetadata("Widgets_list"),
+                        new global::Microsoft.AspNetCore.Http.TagsAttribute("Widgets"),
+                        new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget[]), ContentType: "application/json") }, Parameters: new global::Demo.Documentation.DocumentedParameter[] { new global::Demo.Documentation.DocumentedParameter("take", "query", Required: true) }),
+                    },
+                    "ReadAsync" => new object[]
+                    {
+                        new global::Microsoft.AspNetCore.Routing.EndpointNameMetadata("Widgets_read"),
+                        new global::Microsoft.AspNetCore.Http.TagsAttribute("Widgets"),
+                        new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("200", Body: typeof(global::Demo.Widget), ContentType: "application/json"), new global::Demo.Documentation.DocumentedResponse("404") }),
+                    },
+                    "CreateAsync" => new object[]
+                    {
+                        new global::Microsoft.AspNetCore.Routing.EndpointNameMetadata("Widgets_create"),
+                        new global::Microsoft.AspNetCore.Http.TagsAttribute("Widgets"),
+                        new global::Demo.Documentation.DocumentedOperation(new global::Demo.Documentation.DocumentedResponse[] { new global::Demo.Documentation.DocumentedResponse("201", Headers: new global::Demo.Documentation.DocumentedHeader[] { new global::Demo.Documentation.DocumentedHeader("location", typeof(global::System.Uri), true) }) }, SentAs: new string[] { "application/json" }),
+                    },
+                    _ => global::System.Array.Empty<object>(),
+                };
+                foreach (var selector in action.Selectors)
+                {
+                    foreach (var item in metadata)
+                    {
+                        selector.EndpointMetadata.Add(item);
+                    }
+                }
+            }
+        }
     }
 }

@@ -1,13 +1,13 @@
 # Sheridan.Typespec.Aspnet
 
-A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in C#. It generates Minimal APIs or, still incomplete, controllers.
+A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in C#. It generates Minimal APIs or controllers.
 
 **Status: early development.** From a spec, the emitter writes:
 
 - C# models, enums and unions, with JSON converters, one JSON setup and validation attributes;
 - a service interface with result types for your code to implement, with a context that gives it the request;
 - with the `minimal` style, routes that bind and validate requests, call your services and send their results, with problem details for failures and an OpenAPI document in development;
-- with the `controllers` style, controllers that do the same, apart from the [OpenAPI document](website/src/content/docs/controllers.md#not-available-yet);
+- with the `controllers` style, controllers that do the same;
 - a solution with a host project that builds and runs, and a stub for each service, registered with dependency injection.
 
 Authentication, versioning, pagination, files and streaming are not generated yet. See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
@@ -33,7 +33,7 @@ Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All ar
 | `scaffold-host` | `true`, `false` | `true` |
 | `scaffold-tests` | `true`, `false` | `false` |
 | `mocks` | `true`, `false` | `false` |
-| `openapi` | `true`, `false`; no effect with `controllers` yet | `true` |
+| `openapi` | `true`, `false` | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
 | `skip-format` | `true`, `false` | `false` |
 

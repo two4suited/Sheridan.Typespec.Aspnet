@@ -59,6 +59,15 @@ interface Widgets {
       }
     | Problem;
 
+  @route("/search")
+  @post
+  search(@query term: string, @header("x-view") view: string):
+    | Widget[]
+    | {
+        @header("x-names") names: boolean;
+        @body found: string[];
+      };
+
   @route("/{id}") @get read(@path id: string):
     | Widget
     | {

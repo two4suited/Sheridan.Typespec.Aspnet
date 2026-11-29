@@ -143,7 +143,8 @@ export function arm(
   return `${held}${used ? ` ${value}` : ""} => ${expression}`;
 }
 
-const statusKey = (status: Operation["cases"][number]["found"]["response"]["status"]) => {
+/** How a document keys a status, or undefined when it cannot. */
+export const statusKey = (status: Operation["cases"][number]["found"]["response"]["status"]) => {
   if (status === "default") return "default";
   if (typeof status === "number") return String(status);
   return status.start % 100 === 0 && status.end === status.start + 99
@@ -160,6 +161,29 @@ export interface DocumentedCase {
   body?: { type: string; contentType: string };
 }
 
+/** The C# type of a case's body, which `typeof` can name. */
+function bodyType(model: ApiModel, chosen: ResultCase): string | undefined {
+  const { content } = chosen.found;
+  const body = content.body && chosen.members.find((m) => m.name === "Body");
+  if (!body) return undefined;
+  const reference = content.body!.kind === "single" && isReference(model, content.body!.type);
+  // `typeof` cannot name a nullable reference type.
+  return reference ? body.type.replace(/\?$/, "") : body.type;
+}
+
+/** The types of the other bodies a status of an operation may have, beside `first`. */
+export function otherBodies(
+  model: ApiModel,
+  operation: Operation,
+  key: string,
+  first: string,
+): string[] {
+  const types = operation.cases
+    .filter((chosen) => statusKey(chosen.found.response.status) === key)
+    .flatMap((chosen) => bodyType(model, chosen) ?? []);
+  return [...new Set(types)].filter((type) => type !== first);
+}
+
 /**
  * The first case of each status that can be named in a document, which has one response for each
  * status.
@@ -170,15 +194,13 @@ export function documentedCases(model: ApiModel, operation: Operation): Document
     const { response, content } = chosen.found;
     const key = statusKey(response.status);
     if (!key || found.has(key)) continue;
-    const body = content.body && chosen.members.find((m) => m.name === "Body");
-    const reference = content.body?.kind === "single" && isReference(model, content.body.type);
+    const type = bodyType(model, chosen);
     found.set(key, {
       key,
       found: chosen,
-      ...(body && {
+      ...(type && {
         body: {
-          // `typeof` cannot name a nullable reference type.
-          type: reference ? body.type.replace(/\?$/, "") : body.type,
+          type,
           contentType:
             content.body!.contentTypes.find((t) => !t.includes("*")) ?? "application/json",
         },

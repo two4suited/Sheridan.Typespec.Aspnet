@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. The `controllers` style is incomplete: its OpenAPI is not yet as described. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. It describes the target design; today the emitter writes the `minimal` style except authentication and the features of milestone M6 (versioning, pagination, files and streaming), with the gaps listed in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -102,7 +102,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. The one edit a later feature may need in `Program.cs` is registering a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)).
 
-The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. With the `controllers` style, `Add<Name>Api()` registers the controllers and validation, and no OpenAPI is set up yet. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
+The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). Authentication, in the table below, is not generated yet. With the `controllers` style, `Add<Name>Api()` registers the controllers too, with the same validation and OpenAPI. With the `minimal` style, `Add<Name>Api()` also registers validation, OpenAPI and, when routes are shared, their selector; `Use<Name>Api()` adds the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|

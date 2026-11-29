@@ -2,6 +2,7 @@
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
 import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
+import type { Documentation } from "../shared/documentation.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
@@ -56,6 +57,7 @@ export interface Action {
   arms: string[];
   /** The attributes declaring what the action answers. */
   responses: string[];
+  documentation: Documentation;
 }
 
 function declaration(
@@ -129,6 +131,62 @@ function conditionAttributes(rootNamespace: string, found: Condition): string[] 
   ];
 }
 
+const conventionName = "DocumentationAttribute";
+
+/** What an endpoint of the same operation is told by calls. */
+function metadata({ name, summary, description, operation }: Documentation, tags: string[]) {
+  const http = "global::Microsoft.AspNetCore.Http";
+  return [
+    `new global::Microsoft.AspNetCore.Routing.EndpointNameMetadata(${stringLiteral(name)})`,
+    ...(summary ? [`new ${http}.EndpointSummaryAttribute(${stringLiteral(summary)})`] : []),
+    ...(description
+      ? [`new ${http}.EndpointDescriptionAttribute(${stringLiteral(description)})`]
+      : []),
+    ...(tags.length ? [`new ${http}.TagsAttribute(${list(tags)})`] : []),
+    ...(operation ? [operation] : []),
+  ];
+}
+
+/**
+ * A convention adding to each action what an attribute cannot hold, where OpenAPI reads it as it
+ * does for an endpoint.
+ */
+function convention(described: [action: string, metadata: string[]][]): string[] {
+  const models = "global::Microsoft.AspNetCore.Mvc.ApplicationModels";
+  return [
+    "    /// <summary>Names and describes the actions.</summary>",
+    "    [global::System.AttributeUsage(global::System.AttributeTargets.Class)]",
+    `    internal sealed class ${conventionName} : global::System.Attribute, ${models}.IControllerModelConvention`,
+    "    {",
+    `        public void Apply(${models}.ControllerModel controller)`,
+    "        {",
+    "            foreach (var action in controller.Actions)",
+    "            {",
+    "                object[] metadata = action.ActionMethod.Name switch",
+    "                {",
+    ...described.map(([action, items]) =>
+      [
+        `                    ${stringLiteral(action)} => new object[]`,
+        "                    {",
+        ...items.map((item) => `                        ${item},`),
+        "                    },",
+      ].join("\n"),
+    ),
+    "                    _ => global::System.Array.Empty<object>(),",
+    "                };",
+    "                foreach (var selector in action.Selectors)",
+    "                {",
+    "                    foreach (var item in metadata)",
+    "                    {",
+    "                        selector.EndpointMetadata.Add(item);",
+    "                    }",
+    "                }",
+    "            }",
+    "        }",
+    "    }",
+  ];
+}
+
 /**
  * A method that is never called. `AddValidation()` learns which types to check from the calls that
  * map endpoints, so one names the type of each body.
@@ -159,6 +217,9 @@ export function renderControllers(
     const { name, file, handlers } = service.endpoints;
     /** The types of the bodies, which validation must be told of. */
     const bodies = new Set<string>();
+    const tags = service.group.tags ?? [service.group.name].filter(Boolean);
+    /** What each action is said to be, by the name of its method. */
+    const described: [action: string, metadata: string[]][] = [];
     const routes = service.operations.map((o) => routing.routes.get(o.operation)!);
     const prefix = commonPrefix(routes.map((route) => route.segments));
     const contract = `global::${service.namespace}.${service.name}`;
@@ -166,7 +227,9 @@ export function renderControllers(
     const renamed = renames(routes.flatMap((route) => route.segments));
 
     const actions = service.operations.map(({ operation, method }, index) => {
-      const { binding, arms, responses } = handle(service, index);
+      const { binding, arms, responses, documentation } = handle(service, index);
+      const own = [...new Set([...tags, ...(operation.tags ?? [])])];
+      described.push([handlers[index], metadata(documentation, own)]);
       for (const parameter of binding.parameters) {
         if (parameter.source === "body") bodies.add(parameter.type);
       }
@@ -216,6 +279,7 @@ export function renderControllers(
       `[${mvc}.SkipStatusCodePagesAttribute]`,
       `[global::${rootNamespace}.Requests.ValidateArgumentsAttribute]`,
       `[global::${rootNamespace}.Requests.RefusedRequestsAttribute]`,
+      `[global::${service.namespace}.${name}.${conventionName}]`,
       // An error the spec gives no body has none, where MVC would describe a problem.
       `[${mvc}.ProducesErrorResponseTypeAttribute(typeof(void))]`,
       ...(prefix ? [`[${mvc}.RouteAttribute(${stringLiteral(base)})]`] : []),
@@ -231,6 +295,8 @@ export function renderControllers(
       actions.join("\n\n"),
       "#pragma warning restore CS1591",
       ...(bodies.size ? ["", ...discovery([...bodies])] : []),
+      "",
+      ...convention(described),
       "}",
     ];
     return { path: file, content: csharpFile(service.namespace, body.join("\n")) };
