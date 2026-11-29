@@ -38,6 +38,7 @@ import { documentationWriter } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
+import { isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
@@ -237,6 +238,30 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       content: renderValidators(options.rootNamespace, schemes.validated),
     });
   }
+  const policies = names.services.length > 0 ? policiesOf(model) : [];
+  for (const { operation } of policies) {
+    for (const requirement of operation.requirements) {
+      for (const name of requirement.kind === "policy" ? requirement.values : []) {
+        // It would be met by a generated policy in place of one of the host, or by itself.
+        if (isReserved(name)) {
+          reportDiagnostic(context.program, {
+            code: "reserved-policy",
+            format: { name },
+            target: operation.source,
+          });
+        }
+      }
+    }
+  }
+  if (context.program.hasError()) {
+    return;
+  }
+  if (policies.length > 0) {
+    files.push({
+      path: "Authorization/Policies.cs",
+      content: renderPolicies(options.rootNamespace, policies),
+    });
+  }
   /** What the host registers: its services, and what judges credentials. */
   const required = (scaffolded: boolean) => [
     ...registrations(names, projects.host, scaffolded),
@@ -256,6 +281,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       openapi: openapi && names.services.length > 0,
       authentication,
       configuration: schemes.bearer.length > 0,
+      authorization: policies.length > 0,
     }),
   });
   // Nothing is written when the spec holds something that cannot be generated.

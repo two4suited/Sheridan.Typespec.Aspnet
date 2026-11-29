@@ -38,6 +38,12 @@ public class StubTests
         // A sample that signs callers in needs to be told whose tokens to accept.
         builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
         builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "sample";
+        builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
+        builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "sample";
+        // And the policies its spec names.
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("Adults", policy => policy.RequireAssertion(_ => true))
+            .AddPolicy("Staff", policy => policy.RequireAssertion(_ => true));
         Extension("Add").Invoke(null, [builder.Services]);
         var validators = typeof(StubTests).Assembly.GetTypes()
             .Where(type => type.IsClass && (type.Namespace?.EndsWith(".Api.Authentication") ?? false));

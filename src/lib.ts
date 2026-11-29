@@ -136,6 +136,12 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`"${"path"}" does not hold the test project. Add "${"expected"}" to it.`,
       },
     },
+    "reserved-policy": {
+      severity: "error",
+      messages: {
+        default: paramMessage`The policy name "${"name"}" starts with "Spec.", which names the generated policies. Call your policy something else.`,
+      },
+    },
     "unsupported-authentication": {
       severity: "error",
       messages: {
