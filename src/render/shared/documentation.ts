@@ -54,7 +54,7 @@ export function documentationWriter(
     const array = (type: string, items: string[]) =>
       `new ${documentation}.${type}[] { ${items.join(", ")} }`;
     const responses = documentedCases(model, contract).map(({ key, found, body }) => {
-      const { response, content } = found.found;
+      const { response } = found.found;
       const others = body
         ? otherBodies(model, contract, key, body.type).map((type) => `typeof(${type})`)
         : [];
