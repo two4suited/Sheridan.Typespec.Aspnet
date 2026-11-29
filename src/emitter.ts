@@ -14,6 +14,7 @@ import { renderEndpoints } from "./render/minimal/endpoints.js";
 import { resultWriter } from "./render/minimal/results.js";
 import { renderApiSetup } from "./render/shared/api-setup.js";
 import { bindingWriter } from "./render/shared/binding.js";
+import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
 import { headerWriter } from "./render/shared/headers.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
@@ -74,7 +75,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     return;
   }
   if (routing) {
-    const bind = bindingWriter(context.program, model, options.rootNamespace, services.typeOf);
+    const shapes = bodyShapes(context.program, model, options.rootNamespace);
+    const bind = bindingWriter(
+      context.program,
+      model,
+      options.rootNamespace,
+      services.typeOf,
+      shapes,
+    );
     const contracts = new Map(services.contracts.map((found) => [found.service, found]));
     const headers = headerWriter(model, options.rootNamespace, (kind, header) =>
       reportDiagnostic(context.program, {
@@ -110,6 +118,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         };
       }),
     );
+    const formats = shapes.render();
+    if (formats) files.push({ path: "Requests/BodyFormats.cs", content: formats });
     if (names.services.length > 0) {
       files.push(
         { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },

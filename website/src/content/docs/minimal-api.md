@@ -54,10 +54,28 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | Cookies | From the request |
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
+| Form and XML bodies | [Turned into JSON](#form-and-xml-bodies), then read and checked as JSON is |
 
 Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors.
 
 A request or response body typed `void` is no body, and a `Content-Type` header declared beside a `void` request body is not read. `tsp-openapi3` writes such a body for a `default` response without content.
+
+## Form and XML bodies
+
+A body may declare JSON, `application/x-www-form-urlencoded` and XML (`application/xml`, `text/xml` or `+xml`), in any combination. A generated reader turns form and XML bodies into JSON before they are bound, so values are written, checked and refused as in JSON. A `Content-Type` header of the operation gives your service the media type that was sent.
+
+| Value | In a form | In XML |
+|---|---|---|
+| Property | A field of the property's JSON name | A child element of that name; the outermost element may have any name |
+| List | The field repeated | The element repeated. A list that is the whole body, or is in another list, holds an element of any name for each item |
+| Model or dictionary | The body's fields; one inside it is written as JSON | Child elements, named by property or key |
+| Required list that is not sent | Empty | Empty |
+
+Fields, elements and attributes the spec does not declare are ignored. XML with a document type, or with elements more than 64 below the outermost, is refused with `400`, and XML over 4 MB with `413`. Forms have the limits ASP.NET Core sets, and their field names are merged without regard to case, keeping the first spelling. Neither format can send `null`.
+
+Reported as errors: a form body that is not a model or dictionary, unions whose cases are not written alike, `@discriminated` unions, tuples, merge patches, `@typespec/xml` decorators and XML names set with `@encodedName`. A `string` or `bytes` body sent only as XML is read whole, as text and byte bodies are.
+
+Any website can make a browser send a form to your server. If your host signs users in with cookies, protect these operations against cross-site requests.
 
 ## Validation
 

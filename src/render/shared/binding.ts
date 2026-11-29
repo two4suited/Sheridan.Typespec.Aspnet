@@ -4,6 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
+import { isForm, isXml, type BodyShapes } from "./body-formats.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import { holds, uncheckedConstraints, unreached, validationAttributes } from "./validation.js";
@@ -29,6 +30,8 @@ export interface Binding {
   values: string[];
   /** Content types of a body that is read by hand, which the endpoint must declare. */
   accepts: string[];
+  /** Set when form or XML bodies are turned into JSON: the shape and content types. */
+  converted?: { shape: string; types: string[] };
   /** `typeof` the body, which a declared content type is said to hold. */
   bodyType?: string;
   /** The expressions making the constraints of each parameter, by its position. */
@@ -63,6 +66,7 @@ export function bindingWriter(
   model: ApiModel,
   rootNamespace: string,
   typeOf: TypeText,
+  shapes: BodyShapes,
 ) {
   const parameters = `global::${rootNamespace}.Requests.Parameters`;
 
@@ -260,6 +264,8 @@ export function bindingWriter(
     input: ParameterModel,
     name: string,
     context: string,
+    /** Where the text is read from, when the handler does not declare it. */
+    held?: string,
   ): { parameter?: HandlerParameter; value: string } | undefined {
     const type = bare(input.type);
     // Such as pipe delimited arrays, which are not read yet.
@@ -274,9 +280,14 @@ export function bindingWriter(
     const optional = input.optional || input.default !== undefined;
     const given = input.default;
 
-    if (input.in !== "cookie" && found.native) {
+    // A cookie is never declared on the handler, so its location is never one.
+    const location = input.in === "path" ? "route" : (input.in as "query" | "header");
+    const stored =
+      input.in === "cookie" ? `${context}.Request.Cookies[${stringLiteral(input.wireName)}]` : held;
+
+    if (!stored && found.native) {
       const parameter: HandlerParameter = {
-        source: input.in === "path" ? "route" : input.in,
+        source: location,
         wireName: input.wireName,
         // A required value must be sent, even when the service may be given null.
         type: optional ? nullable(found.type) : found.type,
@@ -292,17 +303,16 @@ export function bindingWriter(
       given === undefined || given === null ? undefined : defaultText(given, input.encoding);
     if (given !== undefined && given !== null && text === undefined) notApplied(input);
     const missing = text === undefined ? undefined : stringLiteral(text);
-    if (input.in === "cookie") {
-      const cookie = `${context}.Request.Cookies[${stringLiteral(input.wireName)}]`;
+    if (stored) {
       const value = missing
-        ? found.read(`${cookie} ?? ${missing}`)
+        ? found.read(`${stored} ?? ${missing}`)
         : optional
-          ? `${cookie} is { } ${name} ? ${found.read(name)} : null`
-          : found.read(`${parameters}.Required(${cookie}, ${stringLiteral(input.wireName)})`);
+          ? `${stored} is { } ${name} ? ${found.read(name)} : null`
+          : found.read(`${parameters}.Required(${stored}, ${stringLiteral(input.wireName)})`);
       return { value };
     }
     const parameter: HandlerParameter = {
-      source: input.in === "path" ? "route" : input.in,
+      source: location,
       wireName: input.wireName,
       type: optional ? "string?" : "string",
       name,
@@ -397,8 +407,18 @@ export function bindingWriter(
     // The response may need the context too.
     let usesContext = writes;
 
+    // Whether form or XML bodies are turned into JSON, which changes the content type.
+    const converts =
+      operation.body?.kind === "single" &&
+      operation.body.contentTypes.some((t) => isForm(t) || isXml(t));
+
     operation.parameters.forEach((input, index) => {
-      const read = bindParameter(input, named.parameters[index], context);
+      const held =
+        converts && input.in === "header" && input.wireName.toLowerCase() === "content-type"
+          ? `global::${rootNamespace}.Requests.BodyFormats.SentType(${context}.Request)`
+          : undefined;
+      // So a content type is kept from the request as it came.
+      const read = bindParameter(input, named.parameters[index], context, held);
       if (!read) return;
       const bound = constrain(input, read, {
         name: named.parameters[index],
@@ -439,7 +459,26 @@ export function bindingWriter(
           target: operation.source,
         });
       }
-      if (body.kind === "single" && body.contentTypes.every(isJson)) {
+      const types = body.contentTypes;
+      const held = type.replace(/\?$/, "");
+      // Form and XML bodies of anything but plain text and bytes are turned into JSON.
+      const convert =
+        body.kind === "single" &&
+        types.every((t) => isJson(t) || isForm(t) || isXml(t)) &&
+        !types.every(isJson) &&
+        (types.some((t) => isJson(t) || isForm(t)) || (held !== "string" && held !== "byte[]"));
+      if (body.kind === "single" && (convert || types.every(isJson))) {
+        if (convert) {
+          const merge = types.some((t) => t.includes("merge-patch"));
+          const read = merge
+            ? { problem: "merge patch sent as form or XML too" }
+            : shapes.of(body.type, types);
+          if ("problem" in read) refuse(read.problem, operation.source);
+          else {
+            found.converted = { shape: read.shape, types: types.filter((t) => !isJson(t)) };
+            found.accepts = types;
+          }
+        }
         found.parameters.push({
           source: "body",
           type,
@@ -449,7 +488,6 @@ export function bindingWriter(
         found.values.push(name);
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
-        const held = type.replace(/\?$/, "");
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));
         const method = held === "byte[]" ? "Bytes" : text || held === "string" ? "Text" : undefined;
         if (body.kind !== "single" || !method || body.contentTypes.some(isJson)) {
