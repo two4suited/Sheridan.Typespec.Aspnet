@@ -27,7 +27,7 @@ A path is taken from each `@server` URL. A URL not starting with `/` starts with
 * Good, because a spec's clients reach the generated server without host changes.
 * Bad, because a server whose routes were at the root moves, and a host or proxy that already added the path now has it twice.
 * Bad, because servers with different paths, such as a local one without a path, get no prefix.
-* Neutral, because routes added to the host and the OpenAPI document stay where they were.
+* Neutral, because routes added to the host stay where they were, as does the OpenAPI document, whose paths now include the server path.
 
 ### Confirmation
 

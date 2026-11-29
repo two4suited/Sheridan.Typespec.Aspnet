@@ -38,7 +38,7 @@ Routes ASP.NET Core cannot express are reported as [`unsupported-route`](/diagno
 
 Routes start with the path of the service's `@server` URL: with `@server("https://example.com/api/v3")`, or `@server("/api/v3")`, `@route("/pet")` is served at `/api/v3/pet`. A URL that does not start with `/` starts with its host, or with a parameter standing for one, so `{endpoint}/api` has the path `/api`.
 
-Every server must have the same path, without parameters. Otherwise routes start at the root and [`server-path-ignored`](/diagnostics/) is reported. Routes you add to the host, and the [OpenAPI document](#openapi), are not moved.
+Every server must have the same path, without parameters. Otherwise routes start at the root and [`server-path-ignored`](/diagnostics/) is reported. Routes you add to the host are not moved. The [OpenAPI document](#openapi) is served at the same URL, and its paths include the server path.
 
 ## Binding
 
@@ -106,7 +106,7 @@ These also apply to endpoints you add to the host. A problem body is written whe
 
 With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves the document at `/openapi/v1.json` in development. It is ASP.NET Core's document, completed with what handlers do not show: cookies, values read as text, response headers and ranges, constraints and encodings. Endpoints are named `<Group>_<operation>`, or the operation alone in the service namespace.
 
-Operations sharing a verb and route appear once. Some details differ from `@typespec/openapi3`, such as the encodings of headers and query values ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)). `@operationId` is ignored.
+Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. Operations sharing a verb and route appear once. Some details differ from `@typespec/openapi3`, such as the encodings of headers and query values ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)). `@operationId` is ignored.
 
 ## Testing
 

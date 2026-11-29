@@ -35,7 +35,7 @@ Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every chan
 1. Branch from `main`, run `npm run check`, and open a pull request.
 2. Have Claude Opus review it from your session, using the `reviewer` agent ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
 3. Fix the findings with Claude Sonnet, not Opus (a Sonnet subagent if your session runs another model). **Always post the Opus feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging.
-4. Merge once GitHub reports the pull request able to merge with no failed check, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch.
+4. Merge once GitHub reports the pull request able to merge with no failed check, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch, and check the CI run on `main`: fix a failure before merging or releasing anything else.
 
 Ask the owner before anything that needs their decision.
 
