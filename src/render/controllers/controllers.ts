@@ -63,6 +63,11 @@ export interface Action {
   documentation: Documentation;
   /** The policy a caller must meet, or nothing when anyone may call. */
   policy: string | undefined;
+  /**
+   * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
+   * or none to judge every request.
+   */
+  crossSite: string[] | undefined;
 }
 
 function declaration(
@@ -235,7 +240,7 @@ export function renderControllers(
     /** The classes checking what actions do not bind. */
     const checkers: string[][] = [];
     const actions = service.operations.map(({ operation, method }, index) => {
-      const { binding, arms, responses, documentation, policy } = handle(service, index);
+      const { binding, arms, responses, documentation, policy, crossSite } = handle(service, index);
       const own = [...new Set([...tags, ...(operation.tags ?? [])])];
       described.push([handlers[index], metadata(documentation, own)]);
       for (const parameter of binding.parameters) {
@@ -258,6 +263,11 @@ export function renderControllers(
         policy === undefined
           ? `${authorization}.AllowAnonymousAttribute`
           : `${authorization}.AuthorizeAttribute(Policy = ${stringLiteral(policy)})`,
+        ...(crossSite
+          ? [
+              `global::${rootNamespace}.Requests.RefuseCrossSiteAttribute${crossSite.length ? `(${list(crossSite)})` : ""}`,
+            ]
+          : []),
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
         ...(operation.maxRequestBodySize === undefined
           ? []

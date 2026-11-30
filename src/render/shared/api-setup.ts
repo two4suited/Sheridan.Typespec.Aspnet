@@ -102,6 +102,8 @@ export function renderApiSetup(
     configuration?: boolean;
     /** True when operations have policies. */
     authorization?: boolean;
+    /** True when operations refuse cross-site requests. */
+    crossSite?: boolean;
     /** The services a host can give authentication handlers of their own. */
     separable?: SeparableService[];
   } = {
@@ -147,6 +149,11 @@ export function renderApiSetup(
   if (endpoints.authorization) {
     register.push(
       `        global::${rootNamespace}.Authorization.AuthorizationSetup.AddGeneratedAuthorization(services);`,
+    );
+  }
+  if (endpoints.crossSite) {
+    register.push(
+      `        global::${rootNamespace}.Requests.CrossSiteRequests.AddOptions(services);`,
     );
   }
   const minimal = endpoints.calls.length > 0;
