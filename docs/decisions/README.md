@@ -131,4 +131,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | accepted |
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
-| [0128](0128-group-all-nuget-updates.md) | Group all NuGet updates | proposed |
+| [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
