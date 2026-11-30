@@ -177,43 +177,38 @@ export function constraintsOf(program: Program, property: ModelProperty): Constr
  * is itself held by a dictionary, as additional properties are.
  */
 export function heldConstraints(program: Program, type: Type, held = false): HeldConstraint[] {
-  const found: HeldConstraint[] = [];
+  /** Each limit once, by what it says. */
+  const found = new Map<string, HeldConstraint>();
   /** The types around the one being read, so that a type holding itself ends. */
   const around = new Set<Type>();
   /** Those of them found to hold themselves. */
   const again = new Set<Type>();
+  /** What has been read, as many ways may lead to one type. */
+  const read = new Map<Type, Set<string>>();
   function walk(type: Type, depth: number, held: boolean, within: Cases): void {
     const current = withoutNull(type);
     if (around.has(current)) {
       again.add(current);
-      // Its own limits may not have been read, as those of a property are not held.
-      if (held && current.kind !== "Union") add(current, depth, { ...within, deeper: true });
       return;
     }
+    const how = [depth, held, within.union, within.severalLists].join();
+    const before = read.get(current) ?? new Set<string>();
+    if (before.has(how)) return;
+    read.set(current, before.add(how));
     around.add(current);
-    const before = found.length;
     if (current.kind === "Union") {
-      const variants = [...current.variants.values()];
-      const several = variants.filter(({ type }) => holdsList(program, type)).length > 1;
+      const several =
+        [...current.variants.values()].filter(({ type }) => holdsList(program, type)).length > 1;
       const cases: Cases = {
         union: true,
         ...((within.severalLists || several) && { severalLists: true }),
       };
-      for (const variant of variants) walk(variant.type, depth, true, cases);
+      for (const inner of heldBy(program, current)) walk(inner, depth, true, cases);
     } else {
       if (held) add(current, depth, within);
-      if (
-        current.kind === "Model" &&
-        current.indexer &&
-        (isArrayModelType(program, current) || isPlainRecord(program, current))
-      ) {
-        walk(current.indexer.value, depth + 1, true, within);
-      }
+      for (const inner of heldBy(program, current)) walk(inner, depth + 1, true, within);
     }
     around.delete(current);
-    if (again.delete(current)) {
-      found.push(...found.slice(before).map((limit) => ({ ...limit, deeper: true as const })));
-    }
   }
   function add(type: Type, depth: number, within: Cases): void {
     const constraints = constraintsOn(program, [], type);
@@ -224,7 +219,7 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
     if (!checked && Object.keys(limits).length === 0) return;
     let builtin = type.kind === "Scalar" ? type : undefined;
     while (builtin && !isBuiltin(builtin)) builtin = builtin.baseScalar;
-    found.push({
+    const limit: HeldConstraint = {
       depth,
       constraints: {
         ...limits,
@@ -234,10 +229,27 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
       ...(builtin && { builtin: builtin.name }),
       ...(type.kind === "Model" && isArrayModelType(program, type) && { list: true }),
       ...within,
-    });
+    };
+    found.set(JSON.stringify(limit), limit);
   }
   walk(type, held ? 1 : 0, held, {});
-  return found;
+  // What a type holding itself holds, itself too, has no last depth. The set grows as it is read.
+  const endless = new Set([...again].map(withoutNull));
+  for (const type of endless) {
+    add(type, 0, { deeper: true });
+    for (const inner of heldBy(program, type)) endless.add(withoutNull(inner));
+  }
+  return [...found.values()];
+}
+
+/** The cases of a union, or what a list or dictionary holds. */
+function heldBy(program: Program, type: Type): Type[] {
+  if (type.kind === "Union") return [...type.variants.values()].map((variant) => variant.type);
+  return type.kind === "Model" &&
+    type.indexer &&
+    (isArrayModelType(program, type) || isPlainRecord(program, type))
+    ? [type.indexer.value]
+    : [];
 }
 
 type Cases = Pick<HeldConstraint, "union" | "severalLists" | "deeper">;

@@ -130,6 +130,27 @@ describe("types that hold themselves", () => {
     expect(found).toEqual(["unsupported-type"]);
   });
 
+  it.each([
+    [
+      "holding itself and the next",
+      (next: string, own: string) => `self: ${own}[], next: ${next}[]`,
+    ],
+    ["with two ways to the next", (next: string) => `a: ${next}[], b: ${next}[]`],
+  ])("ends soon for a long chain of unions, each %s", async (_, cases) => {
+    const unions = Array.from({ length: 40 }, (_, index) => {
+      const inner = index < 39 ? cases(`U${index + 1}`, `U${index}`) : "";
+      return `union U${index} { s: Short, ${inner} }`;
+    }).join("\n");
+
+    const { found } = await emit(
+      `${unions} model Widget { held: U0 } op read(@body widget: Widget): void;`,
+    );
+
+    // A union holding a list of unions cannot be generated.
+    expect(found).toContain("unsupported-type");
+    expect(found).not.toContain("internal-compiler-error");
+  });
+
   it("warns of the limits of a list that holds itself", async () => {
     const { found } = await emit(`
       @maxItems(2) model Lists is Array<Inside>;
