@@ -336,6 +336,8 @@ A file body is not bound: the handler or action gives the service the request bo
 
 Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
 
+A body that is a `@discriminated` union in an envelope is JSON unless the spec names its content type: the model replaces the content types TypeSpec infers from the cases ([ADR 0123](decisions/0123-send-enveloped-unions-as-json.md)).
+
 Operations sharing a verb and route need a fixed query or header value, or distinct content types of a required body, that tell each pair apart. A generated matcher policy, `Routing/RequestSelector.cs`, which reads attributes from controller actions, leaves only the operations a request meets ([ADR 0071](decisions/0071-dispatch-shared-routes-with-a-matcher-policy.md)). Routes compare without case or parameter names, and mixed segments by the text they start and end with. Each operation told apart by content type offers ASP.NET Core every type of its set, as it takes `+json` types for JSON.
 
 ## OpenAPI

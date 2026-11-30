@@ -93,6 +93,34 @@ describe("bodies that visibility empties", () => {
   });
 });
 
+describe("bodies that are discriminated unions", () => {
+  const unions = `
+    model Dog { bark: string; }
+    @discriminated union Wrapped { dog: Dog, text: string }
+    @discriminated union Words { name: string, link: url }
+  `;
+  const sentAs = async (code: string) => {
+    const { body, responses } = operation(await collect(`${unions} ${code}`), "send");
+    return [body, responses[0].contents[0].body].map((found) => found?.contentTypes.join());
+  };
+
+  it.each([
+    ["with a string case", "op send(@body body: Wrapped): Wrapped;"],
+    ["with only string cases", "op send(@body body: Words): Words;"],
+    ["that may be null", "op send(@body body: Wrapped | null): Wrapped | null;"],
+  ])("are JSON in an envelope %s", async (_, code) => {
+    expect(await sentAs(code)).toEqual(["application/json", "application/json"]);
+  });
+
+  it("keep a content type the spec names", async () => {
+    const code = `op send(@header contentType: "application/vnd.pet+json", @body body: Wrapped): {
+      @header contentType: "application/vnd.pet+json"; @body found: Wrapped;
+    };`;
+
+    expect(await sentAs(code)).toEqual(["application/vnd.pet+json", "application/vnd.pet+json"]);
+  });
+});
+
 describe("void bodies", () => {
   it("collects a void body as no body, without diagnostics", async () => {
     const [{ program }, diagnostics] = await HttpTester.compileAndDiagnose(`

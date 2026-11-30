@@ -126,3 +126,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0120](0120-restore-changed-sample-projects.md) | Restore a sample's scaffolded projects that lost their reference | proposed |
 | [0121](0121-refuse-a-union-that-holds-itself-when-documented.md) | Refuse a union that holds itself when a document is served | proposed |
 | [0122](0122-describe-discriminated-unions-with-the-transformer.md) | Describe `@discriminated` unions with the generated transformer | proposed |
+| [0123](0123-send-enveloped-unions-as-json.md) | Send a `@discriminated` union in an envelope as JSON | proposed |

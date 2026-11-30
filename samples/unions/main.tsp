@@ -172,3 +172,9 @@ interface Garages {
   @get read(): Garage;
   @post create(@body garage: Garage): void;
 }
+
+// A union in an envelope is JSON, though one of its cases is a string.
+@route("/echo")
+interface Echoes {
+  @post echo(@body body: Wrapped): Wrapped;
+}
