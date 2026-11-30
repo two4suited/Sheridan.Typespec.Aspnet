@@ -137,6 +137,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0133](0133-check-authorization-as-the-app-starts.md) | Check authorization as the app starts, however routes are mapped | accepted |
 | [0134](0134-leave-other-startup-checks-with-mapping.md) | Leave the service and token setting checks with `Map<Name>Api()` | accepted |
 | [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |
+| [0136](0136-let-a-host-separate-the-authentication-of-a-service.md) | Let a host separate the authentication of a service | accepted |
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |

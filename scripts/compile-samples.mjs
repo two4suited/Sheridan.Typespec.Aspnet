@@ -167,6 +167,10 @@ async function check(sample, { mocks = false, controllers = false }, log) {
       "--option",
       `sheridan-typespec-aspnet.mocks=${mocks}`,
       ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
+      // Several services need a name for their project.
+      ...(sample === "separate"
+        ? ["--option", "sheridan-typespec-aspnet.project-name=Company"]
+        : []),
       // One sample also scaffolds the test project, to build and run it.
       ...(sample === "services"
         ? ["--option", "sheridan-typespec-aspnet.scaffold-tests=true"]
