@@ -139,8 +139,8 @@ public class Server : IAsyncLifetime
         app.UseResultsApi();
         app.MapResultsApi();
         // Endpoints of the host, which answer as ASP.NET Core does.
-        app.MapGet("/host/missing", () => Results.StatusCode(404));
-        app.MapGet("/host/refused", () => Results.StatusCode(401));
+        app.MapGet("/host/missing", () => Microsoft.AspNetCore.Http.Results.StatusCode(404));
+        app.MapGet("/host/refused", () => Microsoft.AspNetCore.Http.Results.StatusCode(401));
         app.MapGet("/host/fail", string () => throw new InvalidOperationException("secret"));
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>()
@@ -508,8 +508,8 @@ public sealed class ProductionProblemTests(Server server)
     {
         var (status, type, body) = await Send(Request(HttpMethod.Get, "/host/fail", accept));
 
-        Assert.Equal((500, "text/plain"), (status, type));
-        Assert.DoesNotContain("secret", body);
+        // ASP.NET Core's exception handler sends no body.
+        Assert.Equal((500, null, ""), (status, type, body));
     }
 
     [Theory]
@@ -607,3 +607,55 @@ public sealed class CustomizedProblemTests(CustomizedProblemServer server)
     public async Task LeavesAProblemToAWriterOfTheHost() =>
         Assert.Equal("the host's", await Ask("text/csv"));
 }
+
+#if CONTROLLERS
+/// <summary>A controller of the host, which MVC answers as it always has.</summary>
+[Microsoft.AspNetCore.Mvc.ApiController]
+public sealed class HostController : Microsoft.AspNetCore.Mvc.ControllerBase
+{
+    [Microsoft.AspNetCore.Mvc.HttpGet("host/controller/refused")]
+    public void Refused() => Response.StatusCode = 401;
+}
+
+public sealed class XmlServer : Server
+{
+    protected override void Configure(IServiceCollection services) =>
+        Microsoft.Extensions.DependencyInjection.MvcXmlMvcBuilderExtensions
+            .AddXmlSerializerFormatters(services.AddControllers())
+            .AddApplicationPart(typeof(HostController).Assembly);
+}
+
+public sealed class XmlProblemTests(XmlServer server) : IClassFixture<XmlServer>
+{
+    private async Task<(int Status, string? Type)> Ask(HttpMethod method, string path, string accept)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Add("Accept", accept);
+        using var response = await server.Client.SendAsync(request);
+        return ((int)response.StatusCode, response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("application/xml")]
+    [InlineData("application/xml, application/json;q=0.5")]
+    public async Task KeepsAGeneratedProblemJson(string accept)
+    {
+        Assert.Equal(
+            (400, "application/problem+json"), await Ask(HttpMethod.Post, "/out/double", accept));
+        Assert.Equal(
+            (500, "application/problem+json"), await Ask(HttpMethod.Get, "/out/fail", accept));
+    }
+
+    [Theory]
+    [InlineData("application/xml")]
+    [InlineData("application/xml, application/json;q=0.5")]
+    public async Task LeavesAProblemOfAControllerOfTheHostToMvc(string accept)
+    {
+        var (status, type) = await Ask(HttpMethod.Get, "/host/controller/refused", accept);
+
+        // The default writer takes what allows JSON, as it did before.
+        var expected = accept.Contains("json") ? "application/problem+json" : "application/problem+xml";
+        Assert.Equal((401, expected), (status, type));
+    }
+}
+#endif
