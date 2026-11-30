@@ -48,6 +48,7 @@ import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
 import { hasDeprecations, registrations, renderStubs } from "./render/shared/stubs.js";
+import { renderRequestChecks } from "./render/shared/request-checks.js";
 import { renderValidation } from "./render/shared/validation.js";
 import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { projectNames } from "./scaffold/names.js";
@@ -144,6 +145,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       target: header.source,
     }),
   );
+  /** Set when an operation has values that ASP.NET Core does not bind to check. */
+  let handChecks = false;
   const read = (service: ServiceName, index: number) => {
     const found = contracts.get(service)!.operations[index];
     const contract = `global::${service.namespace}.${service.name}`;
@@ -151,7 +154,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     const writes = found.cases.some(
       (c) => c.found.content.headers.length > 0 || c.found.content.body?.kind === "file",
     );
-    return { found, binding: bind(found.operation, contract, found.parameters, writes) };
+    const binding = bind(found.operation, contract, found.parameters, writes);
+    handChecks ||= binding.handChecks.length > 0;
+    return { found, binding };
   };
   const serviceGroups = new Set(
     model.services.flatMap(({ namespace, groups }) =>
@@ -225,6 +230,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
       { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
     );
+    if (handChecks) {
+      files.push({
+        path: "Requests/RequestChecks.cs",
+        content: renderRequestChecks(options.rootNamespace, controllers),
+      });
+    }
     if (controllers) {
       files.push(
         {
@@ -233,7 +244,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         },
         {
           path: "Requests/ActionBinding.cs",
-          content: renderActionBinding(options.rootNamespace),
+          content: renderActionBinding(options.rootNamespace, handChecks),
         },
       );
     }
@@ -360,6 +371,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       selector,
       controllers: controllers && names.services.length > 0,
       checks: names.services.length > 0,
+      handChecks: handChecks && !controllers,
       openapi: openapi && names.services.length > 0,
       authentication,
       configuration: schemes.bearer.length > 0,

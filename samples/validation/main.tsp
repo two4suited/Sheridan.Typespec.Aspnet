@@ -121,3 +121,29 @@ interface Things {
   @post create(@body thing: Thing): void;
   @patch update(@body patch: MergePatchUpdate<Thing>): void;
 }
+
+@route("/combined")
+@post
+op combine(
+  @body thing: Thing,
+  @query @maxItems(1) tags?: string[],
+  @query(#{ explode: true }) @minItems(2) ids?: int32[],
+  @query(#{ explode: true }) @minItems(1) kinds?: string[] = #["a"],
+  @header("x-days") @maxItems(1) days?: utcDateTime[],
+  @cookie @maxItems(1) colors?: string[],
+  @cookie @minValue(3) least?: int32,
+
+  @cookie
+  @minLength(2)
+  @pattern("^[a-z]+$")
+  mark?: string,
+): void;
+
+@route("/annotate")
+@post
+op annotate(
+  @header contentType: "text/plain",
+  @body @maxLength(3) note: string,
+  @query @maxItems(1) tags?: string[],
+  @cookie @maxItems(1) colors?: string[],
+): void;

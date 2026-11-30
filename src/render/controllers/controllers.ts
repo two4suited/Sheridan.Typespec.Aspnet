@@ -6,6 +6,7 @@ import type { Binding, HandlerParameter, Source } from "../shared/binding.js";
 import type { Documentation } from "../shared/documentation.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
+import { checksClass, checksClassName } from "../shared/request-checks.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
 
 const mvc = "global::Microsoft.AspNetCore.Mvc";
@@ -235,6 +236,9 @@ export function renderControllers(
     // Renamed across the group, so that the controller's route and its actions agree.
     const renamed = renames(routes.flatMap((route) => route.segments));
 
+    const taken = new Set([name, conventionName, "DescribeToValidation", ...handlers]);
+    /** The classes checking what actions do not bind. */
+    const checkers: string[][] = [];
     const actions = service.operations.map(({ operation, method }, index) => {
       const { binding, arms, responses, documentation, policy, crossSite } = handle(service, index);
       const own = [...new Set([...tags, ...(operation.tags ?? [])])];
@@ -249,6 +253,10 @@ export function renderControllers(
       const json = binding.parameters.some((p) => p.source === "body") ? ["application/json"] : [];
       const declared = binding.accepts.length ? binding.accepts : json;
       const accepts = found?.accepted.length ? found.accepted : declared;
+      const checks = binding.handChecks.length
+        ? checksClassName(handlers[index], taken)
+        : undefined;
+      if (checks) checkers.push(checksClass(rootNamespace, checks, binding));
       const marks = [
         `${mvc}.${verbs[operation.verb]}Attribute${route || !prefix ? `(${stringLiteral(route)})` : ""}`,
         // Anonymous is said too, so that a fallback policy of the host does not close the operation.
@@ -274,6 +282,7 @@ export function renderControllers(
             ]
           : []),
         ...(found ? conditionAttributes(rootNamespace, found) : []),
+        ...(checks ? [`global::${rootNamespace}.Requests.RunsChecksAttribute<${checks}>`] : []),
         ...responses,
       ];
       return [
@@ -320,6 +329,7 @@ export function renderControllers(
       // The actions have no documentation comments, whatever a project asks for.
       "#pragma warning disable CS1591",
       actions.join("\n\n"),
+      ...checkers.flatMap((found) => ["", ...found]),
       "#pragma warning restore CS1591",
       ...(bodies.size ? ["", ...discovery([...bodies])] : []),
       "",
@@ -412,7 +422,17 @@ public sealed class HttpJsonOutputFormatter
 }
 
 /** The generated binders and filter, which bind and check requests as Minimal APIs do. */
-export function renderActionBinding(rootNamespace: string): string {
+export function renderActionBinding(rootNamespace: string, handChecks: boolean): string {
+  // Run after the arguments are checked, so that one problem lists all that is broken.
+  const run = handChecks
+    ? `
+        if (context.ActionDescriptor is ControllerActionDescriptor { MethodInfo: var action }
+            && action.GetCustomAttribute<RunsChecksAttribute>() is { } runs)
+        {
+            await runs.Create(http).Run(found, http.RequestAborted);
+        }
+`
+    : "";
   return csharpFile(
     `${rootNamespace}.Requests`,
     `// Inside the namespace, so that a type in the spec cannot hide these.
@@ -679,6 +699,7 @@ internal sealed class ValidateArgumentsAttribute : Attribute, IAsyncActionFilter
             }
         }
 
+${run}
         if (found.ValidationErrors is { Count: > 0 } errors)
         {
             var messages = errors.ToDictionary(
