@@ -19,7 +19,13 @@ import {
 } from "./choices.js";
 import { discriminatorValue, lineage } from "./hierarchy.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
-import { uncheckedConstraints, validationAttributes, holds, unreached } from "./validation.js";
+import {
+  heldChecks,
+  holds,
+  modelsWithin,
+  uncheckedConstraints,
+  validationAttributes,
+} from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 export interface RenderedFile {
@@ -64,6 +70,7 @@ export function renderModels(
   options: Pick<ResolvedOptions, "rootNamespace" | "collectionType">,
 ): RenderedFile[] {
   const converters = `global::${options.rootNamespace}.Serialization`;
+  const validation = `global::${options.rootNamespace}.Validation`;
   const models = [...model.types.values()].filter((type) => type.kind === "model");
   const bases = new Set(models.map((type) => type.base));
   const { ancestors } = lineage(model);
@@ -267,20 +274,20 @@ export function renderModels(
   }
 
   function checks(property: PropertyModel, required: boolean): string[] {
-    const namespace = `global::${options.rootNamespace}.Validation`;
     const found = validationAttributes(
       property.constraints ?? {},
       holds(model, property.type),
-      namespace,
+      validation,
     );
+    const held = heldChecks(property.heldConstraints ?? [], validation);
     reportUnchecked(
       [
         ...uncheckedConstraints(property.constraints ?? {}, holds(model, property.type)),
-        ...(property.heldConstraints ?? []),
-        ...[unreached(model, property.type) ?? []].flat(),
+        ...held.unchecked,
       ],
       property.source,
     );
+    found.push(...held.attributes, ...modelsWithin(model, property.type, validation));
     // JSON can still send null for a reference that C# says is never null.
     const kind = holds(model, property.type);
     const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
@@ -386,6 +393,19 @@ export function renderModels(
     });
   }
 
+  /** The names of the types of the spec, which an interface of ours cannot take. */
+  const taken = new Set([...names.types.values()].map((n) => `${n.namespace}.${n.name}`));
+  /** The interfaces that have the values of additional properties checked, by model. */
+  const checkedInterfaces = new Map<ModelDeclaration, { name: string; lines: string[] }>();
+
+  function interfaceName(namespace: string, model: string): string {
+    const wanted = `I${model}AdditionalValues`;
+    let name = wanted;
+    for (let number = 2; taken.has(`${namespace}.${name}`); number++) name = `${wanted}${number}`;
+    taken.add(`${namespace}.${name}`);
+    return name;
+  }
+
   /** The members that hold the properties a model does not name. */
   function additionalProperties(
     declaration: ModelDeclaration,
@@ -406,7 +426,8 @@ export function renderModels(
       refuse("typed additional properties in a merge-patch body", declaration);
       return [];
     }
-    reportUnchecked(declaration.additionalConstraints ?? [], declaration.source);
+    const held = heldChecks(declaration.additionalConstraints ?? [], validation);
+    reportUnchecked(held.unchecked, declaration.source);
     const source = { name: property, source: declaration.source } as PropertyModel;
     const type = typeOf(ref, source, declaration.additionalEncoding);
     if (!type) return [];
@@ -416,12 +437,45 @@ export function renderModels(
       : `${converters}.AdditionalJson.Options`;
     const values = `${collections}.Dictionary<string, ${type.text}>`;
     const nulls = type.text.endsWith("?") ? ", allowNull: true" : "";
+    const checked = [
+      ...held.attributes,
+      ...modelsWithin(model, { kind: "record", value: ref }, validation),
+    ].map((attribute) => `    [${attribute}]`);
     const adapter = `${converters}.AdditionalValues<${type.text}>`;
+    // ASP.NET Core's validation skips a property JSON ignores, so an interface declares it again.
+    // It learns of an interface from an endpoint taking it, and runs it for a model it knows,
+    // which one with nothing else to check is not.
+    const explicit: string[][] = [];
+    if (checked.length > 0) {
+      const { namespace } = names.types.get(declaration.id)!;
+      const name = interfaceName(namespace, typeName);
+      checkedInterfaces.set(declaration, {
+        name,
+        lines: [
+          "",
+          `/// <summary>Has the values of <see cref="${typeName}.${property}"/> checked.</summary>`,
+          "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]",
+          `public interface ${name}`,
+          "{",
+          ...checked,
+          `    ${values} ${property} { get; }`,
+          "",
+          "    // Never called: it tells AddValidation() of this interface.",
+          "    internal static void DescribeToValidation(",
+          "        global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes) =>",
+          "        global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapPost(",
+          `            routes, "", (${name} body) => { });`,
+          "}",
+        ],
+      });
+      explicit.push([`    ${values} ${name}.${property} => ${property};`]);
+    }
     return [
       [
         `    private ${adapter} __additional = new(new(), ${options}${nulls});`,
         "",
         `    [${json}.Serialization.JsonIgnore]`,
+        ...checked,
         `    public ${values} ${property}`,
         "    {",
         "        get => __additional.Values;",
@@ -432,12 +486,14 @@ export function renderModels(
         "    /// <summary>The same values as JSON, for the serializer.</summary>",
         "    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]",
         extensionData,
+        ...(checked.length > 0 ? [`    [${validation}.KnownToValidation()]`] : []),
         `    public global::System.Collections.Generic.IDictionary<string, ${json}.JsonElement> __AdditionalJson`,
         "    {",
         "        get => __additional;",
         `        set => __additional = (${adapter})value;`,
         "    }",
       ],
+      ...explicit,
     ];
   }
 
@@ -620,6 +676,11 @@ export function renderModels(
       }
     }
     const base = declaration.base ? names.types.get(declaration.base) : undefined;
+    const checked = checkedInterfaces.get(declaration);
+    const inheritsFrom = [
+      ...(base ? [`global::${base.namespace}.${base.name}`] : []),
+      ...(checked ? [checked.name] : []),
+    ];
     const lines = [
       ...docComment(declaration.doc),
       ...(declaration.deprecated
@@ -643,14 +704,17 @@ export function renderModels(
           : bases.has(declaration.id) || poly
             ? ""
             : "sealed "
-      }record ${name.name}${base ? ` : global::${base.namespace}.${base.name}` : ""}`,
+      }record ${name.name}${inheritsFrom.length ? ` : ${inheritsFrom.join(", ")}` : ""}`,
       "{",
       members.map((member) => member.join("\n")).join("\n\n"),
       "}",
     ];
     return {
       path: name.file,
-      content: csharpFile(name.namespace, lines.filter((line) => line !== "").join("\n")),
+      content: csharpFile(
+        name.namespace,
+        [...lines.filter((line) => line !== ""), ...(checked?.lines ?? [])].join("\n"),
+      ),
     };
   });
   return [...modelFiles, ...choiceFiles];

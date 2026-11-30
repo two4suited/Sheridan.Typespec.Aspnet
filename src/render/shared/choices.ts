@@ -349,6 +349,8 @@ function discriminatedConverter(
   const tagName = stringLiteral(property);
   const wrapped = envelope === "object";
   const source = wrapped ? `Property(root, ${stringLiteral(envelopeProperty)})` : "root";
+  // Numbers of two types would otherwise be widened to one by the switch, and held as its case.
+  const cast = cases.filter((c) => c.kind === "number").length > 1 ? `(${self})` : "";
   return `internal sealed class ${converter} : ${attribute}.JsonConverter<${self}>
 {
     public override ${self} Read(
@@ -360,7 +362,7 @@ function discriminatedConverter(
         var name = tag.ValueKind == ${json}.JsonValueKind.String ? tag.GetString() : null;
         return name switch
         {
-${cases.map((c) => `            ${stringLiteral(c.tag!)} => Case<${c.type}>(${source}, options),`).join("\n")}
+${cases.map((c) => `            ${stringLiteral(c.tag!)} => ${cast}Case<${c.type}>(${source}, options),`).join("\n")}
             _ => throw new ${json}.JsonException("Unknown or missing discriminator."),
         };
     }

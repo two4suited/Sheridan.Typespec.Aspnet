@@ -140,38 +140,13 @@ describe("model files", () => {
     expect(result.outputs).toEqual({});
   });
 
-  it.each([
-    ["@maxLength(2) scalar Short extends string; model Widget { a: Short[]; }", 1],
-    ["@maxLength(2) scalar Short extends string; model Widget { a?: Record<Short[]> | null; }", 1],
-    ["@maxItems(2) model Few is Array<string>; model Widget { a: Few[]; }", 1],
-    ["@minValue(1) scalar One extends int32; model Widget { x?: int32; ...Record<One>; }", 1],
-    ["@maxItems(2) model Few is Array<string>; model Widget { a: Few; }", 0],
-    ["@maxLength(2) scalar Short extends string; model Widget { a: (Short | int32)[]; }", 1],
-    ["@maxLength(2) scalar Short extends string; model Widget { a: Short[] | int32; }", 1],
-    [
-      "@maxLength(2) scalar Short extends string; union U { s: Short, i: int32 } model Widget { a: U[]; }",
-      1,
-    ],
-    ['@format("hostname") scalar Host extends string; model Widget { a: Host[]; }', 0],
-    ['@format("uuid") scalar Key extends string; model Widget { a: Key[]; }', 1],
-  ])("warns about unchecked values in %s", async (code, count) => {
-    const [, diagnostics] = await Emitter.compileAndDiagnose(
-      `${service} ${code} op read(): Widget;`,
-    );
-
-    const found = diagnostics.filter(
-      (d) => d.code === "sheridan-typespec-aspnet/constraint-not-checked",
-    );
-    expect(found).toHaveLength(count);
-  });
-
   it("warns once however many body shapes hold the property", async () => {
     const [, diagnostics] = await Emitter.compileAndDiagnose(`${service}
-      @maxLength(2) scalar Short extends string;
+      @maxLength(2) scalar Link extends url;
       model Widget {
         @visibility(Lifecycle.Read) id: string;
-        a?: Short[];
-        ...Record<Short>;
+        a?: Link[];
+        ...Record<Link>;
       }
       @route("/a") interface Widgets {
         @get read(): Widget;

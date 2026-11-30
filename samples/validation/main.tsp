@@ -153,3 +153,150 @@ op annotate(
   @query @maxItems(1) tags?: string[],
   @cookie @maxItems(1) colors?: string[],
 ): void;
+
+// Constraints on what lists, dictionaries and unions hold.
+@maxLength(2)
+@pattern("^[a-z]*$", "Lower case only.")
+scalar Tag extends string;
+
+@maxValue(5)
+scalar Score extends int32;
+
+@maxValue(50)
+scalar Total extends int64;
+
+@format("uuid")
+scalar Key extends string;
+
+@maxItems(2)
+model Pair is Array<Tag>;
+
+union Mark {
+  tag: Tag,
+  score: Score,
+}
+
+@discriminated
+union Amount {
+  score: Score,
+  total: Total,
+}
+
+model Entry {
+  @maxLength(2) name: string;
+  tags?: Tag[];
+}
+
+union Choice {
+  entry: Entry,
+  count: Score,
+}
+
+union Rows {
+  rows: Entry[][],
+  count: int32,
+}
+
+// Reached only through a union.
+model Lone {
+  @maxLength(1) letter: string;
+}
+
+union Solo {
+  lone: Lone,
+  count: int32,
+}
+
+// Nothing of its own to check, beside what it does not name.
+model Loose {
+  id?: int32;
+  ...Record<Score>;
+}
+
+model Held {
+  solo?: Solo;
+  tags?: Tag[];
+  pairs?: Pair[];
+  scores?: Record<Score>;
+  deep?: Record<Tag[]>[];
+  keys?: Key[];
+  mark?: Mark;
+  marks?: Mark[];
+  amount?: Amount;
+  named?: Record<Entry>;
+  grid?: Entry[][];
+  choice?: Choice;
+  choices?: Record<Choice>;
+  rows?: Rows;
+  maybe?: Record<Tag | null> | null;
+}
+
+model Extras {
+  id: string;
+  ...Record<Score>;
+}
+
+model Entries {
+  id: string;
+  ...Record<Entry>;
+}
+
+// Not patched, as typed additional properties cannot be.
+model Keeper {
+  loose?: Loose;
+  solo?: Solo;
+}
+
+@route("/held")
+interface HeldValues {
+  @post create(@body held: Held): void;
+  @patch update(@body patch: MergePatchUpdate<Held>): void;
+  @route("/extras") @post extras(@body extras: Extras): void;
+  @route("/entries") @post entries(@body entries: Entries): void;
+  @route("/solo")
+  @post
+  solo(@header contentType: "application/json", @body solo: Solo): void;
+  @route("/loose") @post loose(@body loose: Loose): void;
+  @route("/keeper") @post keeper(@body keeper: Keeper): void;
+  @route("/tags") @post tags(@body @maxItems(2) tags: Tag[]): void;
+  @route("/named") @post named(@body named: Record<Entry>): void;
+  @route("/grid") @post grid(@body grid: Entry[][]): void;
+  @route("/mark")
+  @post
+  mark(@header contentType: "application/json", @body mark: Mark): void;
+
+  @route("/search/{ids}")
+  @get
+  search(
+    @path ids: Score[],
+    @query @maxItems(2) tags?: Tag[],
+    @query(#{ explode: true }) words?: Tag[],
+    @query(#{ explode: true }) scores?: Score[],
+    @query totals?: Total[] = #[1],
+    @header("x-scores") sent?: Score[],
+    @cookie crumbs?: Tag[],
+  ): void;
+
+  @route("/combined")
+  @post
+  combine(
+    @body held: Held,
+    @query tags?: Tag[],
+    @query(#{ explode: true }) scores?: Score[],
+    @cookie crumbs?: Tag[],
+  ): void;
+
+  @route("/form")
+  @post
+  form(@header contentType: "application/x-www-form-urlencoded", @body form: FormValues): void;
+
+  @route("/xml")
+  @post
+  xml(@header contentType: "application/xml", @body xml: FormValues): void;
+}
+
+model FormValues {
+  tags: Tag[];
+  scores?: Record<Score>;
+  named?: Record<Entry>;
+}

@@ -49,6 +49,21 @@ export interface EncodingModel {
   wireType: string;
 }
 
+/** Limits on what a list, dictionary or union holds. */
+export interface HeldConstraint {
+  /** The lists and dictionaries from the value to what is limited; 0 for the value of a union. */
+  depth: number;
+  constraints: Constraints;
+  /** The built-in scalar at the root of what is limited, when it is a scalar. */
+  builtin?: string;
+  /** Set when a list is limited. */
+  list?: true;
+  /** Set within a union, whose cases are told apart by their types. */
+  union?: true;
+  /** Set within a union with several cases holding lists, whose counts nothing tells apart. */
+  severalLists?: true;
+}
+
 /** Limits a value must meet. Numbers are text, so that large and decimal limits stay exact. */
 export interface Constraints {
   minLength?: number;
@@ -76,8 +91,8 @@ export interface PropertyModel extends Documented {
   encoding?: EncodingModel;
   constraints?: Constraints;
   example?: Sample;
-  /** Constraints on what an array or dictionary property holds. */
-  heldConstraints?: string[];
+  /** Constraints on what an array, dictionary or union property holds. */
+  heldConstraints?: HeldConstraint[];
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
   visibility: string[];
   source: Type;
@@ -109,8 +124,8 @@ export interface ModelDeclaration extends DeclarationBase {
   additionalProperties?: TypeRef;
   /** The `@encode` of the scalar the additional properties hold. */
   additionalEncoding?: EncodingModel;
-  /** Constraints on those values, at any depth. */
-  additionalConstraints?: string[];
+  /** Constraints on those values, at any depth from the dictionary that holds them. */
+  additionalConstraints?: HeldConstraint[];
   /** Property naming the concrete type among those derived from this one. */
   discriminator?: string;
   /** True for `@error` models. */
@@ -172,7 +187,7 @@ export interface ParameterModel extends Documented {
   encoding?: EncodingModel;
   constraints?: Constraints;
   /** Constraints on what an array parameter holds. */
-  heldConstraints?: string[];
+  heldConstraints?: HeldConstraint[];
   example?: Sample;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
@@ -292,7 +307,7 @@ export interface OperationModel extends Documented {
         name?: string;
         doc?: string;
         constraints?: Constraints;
-        heldConstraints?: string[];
+        heldConstraints?: HeldConstraint[];
       })
     | undefined;
   responses: ResponseModel[];

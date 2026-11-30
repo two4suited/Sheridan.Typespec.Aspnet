@@ -313,9 +313,9 @@ public class HttpTests(Server server) : IClassFixture<Server>
             Errors("""{"levels":["The levels field has the wrong number of items."],"levels[0].Letter":["The Letter field has the wrong length."]}""")
         },
         {
-            // Values of a dictionary are checked by neither style.
+            // ASP.NET Core does not look inside a dictionary, so its models are checked as a whole.
             "POST", "/nested", """{"one":{"name":null},"named":{"k":{"name":null}}}""", "application/json", 400,
-            Errors("""{"One.Name":["The Name field is required."]}""")
+            Errors("""{"One.Name":["The Name field is required."],"Named":["The Name field is required. At: Named[k].Name."]}""")
         },
         {
             "POST", "/note", "abcd", "text/plain", 400,

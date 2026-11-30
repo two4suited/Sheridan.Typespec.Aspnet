@@ -8,7 +8,13 @@ import { isForm, isXml, type BodyShapes } from "./body-formats.js";
 import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
-import { holds, uncheckedConstraints, unreached, validationAttributes } from "./validation.js";
+import {
+  heldChecks,
+  holds,
+  modelsWithin,
+  uncheckedConstraints,
+  validationAttributes,
+} from "./validation.js";
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
@@ -372,30 +378,31 @@ export function bindingWriter(
     given: { name: string; type: string },
   ): { parameter?: HandlerParameter; value: string } {
     const kind = holds(model, input.type);
-    const unchecked = [
+    const namespace = `global::${rootNamespace}.Validation`;
+    const list = input.heldConstraints ?? [];
+    const held = heldChecks(list, namespace);
+    for (const name of [
       ...uncheckedConstraints(input.constraints ?? {}, kind),
-      ...(input.heldConstraints ?? []),
-    ];
-    for (const name of unchecked) {
+      ...held.unchecked,
+    ]) {
       reportDiagnostic(program, {
         code: "constraint-not-checked",
         format: { name },
         target: input.source,
       });
     }
-    const attributes = validationAttributes(
-      input.constraints ?? {},
-      kind,
-      `global::${rootNamespace}.Validation`,
-    );
+    const own = validationAttributes(input.constraints ?? {}, kind, namespace);
+    const attributes = [...own, ...held.attributes];
     if (attributes.length === 0) return bound;
     if (bound.parameter && kind !== "array") {
       return { ...bound, parameter: { ...bound.parameter, attributes } };
     }
     const value = check(bound.value, given, attributes);
     if (!bound.parameter) return { value };
-    const counted = attributes.map((attribute) => sentItems(input, attribute));
-    return { parameter: { ...bound.parameter, attributes: counted }, value };
+    // The handler declares the list as sent, so its items are found in that.
+    const sent = heldChecks(list, namespace, { trimmed: input.in === "header" }).attributes;
+    const declared = [...own.map((attribute) => sentItems(input, attribute)), ...sent];
+    return { parameter: { ...bound.parameter, attributes: declared }, value };
   }
 
   /** An item count as it is made of a list the handler declares, before it is read. */
@@ -483,14 +490,17 @@ export function bindingWriter(
       });
       if (bound.parameter) found.parameters.push(bound.parameter);
       else usesContext = true;
+      const namespace = `global::${rootNamespace}.Validation`;
+      // What the document says of the parameter itself.
       const checks = validationAttributes(
         input.constraints ?? {},
         holds(model, input.type),
-        `global::${rootNamespace}.Validation`,
+        namespace,
       );
-      if (checks.length) {
-        found.checks.set(index, checks.map(construct));
-        if (!bound.parameter) found.handChecks.push({ value: bound.value, waits: false });
+      if (checks.length) found.checks.set(index, checks.map(construct));
+      const within = heldChecks(input.heldConstraints ?? [], namespace).attributes;
+      if (!bound.parameter && checks.length + within.length > 0) {
+        found.handChecks.push({ value: bound.value, waits: false });
       }
       found.values.push(bound.value);
     });
@@ -509,17 +519,17 @@ export function bindingWriter(
       const reference = body.kind !== "single" || isReference(model, body.type);
       found.bodyType = `typeof(${reference ? type.replace(/\?$/, "") : type})`;
       const kind = body.kind === "single" ? holds(model, body.type) : "other";
-      const attributes = validationAttributes(
-        body.constraints ?? {},
-        kind,
-        `global::${rootNamespace}.Validation`,
-      );
-      const unchecked = [
-        ...uncheckedConstraints(body.constraints ?? {}, kind),
-        ...(body.heldConstraints ?? []),
-        ...(body.kind === "single" ? [unreached(model, body.type) ?? []].flat() : []),
+      const namespace = `global::${rootNamespace}.Validation`;
+      const within = heldChecks(body.heldConstraints ?? [], namespace);
+      const attributes = [
+        ...validationAttributes(body.constraints ?? {}, kind, namespace),
+        ...within.attributes,
+        ...(body.kind === "single" ? modelsWithin(model, body.type, namespace) : []),
       ];
-      for (const constraint of unchecked) {
+      for (const constraint of [
+        ...uncheckedConstraints(body.constraints ?? {}, kind),
+        ...within.unchecked,
+      ]) {
         reportDiagnostic(program, {
           code: "constraint-not-checked",
           format: { name: constraint },
