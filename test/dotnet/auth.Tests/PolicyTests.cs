@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -73,7 +74,9 @@ public class PolicyTests
         string? key = null,
         bool mapped = true,
         Action<IServiceCollection>? also = null,
-        bool ownMapping = false)
+        bool ownMapping = false,
+        string? accept = null,
+        List<string>? problems = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -120,15 +123,42 @@ public class PolicyTests
             request.Headers.Add("x-api-key", key);
         }
 
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
+        }
+
         using var response = await client.SendAsync(request);
         var status = (int)response.StatusCode;
         if (status is 401 or 403)
         {
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+            problem.Remove("traceId");
+            problems?.Add(problem.ToJsonString());
         }
 
         // The service of these tests says it is not implemented, which only a caller let in hears.
         return status == 501 ? 200 : status;
+    }
+
+    // Ask() requires a problem of every 401 and 403.
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("text/html")]
+    [InlineData("application/xml")]
+    public async Task RefusesWithAProblemWhateverIsAccepted(string accept)
+    {
+        var problems = new List<string>();
+        foreach (var sent in new[] { null, accept })
+        {
+            Assert.Equal(401, await Ask("list", accept: sent, problems: problems));
+            Assert.Equal(
+                403,
+                await Ask("needsRole", Token(("role", "viewer")), accept: sent, problems: problems));
+        }
+
+        Assert.Equal(problems.Take(2), problems.Skip(2));
     }
 
     [Fact]

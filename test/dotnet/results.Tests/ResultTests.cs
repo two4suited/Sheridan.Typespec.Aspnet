@@ -3,12 +3,14 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 #if CONTROLLERS
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 #endif
@@ -377,16 +379,49 @@ public abstract class ProblemTests(Server server)
     public async Task AnswersTheSendersMistakeWithAProblem(
         string method, string path, string? json, int expected)
     {
-        var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (json is not null)
+        string? first = null;
+        foreach (var accept in Accepted)
         {
-            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            var request = Request(new HttpMethod(method), path, accept);
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            }
+
+            var (status, type, body) = await Send(request);
+
+            Assert.Equal((expected, "application/problem+json"), (status, type));
+            Assert.DoesNotContain("Exception", body);
+            // The same problem, whatever the sender says it accepts.
+            first ??= Untraced(body);
+            Assert.Equal(first, Untraced(body));
+        }
+    }
+
+    // Values of Accept that allow JSON, and values that do not.
+    private static readonly string?[] Accepted =
+    [
+        null, "application/json", "text/plain", "text/html", "application/xml",
+        "image/png, text/*;q=0.5",
+    ];
+
+    protected static HttpRequestMessage Request(HttpMethod method, string path, string? accept)
+    {
+        var request = new HttpRequestMessage(method, path);
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
         }
 
-        var (status, type, body) = await Send(request);
+        return request;
+    }
 
-        Assert.Equal((expected, "application/problem+json"), (status, type));
-        Assert.DoesNotContain("Exception", body);
+    // A problem without what differs from request to request.
+    private static string Untraced(string body)
+    {
+        var problem = JsonNode.Parse(body)!.AsObject();
+        Assert.True(problem.Remove("traceId"));
+        return problem.ToJsonString();
     }
 
     [Theory]
@@ -438,12 +473,17 @@ public sealed class DeclaredResponseTests(Server server) : IClassFixture<Server>
 public sealed class ProductionProblemTests(Server server)
     : ProblemTests(server), IClassFixture<Server>
 {
-    [Fact]
-    public async Task SaysNothingOfAFailure()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("text/plain")]
+    [InlineData("text/html")]
+    [InlineData("application/xml")]
+    public async Task SaysNothingOfAFailure(string? accept)
     {
-        var (status, type, body) = await Send(new HttpRequestMessage(HttpMethod.Get, "/out/fail"));
+        var (status, type, body) = await Send(Request(HttpMethod.Get, "/out/fail", accept));
 
         Assert.Equal((500, "application/problem+json"), (status, type));
+        Assert.Contains("\"status\":500", body);
         Assert.DoesNotContain("secret", body);
         Assert.DoesNotContain("Exception", body);
     }
@@ -452,6 +492,19 @@ public sealed class ProductionProblemTests(Server server)
 public sealed class DevelopmentProblemTests(DevelopmentServer server)
     : ProblemTests(server), IClassFixture<DevelopmentServer>
 {
+    // ASP.NET Core's developer page answers a browser, and others with a problem showing what failed.
+    [Theory]
+    [InlineData("text/plain", "application/problem+json")]
+    [InlineData("application/xml", "application/problem+json")]
+    [InlineData("text/html", "text/html")]
+    public async Task ShowsAFailureWhateverIsAccepted(string accept, string expected)
+    {
+        var (status, type, body) = await Send(Request(HttpMethod.Get, "/out/fail", accept));
+
+        Assert.Equal((500, expected), (status, type));
+        Assert.Contains("secret", body);
+    }
+
     [Fact]
     public async Task ShowsAFailure()
     {
@@ -460,4 +513,51 @@ public sealed class DevelopmentProblemTests(DevelopmentServer server)
         Assert.Equal(500, status);
         Assert.Contains("secret", body);
     }
+}
+
+public sealed class CustomizedProblemServer : Server
+{
+    protected override void Configure(IServiceCollection services)
+    {
+        services.Configure<ProblemDetailsOptions>(options =>
+            options.CustomizeProblemDetails = context => context.ProblemDetails.Extensions["by"] = "host");
+        // Registered after the API's own, and still asked first for what it takes.
+        services.AddSingleton<IProblemDetailsWriter, CsvProblemWriter>();
+        // A second writer of the generated kind, as another generated API would add.
+        var generated = services.Single(service =>
+            service.ImplementationType?.Name == "JsonProblemWriter").ImplementationType!;
+        services.AddSingleton(typeof(IProblemDetailsWriter), generated);
+    }
+
+    /// <summary>A writer of the host's, for those who ask for CSV.</summary>
+    private sealed class CsvProblemWriter : IProblemDetailsWriter
+    {
+        public bool CanWrite(ProblemDetailsContext context) =>
+            context.HttpContext.Request.Headers.Accept == "text/csv";
+
+        public ValueTask WriteAsync(ProblemDetailsContext context) =>
+            new(context.HttpContext.Response.WriteAsync("the host's"));
+    }
+}
+
+public sealed class CustomizedProblemTests(CustomizedProblemServer server)
+    : IClassFixture<CustomizedProblemServer>
+{
+    private async Task<string> Ask(string accept)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/nowhere");
+        request.Headers.Add("Accept", accept);
+        using var response = await server.Client.SendAsync(request);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    [Theory]
+    [InlineData("application/json")]
+    [InlineData("text/plain")]
+    public async Task CustomizesAProblemWhateverIsAccepted(string accept) =>
+        Assert.Contains("\"by\":\"host\"", await Ask(accept));
+
+    [Fact]
+    public async Task LeavesAProblemToAWriterOfTheHost() =>
+        Assert.Equal("the host's", await Ask("text/csv"));
 }

@@ -329,10 +329,8 @@ public class HttpTests(Server server) : IClassFixture<Server>
     public async Task AnswersABadRequestAlikeInBothStyles(
         string method, string path, string? body, string? type, int status, string expected)
     {
-        // Whatever the sender says it accepts. What ASP.NET Core's validation refuses is written
-        // by it, and checked below.
-        var validated = expected.Contains("errors");
-        foreach (var accept in validated ? new string?[] { null } : [null, "text/plain"])
+        // Whatever the sender says it accepts.
+        foreach (var accept in new string?[] { null, "text/plain", "text/html", "application/xml" })
         {
             var request = new HttpRequestMessage(new HttpMethod(method), path);
             if (body is not null)
@@ -352,13 +350,6 @@ public class HttpTests(Server server) : IClassFixture<Server>
             using var response = await server.Client.SendAsync(request);
 
             Assert.Equal(status, (int)response.StatusCode);
-            // Routing refuses a content type before any endpoint, as text if that is accepted.
-            if (status == 415 && type is not null && accept is not null)
-            {
-                Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
-                continue;
-            }
-
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
             var found = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
             found.Remove("traceId");
@@ -370,8 +361,8 @@ public class HttpTests(Server server) : IClassFixture<Server>
     [Theory]
     [InlineData(null, "application/problem+json")]
     [InlineData("application/json", "application/problem+json")]
-    [InlineData("text/plain", "application/json")]
-    public async Task WritesABrokenCookieAsAspNetDoes(string? accept, string type)
+    [InlineData("text/plain", "application/problem+json")]
+    public async Task WritesABrokenCookieAsAProblem(string? accept, string type)
     {
         var request = Search("/count", ("Cookie", "least=2"));
         if (accept is not null)
@@ -385,11 +376,11 @@ public class HttpTests(Server server) : IClassFixture<Server>
         Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
     }
 
-    // What breaks a single parameter is written by ASP.NET Core itself, which follows Accept.
+    // So is what breaks a single parameter, which ASP.NET Core's validation refuses.
     [Theory]
     [InlineData(null, "application/problem+json")]
-    [InlineData("text/plain", "application/json; charset=utf-8")]
-    public async Task WritesABrokenParameterAsAspNetDoes(string? accept, string type)
+    [InlineData("text/plain", "application/problem+json")]
+    public async Task WritesABrokenParameterAsAProblem(string? accept, string type)
     {
         var request = Search("/search/a?rate=0");
         if (accept is not null)

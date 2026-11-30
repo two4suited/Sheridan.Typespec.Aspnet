@@ -709,19 +709,22 @@ ${run}
             var http = context.HttpContext;
             http.Response.StatusCode = 400;
             var written = new ProblemDetailsContext { HttpContext = http, ProblemDetails = problem };
-            foreach (var writer in http.RequestServices.GetServices<IProblemDetailsWriter>())
+            // MVC's own writer leaves out the errors, and Minimal APIs do not have it. It takes
+            // only the problems of an action, so the action is set aside while this is written.
+            var endpoint = http.GetEndpoint();
+            http.SetEndpoint(null);
+            try
             {
-                // MVC's own writer leaves out the errors, and Minimal APIs do not have it.
-                if (writer.GetType().Assembly != typeof(ControllerBase).Assembly
-                    && writer.GetType().Namespace?.StartsWith("Microsoft.AspNetCore.Mvc") != true
-                    && writer.CanWrite(written))
+                if (!await http.RequestServices.GetRequiredService<IProblemDetailsService>()
+                    .TryWriteAsync(written))
                 {
-                    await writer.WriteAsync(written);
-                    return;
+                    await http.Response.WriteAsJsonAsync(problem, http.RequestAborted);
                 }
             }
-
-            await http.Response.WriteAsJsonAsync(problem, http.RequestAborted);
+            finally
+            {
+                http.SetEndpoint(endpoint);
+            }
         }
     }
 }`,

@@ -2,6 +2,72 @@ import type { SeparableService } from "./authentication.js";
 import { registrationLine, type Registration } from "./stubs.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
+// ASP.NET Core's own writer declines a request whose Accept header excludes JSON. This writes
+// the problems it and the others decline, as it writes them (ADR 0138).
+const jsonProblemWriter = `    // ASP.NET Core writes a problem only where the request's Accept header allows JSON, and
+    // otherwise answers with text or nothing. This writes what no other writer takes.
+    private sealed class JsonProblemWriter : global::Microsoft.AspNetCore.Http.IProblemDetailsWriter
+    {
+        // Set while the other writers are asked. Each generated API has a writer like this one,
+        // and two of them must not ask each other without end.
+        private const string Asking = "Sheridan.TypeSpec.AskingProblemWriters";
+
+        public bool CanWrite(global::Microsoft.AspNetCore.Http.ProblemDetailsContext context)
+        {
+            var items = context.HttpContext.Items;
+            if (items.ContainsKey(Asking))
+            {
+                return false;
+            }
+
+            items[Asking] = null;
+            try
+            {
+                var writers = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                    .GetServices<global::Microsoft.AspNetCore.Http.IProblemDetailsWriter>(
+                        context.HttpContext.RequestServices);
+                foreach (var writer in writers)
+                {
+                    if (writer.CanWrite(context))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+            finally
+            {
+                items.Remove(Asking);
+            }
+        }
+
+        public global::System.Threading.Tasks.ValueTask WriteAsync(
+            global::Microsoft.AspNetCore.Http.ProblemDetailsContext context)
+        {
+            var http = context.HttpContext;
+            var problem = context.ProblemDetails;
+            problem.Status ??= http.Response.StatusCode;
+            // Making the result fills in the title and type of the status.
+            _ = global::Microsoft.AspNetCore.Http.TypedResults.Problem(problem);
+            problem.Extensions["traceId"] =
+                global::System.Diagnostics.Activity.Current?.Id ?? http.TraceIdentifier;
+            var options = (global::Microsoft.Extensions.Options.IOptions<
+                global::Microsoft.AspNetCore.Http.ProblemDetailsOptions>)http.RequestServices.GetService(
+                    typeof(global::Microsoft.Extensions.Options.IOptions<
+                        global::Microsoft.AspNetCore.Http.ProblemDetailsOptions>))!;
+            options.Value.CustomizeProblemDetails?.Invoke(context);
+            return new global::System.Threading.Tasks.ValueTask(
+                global::Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(
+                    http.Response,
+                    problem,
+                    problem.GetType(),
+                    options: null,
+                    contentType: "application/problem+json",
+                    cancellationToken: http.RequestAborted));
+        }
+    }`;
+
 /**
  * The three extensions a host calls (ADR 0033). Everything a later feature needs to register or
  * add to the pipeline goes here, so that the host does not change.
@@ -44,6 +110,10 @@ export function renderApiSetup(
   ];
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
+    `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
+            services,
+            global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Singleton<
+                global::Microsoft.AspNetCore.Http.IProblemDetailsWriter, JsonProblemWriter>());`,
   );
   if (endpoints.authentication) {
     register.push(
@@ -363,7 +433,9 @@ ${
             }
         }
     }
-${writeProblem}}`,
+${writeProblem}
+${jsonProblemWriter}
+}`,
     usings,
   );
 }
