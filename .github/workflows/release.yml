@@ -16,7 +16,7 @@ jobs:
   build:
     name: Check, test and pack
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     outputs:
       prerelease: ${{ steps.release.outputs.prerelease }}
     env:
