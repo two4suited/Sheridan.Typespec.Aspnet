@@ -22,7 +22,8 @@ Chosen option: "Look in the `Cookie` header for a comma in each cookie holding a
 
 * The generated `Parameters.EnumCookie` answers 400 when a pair of the cookie's name, in any letter case, has a comma in its value.
 * It applies to an operation's cookie typed as an enum, a union of values written as one, or an enum member.
-* Cookies of other types, and lists in cookies, are read as before: one sent with a bare comma is left out by ASP.NET Core.
+* Cookies of other types, and lists in cookies, are read as before: one sent with a bare comma is left out by ASP.NET Core ([issue 268](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/268)).
+* Such a cookie cannot be read, so its refusal lists no errors. Where the request also breaks constraints, [ADR 0129](0129-run-hand-checks-in-aspnet-validation.md) has those listed first, as the cookie is read after validation, as an undeclared value is.
 
 ### Consequences
 

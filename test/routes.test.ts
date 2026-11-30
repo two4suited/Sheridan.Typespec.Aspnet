@@ -284,7 +284,7 @@ describe("results", () => {
 
 describe("cookies", () => {
   it("reads one holding an enum so that a list of names is refused", async () => {
-    const { outputs, found } = await emit(`
+    const code = `
       enum Color { red, blue }
       interface Parts {
         read(
@@ -294,7 +294,8 @@ describe("cookies", () => {
           @cookie theme?: string,
         ): void;
       }
-    `);
+    `;
+    const { outputs, found } = await emit(code);
 
     expect(found).toEqual([]);
     const written = getFile(outputs, "PartsEndpoints.cs");
@@ -302,6 +303,13 @@ describe("cookies", () => {
       expect(written).toContain(`Parameters.EnumCookie(httpContext.Request, "${name}")`);
     }
     expect(written).toContain('httpContext.Request.Cookies["theme"]');
+
+    const controllers = await emit(code, { style: "controllers" });
+    const action = getFile(controllers.outputs, "PartsController.cs");
+    for (const name of ["color", "shade", "one"]) {
+      expect(action).toContain(`Parameters.EnumCookie(this.HttpContext.Request, "${name}")`);
+    }
+    expect(action).toContain('this.HttpContext.Request.Cookies["theme"]');
   });
 });
 

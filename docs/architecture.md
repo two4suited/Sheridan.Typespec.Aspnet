@@ -249,7 +249,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 
 | TypeSpec | C# |
 |---|---|
-| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names. A cookie holding an enum is refused when it has a comma, which ASP.NET Core would otherwise leave out as if not sent |
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names. |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of two or more cases holding unions or enums, all strings or all whole numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |
@@ -257,6 +257,8 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)) |
+
+ASP.NET Core leaves out a cookie holding a bare comma. A cookie typed as an enum, of strings or whole numbers, as a union of literals or as an enum member is refused with 400 instead of counting as not sent ([ADR 0130](decisions/0130-refuse-an-enum-cookie-holding-a-comma.md)). Other cookies sent that way, lists of enums among them, still count as not sent ([issue 268](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/268)).
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 
