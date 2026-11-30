@@ -31,12 +31,17 @@ Chosen option: "One file of versions", because an update then changes one file, 
 
 ## Pros and Cons of the Options
 
-### Match the scaffolded projects by hand
+### One file of versions
+
+* Good, because each version is written once.
+* Bad, because a new package must be added to that file as well as to the project.
+
+### Keep the test projects at the versions of the scaffolded projects, updated by hand
 
 * Good, because the two cannot drift apart through a bot.
 * Bad, because updates are forgotten.
 
-### Group in the configuration only
+### Group major versions in the Dependabot configuration only
 
 * Good, because it is the smallest change.
 * Bad, because each version is still written in many projects.

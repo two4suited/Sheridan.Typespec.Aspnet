@@ -58,7 +58,7 @@ npm run check
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "sheridan-typespec-aspnet"` |
 | `test/conformance/` | The host that serves HTTP specs scenarios, and the expected outcome |
-| `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
+| `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. A test project names its packages without a version; each version is in `test/dotnet/Directory.Packages.props` ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
