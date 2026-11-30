@@ -83,7 +83,7 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so an operation signed in to with a cookie key [refuses cross-site requests](/minimal-api/#cross-site-requests).
 
 ## Who may call an operation
 
@@ -131,6 +131,7 @@ builder.Services.AddAuthorizationBuilder()
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
 - **Call `Map<Name>Api()`.** It checks your policies and the default scheme before the app starts. A host that maps the routes itself skips those checks: a missing policy or default scheme then fails only when a request arrives, and a policy of yours that takes a generated policy's name, or that chooses its own schemes, is not noticed and can let in callers the spec refuses.
 - Serve the API over HTTPS only. The server does not enforce it.
+- Operations that take a form, and those with a cookie key, [refuse cross-site requests](/minimal-api/#cross-site-requests). Cookies of a scheme you add yourself are guarded only on those.
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
 - Services of one spec that name a scheme alike share its handler and settings, so a token accepted by one is accepted by the other.

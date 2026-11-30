@@ -81,6 +81,8 @@ export interface Handled {
   documentation: Documentation;
   /** The policy a caller must meet, or nothing when anyone may call. */
   policy: string | undefined;
+  /** True when cross-site requests are refused. */
+  refusesCrossSite: boolean;
 }
 
 /** The calls naming and describing the endpoint held in `endpoint`. */
@@ -205,6 +207,12 @@ export function renderEndpoints(
           `            endpoint${index},`,
           `            ${converted.shape},`,
           `            new string[] { ${list(converted.types)} });`,
+        );
+      }
+      // After the body's reader, so that it wraps it and a refused body is not read.
+      if (handled[index].refusesCrossSite) {
+        lines.push(
+          `        global::${rootNamespace}.Requests.CrossSiteRequests.Protect(endpoint${index});`,
         );
       }
       if (found) {

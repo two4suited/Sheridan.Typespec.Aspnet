@@ -84,6 +84,7 @@ Both styles check the same [constraints](/minimal-api/#validation) and answer a 
 
 - A filter on each controller validates the arguments with `AddValidation()`'s own rules. MVC's validation does not check them, so `[ApiController]`'s automatic 400 is not what you see.
 - A request that cannot be read gets a problem without errors.
+- A filter on each action that [refuses cross-site requests](/minimal-api/#cross-site-requests) answers them as the Minimal API style does.
 - The binders and filters decide what is refused, so MVC settings of your host, such as its exception filters, do not change these answers.
 - Each controller with a body holds a method, `DescribeToValidation`, which is never called. Validation learns from it which types to check.
 

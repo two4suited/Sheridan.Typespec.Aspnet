@@ -30,6 +30,7 @@ import {
 import { bindingWriter } from "./render/shared/binding.js";
 import { bodyShapes } from "./render/shared/body-formats.js";
 import { renderConverters } from "./render/shared/converters.js";
+import { crossSiteProtected, renderCrossSite } from "./render/shared/cross-site.js";
 import { documentSchemes } from "./render/shared/document-schemes.js";
 import { renderFileContent, renderFiles } from "./render/shared/files.js";
 import { headerWriter } from "./render/shared/headers.js";
@@ -177,6 +178,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     );
   const policies = names.services.length > 0 ? policiesOf(model) : [];
   const policyOf = accessOf(policies);
+  const protectedOperations = crossSiteProtected(model);
+  const crossSite = names.services.some(({ operations }) =>
+    operations.some(({ operation }) => protectedOperations.has(operation)),
+  );
   if (controllers) {
     const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
@@ -187,6 +192,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           arms: respond(found, binding.found, binding.context, service.namespace),
           responses: responseAttributes(model, found),
           policy: policyOf(found.operation.operation),
+          refusesCrossSite: protectedOperations.has(found.operation.operation),
           documentation: documentationOf(service, found, binding),
         };
       }),
@@ -201,12 +207,19 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           result: respond(found, binding.found, binding.context, service.namespace),
           documentation: documentationOf(service, found, binding),
           policy: policyOf(found.operation.operation),
+          refusesCrossSite: protectedOperations.has(found.operation.operation),
         };
       }),
     );
   }
   const formats = shapes.render(controllers);
   if (formats) files.push({ path: "Requests/BodyFormats.cs", content: formats });
+  if (crossSite) {
+    files.push({
+      path: "Requests/CrossSiteRequests.cs",
+      content: renderCrossSite(options.rootNamespace, controllers),
+    });
+  }
   if (names.services.length > 0) {
     files.push(
       { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
@@ -351,6 +364,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       authentication,
       configuration: schemes.bearer.length > 0,
       authorization: policies.length > 0,
+      crossSite,
     }),
   });
   // Nothing is written when the spec holds something that cannot be generated.

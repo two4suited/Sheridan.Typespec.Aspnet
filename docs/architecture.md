@@ -104,7 +104,7 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 | Models, results, service interfaces | Service implementations |
 | Endpoints or controllers | `Program.cs` |
 | `Add<Name>Api()`, `Use<Name>Api()` and `Map<Name>Api()` | Registration of its service implementations |
-| Validation, JSON, problem details, OpenAPI, auth setup | Settings values and secrets |
+| Validation, JSON, problem details, OpenAPI, auth setup, cross-site checks | Settings values and secrets |
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. A later feature may need `Program.cs` edited to register a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)), or to give what only a host can: validators for API keys and Basic, the policies a spec names, a scheme where the spec declares none, and `UseCors()` before `Use<Name>Api()`.
 
@@ -363,6 +363,7 @@ It cannot describe a C# union that holds itself through a model, so `recursive-u
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
 - Invalid input returns 400 with problem details.
+- An operation that takes a form, or a cookie API key, refuses a request from another origin with a 403 problem, judged by `Sec-Fetch-Site` and `Origin`. Minimal API endpoints have their handler wrapped, and controller actions an authorization filter, so that it runs after authorization, before the body is read and wherever middleware sits. `Requests/CrossSiteRequests.cs` holds the check and its settings ([ADR 0140](decisions/0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md)).
 - Every switch over a result has a `null` arm that throws.
 - Minimal API handlers of operations with more than six responses nest `Results<>` ([ADR 0023](decisions/0023-nest-results-beyond-six-responses.md)).
 - JSON numbers are read strictly ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)).
