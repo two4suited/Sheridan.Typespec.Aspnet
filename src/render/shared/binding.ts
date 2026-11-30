@@ -12,7 +12,8 @@ import { holds, uncheckedConstraints, unreached, validationAttributes } from "./
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
-export type Source = "route" | "query" | "header" | "body" | "service" | "context" | "cancellation";
+export type Source =
+  "route" | "query" | "header" | "body" | "checks" | "service" | "context" | "cancellation";
 
 /** A parameter of a handler. */
 export interface HandlerParameter {
@@ -37,11 +38,22 @@ export interface Binding {
   bodyType?: string;
   /** The expressions making the constraints of each parameter, by its position. */
   checks: Map<number, string[]>;
+  /** The values ASP.NET Core does not bind that have constraints, for it to check with its own. */
+  handChecks: HandCheck[];
+  /** The name of the handler's parameter that has them checked, when there are any. */
+  checksName: string;
   /** How the handler reaches the request's context. */
   context: string;
   /** Names the handler can use for the service's result and a case of it. */
   result: string;
   found: string;
+}
+
+/** An expression that reads a value and checks it. */
+export interface HandCheck {
+  value: string;
+  /** True when the expression awaits, as reading a body does. */
+  waits: boolean;
 }
 
 /** How the text of one value becomes C#. */
@@ -334,8 +346,9 @@ export function bindingWriter(
   }
 
   /**
-   * Adds the checks of a parameter. ASP.NET Core checks those on a handler's parameter; a list
-   * or a cookie is checked once it is read.
+   * Adds the checks of a parameter. ASP.NET Core checks those on a handler's parameter. A list's
+   * items are counted there too, and checked again once read, as is a default; a cookie, which
+   * no handler declares, is checked only once read.
    */
   function constrain(
     input: ParameterModel,
@@ -363,7 +376,24 @@ export function bindingWriter(
     if (bound.parameter && kind !== "array") {
       return { ...bound, parameter: { ...bound.parameter, attributes } };
     }
-    return { ...bound, value: check(bound.value, given, attributes) };
+    const value = check(bound.value, given, attributes);
+    if (!bound.parameter) return { value };
+    const counted = attributes.map((attribute) => sentItems(input, attribute));
+    return { parameter: { ...bound.parameter, attributes: counted }, value };
+  }
+
+  /** An item count as it is made of a list the handler declares, before it is read. */
+  function sentItems(input: ParameterModel, attribute: string): string {
+    const exploded = input.in === "query" && input.explode;
+    const omittable = input.optional || input.default !== undefined;
+    const properties = [
+      ...(!exploded && input.encoding?.name === "rfc7231" ? ["Dates = true"] : []),
+      // An empty list cannot be written, so none sent is none given.
+      ...(exploded && omittable ? ["OmittedWhenEmpty = true"] : []),
+    ];
+    return attribute
+      .replace(".ItemCount(", ".SentItemCount(")
+      .replace(/\)$/, `${properties.map((property) => `, ${property}`).join("")})`);
   }
 
   /** Checks a value where it is used, naming it as ASP.NET Core names a handler's parameter. */
@@ -409,6 +439,8 @@ export function bindingWriter(
       values: [],
       accepts: [],
       checks: new Map(),
+      handChecks: [],
+      checksName: free("checks"),
       context,
       result: free("result"),
       found: free("found"),
@@ -440,7 +472,10 @@ export function bindingWriter(
         holds(model, input.type),
         `global::${rootNamespace}.Validation`,
       );
-      if (checks.length) found.checks.set(index, checks.map(construct));
+      if (checks.length) {
+        found.checks.set(index, checks.map(construct));
+        if (!bound.parameter) found.handChecks.push({ value: bound.value, waits: false });
+      }
       found.values.push(bound.value);
     });
 
@@ -525,8 +560,12 @@ export function bindingWriter(
           usesContext = true;
           const cancellation = named.cancellation;
           const sent = `await ${parameters}.${method}(${context}.Request, ${body.optional}, ${cancellation})`;
-          const checked = (value: string) =>
-            attributes.length ? check(value, { name, type }, attributes) : value;
+          const checked = (value: string) => {
+            if (!attributes.length) return value;
+            const read = check(value, { name, type }, attributes);
+            found.handChecks.push({ value: read, waits: true });
+            return read;
+          };
           if (method === "Bytes" || held === "string") {
             found.values.push(checked(sent));
           } else {
