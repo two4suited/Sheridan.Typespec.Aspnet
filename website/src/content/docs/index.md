@@ -18,6 +18,7 @@ The emitter generates Minimal API or controller servers: models, routes, binding
 - [Minimal API](/minimal-api/)
 - [Controllers](/controllers/)
 - [Authorization](/authorization/)
+- [HTTPS](/https/)
 - [Versioning](/versioning/)
 - [Pagination](/pagination/)
 - [Files](/files/)

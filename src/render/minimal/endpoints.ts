@@ -7,6 +7,7 @@ import type { Documentation } from "../shared/documentation.js";
 import type { RenderedFile } from "../shared/models.js";
 import type { Condition, Routing, Segment } from "../shared/routes.js";
 import type { ResultMapping } from "./results.js";
+import { checksClass, checksClassName } from "../shared/request-checks.js";
 import { csharpFile, stringLiteral } from "../shared/writer.js";
 
 const builder = "global::Microsoft.AspNetCore.Builder";
@@ -53,9 +54,20 @@ function declaration({
 }
 
 /** A handler that binds the inputs of an operation, calls its service and maps the result. */
-function handler(name: string, method: string, { binding, result }: Handled): string {
+function handler(
+  name: string,
+  method: string,
+  { binding, result }: Handled,
+  /** The class checking what is not bound, which the handler takes to have it run. */
+  checks: string | undefined,
+): string {
   const service = binding.parameters.find((parameter) => parameter.source === "service")!;
-  const list = binding.parameters.map((parameter) => `        ${declaration(parameter)}`);
+  const parameters = [...binding.parameters];
+  if (checks) {
+    const taken: HandlerParameter = { source: "checks", type: checks, name: binding.checksName };
+    parameters.splice(parameters.indexOf(service), 0, taken);
+  }
+  const list = parameters.map((parameter) => `        ${declaration(parameter)}`);
   const values = binding.values.map((value) => `            ${value}`);
   // Public, so that a handler can be tested on its own. It has no documentation comment, which
   // would replace what the spec says of the operation in OpenAPI.
@@ -161,6 +173,10 @@ export function renderEndpoints(
 
     const handled = service.operations.map((_, index) => handle(service, index));
     const { version } = service.operations[0].operation;
+    const taken = new Set([name, map, ...handlers]);
+    const checks = handled.map(({ binding }, index) =>
+      binding.handChecks.length ? checksClassName(handlers[index], taken) : undefined,
+    );
     const mappings = service.operations.map(({ operation }, index) => {
       const pattern = stringLiteral(template(routes[index].segments.slice(prefix)));
       const call =
@@ -241,8 +257,13 @@ export function renderEndpoints(
       // The handlers have no documentation comments, whatever a project asks for.
       "#pragma warning disable CS1591",
       handlers
-        .map((name, index) => handler(name, service.operations[index].method, handled[index]))
+        .map((name, index) =>
+          handler(name, service.operations[index].method, handled[index], checks[index]),
+        )
         .join("\n\n"),
+      ...checks.flatMap((found, index) =>
+        found ? ["", ...checksClass(rootNamespace, found, handled[index].binding)] : [],
+      ),
       "#pragma warning restore CS1591",
       "}",
     ];

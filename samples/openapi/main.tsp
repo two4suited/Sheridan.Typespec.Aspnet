@@ -61,7 +61,7 @@ interface Widgets {
     @query color?: Color,
     @query since?: utcDateTime,
     @header("x-trace") @format("uuid") trace?: string,
-    @cookie theme?: string,
+    @cookie @maxLength(16) theme?: string,
   ):
     | {
         @header("x-total") total: int32;
@@ -104,7 +104,11 @@ interface Widgets {
 
   @route("/{id}/note")
   @put
-  note(@path id: string, @header contentType: "text/plain", @body text: string): void;
+  note(
+    @path id: string,
+    @header contentType: "text/plain",
+    @body @maxLength(100) text: string,
+  ): void;
 }
 
 model Numbers {

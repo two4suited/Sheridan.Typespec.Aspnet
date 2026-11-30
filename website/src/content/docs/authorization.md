@@ -67,7 +67,7 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 }
 ```
 
-A new host has an empty section to fill in. The server does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
+A new host has an empty section to fill in. The server, which calls `Map<Name>Api()`, does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
 ### API keys and Basic authentication
 
@@ -83,7 +83,7 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
 
 ## Who may call an operation
 
@@ -129,8 +129,9 @@ builder.Services.AddAuthorizationBuilder()
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
 
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
-- **Call `Map<Name>Api()`.** It checks your policies and the default scheme before the app starts. A host that maps the routes itself skips those checks: a missing policy or default scheme then fails only when a request arrives, and a policy of yours that takes a generated policy's name, or that chooses its own schemes, is not noticed and can let in callers the spec refuses.
-- Serve the API over HTTPS only. The server does not enforce it.
+- **Startup checks:** the app does not start when a policy the spec names is missing or chooses its own schemes, when a policy of yours takes a generated policy's name, or when a default scheme is needed and there is none. These are checked however you map the routes: by `Map<Name>Api()` when you call it, and for every host as the app starts, by what `Add<Name>Api()` registers ([ADR 0133](/decisions/0133-check-authorization-as-the-app-starts/)). All the spec's policies are checked, even if you map only some routes, or none. Where the server captures startup errors, as IIS does in-process, the app starts but answers every request with an error.
+- **Call `Map<Name>Api()`** all the same. A host that maps the routes itself is not told at startup of a [token scheme left unconfigured](#authentication), which then refuses every token, or of a [service](/service-layer/#registration) that is not registered ([ADR 0134](/decisions/0134-leave-other-startup-checks-with-mapping/)).
+- Serve the API over HTTPS only. The generated library does not enforce it. A new host [redirects HTTP to HTTPS](/https/) outside development, when it knows an HTTPS port; a host made earlier needs [a few lines](/https/#an-existing-host).
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
 - Services of one spec that name a scheme alike share its handler and settings, so a token accepted by one is accepted by the other.
