@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -73,7 +74,10 @@ public class PolicyTests
         string? key = null,
         bool mapped = true,
         Action<IServiceCollection>? also = null,
-        bool ownMapping = false)
+        bool ownMapping = false,
+        string? accept = null,
+        List<string>? problems = null,
+        Action<IServiceCollection>? first = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -86,6 +90,7 @@ public class PolicyTests
             builder.Configuration[$"{section}:SigningKeys:0:Value"] = Convert.ToBase64String(Key);
         }
 
+        first?.Invoke(builder.Services);
         builder.Services.AddAuthApi();
         builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
         Validators.Add(builder.Services);
@@ -120,15 +125,78 @@ public class PolicyTests
             request.Headers.Add("x-api-key", key);
         }
 
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
+        }
+
         using var response = await client.SendAsync(request);
         var status = (int)response.StatusCode;
         if (status is 401 or 403)
         {
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+            problem.Remove("traceId");
+            problems?.Add(problem.ToJsonString());
         }
 
         // The service of these tests says it is not implemented, which only a caller let in hears.
         return status == 501 ? 200 : status;
+    }
+
+    // Ask() requires a problem of every 401 and 403.
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("text/html")]
+    [InlineData("application/xml")]
+    public async Task RefusesWithAProblemWhateverIsAccepted(string accept)
+    {
+        var problems = new List<string>();
+        foreach (var sent in new[] { null, accept })
+        {
+            Assert.Equal(401, await Ask("list", accept: sent, problems: problems));
+            Assert.Equal(
+                403,
+                await Ask("needsRole", Token(("role", "viewer")), accept: sent, problems: problems));
+        }
+
+        Assert.Equal(problems.Take(2), problems.Skip(2));
+    }
+
+#if CONTROLLERS
+    // MVC's writer would answer with XML, whether the host added MVC before or after the API.
+    [Theory]
+    [InlineData(true, "application/xml")]
+    [InlineData(false, "application/xml")]
+    [InlineData(true, "application/xml, application/json;q=0.5")]
+    [InlineData(false, "application/xml, application/json;q=0.5")]
+    public async Task RefusesWithJsonWhereTheHostAddsXml(bool before, string accept)
+    {
+        Action<IServiceCollection> xml = services => Microsoft.Extensions.DependencyInjection
+            .MvcXmlMvcBuilderExtensions.AddXmlSerializerFormatters(services.AddControllers());
+
+        Assert.Equal(401, await Ask(
+            "list",
+            accept: accept,
+            also: before ? null : xml,
+            first: before ? xml : null));
+        Assert.Equal(403, await Ask(
+            "needsRole",
+            Token(("role", "viewer")),
+            accept: accept,
+            also: before ? null : xml,
+            first: before ? xml : null));
+    }
+#endif
+
+    // The generated routes are marked, whoever maps them.
+    [Fact]
+    public async Task RefusesWithAProblemOnRoutesTheHostMaps()
+    {
+        Assert.Equal(401, await Ask("list", accept: "text/plain", ownMapping: true));
+        Assert.Equal(
+            403,
+            await Ask("needsRole", Token(("role", "viewer")), accept: "text/plain", ownMapping: true));
     }
 
     [Fact]
