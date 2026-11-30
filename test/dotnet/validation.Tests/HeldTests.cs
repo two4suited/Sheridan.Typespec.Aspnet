@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -188,6 +190,34 @@ public class HeldTests(Server server) : IClassFixture<Server>
         """{"Solo.Value.Letter":["The Letter field has the wrong length."],"Loose.AdditionalProperties":["The AdditionalProperties field is out of range. At: AdditionalProperties[a]."]}""")]
     public Task RefusesABrokenAdditionalValueOrBody(string path, string body, string errors) =>
         Refuses(Send(path, body), errors);
+
+    [Theory]
+    [InlineData(
+        "/held/derived", """{"id":"i","a":6}""",
+        """{"AdditionalProperties":["The AdditionalProperties field is out of range. At: AdditionalProperties[a]."]}""")]
+    [InlineData(
+        "/held/derived", """{"id":"i","note":3,"a":6}""",
+        """{"Note":["The Note field is out of range."],"AdditionalProperties":["The AdditionalProperties field is out of range. At: AdditionalProperties[a]."]}""")]
+    [InlineData(
+        "/held/deriving", """{"one":{"id":"i","a":6},"items":[{"id":"i"},{"id":"i","b":6}]}""",
+        """{"One.AdditionalProperties":["The AdditionalProperties field is out of range. At: AdditionalProperties[a]."],"Items[1].AdditionalProperties":["The AdditionalProperties field is out of range. At: AdditionalProperties[b]."]}""")]
+    public Task RefusesABrokenAdditionalValueOfADerivedModel(string path, string body, string errors) =>
+        Refuses(Send(path, body), errors);
+
+    [Fact]
+    public void ValidatorChecksEveryConstraintOfOneType()
+    {
+        // Two ranges, one for each type the union may hold.
+        foreach (var amount in new Amount[] { 6, 51L })
+        {
+            var held = new Held { Amount = amount };
+            var results = new List<ValidationResult>();
+
+            Assert.False(Validator.TryValidateObject(
+                held, new ValidationContext(held), results, validateAllProperties: true));
+            Assert.Equal("The Amount field is out of range.", Assert.Single(results).ErrorMessage);
+        }
+    }
 
     [Theory]
     [InlineData(

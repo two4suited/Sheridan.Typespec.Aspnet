@@ -143,4 +143,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |
-| [0141](0141-check-held-constraints-with-attributes.md) | Check held constraints with attributes on what holds the values | proposed |
+| [0141](0141-check-held-constraints-with-attributes.md) | Check held constraints with attributes on what holds the values | accepted |

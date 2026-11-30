@@ -55,14 +55,22 @@ function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): bo
  * True when a value holds models where ASP.NET Core's validation does not look: in a dictionary,
  * or in a list that is directly in another. It does look inside models, lists and unions.
  */
-function unreached(model: ApiModel, ref: TypeRef, inList = false): boolean {
-  if (ref.kind === "nullable") return unreached(model, ref.type, inList);
+function unreached(
+  model: ApiModel,
+  ref: TypeRef,
+  inList = false,
+  seen = new Set<string>(),
+): boolean {
+  if (ref.kind === "nullable") return unreached(model, ref.type, inList, seen);
   if (ref.kind === "record") return holdsModel(model, ref.value);
   if (ref.kind === "array") {
-    return inList ? holdsModel(model, ref.element) : unreached(model, ref.element, true);
+    return inList ? holdsModel(model, ref.element) : unreached(model, ref.element, true, seen);
   }
-  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
-  return type?.kind === "union" && type.variants.some((v) => unreached(model, v.type));
+  // A union may hold itself in a list, which is refused but is still read here.
+  if (ref.kind !== "named" || seen.has(ref.id)) return false;
+  seen.add(ref.id);
+  const type = model.types.get(ref.id)!;
+  return type.kind === "union" && type.variants.some((v) => unreached(model, v.type, false, seen));
 }
 
 /** The attribute that checks the models ASP.NET Core does not reach, for a value that has any. */
@@ -81,7 +89,14 @@ export function heldChecks(
 ): { attributes: string[]; unchecked: string[] } {
   const attributes = new Set<string>();
   const unchecked = new Set<string>();
-  for (const { depth, constraints, builtin, list, union, severalLists } of held) {
+  for (const { depth, constraints, builtin, list, union, severalLists, deeper } of held) {
+    // No depth says where a type holding itself holds its values again.
+    if (deeper) {
+      for (const name of Object.keys(constraints)) {
+        if (name !== "patternMessage") unchecked.add(name);
+      }
+      continue;
+    }
     const kind = list ? "array" : scalarHolds(builtin);
     const lost = new Set(uncheckedConstraints(constraints, kind));
     if (constraints.format !== undefined && kind !== "string") lost.add("format");
@@ -194,6 +209,7 @@ namespace ${rootNamespace}.Validation;
 // Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
 using global::System.Collections;
+using global::System.Collections.Concurrent;
 using global::System.Collections.Generic;
 using global::System.ComponentModel.DataAnnotations;
 using global::System.Globalization;
@@ -231,6 +247,9 @@ public abstract class ConstraintAttribute : ValidationAttribute
 
     /// <summary>True when space around the items of such a list is not part of them.</summary>
     public bool Trimmed { get; set; }
+
+    // Each is its own, as TryValidateObject keeps only one attribute of each TypeId.
+    public override object TypeId => this;
 
     public sealed override bool IsValid(object? value)
     {
@@ -397,21 +416,29 @@ public sealed class ModelsWithinAttribute : ValidationAttribute
         }
     }
 
+    // Found once for each type: a request may hold any number of models, and a pattern is built
+    // when its attribute is first used.
+    private static readonly ConcurrentDictionary<Type, (PropertyInfo, ValidationAttribute[])[]> Known =
+        new();
+
+    private static (PropertyInfo, ValidationAttribute[])[] Properties(Type type) =>
+        type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            // Values kept as JSON are checked as the typed values they are read as.
+            .Where(property => property.GetIndexParameters().Length == 0 &&
+                !property.IsDefined(typeof(JsonExtensionDataAttribute), inherit: true))
+            .Select(property => (property, Attribute
+                .GetCustomAttributes(property, typeof(ValidationAttribute), inherit: true)
+                .Cast<ValidationAttribute>()
+                .ToArray()))
+            .ToArray();
+
     private static void Check(object model, string at, List<string> found)
     {
-        foreach (var property in model.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        foreach (var (property, attributes) in Known.GetOrAdd(model.GetType(), Properties))
         {
-            // Values kept as JSON are checked as the typed values they are read as.
-            if (property.GetIndexParameters().Length > 0 ||
-                property.IsDefined(typeof(JsonExtensionDataAttribute), inherit: true))
-            {
-                continue;
-            }
-
             var value = property.GetValue(model);
             var place = $"{at}.{property.Name}";
-            foreach (ValidationAttribute attribute in
-                Attribute.GetCustomAttributes(property, typeof(ValidationAttribute), inherit: true))
+            foreach (var attribute in attributes)
             {
                 var message = attribute switch
                 {

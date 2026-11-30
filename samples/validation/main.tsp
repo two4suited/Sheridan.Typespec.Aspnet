@@ -247,6 +247,21 @@ model Keeper {
   solo?: Solo;
 }
 
+// What a base does not name is checked for a derived model too.
+model Based {
+  id: string;
+  ...Record<Score>;
+}
+
+model Derived extends Based {
+  @maxValue(2) note?: Score;
+}
+
+model Deriving {
+  items?: Derived[];
+  one?: Derived;
+}
+
 @route("/held")
 interface HeldValues {
   @post create(@body held: Held): void;
@@ -258,6 +273,8 @@ interface HeldValues {
   solo(@header contentType: "application/json", @body solo: Solo): void;
   @route("/loose") @post loose(@body loose: Loose): void;
   @route("/keeper") @post keeper(@body keeper: Keeper): void;
+  @route("/derived") @post derived(@body derived: Derived): void;
+  @route("/deriving") @post deriving(@body deriving: Deriving): void;
   @route("/tags") @post tags(@body @maxItems(2) tags: Tag[]): void;
   @route("/named") @post named(@body named: Record<Entry>): void;
   @route("/grid") @post grid(@body grid: Entry[][]): void;

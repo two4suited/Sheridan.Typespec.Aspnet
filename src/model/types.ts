@@ -62,6 +62,8 @@ export interface HeldConstraint {
   union?: true;
   /** Set within a union with several cases holding lists, whose counts nothing tells apart. */
   severalLists?: true;
+  /** Set for what a type holding itself holds again, at depths that have no end. */
+  deeper?: true;
 }
 
 /** Limits a value must meet. Numbers are text, so that large and decimal limits stay exact. */

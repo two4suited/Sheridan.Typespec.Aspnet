@@ -108,6 +108,40 @@ describe("constraints on what a property holds", () => {
   });
 });
 
+describe("types that hold themselves", () => {
+  const nested = "union Nested { s: Short, list: Nested[] }";
+
+  it.each([
+    "model Widget { held: Nested }",
+    "model Widget { held: Record<Nested> }",
+    "model Widget { held: Nested[][] }",
+    "model Widget { id: string; ...Record<Nested> }",
+  ])("ends, refusing and warning of %s", async (widget) => {
+    const { found } = await emit(`${nested} ${widget} op read(@body widget: Widget): void;`);
+
+    expect(found).toContain("unsupported-type");
+    expect(found).toContain("constraint-not-checked");
+  });
+
+  it("ends for a body that is a list of one", async () => {
+    const { found } = await emit(`${nested} op read(@body nested: Nested[]): void;`);
+
+    // The refusal comes before bodies are read for their constraints.
+    expect(found).toEqual(["unsupported-type"]);
+  });
+
+  it("warns of the limits of a list that holds itself", async () => {
+    const { found } = await emit(`
+      @maxItems(2) model Lists is Array<Inside>;
+      union Inside { lists: Lists, count: int32 }
+      model Widget { held: Lists }
+      op read(@body widget: Widget): void;
+    `);
+
+    expect(found).toContain("constraint-not-checked");
+  });
+});
+
 describe("numbers of two types in a discriminated union", () => {
   it("keeps each as the type of its case, whose limits are checked", async () => {
     const { outputs } = await emit(`

@@ -180,10 +180,18 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
   const found: HeldConstraint[] = [];
   /** The types around the one being read, so that a type holding itself ends. */
   const around = new Set<Type>();
+  /** Those of them found to hold themselves. */
+  const again = new Set<Type>();
   function walk(type: Type, depth: number, held: boolean, within: Cases): void {
     const current = withoutNull(type);
-    if (around.has(current)) return;
+    if (around.has(current)) {
+      again.add(current);
+      // Its own limits may not have been read, as those of a property are not held.
+      if (held && current.kind !== "Union") add(current, depth, { ...within, deeper: true });
+      return;
+    }
     around.add(current);
+    const before = found.length;
     if (current.kind === "Union") {
       const variants = [...current.variants.values()];
       const several = variants.filter(({ type }) => holdsList(program, type)).length > 1;
@@ -203,6 +211,9 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
       }
     }
     around.delete(current);
+    if (again.delete(current)) {
+      found.push(...found.slice(before).map((limit) => ({ ...limit, deeper: true as const })));
+    }
   }
   function add(type: Type, depth: number, within: Cases): void {
     const constraints = constraintsOn(program, [], type);
@@ -229,7 +240,7 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
   return found;
 }
 
-type Cases = Pick<HeldConstraint, "union" | "severalLists">;
+type Cases = Pick<HeldConstraint, "union" | "severalLists" | "deeper">;
 
 /** True for a type C# holds in an array, as it does `bytes`. */
 function holdsList(program: Program, type: Type): boolean {

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Brian Sheridan
 ---
@@ -25,7 +25,7 @@ Chosen option: "Attributes on the property or parameter that holds the values", 
 * `ModelsWithin` is carried by what holds models in a dictionary or in a list of lists. It checks every attribute of those models, and lists their messages and places under its own property.
 * A list a handler declares holds the text as it was sent, so its attributes split that and read the numbers.
 * ASP.NET Core does not check `AdditionalProperties`, which JSON ignores. A generated interface, named after the model, declares it again with its attributes.
-* `constraint-not-checked` remains for what no attribute can check: a constraint on a kind of value it cannot judge, a pattern .NET cannot run, and item counts in a union with several cases that are lists.
+* `constraint-not-checked` remains for what no attribute can check: a constraint on a kind of value it cannot judge, a pattern .NET cannot run, item counts in a union with several cases that are lists, and what a type holding itself holds again.
 
 ### Consequences
 
@@ -34,6 +34,7 @@ Chosen option: "Attributes on the property or parameter that holds the values", 
 * Bad, because the change is breaking for a client that sent values the spec forbids. Under [ADR 0124](0124-promise-compatibility-from-1-0.md) it is a fix of behaviour that contradicted the spec, so it does not need a major version.
 * Bad, because an error of a held value is not listed under its own path, as an error of a model in a list is. Changing the names later would change what clients read.
 * Bad, because `ModelsWithin` reads the models with reflection.
+  It reads the properties and attributes of each type once.
 * Bad, because a generated project gains public types that are of no use to its developer: the interfaces of additional properties.
 * Bad, because the served document does not describe the constraints of held values.
 * A default value of a list is still checked only in the handler, as before.
@@ -59,4 +60,4 @@ This replaces ADR 0056, and the consequence of ADR 0129 that constraints of mode
 
 ## More Information
 
-Proposed by the agent for [issue 243](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/243). The owner has not decided.
+Proposed by the agent for [issue 243](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/243). The owner accepted it on 2026-11-30, with errors listed under the property and their places in the message.
