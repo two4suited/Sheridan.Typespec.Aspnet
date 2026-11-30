@@ -137,3 +137,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |
 | [0136](0136-let-a-host-separate-the-authentication-of-a-service.md) | Let a host separate the authentication of a service | accepted |
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
+| [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |

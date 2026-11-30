@@ -83,7 +83,7 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
 
 ## Several services
 
@@ -108,6 +108,19 @@ The name is the service's namespace as the spec writes it, such as `Admin` or `C
     }
   }
   ```
+
+  The section's name holds dots: those of the namespace, and one before the scheme. Many shells cannot export an environment variable with a dot in its name, such as `Authentication__Schemes__Admin.BearerAuth__Authority`. Where that stops you from setting it outside `appsettings.json`, configure the handler in code, after separating the service, reading the values from wherever you keep them:
+
+  ```csharp
+  builder.Services.SeparateShopAuthentication("Admin");
+  builder.Services.Configure<JwtBearerOptions>("Admin.BearerAuth", options =>
+  {
+      options.Authority = "https://login.example.com";
+      options.TokenValidationParameters.ValidAudiences = ["admin"];
+  });
+  ```
+
+  `JwtBearerOptions` is in `Microsoft.AspNetCore.Authentication.JwtBearer`. A settings section of that name, where there is one, replaces what is set before it.
 
 - **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
 
@@ -169,7 +182,7 @@ builder.Services.AddAuthorizationBuilder()
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
 - **Startup checks:** the app does not start when a policy the spec names is missing or chooses its own schemes, when a policy of yours takes a generated policy's name, or when a default scheme is needed and there is none. These are checked however you map the routes: by `Map<Name>Api()` when you call it, and for every host as the app starts, by what `Add<Name>Api()` registers ([ADR 0133](/decisions/0133-check-authorization-as-the-app-starts/)). All the spec's policies are checked, even if you map only some routes, or none. Where the server captures startup errors, as IIS does in-process, the app starts but answers every request with an error.
 - **Call `Map<Name>Api()`** all the same. A host that maps the routes itself is not told at startup of a [token scheme left unconfigured](#authentication), which then refuses every token, of a [separated service](#several-services) without a validator of its own, whose calls then fail, or of a [service](/service-layer/#registration) that is not registered ([ADR 0134](/decisions/0134-leave-other-startup-checks-with-mapping/)).
-- Serve the API over HTTPS only. The server does not enforce it.
+- Serve the API over HTTPS only. The generated library does not enforce it. A new host [redirects HTTP to HTTPS](/https/) outside development, when it knows an HTTPS port; a host made earlier needs [a few lines](/https/#an-existing-host).
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
 - Services of one spec that name a scheme alike share its handler and settings until you [separate them](#several-services).
