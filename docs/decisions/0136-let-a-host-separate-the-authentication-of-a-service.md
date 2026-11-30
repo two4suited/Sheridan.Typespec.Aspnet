@@ -29,7 +29,7 @@ Chosen option: "Let a host separate a service, sharing until it does", because e
 * A name that no sharing service has throws at once. Asking twice changes nothing, and the call may come before or after `Add<Name>Api()`.
 * The versions of a versioned service are one service.
 * Operations that declare no way to sign in still use the host's default scheme.
-* The shared handlers stay and are still checked at startup, so a host that separates every service must configure them too, or leave one service on them.
+* The shared handlers stay, and `Map<Name>Api()` still checks them, so a host that separates every service must configure them too, or leave one service on them.
 
 ### Consequences
 
