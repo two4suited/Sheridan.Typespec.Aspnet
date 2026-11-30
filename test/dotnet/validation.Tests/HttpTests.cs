@@ -11,11 +11,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 #if CONTROLLERS
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 #endif
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Validation;
 using Xunit;
 
 namespace Validation_Sample.Tests;
@@ -125,6 +127,76 @@ public class ChangedHostTests(ChangedServer server) : IClassFixture<ChangedServe
 }
 #endif
 
+/// <summary>A host that turns validation off, so that nothing runs before a handler.</summary>
+public sealed class UnvalidatedServer : Server
+{
+    protected override void Change(IServiceCollection services) =>
+        services.PostConfigure<ValidationOptions>(options => options.Resolvers.Clear());
+}
+
+// What a handler reads itself, it checks itself too.
+[Collection("Calls")]
+public class UnvalidatedHostTests(UnvalidatedServer server) : IClassFixture<UnvalidatedServer>
+{
+    [Fact]
+    public async Task ChecksNoParameterThatIsBound()
+    {
+        using var response = await server.Client.GetAsync("/search/a?rate=0");
+
+        // The service was reached, so validation is off.
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/count", "least=2", null, "least")]
+    [InlineData("/annotate", null, "abcd", "note")]
+    [InlineData("/annotate", "colors=a%2Cb", "abc", "colors")]
+    public async Task StillRefusesABrokenCookieOrText(string path, string? cookie, string? text, string name)
+    {
+        var request = new HttpRequestMessage(text is null ? HttpMethod.Get : HttpMethod.Post, path);
+        if (text is not null)
+        {
+            request.Content = new StringContent(text, Encoding.UTF8, "text/plain");
+        }
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(name, Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name);
+        Assert.Equal(before, Counter.Calls);
+    }
+}
+
+#if !CONTROLLERS
+public class DirectCallTests
+{
+    [Fact]
+    public async Task AHandlerGivenNewChecksStillChecksWhatItReads()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = "least=2";
+        var service = DispatchProxy.Create<IValidationSampleService, Counter>();
+
+        var thrown = await Assert.ThrowsAnyAsync<Exception>(() =>
+            ValidationSampleEndpoints.CountAsync(
+                new ValidationSampleEndpoints.CountChecks(), service, context, default));
+
+        // The class is internal to the generated code, which answers it as a problem.
+        Assert.Equal("RequestInvalidException", thrown.GetType().Name);
+        Assert.Equal("The least field is out of range.", thrown.Message);
+    }
+}
+#endif
+
+// Together with the other class that counts calls to the services, not beside it.
+[Collection("Calls")]
 public class HttpTests(Server server) : IClassFixture<Server>
 {
     private async Task Rejects(HttpRequestMessage request, string error)
@@ -292,6 +364,25 @@ public class HttpTests(Server server) : IClassFixture<Server>
             found.Remove("traceId");
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), found), found.ToJsonString());
         }
+    }
+
+    // Errors are JSON whatever the sender says it accepts.
+    [Theory]
+    [InlineData(null, "application/problem+json")]
+    [InlineData("application/json", "application/problem+json")]
+    [InlineData("text/plain", "application/json")]
+    public async Task WritesABrokenCookieAsAspNetDoes(string? accept, string type)
+    {
+        var request = Search("/count", ("Cookie", "least=2"));
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
+        }
+
+        using var response = await server.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
     }
 
     // What breaks a single parameter is written by ASP.NET Core itself, which follows Accept.
