@@ -3,7 +3,7 @@ title: Quick start
 description: From an empty folder to a running ASP.NET Core server.
 ---
 
-:::caution[Early development]
+:::note
 Multipart bodies and streaming are not generated yet. See [conformance](/conformance/) for what is.
 :::
 
@@ -141,4 +141,4 @@ With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `W
 
 ## Install from a GitHub release
 
-Stable versions from `0.2.0` are on npm. Other versions are attached to a GitHub release of this private repository, so you need access to it and the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. [Installing a release](/releases/#installing-a-release) gives the commands.
+Stable versions from `0.2.0` are on npm. Other versions are attached to a GitHub release, which you can download with the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`. [Installing a release](/releases/#installing-a-release) gives the commands.

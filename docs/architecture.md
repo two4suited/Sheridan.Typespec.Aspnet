@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. Multipart bodies and streaming are [planned after 1.0](decisions/0109-move-multipart-and-streaming-after-1-0.md); other gaps are in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. Multipart bodies and streaming are [not generated yet](decisions/0109-move-multipart-and-streaming-after-1-0.md); other gaps are in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 

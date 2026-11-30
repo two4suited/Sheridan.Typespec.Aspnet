@@ -144,6 +144,6 @@ In a test, implement the interface yourself and pass it to the service. Headers 
 
 ## Planned
 
-Streams are planned for after 1.0: a streaming success case will hold an `IAsyncEnumerable<T>`.
+Streams are planned: a streaming success case will hold an `IAsyncEnumerable<T>`.
 
 See [the architecture](/architecture/#service-contract) for the rules.
