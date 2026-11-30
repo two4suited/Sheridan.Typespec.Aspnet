@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
@@ -24,7 +24,7 @@ Chosen option: "A generated converter, with a schema transformer that lists the 
 
 * Good, because only a declared name is read, in bodies, parameters and dictionary keys.
 * Bad, because the generated transformer must list the values, also inside lists and dictionaries, where ASP.NET Core would otherwise leave them out.
-* Bad, because ASP.NET Core shares one schema per enum. When a nullable use adds `null` to it, uses that may not be `null` are shown as allowing it.
+* Bad, because ASP.NET Core shares one schema per enum. When a nullable use adds `null` to it, uses that may not be `null` are shown as allowing it. Superseded by [ADR 0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md).
 * Bad, because code that relies on `StringEnumConverter<T>` being a `JsonStringEnumConverter<T>` no longer compiles.
 
 ### Confirmation
