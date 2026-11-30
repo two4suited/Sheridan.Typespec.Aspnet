@@ -78,7 +78,7 @@ Property names must match the spec exactly, unknown properties are ignored, and 
 
 ## Validation
 
-Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. The [generated server](/minimal-api/#validation) checks them, in either style. Elsewhere, use `Validator.TryValidateObject(value, context, results, validateAllProperties: true)`, which checks one object and not the models inside it. Without the last argument, only required properties are checked. Constraints inside arrays, dictionaries, unions and additional properties are not checked yet; you get a warning for each.
+Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the properties. The [generated server](/minimal-api/#validation) checks them, in either style. Elsewhere, use `Validator.TryValidateObject(value, context, results, validateAllProperties: true)`, which checks one object and not the models inside it. Without the last argument, only required properties are checked. Constraints on what arrays, dictionaries, unions and additional properties hold are checked too, by attributes on the property holding them ([how errors are listed](/minimal-api/#validation)). `Validator` runs those as well, and the models in a dictionary or in a list of lists. The served OpenAPI document does not describe constraints on held values.
 
 ## Requests and responses
 

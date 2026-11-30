@@ -104,7 +104,18 @@ A request that breaks a [constraint](/models/) gets `400` with a problem listing
 
 ASP.NET Core cannot check a cookie, or a body sent as text, on its own. A handler of an operation that constrains one takes a generated `<Operation>Checks` parameter, which has its checks run with the others ([ADR 0129](/decisions/0129-run-hand-checks-in-aspnet-validation/)). A test that calls such a handler can pass `new()`, as the handler checks the values it reads too.
 
-Constraints on list items, and on values in a dictionary or union, are not checked; these report [`constraint-not-checked`](/diagnostics/).
+Constraints on list items, on values in a dictionary or union, and on additional properties are checked too. Such an error is listed under the property or parameter that holds the value, and its message ends with where the value is:
+
+```json
+{
+  "errors": {
+    "Tags": ["The Tags field has the wrong length. At: Tags[1]."],
+    "Named": ["The Name field is required. At: Named[first].Name."]
+  }
+}
+```
+
+One message names at most ten places. Errors of models in a list or union are listed by their own paths, such as `levels[1].Letter`; those of models in a dictionary, or in a list of lists, are listed under what holds them ([ADR 0141](/decisions/0141-check-held-constraints-with-attributes/)).
 
 ## Responses
 

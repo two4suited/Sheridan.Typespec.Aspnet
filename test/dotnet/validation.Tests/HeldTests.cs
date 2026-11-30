@@ -147,6 +147,8 @@ public class HeldTests(Server server) : IClassFixture<Server>
     [InlineData("""{"choice":{"name":"abc"}}""", "Choice")]
     [InlineData("""{"solo":{"letter":"ab"}}""", "Solo")]
     [InlineData("""{"marks":[6]}""", "Marks")]
+    [InlineData("""{"named":{"k":{"name":"abc"}}}""", "Named")]
+    [InlineData("""{"deep":[{"k":["abc"]}]}""", "Deep")]
     public async Task RefusesABrokenHeldValueOfAPatch(string body, string name)
     {
         using var response = await server.Client.SendAsync(
