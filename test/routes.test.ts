@@ -282,6 +282,29 @@ describe("results", () => {
   });
 });
 
+describe("cookies", () => {
+  it("reads one holding an enum so that a list of names is refused", async () => {
+    const { outputs, found } = await emit(`
+      enum Color { red, blue }
+      interface Parts {
+        read(
+          @cookie color?: Color,
+          @cookie shade: "light" | "dark",
+          @cookie one?: Color.red,
+          @cookie theme?: string,
+        ): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    for (const name of ["color", "shade", "one"]) {
+      expect(written).toContain(`Parameters.EnumCookie(httpContext.Request, "${name}")`);
+    }
+    expect(written).toContain('httpContext.Request.Cookies["theme"]');
+  });
+});
+
 describe("validation", () => {
   const small = "model Small { @maxLength(1) a: string }";
 

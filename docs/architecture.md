@@ -246,7 +246,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 
 | TypeSpec | C# |
 |---|---|
-| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names |
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names. A cookie holding an enum is refused when it has a comma, which ASP.NET Core would otherwise leave out as if not sent |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of two or more cases holding unions or enums, all strings or all whole numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |

@@ -156,6 +156,19 @@ export function bindingWriter(
       : refuse(`${declared.kind} in a parameter`, target);
   }
 
+  /** True when only the values an enum, or a union of literals, declares are taken. */
+  function isEnum(ref: TypeRef): boolean {
+    const value = bare(ref);
+    if (value.kind === "enumMember") return true;
+    const declared = value.kind === "named" ? model.types.get(value.id)! : undefined;
+    return (
+      declared?.kind === "enum" ||
+      // A union that also takes any string takes a list of names.
+      (declared?.kind === "union" &&
+        declared.variants.every(({ type: variant }) => variant.kind === "literal"))
+    );
+  }
+
   /** The default of a native value, as a C# literal. */
   function literal(value: unknown, type: string): string | undefined {
     if (type === "string") return typeof value === "string" ? stringLiteral(value) : undefined;
@@ -290,8 +303,11 @@ export function bindingWriter(
 
     // A cookie is never declared on the handler, so its location is never one.
     const location = input.in === "path" ? "route" : (input.in as "query" | "header");
-    const stored =
-      input.in === "cookie" ? `${context}.Request.Cookies[${stringLiteral(input.wireName)}]` : held;
+    const wire = stringLiteral(input.wireName);
+    const cookie = isEnum(input.type)
+      ? `${parameters}.EnumCookie(${context}.Request, ${wire})`
+      : `${context}.Request.Cookies[${wire}]`;
+    const stored = input.in === "cookie" ? cookie : held;
 
     if (!stored && found.native) {
       const parameter: HandlerParameter = {

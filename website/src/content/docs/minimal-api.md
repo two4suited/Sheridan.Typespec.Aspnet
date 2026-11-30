@@ -51,7 +51,7 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | Date and time headers | HTTP dates, such as `Mon, 06 May 2024 07:08:09 GMT`, unless encoded otherwise; a list of them is separated by commas too |
 | Lists | One value separated by commas; header items are trimmed |
 | Query lists with `explode` | Repeated values, as in `?id=1&id=2`. None sent is an empty list if required, and otherwise `null` or the default |
-| Cookies | From the request |
+| Cookies | From the request. One holding an enum is refused with 400 if it has a comma, as in `red,dark-blue`; ASP.NET Core would otherwise read it as not sent |
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
 | Form and XML bodies | [Turned into JSON](#form-and-xml-bodies), then read and checked as JSON is |

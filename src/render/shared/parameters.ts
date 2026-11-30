@@ -104,6 +104,23 @@ internal static class Parameters
         return value;
     }
 
+    /// <summary>
+    /// The text of a cookie holding an enum, or null when none was sent. ASP.NET Core leaves out a
+    /// cookie holding a comma, such as a list of names, which would then pass as not sent.
+    /// </summary>
+    public static string? EnumCookie(HttpRequest request, string name)
+    {
+        var listed = request.Headers.Cookie
+            .SelectMany(header => (header ?? "").Split(';'))
+            .Select(pair => pair.Split('=', 2))
+            .Any(pair => pair is [var sent, var value]
+                && value.Contains(',')
+                && string.Equals(sent.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        return listed
+            ? throw new BadHttpRequestException($"The value \\"{name}\\" is not valid.")
+            : request.Cookies[name];
+    }
+
     public static string Required(string? text, string name) =>
         text ?? throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
 
