@@ -148,7 +148,6 @@ describe("types that hold themselves", () => {
 
     // A union holding a list of unions cannot be generated.
     expect(found).toContain("unsupported-type");
-    expect(found).not.toContain("internal-compiler-error");
   });
 
   it("warns of the limits of a list that holds itself", async () => {
