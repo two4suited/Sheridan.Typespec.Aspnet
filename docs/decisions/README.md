@@ -133,3 +133,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
 | [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted |
+| [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
