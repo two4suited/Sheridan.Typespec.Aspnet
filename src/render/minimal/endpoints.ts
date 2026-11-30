@@ -93,6 +93,11 @@ export interface Handled {
   documentation: Documentation;
   /** The policy a caller must meet, or nothing when anyone may call. */
   policy: string | undefined;
+  /**
+   * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
+   * or none to judge every request.
+   */
+  crossSite: string[] | undefined;
 }
 
 /** The calls naming and describing the endpoint held in `endpoint`. */
@@ -221,6 +226,14 @@ export function renderEndpoints(
           `            endpoint${index},`,
           `            ${converted.shape},`,
           `            new string[] { ${list(converted.types)} });`,
+        );
+      }
+      // After the body's reader, so that it wraps it and a refused body is not read.
+      const { crossSite } = handled[index];
+      if (crossSite) {
+        const values = [`endpoint${index}`, ...crossSite.map(stringLiteral)].join(", ");
+        lines.push(
+          `        global::${rootNamespace}.Requests.CrossSiteRequests.Protect(${values});`,
         );
       }
       if (found) {

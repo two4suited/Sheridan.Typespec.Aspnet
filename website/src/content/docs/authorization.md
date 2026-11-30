@@ -83,7 +83,7 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
 
 ## Several services
 
@@ -183,6 +183,7 @@ builder.Services.AddAuthorizationBuilder()
 - **Startup checks:** the app does not start when a policy the spec names is missing or chooses its own schemes, when a policy of yours takes a generated policy's name, or when a default scheme is needed and there is none. These are checked however you map the routes: by `Map<Name>Api()` when you call it, and for every host as the app starts, by what `Add<Name>Api()` registers ([ADR 0133](/decisions/0133-check-authorization-as-the-app-starts/)). All the spec's policies are checked, even if you map only some routes, or none. Where the server captures startup errors, as IIS does in-process, the app starts but answers every request with an error.
 - **Call `Map<Name>Api()`** all the same. A host that maps the routes itself is not told at startup of a [token scheme left unconfigured](#authentication), which then refuses every token, of a [separated service](#several-services) without a validator of its own, whose calls then fail, or of a [service](/service-layer/#registration) that is not registered ([ADR 0134](/decisions/0134-leave-other-startup-checks-with-mapping/)).
 - Serve the API over HTTPS only. The generated library does not enforce it. A new host [redirects HTTP to HTTPS](/https/) outside development, when it knows an HTTPS port; a host made earlier needs [a few lines](/https/#an-existing-host).
+- Operations that take a form, and requests that carry a cookie key, are [refused from other sites](/minimal-api/#cross-site-requests). Cookies of a scheme you add yourself are guarded only on operations that take a form ([issue 265](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/265)).
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
 - Services of one spec that name a scheme alike share its handler and settings until you [separate them](#several-services).

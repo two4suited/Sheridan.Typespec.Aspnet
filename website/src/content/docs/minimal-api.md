@@ -96,7 +96,52 @@ Fields, elements and attributes the spec does not declare are ignored. XML with 
 
 Reported as errors: a form body that is not a model or dictionary, unions whose cases are not written alike, `@discriminated` unions, tuples, merge patches, `@typespec/xml` decorators and XML names set with `@encodedName`. A `string` or `bytes` body sent only as XML is read whole, as text and byte bodies are.
 
-Any website can make a browser send a form to your server. If your host signs users in with cookies, protect these operations against cross-site requests.
+Any website can make a browser send a form to your server, so these operations [refuse cross-site requests](#cross-site-requests).
+
+## Cross-site requests
+
+A browser adds a user's cookies to a request that another site's page makes it send. In both styles, the server refuses such requests ([ADR 0140](/decisions/0140-refuse-cross-site-requests-to-forms-and-cookie-keys/)) to:
+
+- operations that take a form, `application/x-www-form-urlencoded` or `multipart/form-data`, in whichever format a request is sent and however the caller signs in;
+- requests that hold the cookie, to other operations a caller may sign in to with an [API key in a cookie](/authorization/#api-keys-and-basic-authentication), whatever the verb, `GET` included. A cookie of that name counts, in any case, even one sent empty or twice, or one ASP.NET Core cannot read. A request without it, such as one signed in with a token, is not judged.
+
+A request is judged by the first of these that applies:
+
+| Request | Result |
+|---|---|
+| Neither an `Origin` nor a `Sec-Fetch-Site` header, as from a client that is not a browser | Accepted |
+| An `Origin` you list | Accepted |
+| `Sec-Fetch-Site` of `same-origin` or `none`, such as an address typed in | Accepted |
+| Any other `Sec-Fetch-Site`, `same-site` included | Refused |
+| Without it, an `Origin` with the host and port of the `Host` header | Accepted, unless the origin is `http` and the request is HTTPS |
+| Any other `Origin`, `null` included | Refused |
+
+A refused request is answered with a `403` [problem](#errors), before its body is read, and the headers are logged at information level. A caller who is not signed in is answered `401` first.
+
+Let pages of other origins call, subdomains of your site included, in settings:
+
+```json
+{
+  "CrossSiteRequests": {
+    "AllowedOrigins": ["https://app.example.com"]
+  }
+}
+```
+
+Or in code, with `CrossSiteRequestOptions` from the `Requests` namespace of the generated project:
+
+```csharp
+builder.Services.Configure<CrossSiteRequestOptions>(options =>
+    options.AllowedOrigins.Add("https://app.example.com"));
+```
+
+Each entry is an origin: a scheme, host and any port, without a path. Case, a final slash and a default port, such as `:443`, make no difference, and a name beyond ASCII is matched as a browser encodes it. There are no wildcards. The app does not start with an entry that is not an origin, `null` included, or with one text in place of the list; the message names it. An entry that turns wrong in settings reloaded while the app runs matches nothing. `"Enabled": false` turns the check off for the whole API; do so only if your host guards against cross-site requests itself, such as with antiforgery tokens.
+
+- **CORS is separate.** A page of another origin needs both a CORS policy, applied with `UseCors()` before `Use<Name>Api()`, and its origin listed here. The CORS policy is not read.
+- **Behind a proxy** that changes the `Host` header, a request without `Sec-Fetch-Site`, which browsers leave out over plain HTTP and older ones always, is refused. Apply the proxy's [forwarded headers](/https/#behind-a-proxy-that-handles-https), `X-Forwarded-Host` included, or list the public origin.
+- **Other operations are not judged.** If your host signs users in with cookies of its own, guard those that change data and take no form yourself, such as a `POST` without a body, or one taking `text/plain` or a file of any content type, which another site's form can send too ([issue 265](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/265)).
+- A request with neither header is accepted even from a browser: a very old one, or any over plain HTTP following another site's link or image with `GET`. Serve the API over HTTPS only.
+- A spec without such an operation generates none of this, and the OpenAPI document does not list the `403`.
 
 ## Validation
 
@@ -150,6 +195,7 @@ More than six types are nested in `Results<>`. A response with several content t
 | A request that cannot be read or breaks a constraint | `400` problem |
 | An unknown route, method or content type | `404`, `405` or `415` problem |
 | A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
+| A [cross-site request](#cross-site-requests) to a form operation, or with a cookie key | `403` problem, before the body is read |
 | An operation that is not implemented | `501` problem |
 | Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
 
