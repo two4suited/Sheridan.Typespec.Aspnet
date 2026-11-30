@@ -59,7 +59,7 @@ Only models used by an operation are generated.
 
 ## Bodies that are unions
 
-A `@discriminated` union in an envelope is always written as a JSON object. TypeSpec also lists the content types of its cases, such as `text/plain` for a string, and `@typespec/openapi3` documents both. The server, and the document it serves, take and send `application/json` only. A content type you name on the body is left as you named it.
+A `@discriminated` union in an envelope is always written as a JSON object. TypeSpec lists content types by its cases, such as `text/plain` for a string, and `@typespec/openapi3` documents what TypeSpec lists. The server, and the document it serves, take and send `application/json` only. A content type you name on the body is left as you named it.
 
 ## JSON
 

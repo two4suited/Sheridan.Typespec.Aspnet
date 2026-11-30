@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -21,12 +21,13 @@ A `@discriminated` union with a string case, used as a body, was refused as `app
 Chosen option: "JSON only", because it is the only form the union has, and the spec then works as written. Brian Sheridan chose it.
 
 * Where a body's content type is not named, a union in an envelope, also with `null`, is `application/json`.
+* So a shared route can tell such a body from a `text/plain` one.
 * A named content type is not changed. A union without an envelope holds only models, which TypeSpec already makes JSON.
 
 ### Consequences
 
 * Good, because such a spec compiles without a header added only for this server.
-* Bad, because the served document lists only `application/json`, where `@typespec/openapi3` also lists `text/plain` or another type of a case.
+* Bad, because the served document lists only `application/json`, where `@typespec/openapi3` lists the types of the cases, such as `text/plain`, instead or as well.
 * Bad, because a client sending the JSON object as `text/plain` gets `415`.
 
 ### Confirmation
