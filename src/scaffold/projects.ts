@@ -107,6 +107,13 @@ builder.Services.Add${names.api}Api();
 ${register.join("\n")}
 
 var app = builder.Build();
+// Set EnforceHttps to false behind a proxy that handles HTTPS for this app.
+if (!app.Environment.IsDevelopment() && app.Configuration.GetValue("EnforceHttps", true))
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
 app.Use${names.api}Api();
 app.Map${names.api}Api();
 app.Run();
@@ -121,7 +128,8 @@ app.Run();
       "Microsoft.AspNetCore": "Warning"
     }
   },
-  "AllowedHosts": "*"${authenticationSettings(schemes)}
+  "AllowedHosts": "*",
+  "EnforceHttps": true${authenticationSettings(schemes)}
 }
 `,
     },
