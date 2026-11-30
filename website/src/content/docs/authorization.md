@@ -81,7 +81,7 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 }
 ```
 
-Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
+Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. `Map<Name>Api()` does not let the app start until each validator is registered; the message gives the line.
 
 A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
 
