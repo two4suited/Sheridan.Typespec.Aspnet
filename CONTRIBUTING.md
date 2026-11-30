@@ -58,7 +58,7 @@ npm run check
 | `src/` | Emitter source. `lib.ts` defines the library, `emitter.ts` is the entry point |
 | `lib/` | TypeSpec files loaded by `import "sheridan-typespec-aspnet"` |
 | `test/conformance/` | The host that serves HTTP specs scenarios, and the expected outcome |
-| `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
+| `samples/` | Specs built and tested by `npm run compile:samples`. A matching `test/dotnet/<sample>.Tests` project tests the generated code, or `test/dotnet/CompileCheck.Tests` builds it. A test project names its packages without a version; each version is in `test/dotnet/Directory.Packages.props` ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). The scaffolded stubs and `test/dotnet/StubTests.cs` are compiled into that project and run |
 | `website/` | The documentation site |
 | `docs/architecture.md` | [Design and generated-code conventions](docs/architecture.md) |
 | `spikes/` | Throwaway experiments kept as evidence |
@@ -74,7 +74,7 @@ Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipeline
 
 Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). Treat it as any other: CI neither runs the samples nor builds any C#, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build.
 
-- A NuGet update changes the test projects only. Make the same change in `src/scaffold/projects.ts`, which Dependabot does not read, in that pull request, so that what is tested is what a new project gets.
+- A NuGet update changes only `test/dotnet/Directory.Packages.props`, which holds the version of every package the test projects use ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). Make the same change in `src/scaffold/projects.ts`, which Dependabot does not read, in that pull request, so that what is tested is what a new project gets.
 - A .NET SDK update raises `global.json`, so contributors then need that SDK.
 - `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are left at the lowest versions the [compatibility policy](website/src/content/docs/compatibility.md) supports, so that those are tested. Raising one is a breaking change.
 - Update the Spector and HTTP specs packages by hand, recording the new outcome with `npm run conformance:serve -- --update` and in the [conformance page](website/src/content/docs/conformance.md).

@@ -53,9 +53,14 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # Every version is in test/dotnet/Directory.Packages.props (ADR 0128). Without a group of
+      # their own, major versions arrive as a pull request for each test project.
       nuget:
         patterns: ["*"]
         update-types: [minor, patch]
+      nuget-major:
+        patterns: ["*"]
+        update-types: [major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
