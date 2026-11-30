@@ -122,11 +122,12 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | accepted |
 | [0117](0117-read-a-lone-discriminated-model-as-a-plain-one.md) | Generate a discriminated model that none derives from as a plain one | accepted |
 | [0118](0118-deploy-the-site-to-github-pages.md) | Deploy the documentation site to GitHub Pages | accepted |
-| [0119](0119-read-operation-ids-from-the-openapi-library.md) | Read operation ids from the OpenAPI library when it is installed | proposed |
-| [0120](0120-restore-changed-sample-projects.md) | Restore a sample's scaffolded projects that lost their reference | proposed |
-| [0121](0121-refuse-a-union-that-holds-itself-when-documented.md) | Refuse a union that holds itself when a document is served | proposed |
-| [0122](0122-describe-discriminated-unions-with-the-transformer.md) | Describe `@discriminated` unions with the generated transformer | proposed |
+| [0119](0119-read-operation-ids-from-the-openapi-library.md) | Read operation ids from the OpenAPI library when it is installed | accepted |
+| [0120](0120-restore-changed-sample-projects.md) | Restore a sample's scaffolded projects that lost their reference | accepted |
+| [0121](0121-refuse-a-union-that-holds-itself-when-documented.md) | Refuse a union that holds itself when a document is served | accepted |
+| [0122](0122-describe-discriminated-unions-with-the-transformer.md) | Describe `@discriminated` unions with the generated transformer | accepted |
 | [0123](0123-send-enveloped-unions-as-json.md) | Send a `@discriminated` union in an envelope as JSON | accepted |
-| [0124](0124-promise-compatibility-from-1-0.md) | Promise compatibility from 1.0 | proposed |
-| [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | proposed |
-| [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | proposed |
+| [0124](0124-promise-compatibility-from-1-0.md) | Promise compatibility from 1.0 | accepted |
+| [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | accepted |
+| [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
+| [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |

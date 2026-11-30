@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -22,6 +22,7 @@ Chosen option: "Promise the spec, settings, the code developers write against an
 
 * A fix to code that did not compile, contradicted the spec or was unsafe is not a major change, and is listed as breaking when it can be noticed.
 * New warnings may appear in a minor version.
+* Endpoint classes and controllers are not promised, even where a unit test calls them.
 * Only the newest minor version gets fixes.
 
 ### Consequences

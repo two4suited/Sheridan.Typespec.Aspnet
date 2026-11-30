@@ -103,7 +103,7 @@ With the `openapi` option, on by default, the server serves the same [document](
 
 ## Differences between the styles
 
-Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host:
+Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host, and is [not covered by the compatibility policy](/compatibility/):
 
 | Difference | In the `controllers` style |
 |---|---|

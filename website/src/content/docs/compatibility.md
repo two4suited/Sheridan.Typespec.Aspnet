@@ -13,9 +13,11 @@ For the same spec and options, a new minor or patch version keeps:
 
 | Area | Kept |
 |---|---|
-| Spec | A spec that compiled still compiles, and the [authorization decorators](/authorization/) mean the same |
+| Spec | A spec that compiled still compiles, unless it was generated wrongly or unsafely, and the [authorization decorators](/authorization/) mean the same |
 | Settings | The [options](/options/), their values and their defaults |
-| Your code | The names and shapes of what you write against: models, enums and unions, service interfaces, result types, `IRequestContext`, `FileContent`, `PageLinks`, validator interfaces, and `Add<Name>Api()`, `Use<Name>Api()` and `Map<Name>Api()` |
+| Your code | The names, namespaces and shapes of what you write against: models, enums and unions, with `IsSet` and `Value` of merge-patch properties, service interfaces, result types, `IRequestContext`, `FileContent`, `PageLinks`, validator interfaces, `Add<Name>Api()`, `Use<Name>Api()` and `Map<Name>Api()`, and `AddGeneratedJson()` and `JsonSetup.Configure` |
+| Configuration | The settings sections of [authentication schemes](/authorization/#authentication), and the `Spec.` prefix of generated policies |
+| Documented use | Anything else these pages tell you to call or configure, unless this page says otherwise |
 | The wire | Which requests are accepted, what is answered, and who may call |
 | Your files | Files of the host project are written only when missing, and are never changed or deleted |
 
@@ -25,7 +27,7 @@ For the same spec and options, a new minor or patch version keeps:
 - **Security.** A fix may refuse a request or a caller that was let through before.
 - **Support.** A spec that was refused may be generated, and new options and decorators may be added.
 - **Warnings.** New warnings may be reported. A build with `--warn-as-error` then needs the spec changed or the warning suppressed.
-- **Inside the generated project.** The text of generated files, classes you are not meant to use, such as endpoint and controller internals, and the served OpenAPI document where it moves closer to `@typespec/openapi3`.
+- **Inside the generated project.** The text of generated files, endpoint classes and controllers with their methods and what those return, even where a [unit test calls them](/minimal-api/#testing), and the served OpenAPI document where it moves closer to `@typespec/openapi3`.
 - **Dependencies.** Newer patch and minor versions of the packages a new host project refers to. Your existing project files are not changed.
 
 ## What is supported

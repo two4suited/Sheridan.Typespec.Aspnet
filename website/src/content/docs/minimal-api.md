@@ -142,7 +142,7 @@ Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/tw
 
 ## Testing
 
-A handler is a public static method. Call it with your own implementation of the service, and assert on the typed result:
+A handler is a public static method. Call it with your own implementation of the service, and assert on the typed result. Handlers are [not covered by the compatibility policy](/compatibility/), so a test over HTTP lasts longer across versions:
 
 ```csharp
 var response = await WidgetStoreEndpoints.ReadAsync("9", new MemoryStore(), default);

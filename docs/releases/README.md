@@ -25,7 +25,8 @@ Each milestone is released as one minor version ([ADR 0059](../decisions/0059-re
 | Milestone | Release |
 |---|---|
 | M0 | `v0.0.1` |
-| M1 to M6 | `v0.1.0` to `v0.6.0` |
+| M1 to M5 | `v0.1.0` to `v0.5.0` |
+| M6 | None: it is part of `v1.0.0` ([ADR 0127](../decisions/0127-skip-v0-6-0.md)) |
 | M7 | `v1.0.0` |
 
 While a milestone is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other release needs the owner's approval too.
