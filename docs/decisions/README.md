@@ -132,7 +132,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
-| [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted |
+| [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted, partly superseded by [0138](0138-send-problems-as-json-whatever-accept-says.md) |
 | [0130](0130-refuse-an-enum-cookie-holding-a-comma.md) | Refuse an enum cookie holding a comma | accepted |
 | [0131](0131-hold-encoded-bodies-in-a-type-that-names-the-converter.md) | Hold encoded bodies in a type that names the converter | accepted |
 | [0132](0132-send-text-bytes-as-text-only-when-encoded.md) | Send bytes in a text body as text only when they are encoded | accepted |
@@ -141,6 +141,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |
 | [0136](0136-let-a-host-separate-the-authentication-of-a-service.md) | Let a host separate the authentication of a service | accepted |
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
-| [0138](0138-send-problems-as-json-whatever-accept-says.md) | Send a problem as JSON whatever the request's `Accept` header says | accepted |
+| [0138](0138-send-problems-as-json-whatever-accept-says.md) | Send the problems of generated endpoints as JSON whatever `Accept` says | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0138](0138-send-problems-as-json-whatever-accept-says.md)
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---

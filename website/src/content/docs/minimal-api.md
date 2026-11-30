@@ -190,11 +190,13 @@ More than six types are nested in `Results<>`. A response with several content t
 
 These also apply to endpoints you add to the host.
 
-Each problem in this table is sent as `application/problem+json` whatever the request's `Accept` header says, also where it excludes JSON, as `text/plain` or a browser's `text/html` do ([ADR 0138](/decisions/0138-send-problems-as-json-whatever-accept-says/)). `CustomizeProblemDetails` of `ProblemDetailsOptions` applies to it as to any other. The exceptions:
+For a request that reached a generated endpoint or action, a problem is sent as `application/problem+json` whatever the `Accept` header says, also where it excludes JSON, as `text/plain` or a browser's `text/html` do ([ADR 0138](/decisions/0138-send-problems-as-json-whatever-accept-says/)). This covers binding and validation errors, `401`, `403`, `501` and unhandled errors, whichever code raised them, your middleware and service included. In the `controllers` style, your output formatters, such as XML, do not change these problems. `CustomizeProblemDetails` of `ProblemDetailsOptions` applies to them, and an `IProblemDetailsWriter` you register still writes what it would have written before MVC's and this server's. In development, ASP.NET Core's developer page answers a request that accepts `text/html` with a page showing an unhandled exception.
 
-- In development, ASP.NET Core's developer page answers a request that accepts `text/html` with a page showing the unhandled exception. Other requests get a `500` problem that holds its details.
-- An `IProblemDetailsWriter` you register writes the problems it says it can, in its own format.
-- MVC writes the problems of controllers of your own, with your output formatters. Those of the generated controllers stay JSON.
+Elsewhere, ASP.NET Core answers as it otherwise would: a problem where `Accept` allows JSON, and else plain text or no body. This is so for:
+
+- endpoints and controllers of your own;
+- an unknown address;
+- the `404`, `405` and `415` for an unknown route, method or content type, even at the path of a generated route. Routing answers these before it has chosen an endpoint.
 
 ## OpenAPI
 
