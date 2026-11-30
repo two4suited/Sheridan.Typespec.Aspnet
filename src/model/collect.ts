@@ -40,6 +40,7 @@ import {
   documentation,
   encodingOf,
   heldConstraints,
+  isBuiltin,
   isExcluded,
   namespacePath,
   scalarOf,
@@ -53,6 +54,7 @@ import { readServices, serverUrl, versioned, type SnapshotVersion } from "./vers
 import type {
   ApiModel,
   AuthSchemeModel,
+  BodyEncodingModel,
   BodyModel,
   GroupModel,
   OperationModel,
@@ -494,40 +496,33 @@ function withoutNull(type: Type): Type {
   return others.length === 1 && type.variants.size > 1 ? others[0].type : type;
 }
 
-/** True for a body that is bytes written as base64url, which is applied by the handler. */
-function isBase64Url(program: Program, body: SingleBody) {
-  // `bytes | null` is bytes too.
-  const type = withoutNull(body.type);
-  let scalar = type.kind === "Scalar" ? type : undefined;
-  while (scalar?.baseScalar) scalar = scalar.baseScalar;
-  return scalar?.name === "bytes" && wholeEncoding(program, body)?.name === "base64url";
-}
-
 /**
- * Warns of dates and durations that a body holds outside any model, with an encoding other than the
- * one the JSON settings use (ADR 0115).
+ * The encoding of the dates, durations, bytes, numbers or booleans that a body holds outside any
+ * model, when they are not written that way without one (ADR 0131).
  */
-function checkBodyEncoding(program: Program, body: SingleBody) {
-  const property = body.property;
+function bodyEncoding(program: Program, body: SingleBody): BodyEncodingModel | undefined {
   // A model's properties declare their own.
-  const scalar = scalarOf(program, body.type);
-  if (!scalar || !body.contentTypes.some((type) => type.includes("json"))) return;
-  let base = scalar;
-  while (base.baseScalar) base = base.baseScalar;
-  const format = ["utcDateTime", "offsetDateTime", "unixTimestamp32"].includes(base.name)
-    ? "RFC 3339"
-    : base.name === "duration"
-      ? "ISO 8601"
-      : undefined;
-  if (!format) return;
-  const encoding = wholeEncoding(program, body);
-  const usual = format === "RFC 3339" ? "rfc3339" : "ISO8601";
-  if (!encoding || (encoding.name === usual && encoding.wireType === "string")) return;
-  reportDiagnostic(program, {
-    code: "body-encoding-not-applied",
-    format: { format },
-    target: property ?? scalar,
-  });
+  let scalar = scalarOf(program, body.type);
+  const source = body.property ?? scalar;
+  while (scalar?.baseScalar && !isBuiltin(scalar)) scalar = scalar.baseScalar;
+  const encoding = scalar && wholeEncoding(program, body);
+  if (!scalar || !encoding) return undefined;
+  const types = body.contentTypes.map((type) => type.split(";")[0].trim().toLowerCase());
+  const plain = types.every((type) => type === "text/plain");
+  // A body that is only bytes is sent as it is, also as XML, unless it is plain text or JSON.
+  const alone = scalar.name === "bytes" && withoutNull(body.type).kind === "Scalar";
+  if (alone && !plain && !types.some((type) => /[/+]json$/.test(type))) return undefined;
+  // The JSON settings write these so (ADR 0115). Base64 is how .NET writes bytes, but not as text.
+  const usual: Record<string, string> = {
+    utcDateTime: "rfc3339",
+    offsetDateTime: "rfc3339",
+    unixTimestamp32: "rfc3339",
+    duration: "ISO8601",
+    ...(!plain && { bytes: "base64" }),
+  };
+  const known = usual[scalar.name];
+  if (known && encoding.wireType === "string" && encoding.name === known) return undefined;
+  return { scalar: scalar.name, encoding, source: source! };
 }
 
 function collectBody(
@@ -562,12 +557,12 @@ function collectBody(
     case "single": {
       const explicit = body.property !== undefined && isBody(program, body.property);
       const read = () => collector.body(body.type, usage, bodyRule(program, context, explicit));
-      checkBodyEncoding(program, body);
+      const encoded = bodyEncoding(program, { ...body, contentTypes });
       return {
         kind: "single",
         type: body.property ? collector.at(body.property, read) : read(),
         contentTypes,
-        ...(isBase64Url(program, body) && { base64url: true as const }),
+        ...(encoded && { encoded }),
       };
     }
   }

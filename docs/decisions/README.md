@@ -134,6 +134,8 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
 | [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted |
 | [0130](0130-refuse-an-enum-cookie-holding-a-comma.md) | Refuse an enum cookie holding a comma | accepted |
+| [0131](0131-hold-encoded-bodies-in-a-type-that-names-the-converter.md) | Hold encoded bodies in a type that names the converter | accepted |
+| [0132](0132-send-text-bytes-as-text-only-when-encoded.md) | Send bytes in a text body as text only when they are encoded | accepted |
 | [0133](0133-check-authorization-as-the-app-starts.md) | Check authorization as the app starts, however routes are mapped | accepted |
 | [0134](0134-leave-other-startup-checks-with-mapping.md) | Leave the service and token setting checks with `Map<Name>Api()` | accepted |
 | [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |

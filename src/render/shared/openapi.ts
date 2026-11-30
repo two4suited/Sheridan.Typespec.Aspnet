@@ -104,6 +104,7 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
     {
         options.AddOperationTransformer(Describe);
         options.AddSchemaTransformer(Constrain);${declare}
+        Inline(options);
     }
 `
     : `    public static IServiceCollection AddGeneratedOpenApi(IServiceCollection services) =>
@@ -111,9 +112,23 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
         {
             options.AddOperationTransformer(Describe);
             options.AddSchemaTransformer(Constrain);${declare.replaceAll("\n        ", "\n            ")}
+            Inline(options);
         });
 `
 }
+    private static Type EncodedType =>
+        typeof(global::${rootNamespace}.Serialization.EncodedBody<,,>);
+
+    // The type holding an encoded body is not one of the spec, so it has no component of its own.
+    private static void Inline(OpenApiOptions options)
+    {
+        var named = options.CreateSchemaReferenceId;
+        options.CreateSchemaReferenceId = type =>
+            type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == EncodedType
+                ? null
+                : named(type);
+    }
+
     private static async Task Describe(
         OpenApiOperation operation,
         OpenApiOperationTransformerContext context,
@@ -365,6 +380,14 @@ ${
 }
         // A merge-patch property is described as the value it may hold.
         var held = context.JsonTypeInfo.Type;
+        // A body whose values are encoded, which no property says.
+        if (held.IsGenericType && held.GetGenericTypeDefinition() == EncodedType)
+        {
+            var types = held.GetGenericArguments();
+            DescribeEncoded(schema, types[0], types[1], types[2]);
+            return;
+        }
+
         if (held.IsGenericType && held.Namespace == typeof(global::${rootNamespace}.Serialization.JsonSetup).Namespace
             && held.Name is "Optional\`1" or "OptionalNullable\`1")
         {
@@ -506,6 +529,64 @@ ${
         }
 
     }
+
+    // A value written by the converter of an encoding, or a list or dictionary of such values.
+    private static void DescribeEncoded(OpenApiSchema schema, Type held, Type converter, Type wire)
+    {
+        var type = Nullable.GetUnderlyingType(held) ?? held;
+        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : null;
+        if (definition == typeof(Dictionary<,>))
+        {
+            var value = new OpenApiSchema();
+            DescribeEncoded(value, type.GetGenericArguments()[1], converter, wire);
+            schema.Type = JsonSchemaType.Object;
+            schema.AdditionalProperties = value;
+        }
+        else if (type != typeof(byte[]) && (type.IsArray || definition == typeof(IEnumerable<>)))
+        {
+            var item = new OpenApiSchema();
+            var each = type.GetElementType() ?? type.GetGenericArguments()[0];
+            DescribeEncoded(item, each, converter, wire);
+            schema.Type = JsonSchemaType.Array;
+            schema.Items = item;
+        }
+        else if (converter.IsGenericType)
+        {
+            // A number written as text.
+            schema.Type = JsonSchemaType.String;
+            schema.Format = NumberFormat(converter.GetGenericArguments()[0]);
+        }
+        else if (Encoded(converter.Name) is { } encoded)
+        {
+            schema.Type = encoded.Type;
+            // A duration in a number has the format of that number, and text of a boolean has none.
+            schema.Format = converter.Name.EndsWith("SecondsDurationConverter", StringComparison.Ordinal)
+                ? NumberFormat(wire)
+                    ?? (converter.Name.Contains("Milliseconds") ? "milliseconds" : "seconds")
+                : converter.Name == "StringBooleanConverter" ? null : encoded.Format;
+        }
+
+        if (type != held)
+        {
+            schema.Type |= JsonSchemaType.Null;
+        }
+    }
+
+    private static string? NumberFormat(Type number) => Type.GetTypeCode(number) switch
+    {
+        TypeCode.SByte => "int8",
+        TypeCode.Int16 => "int16",
+        TypeCode.Int32 => "int32",
+        TypeCode.Int64 => "int64",
+        TypeCode.Byte => "uint8",
+        TypeCode.UInt16 => "uint16",
+        TypeCode.UInt32 => "uint32",
+        TypeCode.UInt64 => "uint64",
+        TypeCode.Single => "float",
+        TypeCode.Double => "double",
+        TypeCode.Decimal => "decimal",
+        _ => null,
+    };
 
     private static bool IsNamedEnum(Type type) =>
         type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { IsGenericType: true } converter

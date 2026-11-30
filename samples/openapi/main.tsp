@@ -324,6 +324,48 @@ interface Times {
   @route("/durations") @put durations(@body body: duration[]): Record<duration>;
 }
 
+// Bodies that no property declares, with an encoding of their own. Each encoding is on a scalar,
+// as @typespec/openapi3 leaves out one on a body's own property.
+@encode("seconds", int32)
+scalar Seconds extends duration;
+@encode("milliseconds", float64)
+scalar Millis extends duration;
+@encode("unixTimestamp", int64)
+scalar Unix extends utcDateTime;
+@encode("rfc7231")
+scalar HttpDate extends utcDateTime;
+@encode("base64url")
+scalar UrlBytes extends bytes;
+@encode(string)
+scalar TextNumber extends int64;
+
+@route("/encoded")
+interface Encoded {
+  @route("/seconds") @put seconds(@body body: Seconds[]): Record<Millis>;
+  @route("/unix") @put unix(@body body: Record<Unix[]>): HttpDate[];
+  @route("/bytes") @put byteList(@body body: UrlBytes[]): TextNumber[];
+  @route("/one") @put one(@header contentType: "application/json", @body body: Unix): {
+    @header contentType: "application/json";
+    @body blob: UrlBytes;
+  };
+  @route("/text") @put text(@header contentType: "text/plain", @body body: Seconds): {
+    @header contentType: "text/plain";
+    @body at: HttpDate;
+  };
+  @route("/text/number") @put textNumber(@header contentType: "text/plain", @body body: Unix): {
+    @header contentType: "text/plain";
+    @body count: TextNumber;
+  };
+  @route("/text/bytes") @put textBytes(@header contentType: "text/plain", @body body: UrlBytes): {
+    @header contentType: "text/plain";
+    @body blob: UrlBytes;
+  };
+  @route("/form") @put form(
+    @header contentType: "application/x-www-form-urlencoded",
+    @body body: Record<Seconds>,
+  ): void;
+}
+
 // Each way to sign in, and operations that ask for them in turn.
 model Flow {
   type: OAuth2FlowType.implicit;

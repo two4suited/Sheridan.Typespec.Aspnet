@@ -61,6 +61,26 @@ Objects, nested lists, unions other than strings, other list encodings and other
 
 A request or response body typed `void` is no body, and a `Content-Type` header declared beside a `void` request body is not read. `tsp-openapi3` writes such a body for a `default` response without content.
 
+### Bodies that are not models
+
+A body that is a single value, or a list or dictionary of values, is read and written as its `@encode` says, whether the encoding is on a scalar or on the `@body` property. Your service receives and returns the plain C# type, such as `TimeSpan[]`.
+
+```typespec
+@encode("seconds", int32) scalar Seconds extends duration;
+
+@put op wait(@body delays: Seconds[]): Seconds[]; // [5, 90]
+```
+
+| Body | `@encode` applies to |
+|---|---|
+| JSON, form and XML | Dates, durations, bytes, and numbers and booleans as `string` |
+| `text/plain` | The same. Bytes are Base64 or Base64url text when the spec has an `@encode`, and raw without one |
+| Others, and XML alone | A body that is only `bytes` is sent as it is |
+
+An encoding that cannot be generated is reported as [`body-encoding-not-applied`](/diagnostics/).
+
+In JSON, form and XML, a handler declares and returns such a body as `EncodedBody<T, TConverter, TWire>` from the generated `Serialization` namespace, whose `Value` is your type. `@typespec/openapi3` leaves out an encoding written on the `@body` property, which the served document shows.
+
 ## Form and XML bodies
 
 A body may declare JSON, `application/x-www-form-urlencoded` and XML (`application/xml`, `text/xml` or `+xml`), in any combination. A generated reader turns form and XML bodies into JSON before they are bound, so values are written, checked and refused as in JSON. A `Content-Type` header of the operation gives your service the media type that was sent.
@@ -152,7 +172,7 @@ return result switch
 | Bytes | A generated `BytesHttpResult` |
 | Headers | Written on the response in the same formats inputs are read in; lists are separated by commas |
 
-More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error. `@encode` on a text body is ignored.
+More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error.
 
 ## Errors
 

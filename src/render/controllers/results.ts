@@ -98,9 +98,10 @@ export function actionResultWriter(
  */
 export function responseAttributes(
   model: ApiModel,
+  rootNamespace: string,
   operation: ServiceContract["operations"][number],
 ): string[] {
-  return documentedCases(model, operation).flatMap(({ key, body }) => {
+  return documentedCases(model, rootNamespace, operation).flatMap(({ key, body }) => {
     if (key === "default") {
       const type = body ? `typeof(${body.type})` : "typeof(void)";
       return [`${mvc}.ProducesDefaultResponseTypeAttribute(${type})`];
