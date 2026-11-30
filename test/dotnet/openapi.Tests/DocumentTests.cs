@@ -51,6 +51,7 @@ public sealed class Documents : IAsyncLifetime
         builder.Services.AddSingleton(DispatchProxy.Create<IWidgetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IOpenApiService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
+        builder.Services.AddSingleton(DispatchProxy.Create<IEncodedService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IPetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IDetailService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<ISwatchesService, NoService>());

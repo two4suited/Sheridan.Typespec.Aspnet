@@ -159,7 +159,7 @@ function encodingModel(data: ReturnType<typeof getEncode>): EncodingModel | unde
   return { ...(data.encoding && { name: data.encoding }), wireType: wire.name };
 }
 
-function isBuiltin(scalar: Scalar): boolean {
+export function isBuiltin(scalar: Scalar): boolean {
   return scalar.namespace?.name === "TypeSpec" && !scalar.namespace.namespace?.name;
 }
 

@@ -3,6 +3,7 @@ import type { ApiModel, EncodingModel } from "../../model/types.js";
 import type { ServiceContract } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
+import { encodedBody } from "./encoded-bodies.js";
 import { isReference } from "./references.js";
 import { documentedCases, otherBodies, statusKey } from "./responses.js";
 
@@ -97,10 +98,13 @@ export function documentationWriter(
 
     const array = (type: string, items: string[]) =>
       `new ${documentation}.${type}[] { ${items.join(", ")} }`;
-    const responses = documentedCases(model, contract).map(({ key, found, body }) => {
+    const cases = documentedCases(model, rootNamespace, contract);
+    const responses = cases.map(({ key, found, body }) => {
       const { response } = found.found;
       const others = body
-        ? otherBodies(model, contract, key, body.type).map((type) => `typeof(${type})`)
+        ? otherBodies(model, rootNamespace, contract, key, body.type).map(
+            (type) => `typeof(${type})`,
+          )
         : [];
       // A document has one response for a status, so it holds the headers of every outcome.
       const outcomes = contract.cases.filter(
@@ -188,10 +192,16 @@ export function documentationWriter(
     });
 
     const body = operation.body;
-    const byHand =
-      body && !binding.parameters.some((p) => p.source === "body")
-        ? `new ${documentation}.DocumentedResponse("body", ${body.kind === "file" ? binding.bodyType : typeOf(contract.parameters[operation.parameters.length].type.replace(/\?$/, ""), true)}, ${stringLiteral(body.contentTypes[0])})`
-        : undefined;
+    let byHand: string | undefined;
+    if (body && !binding.parameters.some((p) => p.source === "body")) {
+      const declared = contract.parameters[operation.parameters.length].type;
+      // A file, and an encoded value, are described by the type that holds them.
+      const held =
+        body.kind === "file" || encodedBody(model, rootNamespace, body, declared)
+          ? binding.bodyType
+          : typeOf(declared.replace(/\?$/, ""), true);
+      byHand = `new ${documentation}.DocumentedResponse("body", ${held}, ${stringLiteral(body.contentTypes[0])})`;
+    }
     // ASP.NET Core says a body it reads is "application/json", or for a controller also others.
     const listed = controllers || body?.contentTypes.join() !== "application/json";
     // Operations sharing a route have one entry, which lists what any of them takes.
