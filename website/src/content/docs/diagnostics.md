@@ -41,6 +41,7 @@ Some things are left out by design, with nothing reported:
 | `body-encoding-not-applied` | Warning | A body that is not a model holds dates or durations with an `@encode`, which is not applied: they are sent as RFC 3339 or ISO 8601 | Put the values in a model |
 | `default-not-applied` | Warning | A default value has a type C# cannot write as a literal | Set the value in your service |
 | `constraint-not-checked` | Warning | A constraint applies to a type it cannot be checked on, such as a date range, a pattern .NET cannot run, or one on the items of an array, dictionary, union or additional properties | Check it in your service, or change the pattern |
+| `deprecated-option` | Warning | [`skip-format`](/options/) is set. It has no effect, and is removed in 2.0 | Remove it from `tspconfig.yaml` or the `--option` arguments |
 | `requires-host` | Warning | An option that only affects the host project is set while `scaffold-host` is off | Remove the option, or turn `scaffold-host` on |
 | `empty-requirement` | Error | An [authorization decorator](/authorization/) names no value or a blank one, or a scope holding a space | Name at least one value, each scope on its own |
 | `overload-authorization` | Error | An overload on the route of its base declares other authentication or requirements | Declare them on the base operation |
