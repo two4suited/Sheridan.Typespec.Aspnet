@@ -375,7 +375,11 @@ ${
             schema.Items = inner.Items;
             schema.Properties = inner.Properties;
             schema.Required = inner.Required;
-            schema.Enum = inner.Enum;
+            // A property that can be cleared allows null, which the enum it holds does not.
+            var cleared = held.Name == "OptionalNullable\`1"
+                && IsNamedEnum(Nullable.GetUnderlyingType(held.GenericTypeArguments[0])
+                    ?? held.GenericTypeArguments[0]);
+            schema.Enum = cleared ? [.. inner.Enum!, null!] : inner.Enum;
             schema.AnyOf = inner.AnyOf;
             schema.OneOf = inner.OneOf;
 ${
@@ -423,7 +427,17 @@ ${
             }
             && ${unions.length ? "(Unions.ContainsKey(Nullable.GetUnderlyingType(element) ?? element)\n                || IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element))" : "IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element)"})
         {
-            var item = await context.GetOrCreateSchemaAsync(element, cancellationToken: cancellationToken);
+            IOpenApiSchema item =
+                await context.GetOrCreateSchemaAsync(element, cancellationToken: cancellationToken);
+            // Only this use allows null, so it is said here and not in the enum's schema.
+            if (Nullable.GetUnderlyingType(element) is { } value && IsNamedEnum(value))
+            {
+                item = new OpenApiSchema
+                {
+                    OneOf = [new OpenApiSchema { Type = JsonSchemaType.Null }, item],
+                };
+            }
+
             if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Dictionary)
             {
                 schema.AdditionalProperties = item;
@@ -497,11 +511,13 @@ ${
         type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { IsGenericType: true } converter
         && converter.GetGenericTypeDefinition() == typeof(global::${rootNamespace}.Serialization.StringEnumConverter<>);
 
-    // A nullable enum lists null too. An enum has one schema, which all its uses share.
+    // An enum has one schema, which all its uses share, so it never lists null.
     private static void ListNames(OpenApiSchema schema, Type held)
     {
         var type = Nullable.GetUnderlyingType(held) ?? held;
-        if (!IsNamedEnum(type))
+        // A choice between null and the enum's schema is given the names by that schema: listed
+        // beside the choice, they would rule null out.
+        if (!IsNamedEnum(type) || schema.OneOf is not null)
         {
             return;
         }
@@ -510,13 +526,7 @@ ${
         var names = (IEnumerable<string>)converter
             .GetProperty("Names", BindingFlags.Static | BindingFlags.NonPublic)!
             .GetValue(null)!;
-        var values = names.Select(name => (JsonNode)name).ToList();
-        if (type != held)
-        {
-            values.Add(null!);
-        }
-
-        schema.Enum = values;
+        schema.Enum = names.Select(name => (JsonNode)name).ToList();
     }
 
     private static (JsonSchemaType Type, string Format)? Encoded(string converter) => converter switch
