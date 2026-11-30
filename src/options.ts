@@ -21,7 +21,6 @@ export interface ResolvedOptions {
   mocks: boolean;
   openapi: boolean;
   collectionType: "array" | "enumerable";
-  skipFormat: boolean;
 }
 
 /** The service namespace, such as "Acme.Widgets", when the spec declares exactly one. */
@@ -60,6 +59,15 @@ export function resolveOptions(
     }
   }
 
+  // Accepted until 2.0, so that settings which name it keep working. Either value is reported.
+  if (options["skip-format"] !== undefined) {
+    reportDiagnostic(program, {
+      code: "deprecated-option",
+      format: { option: "skip-format" },
+      target: NoTarget,
+    });
+  }
+
   const scaffoldHost = options["scaffold-host"] ?? true;
   let projectName = options["project-name"];
   if (projectName === undefined) {
@@ -92,7 +100,6 @@ export function resolveOptions(
     mocks: options.mocks ?? false,
     openapi: options.openapi ?? true,
     collectionType: options["collection-type"] ?? "array",
-    skipFormat: options["skip-format"] ?? false,
   };
 
   if (scaffoldHost) {
