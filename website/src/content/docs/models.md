@@ -53,9 +53,13 @@ Only models used by an operation are generated.
 | A union holding unions or enums beside other values, all strings or all numbers, such as `union State { "moving", Done, string }` | One `enum` or record struct with every value |
 | `string \| int32` | `union Id(string, int)` |
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
-| `@discriminated` union | A C# union read by its discriminator |
+| `@discriminated` union | A C# union read by its discriminator. In an envelope it is a JSON body, even with a string case, unless you [name a content type](/models/#bodies-that-are-unions) |
 | A union holding itself through a model | Refused while [`openapi`](/options/) is on, as [the document cannot describe it](/diagnostics/) |
 | `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. In a versioned service this follows the models of each version |
+
+## Bodies that are unions
+
+A `@discriminated` union in an envelope is always written as a JSON object. TypeSpec lists content types by its cases, such as `text/plain` for a string, and `@typespec/openapi3` documents what TypeSpec lists. The server, and the document it serves, take and send `application/json` only. A content type you name on the body is left as you named it.
 
 ## JSON
 

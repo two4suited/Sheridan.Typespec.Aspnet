@@ -110,6 +110,22 @@ describe("endpoints", () => {
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("RequestSelector>()");
   });
 
+  it("tells a union sent as JSON from a text body of a shared route", async () => {
+    const { outputs, found } = await emit(`
+      model Dog { bark: string; }
+      @discriminated union Wrapped { dog: Dog, text: string }
+      @route("/s") interface Shared {
+        @sharedRoute @post a(@body body: Wrapped): void;
+        @sharedRoute @post b(@header contentType: "text/plain", @body body: string): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    expect(getFile(outputs, "SharedEndpoints.cs")).toContain(
+      'AcceptsMetadata(new string[] { "application/json", "text/plain" }',
+    );
+  });
+
   it("repeats the tags of a group on an operation that adds its own", async () => {
     const { outputs } = await emit('@tag("A") interface Parts { @tag("B") @get read(): void; }');
 

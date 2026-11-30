@@ -5,12 +5,14 @@ import {
   getTags,
   isErrorModel,
   isList,
+  getDiscriminatedUnion,
   isNullType,
   isVoidType,
   type Model,
   type ModelProperty,
   type Operation,
   type Program,
+  type Type,
 } from "@typespec/compiler";
 import {
   getPatchOptions,
@@ -473,14 +475,29 @@ function wholeEncoding(program: Program, body: SingleBody) {
   return body.property ? encodingOf(program, body.property) : typeEncoding(program, body.type);
 }
 
+/**
+ * True for a `@discriminated` union in an envelope whose content type is not named. It is always
+ * sent as a JSON object, though TypeSpec also lists the content types of its cases, such as
+ * `text/plain` for a string (ADR 0123).
+ */
+function isEnveloped(program: Program, body: HttpPayloadBody) {
+  if (body.bodyKind !== "single" || body.contentTypeProperty) return false;
+  const type = withoutNull(body.type);
+  if (type.kind !== "Union") return false;
+  return getDiscriminatedUnion(program, type)[0]?.options.envelope === "object";
+}
+
+/** The type a union with `null` holds, when it holds one other. */
+function withoutNull(type: Type): Type {
+  if (type.kind !== "Union") return type;
+  const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
+  return others.length === 1 && type.variants.size > 1 ? others[0].type : type;
+}
+
 /** True for a body that is bytes written as base64url, which is applied by the handler. */
 function isBase64Url(program: Program, body: SingleBody) {
-  let type = body.type;
   // `bytes | null` is bytes too.
-  if (type.kind === "Union") {
-    const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
-    if (others.length === 1) type = others[0].type;
-  }
+  const type = withoutNull(body.type);
   let scalar = type.kind === "Scalar" ? type : undefined;
   while (scalar?.baseScalar) scalar = scalar.baseScalar;
   return scalar?.name === "bytes" && wholeEncoding(program, body)?.name === "base64url";
@@ -520,7 +537,7 @@ function collectBody(
   usage: string[],
   context: BodyContext,
 ): BodyModel {
-  const contentTypes = [...body.contentTypes];
+  const contentTypes = isEnveloped(program, body) ? ["application/json"] : [...body.contentTypes];
   switch (body.bodyKind) {
     case "file":
       return { kind: "file", isText: body.isText, contentTypes };
