@@ -206,17 +206,86 @@ public class CrossSiteTests
     [InlineData(Other, "cross-site", 403)]
     [InlineData("https://app.example.com.evil.example", "cross-site", 403)]
     [InlineData("http://app.example.com", "cross-site", 403)]
-    // Listing "null" would let in any sandboxed frame.
     [InlineData("null", "cross-site", 403)]
     public async Task AcceptsTheOriginsOfConfiguration(string origin, string? site, int status)
     {
         var answer = await Ask(From(origin, site), configure: builder =>
-        {
-            builder.Configuration["CrossSiteRequests:AllowedOrigins:0"] = Listed + "/";
-            builder.Configuration["CrossSiteRequests:AllowedOrigins:1"] = "null";
-        });
+            builder.Configuration["CrossSiteRequests:AllowedOrigins:0"] = Listed + "/");
 
         Assert.Equal(status, answer.Status);
+    }
+
+    // An entry is read as the origin a browser would send.
+    [Theory]
+    [InlineData("https://app.example.com:443", "https://app.example.com")]
+    [InlineData("http://app.example.com:80/", "http://app.example.com")]
+    [InlineData("HTTPS://App.Example.com", "https://app.example.com")]
+    [InlineData("https://app.example.com:8443", "https://app.example.com:8443")]
+    [InlineData("https://b\u00fccher.example", "https://xn--bcher-kva.example")]
+    [InlineData("http://[0:0:0:0:0:0:0:1]:3000", "http://[::1]:3000")]
+    [InlineData("capacitor://localhost", "capacitor://localhost")]
+    public async Task ReadsAListedOriginAsABrowserWritesIt(string listed, string origin)
+    {
+        var answer = await Ask(From(origin, "cross-site"), configure: builder =>
+            builder.Configuration["CrossSiteRequests:AllowedOrigins:0"] = listed);
+
+        Assert.Equal(501, answer.Status);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("*")]
+    [InlineData("app.example.com")]
+    [InlineData("//app.example.com")]
+    [InlineData("https://")]
+    [InlineData("https://*.example.com")]
+    [InlineData("https://app.example.com/path")]
+    [InlineData("https://app.example.com//")]
+    [InlineData("https://app.example.com?query")]
+    [InlineData("https://app.example.com#part")]
+    [InlineData("https://user@app.example.com")]
+    [InlineData("https://app.example.com:port")]
+    [InlineData("https://app.example.com, https://other.example.com")]
+    [InlineData("file:///page")]
+    public async Task DoesNotStartWithAnEntryThatIsNoOrigin(string listed)
+    {
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ask(From(null), configure: builder =>
+                builder.Configuration["CrossSiteRequests:AllowedOrigins:0"] = listed));
+
+        Assert.Contains("CrossSiteRequests:AllowedOrigins", thrown.Message);
+        Assert.Contains($"\"{listed}\"", thrown.Message);
+    }
+
+    [Fact]
+    public async Task DoesNotStartWithAnEmptyEntryAddedInCode()
+    {
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ask(From(null), configure: builder =>
+                builder.Services.Configure<CrossSiteRequestOptions>(
+                    options => options.AllowedOrigins.Add(null!))));
+
+        Assert.Contains("an empty entry", thrown.Message);
+    }
+
+    [Fact]
+    public async Task DoesNotStartWithTextInPlaceOfAList()
+    {
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Ask(From(null), configure: builder =>
+                builder.Configuration["CrossSiteRequests:AllowedOrigins"] = Listed));
+
+        Assert.Contains("in place of a list", thrown.Message);
+    }
+
+    [Fact]
+    public async Task TakesNoListAsAnEmptyOne()
+    {
+        var answer = await Ask(From(Listed, "cross-site"), configure: builder =>
+            builder.Services.Configure<CrossSiteRequestOptions>(
+                options => options.AllowedOrigins = null!));
+
+        Assert.Equal(403, answer.Status);
     }
 
     [Fact]

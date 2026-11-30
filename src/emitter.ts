@@ -192,7 +192,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           arms: respond(found, binding.found, binding.context, service.namespace),
           responses: responseAttributes(model, found),
           policy: policyOf(found.operation.operation),
-          refusesCrossSite: protectedOperations.has(found.operation.operation),
+          crossSite: protectedOperations.get(found.operation.operation),
           documentation: documentationOf(service, found, binding),
         };
       }),
@@ -207,7 +207,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           result: respond(found, binding.found, binding.context, service.namespace),
           documentation: documentationOf(service, found, binding),
           policy: policyOf(found.operation.operation),
-          refusesCrossSite: protectedOperations.has(found.operation.operation),
+          crossSite: protectedOperations.get(found.operation.operation),
         };
       }),
     );
