@@ -628,6 +628,12 @@ ${
     {
         foreach (var attribute in attributes)
         {
+            // One on what the value holds says nothing of the value.
+            if (attribute is global::${rootNamespace}.Validation.ConstraintAttribute { Depth: >= 0 })
+            {
+                continue;
+            }
+
             switch (attribute)
             {
                 case TextLengthAttribute text:

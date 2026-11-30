@@ -59,7 +59,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0053](0053-generate-our-own-validation-attributes.md) | Generate our own validation attributes | accepted |
 | [0054](0054-read-json-names-exactly-and-ignore-unknown-ones.md) | Read JSON property names exactly and ignore unknown ones | accepted |
 | [0055](0055-hold-typed-additional-properties-behind-a-json-adapter.md) | Hold typed additional properties behind a JSON adapter | accepted |
-| [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | accepted |
+| [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | superseded by 0141 |
 | [0057](0057-override-redeclared-properties-of-the-same-type.md) | Override redeclared properties of the same type | accepted |
 | [0058](0058-copy-unions-and-hierarchies-for-requests.md) | Copy unions and hierarchies for requests | accepted |
 | [0059](0059-release-each-milestone-as-a-minor-version.md) | Release each milestone as a minor version | accepted |
@@ -144,3 +144,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0138](0138-send-problems-as-json-whatever-accept-says.md) | Send the problems of generated endpoints as JSON whatever `Accept` says | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |
+| [0141](0141-check-held-constraints-with-attributes.md) | Check held constraints with attributes on what holds the values | accepted |

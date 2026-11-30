@@ -1,4 +1,4 @@
-import type { ApiModel, Constraints, TypeRef } from "../../model/types.js";
+import type { ApiModel, Constraints, HeldConstraint, TypeRef } from "../../model/types.js";
 import { mapScalar } from "./scalars.js";
 import { stringLiteral } from "./writer.js";
 
@@ -26,7 +26,11 @@ export function holds(model: ApiModel, ref: TypeRef): Holds {
     const type = model.types.get(ref.id)!;
     if (type.kind === "scalar") name = type.builtin;
   }
-  const mapped = name === undefined ? undefined : mapScalar(name)?.type;
+  return scalarHolds(name);
+}
+
+function scalarHolds(builtin: string | undefined): Holds {
+  const mapped = builtin === undefined ? undefined : mapScalar(builtin)?.type;
   if (mapped === "string") return "string";
   return mapped && /^(s?byte|u?short|u?int|u?long|float|double|decimal)$/.test(mapped)
     ? "number"
@@ -35,33 +39,91 @@ export function holds(model: ApiModel, ref: TypeRef): Holds {
 
 export type Holds = "string" | "number" | "array" | "other";
 
-/** True when a model, or one it holds, has a constraint. */
-function constrained(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
-  if (ref.kind === "nullable") return constrained(model, ref.type, seen);
-  if (ref.kind === "array") return constrained(model, ref.element, seen);
-  if (ref.kind === "record") return constrained(model, ref.value, seen);
+/** True when a value is, or holds, a model. */
+function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
+  if (ref.kind === "nullable") return holdsModel(model, ref.type, seen);
+  if (ref.kind === "array") return holdsModel(model, ref.element, seen);
+  if (ref.kind === "record") return holdsModel(model, ref.value, seen);
   if (ref.kind !== "named" || seen.has(ref.id)) return false;
   seen.add(ref.id);
   const type = model.types.get(ref.id)!;
-  if (type.kind === "union") return type.variants.some((v) => constrained(model, v.type, seen));
-  if (type.kind !== "model") return false;
-  return (
-    (type.base !== undefined && constrained(model, { kind: "named", id: type.base }, seen)) ||
-    type.properties.some((p) => p.constraints !== undefined || constrained(model, p.type, seen))
-  );
+  if (type.kind === "union") return type.variants.some((v) => holdsModel(model, v.type, seen));
+  return type.kind === "model";
 }
 
-/** What ASP.NET Core does not look inside, when it holds something to check. */
-export function unreached(model: ApiModel, ref: TypeRef): string | undefined {
-  if (ref.kind === "nullable") return unreached(model, ref.type);
-  if (ref.kind === "array") return unreached(model, ref.element);
-  if (ref.kind === "record") {
-    return constrained(model, ref.value) ? "constraints of models in a dictionary" : undefined;
+/**
+ * True when a value holds models where ASP.NET Core's validation does not look: in a dictionary,
+ * or in a list that is directly in another. It does look inside models, lists and unions.
+ */
+function unreached(
+  model: ApiModel,
+  ref: TypeRef,
+  inList = false,
+  seen = new Set<string>(),
+): boolean {
+  if (ref.kind === "nullable") return unreached(model, ref.type, inList, seen);
+  if (ref.kind === "record") return holdsModel(model, ref.value);
+  if (ref.kind === "array") {
+    return inList ? holdsModel(model, ref.element) : unreached(model, ref.element, true, seen);
   }
-  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
-  return type?.kind === "union" && constrained(model, ref)
-    ? "constraints of models in a union"
-    : undefined;
+  // A union may hold itself in a list, which is refused but is still read here.
+  if (ref.kind !== "named" || seen.has(ref.id)) return false;
+  seen.add(ref.id);
+  const type = model.types.get(ref.id)!;
+  return type.kind === "union" && type.variants.some((v) => unreached(model, v.type, false, seen));
+}
+
+/** The attribute that checks the models ASP.NET Core does not reach, for a value that has any. */
+export function modelsWithin(model: ApiModel, ref: TypeRef, namespace: string): string[] {
+  return unreached(model, ref) ? [`${namespace}.ModelsWithin()`] : [];
+}
+
+/**
+ * The attributes checking what a list, dictionary or union holds, and the constraints that none
+ * can check. `sent` is given for a list a handler declares, which holds the text as it was sent.
+ */
+export function heldChecks(
+  held: HeldConstraint[],
+  namespace: string,
+  sent?: { trimmed: boolean },
+): { attributes: string[]; unchecked: string[] } {
+  const attributes = new Set<string>();
+  const unchecked = new Set<string>();
+  for (const { depth, constraints, builtin, list, union, severalLists, deeper } of held) {
+    // No depth says where a type holding itself holds its values again.
+    if (deeper) {
+      for (const name of Object.keys(constraints)) {
+        if (name !== "patternMessage") unchecked.add(name);
+      }
+      continue;
+    }
+    const kind = list ? "array" : scalarHolds(builtin);
+    const lost = new Set(uncheckedConstraints(constraints, kind));
+    if (constraints.format !== undefined && kind !== "string") lost.add("format");
+    // A count would be applied to the lists of every case.
+    if (list && severalLists) {
+      for (const name of ["minItems", "maxItems"] as const) {
+        if (constraints[name] !== undefined) lost.add(name);
+      }
+    }
+    for (const name of lost) unchecked.add(name);
+    const checked: Constraints = Object.fromEntries(
+      Object.entries(constraints).filter(([name]) => !lost.has(name)),
+    );
+    // Numbers of several types may be cases of one union, and text sent has to be read.
+    const typed = kind === "number" && (union || sent);
+    const properties = [
+      `Depth = ${depth}`,
+      ...(typed ? [`Of = typeof(${mapScalar(builtin!)!.type})`] : []),
+      ...(sent ? ["Sent = true"] : []),
+      ...(sent?.trimmed ? ["Trimmed = true"] : []),
+    ].join(", ");
+    for (const attribute of validationAttributes(checked, kind, namespace)) {
+      const separator = attribute.endsWith("()") ? "" : ", ";
+      attributes.add(`${attribute.slice(0, -1)}${separator}${properties})`);
+    }
+  }
+  return { attributes: [...attributes], unchecked: [...unchecked] };
 }
 
 /** The constraints that `validationAttributes` cannot turn into an attribute. */
@@ -147,15 +209,23 @@ namespace ${rootNamespace}.Validation;
 // Inside the namespace, so that a type in the spec cannot hide these.
 using global::System;
 using global::System.Collections;
+using global::System.Collections.Concurrent;
+using global::System.Collections.Generic;
 using global::System.ComponentModel.DataAnnotations;
 using global::System.Globalization;
 using global::System.Linq;
 using global::System.Numerics;
+using global::System.Reflection;
+using global::System.Runtime.CompilerServices;
+using global::System.Text.Json.Serialization;
 using global::System.Text.RegularExpressions;
 using global::${rootNamespace}.Serialization;
 
-/// <summary>A constraint from the spec. A missing or null value is not judged.</summary>
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+/// <summary>
+/// A constraint from the spec. A missing or null value is not judged. With a <see cref="Depth"/>,
+/// it is one on what a list, dictionary or union holds.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
 public abstract class ConstraintAttribute : ValidationAttribute
 {
     protected ConstraintAttribute(string message)
@@ -163,17 +233,262 @@ public abstract class ConstraintAttribute : ValidationAttribute
     {
     }
 
+    /// <summary>
+    /// How many lists and dictionaries lie between the value and those constrained: 0 for the value
+    /// of a union. Negative when the value itself is constrained.
+    /// </summary>
+    public int Depth { get; set; } = -1;
+
+    /// <summary>The type of the numbers meant, where there may be others.</summary>
+    public Type? Of { get; set; }
+
+    /// <summary>True for a list a handler declares, which holds the text as it was sent.</summary>
+    public bool Sent { get; set; }
+
+    /// <summary>True when space around the items of such a list is not part of them.</summary>
+    public bool Trimmed { get; set; }
+
+    // Each is its own, as TryValidateObject keeps only one attribute of each TypeId.
+    public override object TypeId => this;
+
     public sealed override bool IsValid(object? value)
     {
-        if (value is IOptionalValue optional)
+        if (Depth >= 0)
         {
-            value = optional.IsSet ? optional.BoxedValue : null;
+            return Places(value, "").Count == 0;
         }
 
+        value = Held.Set(value);
         return value is null || Satisfies(value);
     }
 
+    protected sealed override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+    {
+        var message = Broken(value, validationContext.DisplayName, validationContext.DisplayName);
+        return message is null
+            ? ValidationResult.Success
+            : new ValidationResult(
+                message,
+                validationContext.MemberName is { } member ? new[] { member } : null);
+    }
+
+    /// <summary>
+    /// What is wrong with a value, or null. Where it holds the values constrained, those that
+    /// break the constraint are told by their places, which start with <paramref name="at"/>.
+    /// </summary>
+    internal string? Broken(object? value, string name, string at)
+    {
+        if (Depth < 0)
+        {
+            return IsValid(value) ? null : FormatErrorMessage(name);
+        }
+
+        var places = Places(value, at);
+        return places.Count == 0
+            ? null
+            : places is [var only] && only == name
+                ? FormatErrorMessage(name)
+                : $"{FormatErrorMessage(name)} At: {Held.Listed(places, ", ")}.";
+    }
+
+    private List<string> Places(object? value, string at)
+    {
+        var places = new List<string>();
+        Find(value, Depth, at, places);
+        return places;
+    }
+
+    private void Find(object? value, int depth, string at, List<string> places)
+    {
+        value = Held.Value(value);
+        if (value is null || places.Count > Held.Most)
+        {
+            return;
+        }
+
+        if (depth == 0)
+        {
+            if (Sent && value is string text && Of is not null)
+            {
+                // Text that is no such number is refused when the list is read.
+                try
+                {
+                    value = Convert.ChangeType(text, Of, CultureInfo.InvariantCulture);
+                }
+                catch (Exception error) when (error is FormatException or OverflowException)
+                {
+                    return;
+                }
+            }
+
+            if (Judges(value) && !Satisfies(value))
+            {
+                places.Add(at);
+            }
+        }
+        else if (value is IDictionary entries)
+        {
+            foreach (DictionaryEntry entry in entries)
+            {
+                Find(entry.Value, depth - 1, $"{at}[{entry.Key}]", places);
+            }
+        }
+        else if (Sent && value is string list)
+        {
+            var split = list.Length == 0
+                ? Array.Empty<string>()
+                : list.Split(',', Trimmed ? StringSplitOptions.TrimEntries : StringSplitOptions.None);
+            Find(split, depth, at, places);
+        }
+        else if (value is IEnumerable items and not string)
+        {
+            var index = 0;
+            foreach (var item in items)
+            {
+                Find(item, depth - 1, $"{at}[{index++}]", places);
+            }
+        }
+    }
+
+    /// <summary>
+    /// True for a value the constraint is about, as a union may hold another in its place.
+    /// </summary>
+    protected virtual bool Judges(object value) => true;
+
     protected abstract bool Satisfies(object value);
+}
+
+/// <summary>
+/// Checks the models a value holds where ASP.NET Core's validation does not look: in a dictionary,
+/// or in a list that is directly in another.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class ModelsWithinAttribute : ValidationAttribute
+{
+    public override bool IsValid(object? value) => Find(value, "").Count == 0;
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+    {
+        var found = Find(value, validationContext.DisplayName);
+        return found.Count == 0
+            ? ValidationResult.Success
+            : new ValidationResult(
+                Held.Listed(found, " "),
+                validationContext.MemberName is { } member ? new[] { member } : null);
+    }
+
+    private static List<string> Find(object? value, string at)
+    {
+        var found = new List<string>();
+        Walk(value, at, beyond: false, inList: false, found);
+        return found;
+    }
+
+    // Until it is beyond what ASP.NET Core reaches, a model is left for it to check.
+    private static void Walk(object? value, string at, bool beyond, bool inList, List<string> found)
+    {
+        // A list in a union is reached again.
+        inList &= value is not IUnion;
+        value = Held.Value(value);
+        if (value is null or string or byte[] || found.Count > Held.Most)
+        {
+            return;
+        }
+
+        if (value is IDictionary entries)
+        {
+            foreach (DictionaryEntry entry in entries)
+            {
+                Walk(entry.Value, $"{at}[{entry.Key}]", beyond: true, inList: false, found);
+            }
+        }
+        else if (value is IEnumerable items)
+        {
+            var index = 0;
+            foreach (var item in items)
+            {
+                Walk(item, $"{at}[{index++}]", beyond || inList, inList: true, found);
+            }
+        }
+        else if (beyond && value.GetType().Assembly == typeof(ModelsWithinAttribute).Assembly)
+        {
+            Check(value, at, found);
+        }
+    }
+
+    // Found once for each type: a request may hold any number of models, and a pattern is built
+    // when its attribute is first used.
+    private static readonly ConcurrentDictionary<Type, (PropertyInfo, ValidationAttribute[])[]> Known =
+        new();
+
+    private static (PropertyInfo, ValidationAttribute[])[] Properties(Type type) =>
+        type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            // Values kept as JSON are checked as the typed values they are read as.
+            .Where(property => property.GetIndexParameters().Length == 0 &&
+                !property.IsDefined(typeof(JsonExtensionDataAttribute), inherit: true))
+            .Select(property => (property, Attribute
+                .GetCustomAttributes(property, typeof(ValidationAttribute), inherit: true)
+                .Cast<ValidationAttribute>()
+                .ToArray()))
+            .ToArray();
+
+    private static void Check(object model, string at, List<string> found)
+    {
+        foreach (var (property, attributes) in Known.GetOrAdd(model.GetType(), Properties))
+        {
+            var value = property.GetValue(model);
+            var place = $"{at}.{property.Name}";
+            foreach (var attribute in attributes)
+            {
+                var message = attribute switch
+                {
+                    // This walk reaches what it would.
+                    ModelsWithinAttribute => null,
+                    ConstraintAttribute { Depth: >= 0 } held => held.Broken(value, property.Name, place),
+                    _ => attribute.IsValid(value)
+                        ? null
+                        : $"{attribute.FormatErrorMessage(property.Name)} At: {place}.",
+                };
+                if (message is not null)
+                {
+                    found.Add(message);
+                }
+            }
+
+            Walk(value, place, beyond: true, inList: false, found);
+        }
+    }
+}
+
+/// <summary>
+/// Judges nothing. A property that carries it has ASP.NET Core's validation know the model.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KnownToValidationAttribute : ValidationAttribute
+{
+    public override bool IsValid(object? value) => true;
+}
+
+/// <summary>How the values that others hold are reached and told of.</summary>
+internal static class Held
+{
+    /// <summary>The most that one message names, as a request may hold any number.</summary>
+    public const int Most = 10;
+
+    /// <summary>The value of a merge patch's property, or null when it was not sent.</summary>
+    public static object? Set(object? value) =>
+        value is IOptionalValue optional ? optional.IsSet ? optional.BoxedValue : null : value;
+
+    /// <summary>The value itself, out of a merge patch's property or a union.</summary>
+    public static object? Value(object? value)
+    {
+        value = Set(value);
+        return value is IUnion union ? union.Value : value;
+    }
+
+    public static string Listed(List<string> found, string separator) =>
+        string.Join(separator, found.Take(Most)) +
+        (found.Count > Most ? $"{separator}and more" : "");
 }
 
 /// <summary>Length of text in Unicode characters, as JSON Schema counts it.</summary>
@@ -183,6 +498,8 @@ public sealed class TextLengthAttribute(int minimum, int maximum)
     public int Minimum { get; } = minimum;
 
     public int Maximum { get; } = maximum;
+
+    protected override bool Judges(object value) => value is string;
 
     protected override bool Satisfies(object value)
     {
@@ -215,6 +532,8 @@ public sealed class PatternAttribute(string pattern)
     /// <summary>The pattern of the spec, when it differs from <see cref="Expression"/>.</summary>
     public string? Source { get; set; }
 
+    protected override bool Judges(object value) => value is string;
+
     protected override bool Satisfies(object value)
     {
         try
@@ -230,6 +549,8 @@ public sealed class PatternAttribute(string pattern)
 
 public sealed class UuidAttribute() : ConstraintAttribute("The {0} field is not a UUID.")
 {
+    protected override bool Judges(object value) => value is string;
+
     protected override bool Satisfies(object value) =>
         value is string text && Guid.TryParseExact(text, "D", out _);
 }
@@ -238,6 +559,8 @@ public sealed class UuidAttribute() : ConstraintAttribute("The {0} field is not 
 public sealed class EmailAttribute() : ConstraintAttribute("The {0} field is not an email address.")
 {
     private static readonly EmailAddressAttribute Email = new();
+
+    protected override bool Judges(object value) => value is string;
 
     protected override bool Satisfies(object value) => Email.IsValid(value);
 }
@@ -248,6 +571,8 @@ public sealed class ItemCountAttribute(int minimum, int maximum)
     public int Minimum { get; } = minimum;
 
     public int Maximum { get; } = maximum;
+
+    protected override bool Judges(object value) => value is IEnumerable and not string;
 
     protected override bool Satisfies(object value)
     {
@@ -303,6 +628,12 @@ public sealed class NumberRangeAttribute()
     public string? ExclusiveMinimum { get; set; }
 
     public string? ExclusiveMaximum { get; set; }
+
+    protected override bool Judges(object value) =>
+        Of is not null
+            ? value.GetType() == Of
+            : value is sbyte or byte or short or ushort or int or uint or long or ulong
+                or float or double or decimal;
 
     protected override bool Satisfies(object value) =>
         Holds(value, Minimum, order => order >= 0) &&

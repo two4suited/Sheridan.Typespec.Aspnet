@@ -99,8 +99,10 @@ internal static class Parameters
     public static T Check<T>(T value, string name, params ValidationAttribute[] constraints)
     {
         var broken = constraints
-            .Where(constraint => !constraint.IsValid(value))
-            .Select(constraint => constraint.FormatErrorMessage(name))
+            .Select(constraint => constraint is global::${rootNamespace}.Validation.ConstraintAttribute known
+                ? known.Broken(value, name, name)
+                : constraint.IsValid(value) ? null : constraint.FormatErrorMessage(name))
+            .OfType<string>()
             .ToArray();
         return broken.Length == 0 ? value : throw new RequestInvalidException(name, broken);
     }

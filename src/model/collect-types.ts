@@ -52,6 +52,7 @@ import type {
   Constraints,
   Documented,
   EncodingModel,
+  HeldConstraint,
   PropertyModel,
   TypeDeclaration,
   TypeId,
@@ -172,34 +173,94 @@ export function constraintsOf(program: Program, property: ModelProperty): Constr
 }
 
 /**
- * The names of the constraints on what an array, dictionary or union holds, at any depth. With
- * `held`, the type is itself such a value, as additional properties are. Nothing checks these.
+ * The constraints on what an array, dictionary or union holds, at any depth. With `held`, the type
+ * is itself held by a dictionary, as additional properties are.
  */
-export function heldConstraints(program: Program, type: Type, held = false): string[] {
-  const names = new Set<string>();
-  const seen = new Set<Type>();
-  function walk(type: Type, held: boolean): void {
+export function heldConstraints(program: Program, type: Type, held = false): HeldConstraint[] {
+  /** Each limit once, by what it says. */
+  const found = new Map<string, HeldConstraint>();
+  /** The types around the one being read, so that a type holding itself ends. */
+  const around = new Set<Type>();
+  /** Those of them found to hold themselves. */
+  const again = new Set<Type>();
+  /** What has been read, as many ways may lead to one type. */
+  const read = new Map<Type, Set<string>>();
+  function walk(type: Type, depth: number, held: boolean, within: Cases): void {
     const current = withoutNull(type);
-    if (seen.has(current)) return;
-    seen.add(current);
-    if (current.kind === "Union") {
-      for (const variant of current.variants.values()) walk(variant.type, true);
+    if (around.has(current)) {
+      again.add(current);
       return;
     }
-    if (held) {
-      for (const [name, value] of Object.entries(constraintsOn(program, [], current) ?? {})) {
-        // Other formats are not checked anywhere.
-        if (name === "format" && value !== "uuid" && value !== "email") continue;
-        if (name !== "patternMessage") names.add(name);
-      }
+    const how = [depth, held, within.union, within.severalLists].join();
+    const before = read.get(current) ?? new Set<string>();
+    if (before.has(how)) return;
+    read.set(current, before.add(how));
+    around.add(current);
+    if (current.kind === "Union") {
+      const several =
+        [...current.variants.values()].filter(({ type }) => holdsList(program, type)).length > 1;
+      const cases: Cases = {
+        union: true,
+        ...((within.severalLists || several) && { severalLists: true }),
+      };
+      for (const inner of heldBy(program, current)) walk(inner, depth, true, cases);
+    } else {
+      if (held) add(current, depth, within);
+      for (const inner of heldBy(program, current)) walk(inner, depth + 1, true, within);
     }
-    if (current.kind !== "Model" || !current.indexer) return;
-    if (isArrayModelType(program, current) || isPlainRecord(program, current)) {
-      walk(current.indexer.value, true);
-    }
+    around.delete(current);
   }
-  walk(type, held);
-  return [...names];
+  function add(type: Type, depth: number, within: Cases): void {
+    const constraints = constraintsOn(program, [], type);
+    if (!constraints) return;
+    const { format, patternMessage, ...limits } = constraints;
+    // Other formats are not checked anywhere.
+    const checked = format === "uuid" || format === "email" ? format : undefined;
+    if (!checked && Object.keys(limits).length === 0) return;
+    let builtin = type.kind === "Scalar" ? type : undefined;
+    while (builtin && !isBuiltin(builtin)) builtin = builtin.baseScalar;
+    const limit: HeldConstraint = {
+      depth,
+      constraints: {
+        ...limits,
+        ...(checked && { format: checked }),
+        ...(patternMessage !== undefined && { patternMessage }),
+      },
+      ...(builtin && { builtin: builtin.name }),
+      ...(type.kind === "Model" && isArrayModelType(program, type) && { list: true }),
+      ...within,
+    };
+    found.set(JSON.stringify(limit), limit);
+  }
+  walk(type, held ? 1 : 0, held, {});
+  // What a type holding itself holds, itself too, has no last depth. The set grows as it is read.
+  const endless = new Set([...again].map(withoutNull));
+  for (const type of endless) {
+    add(type, 0, { deeper: true });
+    for (const inner of heldBy(program, type)) endless.add(withoutNull(inner));
+  }
+  return [...found.values()];
+}
+
+/** The cases of a union, or what a list or dictionary holds. */
+function heldBy(program: Program, type: Type): Type[] {
+  if (type.kind === "Union") return [...type.variants.values()].map((variant) => variant.type);
+  return type.kind === "Model" &&
+    type.indexer &&
+    (isArrayModelType(program, type) || isPlainRecord(program, type))
+    ? [type.indexer.value]
+    : [];
+}
+
+type Cases = Pick<HeldConstraint, "union" | "severalLists" | "deeper">;
+
+/** True for a type C# holds in an array, as it does `bytes`. */
+function holdsList(program: Program, type: Type): boolean {
+  const current = withoutNull(type);
+  if (current.kind === "Model") return isArrayModelType(program, current);
+  let scalar = current.kind === "Scalar" ? current : undefined;
+  while (scalar && !isBuiltin(scalar)) scalar = scalar.baseScalar;
+  return scalar?.name === "bytes";
 }
 
 /** `T` for `T | null`, possibly nested, as a merge patch builds it. */
