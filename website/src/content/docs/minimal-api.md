@@ -55,6 +55,7 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
 | Form and XML bodies | [Turned into JSON](#form-and-xml-bodies), then read and checked as JSON is |
+| File bodies | [Streamed](/files/) to your service, not read first |
 
 Objects, nested lists, unions other than strings, other list encodings and other body formats are reported as errors.
 

@@ -66,9 +66,13 @@ npm run check
 
 ## Continuous integration
 
-Pull requests and pushes to `main` run `npm run check`, the release notes check for the current version, and a build of the documentation site. They do not run the samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): run those [before pushing](#pull-requests). The release workflow runs them before publishing. To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
+Pull requests and pushes to `main` run `npm run check`, `npm run conformance`, the release notes check for the current version, and a build of the documentation site. They do not run the samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): run those [before pushing](#pull-requests). The release workflow runs them before publishing. To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
 
 Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. On a model it also covers the model's properties, so do not add properties that need their own warning there. Add any other warning you cannot fix at once to [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109), which stays open. The site build and the workflows do not fail on warnings, so read their logs.
+
+## Dependency updates
+
+Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). Treat it as any other: CI does not run the samples, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build. The package versions written into scaffolded projects are in `src/scaffold/projects.ts`, which Dependabot does not read: update them by hand.
 
 ## Tests
 

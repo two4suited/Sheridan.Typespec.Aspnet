@@ -55,7 +55,7 @@ Each response in the spec is one case, so a `switch` that leaves one out gets a 
 | A status range or default response | A case with a `StatusCode` for you to set |
 | Response headers | Properties of the case; optional ones come last |
 
-Files, multipart bodies and streams are reported as errors for now.
+A [file body](/files/) is a `FileContent`, which holds a stream. Multipart bodies and streams are reported as errors for now.
 
 ## Stubs
 
@@ -144,6 +144,6 @@ In a test, implement the interface yourself and pass it to the service. Headers 
 
 ## Planned
 
-A streaming success case will hold an `IAsyncEnumerable<T>`.
+Streams are planned for after 1.0: a streaming success case will hold an `IAsyncEnumerable<T>`.
 
 See [the architecture](/architecture/#service-contract) for the rules.

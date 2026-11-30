@@ -26,4 +26,5 @@ The emitter generates Minimal API or controller servers: models, routes, binding
 - [Example: Petstore](/petstore/)
 - [Diagnostics](/diagnostics/)
 - [Conformance](/conformance/)
+- [Compatibility](/compatibility/)
 - [Architecture](/architecture/)

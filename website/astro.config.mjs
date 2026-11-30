@@ -67,6 +67,7 @@ export default defineConfig({
           items: [
             { slug: "diagnostics" },
             { slug: "conformance" },
+            { slug: "compatibility" },
             { slug: "architecture", label: "Architecture" },
           ],
         },

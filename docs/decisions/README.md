@@ -127,3 +127,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0121](0121-refuse-a-union-that-holds-itself-when-documented.md) | Refuse a union that holds itself when a document is served | proposed |
 | [0122](0122-describe-discriminated-unions-with-the-transformer.md) | Describe `@discriminated` unions with the generated transformer | proposed |
 | [0123](0123-send-enveloped-unions-as-json.md) | Send a `@discriminated` union in an envelope as JSON | accepted |
+| [0124](0124-promise-compatibility-from-1-0.md) | Promise compatibility from 1.0 | proposed |
+| [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | proposed |
+| [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | proposed |
