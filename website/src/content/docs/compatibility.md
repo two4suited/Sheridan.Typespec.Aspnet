@@ -3,7 +3,7 @@ title: Compatibility
 description: What a new version may change, from 1.0 on.
 ---
 
-This applies from version `1.0.0`. Before it, any release may break something, and its [notes](/releases/) say what.
+This applies from version `1.0.0`. A release before it may break something, and its [notes](/releases/) say what.
 
 Versions follow [Semantic Versioning](https://semver.org): only a new major version, such as `2.0.0`, may break what is listed here ([ADR 0124](/decisions/0124-promise-compatibility-from-1-0/)).
 

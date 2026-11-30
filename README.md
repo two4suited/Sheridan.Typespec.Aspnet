@@ -2,7 +2,7 @@
 
 A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in C#. It generates Minimal APIs or controllers.
 
-**Status: early development.** From a spec, the emitter writes:
+From a spec, the emitter writes:
 
 - C# models, enums and unions, with JSON converters, one JSON setup and validation attributes;
 - a service interface with result types for your code to implement, with a context that gives it the request;
@@ -10,7 +10,7 @@ A [TypeSpec](https://typespec.io) emitter that generates ASP.NET Core servers in
 - authentication handlers and an authorization policy for each operation, applied to its route;
 - a solution with a host project that builds and runs, and a stub for each service, registered with dependency injection.
 
-It also sets up [authentication and authorization](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/authorization/) from the spec: every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`. A [versioned service](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/versioning/) gets models and service interfaces for each version, and [`@list` operations](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/pagination/) get helpers for page links. [File bodies](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/files/) are streamed. Multipart bodies and streaming are not generated yet, and are [planned after 1.0](docs/decisions/0109-move-multipart-and-streaming-after-1-0.md). See the [architecture](docs/architecture.md), the [plan](docs/plan.md) and [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
+It also sets up [authentication and authorization](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/authorization/) from the spec: every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`. A [versioned service](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/versioning/) gets models and service interfaces for each version, and [`@list` operations](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/pagination/) get helpers for page links. [File bodies](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/files/) are streamed. Multipart bodies and streaming are not generated yet. See the [conformance page](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/conformance/) for what is, the [architecture](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/architecture/) for how, and the [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
 Read the [documentation](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/), including the [compatibility policy](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/compatibility/). Links to files and issues in this README need access to the repository.
 
@@ -22,7 +22,7 @@ npm install --save-dev sheridan-typespec-aspnet
 
 Then follow the [quick start](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/quick-start/), which takes an empty folder to a running server.
 
-![TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](docs/images/pipeline.png)
+![TypeSpec files become an intermediate model, from which renderers write a C# server in Minimal API or controller style](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/images/pipeline.png)
 
 ## Options
 

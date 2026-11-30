@@ -3,7 +3,7 @@ title: Quick start
 description: From an empty folder to a running ASP.NET Core server.
 ---
 
-:::caution[Early development]
+:::note
 Multipart bodies and streaming are not generated yet. See [conformance](/conformance/) for what is.
 :::
 

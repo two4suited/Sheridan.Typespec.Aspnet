@@ -20,7 +20,7 @@ The build depends on npm and NuGet packages, the .NET SDK and GitHub Actions, wh
 
 Chosen option: "Dependabot", because the repository is on GitHub, it needs no app or token, and it covers all four.
 
-* Weekly. Minor and patch updates of each kind come in one pull request, and the TypeSpec packages together.
+* Weekly. Minor and patch updates of each kind come in one pull request, and the TypeSpec packages together. All NuGet updates, majors too, come in one, as each test project would otherwise get its own.
 * A version is proposed once it is seven days old.
 * Not proposed: the oldest supported versions of the TypeSpec compiler and libraries, which are then what is tested, the conformance packages, whose recorded outcome changes with them, and a new major of the Node.js types.
 * Nothing merges by itself.
