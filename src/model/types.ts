@@ -204,9 +204,19 @@ export interface PartModel {
   headers: ParameterModel[];
 }
 
+/**
+ * How the values of a body that is not a model are written, when its `@encode` differs from how
+ * they are written without one.
+ */
+export interface BodyEncodingModel {
+  /** The built-in scalar the body holds, itself or in a list or dictionary. */
+  scalar: string;
+  encoding: EncodingModel;
+  source: Type;
+}
+
 export type BodyModel =
-  /** `base64url` marks bytes that JSON holds as base64url text, which no property declares. */
-  | { kind: "single"; type: TypeRef; contentTypes: string[]; base64url?: true }
+  | { kind: "single"; type: TypeRef; contentTypes: string[]; encoded?: BodyEncodingModel }
   | { kind: "file"; isText: boolean; contentTypes: string[] }
   | { kind: "multipart"; parts: PartModel[]; contentTypes: string[] };
 
