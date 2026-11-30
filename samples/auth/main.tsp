@@ -81,6 +81,11 @@ interface Items {
   @post
   write(@body item: Item, @query @maxValue(10) count: int32): void;
 
+  @route("/open-cookie")
+  @useAuth(NoAuth | CookieKey)
+  @post
+  openByCookie(): void;
+
   @route("/by-password")
   @useAuth(BasicAuth)
   @get

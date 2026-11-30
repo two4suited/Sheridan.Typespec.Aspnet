@@ -88,7 +88,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
 | [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted |
-| [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | accepted |
+| [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | superseded in part by [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) |
 | [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | superseded by [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) |
 | [0087](0087-return-iactionresult-from-controller-actions.md) | Return IActionResult from controller actions | accepted |
 | [0088](0088-read-controller-values-with-a-generated-binder.md) | Read controller values with a generated binder | accepted |
@@ -102,7 +102,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0096](0096-warn-that-requirements-are-not-enforced-yet.md) | Warn that declared requirements are not enforced yet | superseded by 0103 |
 | [0097](0097-fail-startup-without-an-authentication-scheme.md) | Fail at startup when sign-in is required and no scheme is registered | accepted |
 | [0098](0098-configure-jwt-bearer-from-the-frameworks-sections.md) | Configure JWT bearer schemes from ASP.NET Core's own sections | accepted |
-| [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | accepted |
+| [0099](0099-judge-keys-and-passwords-with-a-validator-per-scheme.md) | Judge keys and passwords with a validator for each scheme | superseded in part by [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) |
 | [0100](0100-refuse-sign-in-combinations-that-cannot-be-asked.md) | Refuse ways to sign in that cannot be asked of a caller | accepted |
 | [0101](0101-judge-each-operation-with-one-generated-policy.md) | Judge each operation with one generated policy | accepted |
 | [0102](0102-release-alphas-only-when-asked.md) | Release alphas only when the owner asks | accepted |
@@ -142,3 +142,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0136](0136-let-a-host-separate-the-authentication-of-a-service.md) | Let a host separate the authentication of a service | accepted |
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
+| [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |

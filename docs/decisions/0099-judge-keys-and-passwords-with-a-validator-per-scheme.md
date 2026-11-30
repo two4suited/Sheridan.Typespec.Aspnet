@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---
