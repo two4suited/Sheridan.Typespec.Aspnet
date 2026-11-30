@@ -30,5 +30,5 @@ description: Moving from Microsoft's alpha emitter, @typespec/http-server-csharp
 | `output-type: models` | No equivalent: services and routes are generated too |
 | `overwrite` | No equivalent: host files are created once. Delete one to have it written again |
 | `use-swaggerui`, `openapi-path` | No Swagger UI. [`openapi`](/options/) serves a document in development |
-| `http-port`, `https-port` | No equivalent: set the address in your host |
+| `http-port`, `https-port` | No equivalent: set the address in your host, and see [the HTTPS port](/https/#the-https-port) |
 | `skip-format` | Leave it out. It is [deprecated](/options/): accepted with a warning, has no effect, and is removed in 2.0 |

@@ -90,6 +90,8 @@ This writes two things:
 dotnet run --project server/Widgets.Api --urls http://localhost:5199
 ```
 
+This runs the server as in production, over HTTP. At the first request it warns `Failed to determine the https port for redirect`, which is expected here; before you deploy, see [HTTPS](/https/).
+
 ## 5. Call it
 
 In another terminal:
@@ -131,13 +133,14 @@ When you change the spec, compile again. [Regeneration](/regeneration/) says wha
 - [Controllers](/controllers/) instead of Minimal API: set `style: controllers`. See [samples](/samples/).
 - [Service layer](/service-layer/): results, stubs and the request.
 - [Authorization](/authorization/): sign callers in, and say who may call.
+- [HTTPS](/https/): what the host does with HTTP, also behind a proxy.
 - [Options](/options/): folders, names and a test project.
 
 To read the OpenAPI document at `/openapi/v1.json`, run the server in development, for example with the `ASPNETCORE_ENVIRONMENT` variable set to `Development`.
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `Widgets` here: your service namespace, or `project-name`) from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `Widgets` here: your service namespace, or `project-name`) from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. [Enforce HTTPS](/https/#what-a-new-host-does) yourself, as a new host does. See [generated models](/models/) for the JSON settings.
 
 ## Install from a GitHub release
 

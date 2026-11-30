@@ -69,22 +69,38 @@ public class ClosedTests
     private static void Header(AuthenticationBuilder builder, string name) =>
         builder.AddScheme<AuthenticationSchemeOptions, HeaderHandler>(name, _ => { });
 
-    private static void Refuses(Action<IServiceCollection> register)
+    // Whether the host calls Map...Api() or serves the routes itself.
+    private static async Task Refuses(Action<IServiceCollection> register)
     {
-        var app = Build(register);
+        await using var mapped = Build(register);
+        Names(Assert.Throws<InvalidOperationException>(() => mapped.MapClosedApi()));
 
-        var thrown = Assert.Throws<InvalidOperationException>(() => app.MapClosedApi());
+        await using var own = Build(register);
+        MapRoutes(own);
+        Names(await Assert.ThrowsAsync<InvalidOperationException>(() => own.StartAsync()));
+    }
 
+    private static void Names(InvalidOperationException thrown)
+    {
         Assert.Contains("Spec.Closed.Notes.list", thrown.Message);
         Assert.Contains("@useAuth(NoAuth)", thrown.Message);
         Assert.DoesNotContain("Spec.Closed.Notes.open", thrown.Message);
     }
 
-    [Fact]
-    public void DoesNotStartWithoutAWayToSignIn() => Refuses(_ => { });
+    private static void MapRoutes(WebApplication app)
+    {
+#if CONTROLLERS
+        app.MapControllers();
+#else
+        app.MapGroup("").MapNotesEndpoints();
+#endif
+    }
 
     [Fact]
-    public void DoesNotStartWithSeveralSchemesAndNoDefault() =>
+    public Task DoesNotStartWithoutAWayToSignIn() => Refuses(_ => { });
+
+    [Fact]
+    public Task DoesNotStartWithSeveralSchemesAndNoDefault() =>
         Refuses(services =>
         {
             var builder = services.AddAuthentication();

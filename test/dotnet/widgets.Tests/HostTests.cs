@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,6 +124,82 @@ public class ScaffoldedHostTests(WebApplicationFactory<Program> factory)
 #else
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
 #endif
+    }
+}
+
+/// <summary>The scaffolded host sends callers to HTTPS outside development.</summary>
+public class HttpsTests(WebApplicationFactory<Program> factory)
+    : IClassFixture<WebApplicationFactory<Program>>
+{
+    private HttpClient Client(
+        string environment, string origin, params (string Key, string Value)[] settings) =>
+        factory
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment(environment);
+                foreach (var (key, value) in settings)
+                {
+                    builder.UseSetting(key, value);
+                }
+            })
+            .CreateClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                BaseAddress = new Uri(origin),
+            });
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task RedirectsHttpToHttps(string environment)
+    {
+        using var client = Client(environment, "http://api.example.com", ("https_port", "443"));
+
+        using var response = await client.PostAsJsonAsync("/widgets?x=1", new { name = "cog" });
+
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+        Assert.Equal("https://api.example.com/widgets?x=1", response.Headers.Location!.ToString());
+    }
+
+    [Fact]
+    public async Task SendsHstsOverHttps()
+    {
+        using var client = Client("Production", "https://api.example.com");
+
+        using var response = await client.GetAsync("/missing");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(
+            "max-age=2592000",
+            Assert.Single(response.Headers.GetValues("Strict-Transport-Security")));
+    }
+
+    [Theory]
+    [InlineData("Development", "true")]
+    [InlineData("Production", "false")]
+    public async Task ServesHttpInDevelopmentOrWhenTurnedOff(string environment, string enforce)
+    {
+        using var client = Client(
+            environment, "http://api.example.com", ("https_port", "443"), ("EnforceHttps", enforce));
+        using var secure = Client(
+            environment, "https://api.example.com", ("EnforceHttps", enforce));
+
+        using var plain = await client.GetAsync("/missing");
+        using var encrypted = await secure.GetAsync("/missing");
+
+        Assert.Equal(HttpStatusCode.NotFound, plain.StatusCode);
+        Assert.False(encrypted.Headers.Contains("Strict-Transport-Security"));
+    }
+
+    // ASP.NET Core redirects only when it knows where to: the documentation says to name the port.
+    [Fact]
+    public async Task ServesHttpWhenItKnowsNoHttpsPort()
+    {
+        using var client = Client("Production", "http://api.example.com");
+
+        using var response = await client.GetAsync("/missing");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
 
