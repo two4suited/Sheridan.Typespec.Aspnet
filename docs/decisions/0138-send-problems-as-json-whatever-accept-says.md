@@ -60,7 +60,7 @@ A `404`, `405` or `415` that routing answers still follows `Accept`, at the path
 
 ### Confirmation
 
-`test/dotnet/results.Tests`, `validation.Tests`, `auth.Tests` and `binding.Tests` send requests whose `Accept` header excludes JSON, in both styles, to generated endpoints, to endpoints and a controller of the host, and to unknown addresses.
+`test/dotnet/results.Tests`, `validation.Tests`, `auth.Tests` and `binding.Tests` send requests whose `Accept` header excludes JSON to generated endpoints, in both styles. `results.Tests` also sends them to endpoints and a controller of the host, and to unknown addresses.
 
 ## Pros and Cons of the Options
 
