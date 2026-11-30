@@ -162,6 +162,21 @@ public class CrossSiteTests
     }
 
     [Theory]
+    [InlineData("text/plain")]
+    [InlineData("text/html")]
+    [InlineData("application/xml")]
+    public async Task RefusesWithAProblemWhateverIsAccepted(string accept)
+    {
+        var answer = await Ask([.. From(Other, "cross-site"), ("Accept", accept)]);
+
+        Assert.Equal((403, "application/problem+json"), (answer.Status, answer.Type));
+        using var problem = JsonDocument.Parse(answer.Body);
+        Assert.Equal("Forbidden", problem.RootElement.GetProperty("title").GetString());
+        // As any problem the generated writer or ASP.NET Core's writes.
+        Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
+    }
+
+    [Theory]
     [InlineData("api.example.com", "https://api.example.com", 501)]
     [InlineData("api.example.com", "http://API.example.com", 501)]
     [InlineData("api.example.com:443", "https://api.example.com", 501)]

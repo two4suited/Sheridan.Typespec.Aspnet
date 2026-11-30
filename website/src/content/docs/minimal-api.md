@@ -197,9 +197,17 @@ More than six types are nested in `Results<>`. A response with several content t
 | A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
 | A [cross-site request](#cross-site-requests) to a form operation, or with a cookie key | `403` problem, before the body is read |
 | An operation that is not implemented | `501` problem |
-| Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
+| Any other exception | `500` problem outside development, without details; in development, ASP.NET Core shows them |
 
-These also apply to endpoints you add to the host. A problem that lists validation errors is always JSON: `application/problem+json`, or `application/json` when the request's `Accept` header allows no JSON, such as `text/plain`. For other failures, a problem body is written when the request's `Accept` header allows JSON; otherwise ASP.NET Core answers with plain text or no body.
+These also apply to endpoints you add to the host.
+
+For a request that reached a generated endpoint or action, a problem is sent as `application/problem+json` whatever the `Accept` header says, also where it excludes JSON, as `text/plain` or a browser's `text/html` do ([ADR 0138](/decisions/0138-send-problems-as-json-whatever-accept-says/)). This covers binding and validation errors, `401`, `403`, `501` and unhandled errors, whichever code raised them, your middleware and service included. In the `controllers` style, your output formatters, such as XML, do not change these problems. `CustomizeProblemDetails` of `ProblemDetailsOptions` applies to them, and an `IProblemDetailsWriter` you register still writes what it would have written before MVC's and this server's. In development, ASP.NET Core's developer page answers a request that accepts `text/html` with a page showing an unhandled exception.
+
+Elsewhere, ASP.NET Core answers as it otherwise would: a problem where `Accept` allows JSON, and else plain text or no body. This is so for:
+
+- endpoints and controllers of your own;
+- an unknown address;
+- the `404`, `405` and `415` for an unknown route, method or content type, even at the path of a generated route. Routing answers these before it has chosen an endpoint.
 
 ## OpenAPI
 
