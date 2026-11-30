@@ -38,7 +38,6 @@ describe("option defaults", () => {
       mocks: false,
       openapi: true,
       collectionType: "array",
-      skipFormat: false,
     });
     expect(resolved.hostOutputDir).toBe(resolvePath(resolved.projectRoot, "server"));
   });
@@ -178,6 +177,45 @@ describe("option validation", () => {
     );
 
     expectDiagnosticEmpty(diagnostics);
+  });
+});
+
+describe("skip-format", () => {
+  const warning = {
+    code: "sheridan-typespec-aspnet/deprecated-option",
+    severity: "warning" as const,
+    message: /"skip-format" is deprecated: it has no effect, and is removed in 2\.0/,
+  };
+
+  it.each([true, false])("is accepted as %s, with a warning", async (value) => {
+    const [result, diagnostics] = await EmitterTester.compileAndDiagnose(
+      service,
+      withOptions({ "skip-format": value }),
+    );
+    const [without, none] = await EmitterTester.compileAndDiagnose(service);
+
+    expectDiagnostics(diagnostics, warning);
+    expectDiagnosticEmpty(none);
+    expect(Object.keys(result.outputs)).not.toEqual([]);
+    expect(result.outputs).toEqual(without.outputs);
+  });
+
+  it("is reported when the host is not scaffolded", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      service,
+      withOptions({ "scaffold-host": false, "skip-format": true }),
+    );
+
+    expectDiagnostics(diagnostics, warning);
+  });
+
+  it("is still checked", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      service,
+      withOptions({ "skip-format": "yes" }),
+    );
+
+    expectDiagnostics(diagnostics, { code: "invalid-schema" });
   });
 });
 
