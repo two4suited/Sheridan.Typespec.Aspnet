@@ -83,6 +83,70 @@ describe("authentication", () => {
     expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/duplicate-scheme");
   });
 
+  describe.each(["minimal", "controllers"] as const)("of several services, %s", (style) => {
+    const services = async (code: string) => {
+      const [{ outputs }, diagnostics] = await HttpTester.emit("sheridan-typespec-aspnet", {
+        "project-name": "Both",
+        style,
+      }).compileAndDiagnose(code);
+      expect(diagnostics).toEqual([]);
+      return outputs;
+    };
+
+    it("lets a host give each its own handlers for the schemes they share", async () => {
+      const outputs = await services(`
+        model Key is ApiKeyAuth<ApiKeyLocation.header, "x-key">;
+        @service @useAuth(BearerAuth | Key) namespace One {
+          @route("/one") op read(): void;
+          @route("/own") @useAuth(BasicAuth) op own(): void;
+        }
+        @service @useAuth(BearerAuth | Key) namespace Two.Inner {
+          @route("/two") op read(): void;
+        }
+      `);
+
+      expect(getFile(outputs, "BothApiExtensions.cs")).toContain("SeparateBothAuthentication(");
+      const setup = getFile(outputs, "Authentication/AuthenticationSetup.cs");
+      expect(setup).toContain('builder.AddJwtBearer("One.BearerAuth"');
+      expect(setup).toContain('builder.AddJwtBearer("Two.Inner.BearerAuth"');
+      expect(setup).toContain('GetRequiredKeyedService<IKeyValidator>("Two.Inner.Key")');
+      expect(setup).toContain('"Name one of: One, Two.Inner."');
+      // A scheme no other service names is that service's own already.
+      expect(setup).not.toContain("One.BasicAuth");
+      const policies = getFile(outputs, "Authorization/Policies.cs");
+      expect(policies).toContain('Own(separated, "One", [[new("BearerAuth", [])]');
+      expect(policies).toContain('Own(separated, "Two.Inner", ');
+    });
+
+    it("checks the validators of a separated service at startup", async () => {
+      const outputs = await services(`
+        @service @useAuth(BasicAuth) namespace One { @route("/one") op read(): void; }
+        @service @useAuth(BasicAuth) namespace Two { @route("/two") op read(): void; }
+      `);
+
+      expect(getFile(outputs, "BothApiExtensions.cs")).toContain("RequireConfiguration(");
+      expect(getFile(outputs, "Authentication/AuthenticationSetup.cs")).toContain(
+        "RequireOwnValidators(provider);",
+      );
+    });
+
+    it("offers nothing where no scheme is shared", async () => {
+      const outputs = await services(`
+        @service @useAuth(BearerAuth) namespace One { @route("/one") op read(): void; }
+        @service @useAuth(BasicAuth) namespace Two { @route("/two") op read(): void; }
+      `);
+
+      expect(Object.values(outputs).join()).not.toContain("Separate");
+    });
+  });
+
+  // The versions of a service are one service, which shares nothing with itself.
+  it("offers nothing to a single service", async () => {
+    const outputs = await emit("@useAuth(BearerAuth)");
+
+    expect(Object.values(outputs).join()).not.toContain("Separate");
+  });
+
   it.each(["", "@useAuth(NoAuth)"])("adds nothing for %s", async (auth) => {
     const outputs = await emit(auth);
 
