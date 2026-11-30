@@ -11,8 +11,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Xunit;
@@ -68,7 +70,8 @@ public class PolicyTests
         string? token = null,
         string? key = null,
         bool mapped = true,
-        Action<IServiceCollection>? also = null)
+        Action<IServiceCollection>? also = null,
+        bool ownMapping = false)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -93,7 +96,15 @@ public class PolicyTests
         also?.Invoke(builder.Services);
         await using var app = builder.Build();
         app.UseAuthApi();
-        app.MapAuthApi();
+        if (ownMapping)
+        {
+            MapRoutes(app);
+        }
+        else
+        {
+            app.MapAuthApi();
+        }
+
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         using var request = new HttpRequestMessage(HttpMethod.Get, Routes[operation]);
@@ -221,14 +232,14 @@ public class PolicyTests
         Assert.Equal(401, await Ask("list", key: "right"));
 
     [Fact]
-    public void DoesNotStartWithAPolicyThatChoosesSchemes() =>
+    public Task DoesNotStartWithAPolicyThatChoosesSchemes() =>
         Refuses("Staff", services => services.AddAuthorizationBuilder()
             .AddPolicy("Adults", policy => policy.RequireAuthenticatedUser())
             .AddPolicy("Staff", policy => policy.AddAuthenticationSchemes("QueryKey").RequireAuthenticatedUser()));
 
     // Declared after the generated ones, it would take its place, whatever the case of its name.
     [Fact]
-    public void DoesNotStartWithAPolicyInPlaceOfAGeneratedOne() =>
+    public Task DoesNotStartWithAPolicyInPlaceOfAGeneratedOne() =>
         Refuses("Spec.Auth.Items.needsRole", services =>
         {
             Declared.Policies(services);
@@ -237,26 +248,117 @@ public class PolicyTests
         });
 
     [Fact]
-    public void DoesNotStartWithoutAPolicyTheSpecNames() =>
+    public Task DoesNotStartWithoutAPolicyTheSpecNames() =>
         Refuses("Staff", services => services.AddAuthorizationBuilder()
             .AddPolicy("Adults", policy => policy.RequireAuthenticatedUser()));
 
-    /// <summary>A host declaring these policies stops, saying which is at fault.</summary>
-    private static void Refuses(string named, Action<IServiceCollection> declare)
+    // A host may serve the routes itself, with Map...Api() never called.
+    [Theory]
+    [InlineData("list", null, 401)]
+    [InlineData("needsRole", "viewer", 403)]
+    [InlineData("needsRole", "admin", 200)]
+    public async Task JudgesCallersOfRoutesTheHostMaps(string operation, string? role, int status) =>
+        Assert.Equal(status, await Ask(
+            operation, role is null ? null : Token(("role", role)), ownMapping: true));
+
+    // A host built without WebApplication cannot call Map...Api() at all.
+    [Fact]
+    public async Task DoesNotStartAGenericHostWithAPolicyInPlaceOfAGeneratedOne()
+    {
+        using var host = new HostBuilder()
+            .ConfigureWebHost(web => web
+                .UseKestrel()
+                .UseUrls("http://127.0.0.1:0")
+                .ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    Register(services);
+                    Declared.Policies(services);
+                    services.AddAuthorizationBuilder()
+                        .AddPolicy("Spec.Auth.Items.needsRole", policy => policy.RequireAssertion(_ => true));
+                })
+                .Configure(app =>
+                {
+                    app.UseRouting();
+                    app.UseAuthentication();
+                    app.UseAuthorization();
+                    app.UseEndpoints(MapRoutes);
+                }))
+            .Build();
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync());
+
+        Assert.Contains("Spec.Auth.Items.needsRole", thrown.Message);
+    }
+
+    // IIS in-process captures startup errors: the app then starts, and must serve no route.
+    [Fact]
+    public async Task ServesNothingWhereStartupErrorsAreCaptured()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
-        builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "items";
-        builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
-        builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "items";
-        builder.Services.AddAuthApi();
-        builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
-        Validators.Add(builder.Services);
-        declare(builder.Services);
-        var app = builder.Build();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.WebHost.CaptureStartupErrors(true);
+        Register(builder.Services);
+        Declared.Policies(builder.Services);
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("Spec.Auth.Items.needsRole", policy => policy.RequireAssertion(_ => true));
+        await using var app = builder.Build();
+        app.UseAuthApi();
+        MapRoutes(app);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
-        var thrown = Assert.Throws<InvalidOperationException>(() => app.MapAuthApi());
+        foreach (var operation in new[] { "needsRole", "open" })
+        {
+            using var response = await client.GetAsync(Routes[operation]);
 
-        Assert.Contains(named, thrown.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(500, (int)response.StatusCode);
+        }
+    }
+
+    private static void MapRoutes(IEndpointRouteBuilder routes)
+    {
+#if CONTROLLERS
+        routes.MapControllers();
+#else
+        routes.MapGroup("").MapItemsEndpoints();
+#endif
+    }
+
+    private static void Register(IServiceCollection services)
+    {
+        services.AddAuthApi();
+        services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
+        Validators.Add(services);
+    }
+
+    /// <summary>
+    /// A host declaring these policies stops, saying which is at fault, whether it calls
+    /// Map...Api() or serves the routes itself.
+    /// </summary>
+    private static async Task Refuses(string named, Action<IServiceCollection> declare)
+    {
+        WebApplication Build()
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.Configuration["Authentication:Schemes:BearerAuth:Authority"] = "https://login.example.com";
+            builder.Configuration["Authentication:Schemes:BearerAuth:ValidAudiences:0"] = "items";
+            builder.Configuration["Authentication:Schemes:Scoped:Authority"] = "https://login.example.com";
+            builder.Configuration["Authentication:Schemes:Scoped:ValidAudiences:0"] = "items";
+            Register(builder.Services);
+            declare(builder.Services);
+            return builder.Build();
+        }
+
+        await using var mapped = Build();
+        var atMapping = Assert.Throws<InvalidOperationException>(() => mapped.MapAuthApi());
+        Assert.Contains(named, atMapping.Message, StringComparison.OrdinalIgnoreCase);
+
+        await using var own = Build();
+        own.UseAuthApi();
+        MapRoutes(own);
+        var atStart = await Assert.ThrowsAsync<InvalidOperationException>(() => own.StartAsync());
+        Assert.Contains(named, atStart.Message, StringComparison.OrdinalIgnoreCase);
     }
 }
