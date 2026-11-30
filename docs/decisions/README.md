@@ -133,6 +133,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
 | [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted |
+| [0130](0130-refuse-an-enum-cookie-holding-a-comma.md) | Refuse an enum cookie holding a comma | accepted |
 | [0133](0133-check-authorization-as-the-app-starts.md) | Check authorization as the app starts, however routes are mapped | accepted |
 | [0134](0134-leave-other-startup-checks-with-mapping.md) | Leave the service and token setting checks with `Map<Name>Api()` | accepted |
 | [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |

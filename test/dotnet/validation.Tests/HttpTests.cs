@@ -549,6 +549,37 @@ public class HttpTests(Server server) : IClassFixture<Server>
         ("x-days", "Mon, 06 May 2024 07:08:09 GMT"),
         ("Cookie", "colors=a; least=3; mark=ab")));
 
+    // A list of names is no value of an enum cookie, which is not read as one not sent.
+    [Theory]
+    [InlineData("color=red,dark-blue")]
+    [InlineData("least=3; color=red,dark-blue; mark=ab")]
+    public async Task RefusesACookieListingEnumNamesBesideConstrainedOnes(string cookies)
+    {
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(
+            With(Post("/combined", GoodThing), ("Cookie", cookies)));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        // It cannot be read, so no list of errors names it.
+        Assert.False(problem.RootElement.TryGetProperty("errors", out _));
+        Assert.Equal(before, Counter.Calls);
+    }
+
+    // It is read after validation, so the constraints a request breaks are listed first, as
+    // beside a name the enum does not declare.
+    [Theory]
+    [InlineData("color=red,dark-blue")]
+    [InlineData("color=green")]
+    public Task ListsBrokenConstraintsBeforeAnEnumCookieThatCannotBeRead(string cookie) => Names(
+        With(Post("/combined?tags=a,b", BadThing), ("Cookie", $"least=2; {cookie}")),
+        "code", "least", "tags");
+
+    [Fact]
+    public Task AcceptsAnEnumCookieBesideConstrainedOnes() => Accepts(With(
+        Post("/combined", GoodThing), ("Cookie", "least=3; color=dark-blue; mark=ab")));
+
     private static HttpRequestMessage Note(string path, string text) =>
         new(HttpMethod.Post, path)
         {

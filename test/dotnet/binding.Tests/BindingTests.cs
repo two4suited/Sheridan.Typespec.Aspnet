@@ -254,6 +254,32 @@ public class BindingTests(Server server) : IClassFixture<Server>
         {"name":"n","at":"2024-05-06T07:08:09+00:00","count":2,"session":"s","visits":9}
         """);
 
+    [Theory]
+    [InlineData("needed=red,dark-blue")]
+    [InlineData("needed=red; color=red,dark-blue")]
+    [InlineData("needed=red; color=red, dark-blue")]
+    [InlineData("needed=red; color=red,")]
+    [InlineData("needed=red; color=\"red,dark-blue\"")]
+    [InlineData("needed=red; color=red%2Cdark-blue")]
+    [InlineData("needed=red; Color=red,dark-blue")]
+    [InlineData("needed=red; color=red; color=red,dark-blue")]
+    [InlineData("needed=red; fallback=red,dark-blue")]
+    [InlineData("needed=red; level=1,2")]
+    [InlineData("needed=red; shade=light,dark")]
+    public Task RefusesACookieListingEnumNames(string cookies) =>
+        Refuses(Request("GET", "/echo/enum-cookies", headers: [("Cookie", cookies)]));
+
+    [Theory]
+    [InlineData(
+        "needed=red; color=dark-blue; fallback=dark-blue; level=2; shade=dark",
+        """{"needed":"red","color":"dark-blue","fallback":"dark-blue","level":2,"shade":"dark"}""")]
+    // A comma in a cookie the operation does not take is no concern of it.
+    [InlineData(
+        "needed=dark-blue; other=a,b",
+        """{"needed":"dark-blue","color":null,"fallback":"red","level":null,"shade":null}""")]
+    public Task BindsEnumCookies(string cookies, string expected) => Receives(
+        Request("GET", "/echo/enum-cookies", headers: [("Cookie", cookies)]), expected);
+
     [Fact]
     public Task ReadsListsOfHttpDatesAndTheirDefaults() => Receives(
         Request("GET", "/echo/dates?count=1", headers:

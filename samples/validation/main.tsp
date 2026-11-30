@@ -122,6 +122,11 @@ interface Things {
   @patch update(@body patch: MergePatchUpdate<Thing>): void;
 }
 
+enum Color {
+  Red: "red",
+  DarkBlue: "dark-blue",
+}
+
 @route("/combined")
 @post
 op combine(
@@ -132,6 +137,7 @@ op combine(
   @header("x-days") @maxItems(1) days?: utcDateTime[],
   @cookie @maxItems(1) colors?: string[],
   @cookie @minValue(3) least?: int32,
+  @cookie color?: Color,
 
   @cookie
   @minLength(2)

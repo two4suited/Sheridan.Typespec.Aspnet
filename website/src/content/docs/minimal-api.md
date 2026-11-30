@@ -51,7 +51,7 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | Date and time headers | HTTP dates, such as `Mon, 06 May 2024 07:08:09 GMT`, unless encoded otherwise; a list of them is separated by commas too |
 | Lists | One value separated by commas; header items are trimmed |
 | Query lists with `explode` | Repeated values, as in `?id=1&id=2`. None sent is an empty list if required, and otherwise `null` or the default |
-| Cookies | From the request |
+| Cookies | From the request. One holding an enum is refused with 400 if it has a comma, as in `red,dark-blue`; ASP.NET Core would otherwise read it as not sent. Other cookies with a bare comma, lists among them, still count as not sent ([issue 268](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/268)) |
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |
 | Text and byte bodies | The whole body, for operations declaring such a content type; text in the charset the request names, else UTF-8 |
 | Form and XML bodies | [Turned into JSON](#form-and-xml-bodies), then read and checked as JSON is |
@@ -80,7 +80,7 @@ Any website can make a browser send a form to your server. If your host signs us
 
 ## Validation
 
-A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. One problem lists everything a request breaks: its body, its parameters, lists among them, and its cookies. A value that cannot be read at all, such as text where a number belongs, is refused before that, without a list. Errors are listed by the name of the C# parameter or property.
+A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. One problem lists everything a request breaks: its body, its parameters, lists among them, and its cookies. A value that cannot be read at all, such as text where a number belongs, is refused without a list. A cookie without a constraint, such as an enum, is read after validation, so what is wrong with it is told only once the rest is valid. Errors are listed by the name of the C# parameter or property.
 
 ASP.NET Core cannot check a cookie, or a body sent as text, on its own. A handler of an operation that constrains one takes a generated `<Operation>Checks` parameter, which has its checks run with the others ([ADR 0129](/decisions/0129-run-hand-checks-in-aspnet-validation/)). A test that calls such a handler can pass `new()`, as the handler checks the values it reads too.
 
