@@ -120,9 +120,15 @@ More than six types are nested in `Results<>`. A response with several content t
 | An unknown route, method or content type | `404`, `405` or `415` problem |
 | A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
 | An operation that is not implemented | `501` problem |
-| Any other exception | `500` problem outside development, without details; ASP.NET Core's developer page in development |
+| Any other exception | `500` problem outside development, without details; in development, ASP.NET Core shows them |
 
-These also apply to endpoints you add to the host. A problem that lists validation errors is always JSON: `application/problem+json`, or `application/json` when the request's `Accept` header allows no JSON, such as `text/plain`. For other failures, a problem body is written when the request's `Accept` header allows JSON; otherwise ASP.NET Core answers with plain text or no body.
+These also apply to endpoints you add to the host.
+
+Each problem in this table is sent as `application/problem+json` whatever the request's `Accept` header says, also where it excludes JSON, as `text/plain` or a browser's `text/html` do ([ADR 0138](/decisions/0138-send-problems-as-json-whatever-accept-says/)). `CustomizeProblemDetails` of `ProblemDetailsOptions` applies to it as to any other. The exceptions:
+
+- In development, ASP.NET Core's developer page answers a request that accepts `text/html` with a page showing the unhandled exception. Other requests get a `500` problem that holds its details.
+- An `IProblemDetailsWriter` you register writes the problems it says it can, in its own format.
+- MVC writes the problems of controllers of your own, with your output formatters. Those of the generated controllers stay JSON.
 
 ## OpenAPI
 

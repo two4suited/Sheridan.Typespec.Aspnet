@@ -2,9 +2,28 @@ import type { SeparableService } from "./authentication.js";
 import { registrationLine, type Registration } from "./stubs.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
-// ASP.NET Core's own writer declines a request whose Accept header excludes JSON. This writes
-// the problems it and the others decline, as it writes them (ADR 0138).
-const jsonProblemWriter = `    // ASP.NET Core writes a problem only where the request's Accept header allows JSON, and
+/**
+ * ASP.NET Core's own writer declines a request whose Accept header excludes JSON. This writes the
+ * problems it and the others decline, as it writes them (ADR 0138). With controllers, it also takes
+ * those of a generated action from MVC's writer, which follows the host's output formatters.
+ */
+function jsonProblemWriter(rootNamespace: string, controllers: boolean): string {
+  const generated = controllers
+    ? `
+                // MVC would write the problem of a generated action as the host's formatters
+                // allow, as XML where the host adds that.
+                var endpoint = global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(
+                    context.HttpContext);
+                var generated = endpoint?.Metadata
+                    .GetMetadata<global::${rootNamespace}.Requests.BodilessResponsesAttribute>() is not null;`
+    : "";
+  const asked = controllers
+    ? `(!generated
+                            || writer.GetType().Assembly
+                                != typeof(global::Microsoft.AspNetCore.Mvc.ControllerBase).Assembly)
+                        && writer.CanWrite(context)`
+    : "writer.CanWrite(context)";
+  return `    // ASP.NET Core writes a problem only where the request's Accept header allows JSON, and
     // otherwise answers with text or nothing. This writes what no other writer takes.
     private sealed class JsonProblemWriter : global::Microsoft.AspNetCore.Http.IProblemDetailsWriter
     {
@@ -22,13 +41,13 @@ const jsonProblemWriter = `    // ASP.NET Core writes a problem only where the r
 
             items[Asking] = null;
             try
-            {
+            {${generated}
                 var writers = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
                     .GetServices<global::Microsoft.AspNetCore.Http.IProblemDetailsWriter>(
                         context.HttpContext.RequestServices);
                 foreach (var writer in writers)
                 {
-                    if (writer.CanWrite(context))
+                    if (${asked})
                     {
                         return false;
                     }
@@ -67,6 +86,7 @@ const jsonProblemWriter = `    // ASP.NET Core writes a problem only where the r
                     cancellationToken: http.RequestAborted));
         }
     }`;
+}
 
 /**
  * The three extensions a host calls (ADR 0033). Everything a later feature needs to register or
@@ -100,6 +120,8 @@ export function renderApiSetup(
   },
 ): string {
   const hasServices = required.length > 0;
+  const problemWriter = `global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Singleton<
+                global::Microsoft.AspNetCore.Http.IProblemDetailsWriter, JsonProblemWriter>()`;
   const register = [
     `        global::${rootNamespace}.Serialization.JsonSetup.AddGeneratedJson(services);`,
     ...(hasServices
@@ -110,10 +132,17 @@ export function renderApiSetup(
   ];
   register.push(
     "        global::Microsoft.Extensions.DependencyInjection.ProblemDetailsServiceCollectionExtensions.AddProblemDetails(services);",
-    `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
+    endpoints.controllers
+      ? `        if (!global::System.Linq.Enumerable.Any(
             services,
-            global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Singleton<
-                global::Microsoft.AspNetCore.Http.IProblemDetailsWriter, JsonProblemWriter>());`,
+            found => !found.IsKeyedService && found.ImplementationType == typeof(JsonProblemWriter)))
+        {
+            // First, so that it is asked before MVC's writer, whenever MVC was added.
+            services.Insert(0, ${problemWriter});
+        }`
+      : `        global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddEnumerable(
+            services,
+            ${problemWriter});`,
   );
   if (endpoints.authentication) {
     register.push(
@@ -434,7 +463,7 @@ ${
         }
     }
 ${writeProblem}
-${jsonProblemWriter}
+${jsonProblemWriter(rootNamespace, endpoints.controllers === true)}
 }`,
     usings,
   );

@@ -366,6 +366,8 @@ It cannot describe a C# union that holds itself through a model, so `recursive-u
 
 `Use<Name>Api()` adds the exception handler outside development, status code pages and a middleware that turns binding failures into problems. A filter on the API's route group turns status code pages off once a request is bound, and a generated resource filter does so for each controller, so declared responses keep their bodies ([ADR 0076](decisions/0076-answer-failures-with-problem-details.md)) while a `401` or `403`, answered before either, gets a problem ([ADR 0103](decisions/0103-guard-every-generated-route.md)).
 
+ASP.NET Core writes a problem only for a request whose `Accept` header allows JSON. `Add<Name>Api()` therefore registers a writer of problems, nested in `<Name>ApiExtensions`, which takes those no other writer takes and writes them as the framework's does, so that every problem is `application/problem+json` ([ADR 0138](decisions/0138-send-problems-as-json-whatever-accept-says.md)). With `controllers`, it is asked before MVC's writer and takes the problems of generated actions from it, whatever output formatters the host adds.
+
 ![A request is bound and validated by generated code (invalid input gets a 400 problem details response), which calls your service. The service returns one case of a result union, and a generated switch turns it into an HTTP response](images/request-flow.png)
 
 - Invalid input returns 400 with problem details.

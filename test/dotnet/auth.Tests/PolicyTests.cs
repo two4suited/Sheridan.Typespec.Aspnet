@@ -76,7 +76,8 @@ public class PolicyTests
         Action<IServiceCollection>? also = null,
         bool ownMapping = false,
         string? accept = null,
-        List<string>? problems = null)
+        List<string>? problems = null,
+        Action<IServiceCollection>? first = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -89,6 +90,7 @@ public class PolicyTests
             builder.Configuration[$"{section}:SigningKeys:0:Value"] = Convert.ToBase64String(Key);
         }
 
+        first?.Invoke(builder.Services);
         builder.Services.AddAuthApi();
         builder.Services.AddSingleton(DispatchProxy.Create<IItemsService, NoItems>());
         Validators.Add(builder.Services);
@@ -160,6 +162,30 @@ public class PolicyTests
 
         Assert.Equal(problems.Take(2), problems.Skip(2));
     }
+
+#if CONTROLLERS
+    // MVC's writer would answer with XML, whether the host added MVC before or after the API.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RefusesWithJsonWhereTheHostAddsXml(bool before)
+    {
+        Action<IServiceCollection> xml = services => Microsoft.Extensions.DependencyInjection
+            .MvcXmlMvcBuilderExtensions.AddXmlSerializerFormatters(services.AddControllers());
+
+        Assert.Equal(401, await Ask(
+            "list",
+            accept: "application/xml",
+            also: before ? null : xml,
+            first: before ? xml : null));
+        Assert.Equal(403, await Ask(
+            "needsRole",
+            Token(("role", "viewer")),
+            accept: "application/xml",
+            also: before ? null : xml,
+            first: before ? xml : null));
+    }
+#endif
 
     [Fact]
     public async Task LetsAnyoneCallWhatTheSpecLeavesOpen()
