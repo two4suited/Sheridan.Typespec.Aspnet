@@ -67,7 +67,7 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 }
 ```
 
-A new host has an empty section to fill in. The server does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
+A new host has an empty section to fill in. The server, which calls `Map<Name>Api()`, does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
 ### API keys and Basic authentication
 
@@ -96,7 +96,7 @@ builder.Services.SeparateShopAuthentication("Admin");
 
 The name is the service's namespace as the spec writes it, such as `Admin` or `Contoso.Admin`. The method is generated where two or more services share a scheme name, and throws for a name that shares none. Each scheme the service shares then has a handler named `<service>.<scheme>`, and only that handler signs a caller in to the service:
 
-- **Tokens:** configure it in a section of its own. The app does not start without it.
+- **Tokens:** configure it in a section of its own. `Map<Name>Api()` fails without it, and a handler left unconfigured refuses every token.
 
   ```json
   {
@@ -109,7 +109,7 @@ The name is the service's namespace as the spec writes it, such as `Admin` or `C
   }
   ```
 
-- **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and the app does not start without the keyed one.
+- **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
 
   ```csharp
   builder.Services.AddKeyedScoped<IApiKeyAuthValidator, AdminKeyValidator>("Admin.ApiKeyAuth");
@@ -118,7 +118,7 @@ The name is the service's namespace as the spec writes it, such as `Admin` or `C
 Keep in mind:
 
 - Separate handlers refuse each other's credentials only if you configure them differently. Two with the same authority and audience, or one validator, accept the same callers.
-- Separate each service that should differ. Those you do not name keep sharing. The shared handlers are still checked at startup, so if you separate every service, configure them too, or leave one service on them.
+- Separate each service that should differ. Those you do not name keep sharing. `Map<Name>Api()` still checks the shared handlers, so if you separate every service, configure them too, or leave one service on them.
 - A scheme only one service names is its own already, and keeps its name.
 - Operations that declare no way to sign in use your default scheme, whichever service they are in.
 - The versions of a [versioned service](/versioning/) are one service.
@@ -167,7 +167,8 @@ builder.Services.AddAuthorizationBuilder()
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
 
 - **CORS:** call `app.UseCors(...)` before `Use<Name>Api()`. After it, a browser gets a `401` or `403` without CORS headers, and sees a CORS error instead.
-- **Call `Map<Name>Api()`.** It checks your policies and the default scheme before the app starts. A host that maps the routes itself skips those checks: a missing policy or default scheme then fails only when a request arrives, and a policy of yours that takes a generated policy's name, or that chooses its own schemes, is not noticed and can let in callers the spec refuses.
+- **Startup checks:** the app does not start when a policy the spec names is missing or chooses its own schemes, when a policy of yours takes a generated policy's name, or when a default scheme is needed and there is none. These are checked however you map the routes: by `Map<Name>Api()` when you call it, and for every host as the app starts, by what `Add<Name>Api()` registers ([ADR 0133](/decisions/0133-check-authorization-as-the-app-starts/)). All the spec's policies are checked, even if you map only some routes, or none. Where the server captures startup errors, as IIS does in-process, the app starts but answers every request with an error.
+- **Call `Map<Name>Api()`** all the same. A host that maps the routes itself is not told at startup of a [token scheme left unconfigured](#authentication), which then refuses every token, of a [separated service](#several-services) without a validator of its own, whose calls then fail, or of a [service](/service-layer/#registration) that is not registered ([ADR 0134](/decisions/0134-leave-other-startup-checks-with-mapping/)).
 - Serve the API over HTTPS only. The server does not enforce it.
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.

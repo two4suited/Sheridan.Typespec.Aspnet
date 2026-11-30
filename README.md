@@ -26,7 +26,7 @@ Then follow the [quick start](https://brianpsheridan.com/Sheridan.Typespec.Aspne
 
 ## Options
 
-Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All are checked. `skip-format` is accepted and has no effect yet; every other option changes the output.
+Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All are checked, and every option changes the output except `skip-format`, which is deprecated.
 
 | Option | Values | Default |
 |---|---|---|
@@ -39,7 +39,9 @@ Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All ar
 | `mocks` | `true`, `false` | `false` |
 | `openapi` | `true`, `false` | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
-| `skip-format` | `true`, `false` | `false` |
+| `skip-format` | Deprecated, with no effect: `true`, `false` | `false` |
+
+`skip-format` is still accepted, so older settings keep working, but setting it to either value reports a warning. It is [removed in 2.0](docs/decisions/0137-deprecate-skip-format.md).
 
 With `scaffold-host: false`, turning on `scaffold-tests`, `mocks` or `host-output-dir` reports a warning. The defaults are recorded in [ADR 0034](docs/decisions/0034-choose-emitter-option-defaults.md).
 

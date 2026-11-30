@@ -177,6 +177,9 @@ internal static class AuthorizationSetup
     public static IServiceCollection AddGeneratedAuthorization(IServiceCollection services)
     {
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IAuthorizationHandler, SpecHandler>());
+        // Map...Api() makes the checks below, but a host can serve the routes without calling it.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<
+            global::Microsoft.AspNetCore.Hosting.IStartupFilter, AuthorizationStartupCheck>());
 ${register}
     }
 
@@ -244,7 +247,7 @@ ${
 ${
   generatedSchemes.length
     ? `
-    // Asked of each call too, for a host that serves the routes without Map...Api().
+    // Asked of each call too, as schemes can be added and removed while the app runs.
     internal static async Task<bool> TakesUnchosen(IServiceProvider provider)
     {
         var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
@@ -288,6 +291,21 @@ ${own}
             policy.RequireAuthenticatedUser();
             policy.AddRequirements(new SpecRequirement(ways, needs));
         });
+}
+
+/// <summary>
+/// Checks the host's policies and default scheme as the app starts, however its routes are mapped.
+/// </summary>
+internal sealed class AuthorizationStartupCheck : global::Microsoft.AspNetCore.Hosting.IStartupFilter
+{
+    public Action<global::Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(
+        Action<global::Microsoft.AspNetCore.Builder.IApplicationBuilder> next) =>
+        app =>
+        {
+            // After the host has set up its pipeline, and before any request is taken.
+            next(app);
+            AuthorizationSetup.RequirePolicies(app.ApplicationServices);
+        };
 }
 
 /// <summary>A way of signing in, and the scopes it must give.</summary>

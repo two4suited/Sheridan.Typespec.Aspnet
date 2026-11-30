@@ -25,7 +25,7 @@ Chosen option: "Let a host separate a service, sharing until it does", because e
 * Where two or more services name a scheme alike, the generated project has `Separate<Name>Authentication("<service namespace>")`.
 * The service then gets a handler of its own for each scheme it shares, named `<service namespace>.<scheme>`, and its policies ask those. A scheme only it names stays as it is.
 * A bearer handler is configured from `Authentication:Schemes:<service namespace>.<scheme>`. An API key or Basic handler asks the validator registered with the handler's name as its key.
-* A separated handler never falls back to the shared one. `Map<Name>Api()` fails when its tokens or validator are not configured.
+* A separated handler never falls back to the shared one. `Map<Name>Api()` fails when its tokens or validator are not configured. As [ADR 0134](0134-leave-other-startup-checks-with-mapping.md) decides for these checks, they do not run in a host that maps the routes itself: its unconfigured handler refuses every token, and a call needing the missing validator fails.
 * A name that no sharing service has throws at once. Asking twice changes nothing, and the call may come before or after `Add<Name>Api()`.
 * The versions of a versioned service are one service.
 * Operations that declare no way to sign in still use the host's default scheme.
@@ -34,7 +34,7 @@ Chosen option: "Let a host separate a service, sharing until it does", because e
 ### Consequences
 
 * Good, because a host that changes nothing behaves as before.
-* Good, because a mistaken name or a missing setting stops the host rather than sharing silently.
+* Good, because a mistaken name stops the host, and a missing setting or validator lets no caller in rather than sharing silently.
 * Bad, because sharing remains the default, and a developer has to know to separate services.
 * Bad, because two services given the same authority, audience or validator accept the same credentials, which nothing checks.
 * Bad, because a key or Basic validator of a separated service is registered in another way than the shared one.
