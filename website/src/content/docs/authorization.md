@@ -37,7 +37,7 @@ namespace Admin {
 
 ## Authentication
 
-`Add<Name>Api()` adds a handler for each scheme of the spec, named after it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
+`Add<Name>Api()` adds a handler for each scheme of the spec, named after it and [shared by the services](#several-services) that name it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
 
 ### Combining schemes
 
@@ -84,6 +84,44 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. The app does not start until each validator is registered; the message gives the line.
 
 A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over HTTPS only. A browser sends cookies from other sites too, so protect cookie keys against cross-site requests ([ADR 0099](/decisions/0099-judge-keys-and-passwords-with-a-validator-per-scheme/)).
+
+## Several services
+
+Services of one spec that name a scheme alike share its handler, settings and validator, so a token, key or password accepted by one is accepted by the others. Where they should trust different callers, give a service handlers of its own ([ADR 0136](/decisions/0136-let-a-host-separate-the-authentication-of-a-service/)):
+
+```csharp
+builder.Services.AddShopApi();
+builder.Services.SeparateShopAuthentication("Admin");
+```
+
+The name is the service's namespace as the spec writes it, such as `Admin` or `Contoso.Admin`. The method is generated where two or more services share a scheme name, and throws for a name that shares none. Each scheme the service shares then has a handler named `<service>.<scheme>`, and only that handler signs a caller in to the service:
+
+- **Tokens:** configure it in a section of its own. The app does not start without it.
+
+  ```json
+  {
+    "Authentication": {
+      "Schemes": {
+        "BearerAuth": { "Authority": "https://login.example.com", "ValidAudiences": ["shop"] },
+        "Admin.BearerAuth": { "Authority": "https://login.example.com", "ValidAudiences": ["admin"] }
+      }
+    }
+  }
+  ```
+
+- **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and the app does not start without the keyed one.
+
+  ```csharp
+  builder.Services.AddKeyedScoped<IApiKeyAuthValidator, AdminKeyValidator>("Admin.ApiKeyAuth");
+  ```
+
+Keep in mind:
+
+- Separate handlers refuse each other's credentials only if you configure them differently. Two with the same authority and audience, or one validator, accept the same callers.
+- Separate each service that should differ. Those you do not name keep sharing. The shared handlers are still checked at startup, so if you separate every service, configure them too, or leave one service on them.
+- A scheme only one service names is its own already, and keeps its name.
+- Operations that declare no way to sign in use your default scheme, whichever service they are in.
+- The versions of a [versioned service](/versioning/) are one service.
 
 ## Who may call an operation
 
@@ -133,7 +171,7 @@ builder.Services.AddAuthorizationBuilder()
 - Serve the API over HTTPS only. The server does not enforce it.
 - A caller who may not call is told so before any value is read or checked. A request for no route, or with a verb or content type no operation takes, is answered `404`, `405` or `415` without a sign-in.
 - A bearer token that is refused is explained in the `WWW-Authenticate` header, as ASP.NET Core does; set `IncludeErrorDetails = false` on the scheme to leave that out.
-- Services of one spec that name a scheme alike share its handler and settings, so a token accepted by one is accepted by the other.
+- Services of one spec that name a scheme alike share its handler and settings until you [separate them](#several-services).
 - A fallback policy of yours applies to your own routes. It does not change the generated ones, open or not. The OpenAPI document of development is a route of its own, which a fallback policy covers.
 - Conventions you add to a group that `Map...Endpoints` returns add to what the spec says; `AllowAnonymous()` there would open the group, whatever the spec says.
 

@@ -15,6 +15,10 @@ const isBearer = (scheme: AuthSchemeModel) =>
 const isBasic = (scheme: AuthSchemeModel) =>
   scheme.type === "http" && scheme.scheme?.toLowerCase() === "basic";
 
+/** True for a scheme the generated code adds a handler for. */
+const isGenerated = (scheme: AuthSchemeModel) =>
+  isBearer(scheme) || scheme.type === "apiKey" || isBasic(scheme);
+
 /** A scheme whose credentials a validator of the host judges. */
 export interface ValidatedScheme {
   id: string;
@@ -31,6 +35,16 @@ export interface Schemes {
   /** The names of the schemes a bearer token signs a caller in with. */
   bearer: string[];
   validated: ValidatedScheme[];
+  /** The services a host can give handlers of their own (ADR 0136). */
+  separable: SeparableService[];
+}
+
+/** A service that names a scheme as another service does, and so shares its handler. */
+export interface SeparableService {
+  /** Its namespace, which a host names it by. */
+  name: string;
+  /** The schemes it shares. */
+  schemes: string[];
 }
 
 /** Two schemes that a server cannot hold both of, and why. */
@@ -57,8 +71,10 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
   /** The first scheme of each name, as far as case and punctuation tell names apart. */
   const names = new Map<string, string>();
   const clashes: Clash[] = [];
-  for (const scheme of model.services.flatMap((service) => service.authSchemes)) {
-    if (!isBearer(scheme) && scheme.type !== "apiKey" && !isBasic(scheme)) continue;
+  const declared = model.services.flatMap(({ namespace, authSchemes }) =>
+    authSchemes.filter(isGenerated).map((scheme) => ({ service: namespace.join("."), scheme })),
+  );
+  for (const { scheme } of declared) {
     const same = found.get(scheme.id);
     if (same) {
       // Services may share a scheme, but not give one name two meanings.
@@ -85,8 +101,25 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
   return {
     bearer: [...found.values()].filter(isBearer).map((scheme) => scheme.id),
     validated,
+    separable: separableServices(declared),
     clashes,
   };
+}
+
+/** The services naming a scheme that another names too. The versions of a service are one. */
+function separableServices(
+  declared: { service: string; scheme: AuthSchemeModel }[],
+): SeparableService[] {
+  const services = new Map<string, Set<string>>();
+  const users = new Map<string, Set<string>>();
+  for (const { service, scheme } of declared) {
+    services.set(service, (services.get(service) ?? new Set()).add(scheme.id));
+    users.set(scheme.id, (users.get(scheme.id) ?? new Set()).add(service));
+  }
+  return [...services].flatMap(([name, ids]) => {
+    const schemes = [...ids].filter((id) => users.get(id)!.size > 1);
+    return schemes.length > 0 ? [{ name, schemes }] : [];
+  });
 }
 
 /**
@@ -196,30 +229,37 @@ public class ${scheme.validator} : global::${rootNamespace}.Authentication.I${sc
   }));
 }
 
+/** Adds, under a name, the handler of a scheme whose credentials the validator found judges. */
+function addHandler(scheme: ValidatedScheme, name: string, validator: string, indent: string) {
+  const options =
+    scheme.kind === "apiKey"
+      ? [
+          `    options.In = ${stringLiteral(scheme.in ?? "header")};`,
+          `    options.KeyName = ${stringLiteral(scheme.name ?? "")};`,
+        ]
+      : [];
+  const given = scheme.kind === "apiKey" ? "key" : "userName, password";
+  const lambda =
+    scheme.kind === "apiKey" ? "(provider, key, stop)" : "(provider, userName, password, stop)";
+  const type = scheme.kind === "apiKey" ? "ApiKey" : "Basic";
+  return [
+    `builder.AddScheme<${type}Options, ${type}Handler>(${stringLiteral(name)}, options =>`,
+    "{",
+    ...options,
+    `    options.Judge = ${lambda} =>`,
+    `        provider.${validator}.ValidateAsync(${given}, stop);`,
+    "});",
+  ]
+    .map((line) => `${indent}${line}`)
+    .join("\n");
+}
+
 /** Renders the registration of the schemes, and the check that the host configured them. */
 export function renderAuthentication(rootNamespace: string, schemes: Schemes): string {
-  const { bearer, validated } = schemes;
-  const registrations = validated.map((scheme) => {
-    const options =
-      scheme.kind === "apiKey"
-        ? [
-            `            options.In = ${stringLiteral(scheme.in ?? "header")};`,
-            `            options.KeyName = ${stringLiteral(scheme.name ?? "")};`,
-          ]
-        : [];
-    const given = scheme.kind === "apiKey" ? "key" : "userName, password";
-    const lambda =
-      scheme.kind === "apiKey" ? "(provider, key, stop)" : "(provider, userName, password, stop)";
-    const type = scheme.kind === "apiKey" ? "ApiKey" : "Basic";
-    return [
-      `        builder.AddScheme<${type}Options, ${type}Handler>(${stringLiteral(scheme.id)}, options =>`,
-      "        {",
-      ...options,
-      `            options.Judge = ${lambda} =>`,
-      `                provider.GetRequiredService<I${scheme.validator}>().ValidateAsync(${given}, stop);`,
-      "        });",
-    ].join("\n");
-  });
+  const { bearer, validated, separable } = schemes;
+  const registrations = validated.map((scheme) =>
+    addHandler(scheme, scheme.id, `GetRequiredService<I${scheme.validator}>()`, "        "),
+  );
   const jwt = bearer.length
     ? `
     private static readonly string[] Schemes = [${bearer.map(stringLiteral).join(", ")}];
@@ -233,10 +273,15 @@ export function renderAuthentication(rootNamespace: string, schemes: Schemes): s
         "        }",
       ]
     : [];
-  const check = bearer.length ? jwtCheck : "";
+  const check = requireConfiguration(
+    bearer.length > 0,
+    separable.length > 0,
+    separatesValidators(schemes),
+  );
   const handlers = [
     ...(validated.some((s) => s.kind === "apiKey") ? [apiKeyHandler] : []),
     ...(validated.some((s) => s.kind === "basic") ? [basicHandler] : []),
+    ...(separable.length > 0 ? [separatedService] : []),
   ];
   return csharpFile(
     `${rootNamespace}.Authentication`,
@@ -263,27 +308,133 @@ internal static class AuthenticationSetup
         var builder = services.AddAuthentication();
 ${[...addJwt, ...registrations].join("\n")}
         return services;
-    }${check}
+    }${separable.length > 0 ? separate(schemes) : ""}${check}
 }${handlers.join("")}`,
   );
 }
 
-// ASP.NET Core configures each JWT bearer handler from its section of the settings.
-const jwtCheck = `
+/** True when a service that can be separated would need validators of its own. */
+export function separatesValidators({ validated, separable }: Schemes): boolean {
+  return separable.some(({ schemes }) => validated.some(({ id }) => schemes.includes(id)));
+}
 
-    /// <summary>Stops a host that has not said whose tokens to accept.</summary>
-    public static void RequireConfiguration(IServiceProvider provider)
+/** Renders what gives one service handlers of its own, when the host asks (ADR 0136). */
+function separate({ bearer, validated, separable }: Schemes): string {
+  const indent = " ".repeat(16);
+  const list = (values: string[]) => `[${values.join(", ")}]`;
+  const cases = separable.map(({ name, schemes }) => {
+    const own = (id: string) => `${name}.${id}`;
+    const tokens = schemes.filter((id) => bearer.includes(id)).map(own);
+    const judged = validated.filter(({ id }) => schemes.includes(id));
+    const added = [
+      ...tokens.map((token) => `${indent}builder.AddJwtBearer(${stringLiteral(token)}, _ => { });`),
+      ...judged.map((scheme) => {
+        const handler = own(scheme.id);
+        const validator = `GetRequiredKeyedService<I${scheme.validator}>(${stringLiteral(handler)})`;
+        return addHandler(scheme, handler, validator, indent);
+      }),
+    ];
+    const validators = judged.map(
+      ({ id, validator }) => `(typeof(I${validator}), ${stringLiteral(own(id))})`,
+    );
+    return [
+      `            case ${stringLiteral(name)}:`,
+      ...added,
+      `${indent}services.AddSingleton(new SeparatedService(`,
+      `${indent}    ${stringLiteral(name)},`,
+      `${indent}    ${list(schemes.map(stringLiteral))},`,
+      `${indent}    ${list(tokens.map(stringLiteral))},`,
+      `${indent}    ${list(validators)}));`,
+      `${indent}break;`,
+    ].join("\n");
+  });
+  const unknown = `Name one of: ${separable.map(({ name }) => name).join(", ")}.`;
+  return `
+
+    /// <summary>Gives a service handlers of its own for the schemes it shares by name.</summary>
+    public static IServiceCollection Separate(IServiceCollection services, string service)
     {
+        // Asked twice, it is done once: a handler cannot be added again.
+        if (services.Any(added => !added.IsKeyedService
+            && added.ImplementationInstance is SeparatedService separated && separated.Name == service))
+        {
+            return services;
+        }
+
+        var builder = services.AddAuthentication();
+        switch (service)
+        {
+${cases.join("\n")}
+            default:
+                throw new ArgumentException(
+                    $"No service \\"{service}\\" shares an authentication scheme. "
+                    + ${stringLiteral(unknown)},
+                    nameof(service));
+        }
+
+        return services;
+    }`;
+}
+
+/** Renders the check a host must pass before it starts, when there is anything to check. */
+function requireConfiguration(tokens: boolean, separable: boolean, ownValidators: boolean) {
+  if (!tokens && !ownValidators) return "";
+  const checked = separable
+    ? `Schemes
+            .Concat(provider.GetServices<SeparatedService>().SelectMany(service => service.Tokens))
+            .Where(scheme => !CanAcceptTokens(configured.Get(scheme))).ToList()`
+    : "Schemes.Where(scheme => !CanAcceptTokens(configured.Get(scheme))).ToList()";
+  const summary = tokens
+    ? "Stops a host that has not said whose tokens to accept."
+    : "Stops a host that has not said who judges the credentials of a separated service.";
+  const validators = ownValidators ? "\n        RequireOwnValidators(provider);" : "";
+  const jwt = tokens
+    ? `
         var configured = provider.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>();
-        var missing = Schemes.Where(scheme => !CanAcceptTokens(configured.Get(scheme))).ToList();
+        var missing = ${checked};
         if (missing.Count > 0)
         {
             throw new InvalidOperationException(
                 "Say whose tokens to accept, in configuration or in code, for:\\n"
                 + string.Join("\\n", missing.Select(scheme =>
                     $"Authentication:Schemes:{scheme} (set ValidAudiences, with Authority or with ValidIssuer and SigningKeys)")));
+        }`
+    : "";
+  return `
+
+    /// <summary>${summary}</summary>
+    public static void RequireConfiguration(IServiceProvider provider)
+    {${validators}${jwt}
+    }${ownValidators ? ownValidatorsCheck : ""}${tokens ? canAcceptTokens : ""}`;
+}
+
+// A separated service never falls back to the validator the others share.
+const ownValidatorsCheck = `
+
+    private static void RequireOwnValidators(IServiceProvider provider)
+    {
+        // A container that cannot say what it holds is trusted.
+        if (provider.GetService<IServiceProviderIsKeyedService>() is not { } registered)
+        {
+            return;
         }
-    }
+
+        var missing = provider.GetServices<SeparatedService>()
+            .SelectMany(service => service.Validators)
+            .Where(own => !registered.IsKeyedService(own.Validator, own.Scheme))
+            .Select(own =>
+                $"builder.Services.AddKeyedScoped<{own.Validator.Name}, Your{own.Validator.Name[1..]}>(\\"{own.Scheme}\\");")
+            .ToList();
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "Register a validator of its own for each scheme of a separated service:\\n"
+                + string.Join("\\n", missing));
+        }
+    }`;
+
+// ASP.NET Core configures each JWT bearer handler from its section of the settings.
+const canAcceptTokens = `
 
     // Without keys, an issuer and an audience, a handler would refuse every token.
     private static bool CanAcceptTokens(JwtBearerOptions options)
@@ -306,6 +457,16 @@ const jwtCheck = `
             || parameters.AudienceValidator is not null;
         return keys && issuer && audience;
     }`;
+
+const separatedService = `
+
+/// <summary>A service the host gave handlers of its own, and what they are.</summary>
+internal sealed record SeparatedService(
+    string Name, string[] Schemes, string[] Tokens, (Type Validator, string Scheme)[] Validators)
+{
+    /// <summary>The name of the service's own handler for a scheme.</summary>
+    public string SchemeOf(string scheme) => Name + "." + scheme;
+}`;
 
 // What a handler makes of what a validator says.
 const judged = `

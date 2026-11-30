@@ -1,11 +1,14 @@
 // An authorization policy for each operation that needs a signed-in caller (ADR 0101).
 import type { ApiModel, OperationModel, RequirementModel } from "../../model/types.js";
+import type { SeparableService } from "./authentication.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
 export interface OperationPolicy {
   /** The name the policy is registered under. */
   name: string;
   operation: OperationModel;
+  /** The namespace of the service the operation is of. */
+  service: string;
 }
 
 /** Starts the name of every generated policy, which no policy of the host may be called. */
@@ -31,7 +34,7 @@ export function policiesOf(model: ApiModel): OperationPolicy[] {
         let name = wanted;
         for (let number = 2; taken.has(name.toLowerCase()); number++) name = `${wanted}${number}`;
         taken.add(name.toLowerCase());
-        return [{ name, operation }];
+        return [{ name, operation, service: service.namespace.join(".") }];
       }),
     ),
   );
@@ -83,17 +86,50 @@ function ways(operation: OperationModel): string {
 
 /**
  * Renders the policies, and what judges them. `generatedSchemes` names the authentication schemes
- * the generated code adds.
+ * the generated code adds, and `separable` the services a host can give handlers of their own.
  */
 export function renderPolicies(
   rootNamespace: string,
   policies: OperationPolicy[],
   generatedSchemes: string[] = [],
+  separable: SeparableService[] = [],
 ): string {
-  const added = policies.map(
-    ({ name, operation }) =>
-      `        Add(options, ${stringLiteral(name)}, ${ways(operation)}, [${operation.requirements.map(need).join(", ")}]);`,
-  );
+  const separates = new Set(separable.map(({ name }) => name));
+  const separated = `global::${rootNamespace}.Authentication.SeparatedService`;
+  const added = policies.map(({ name, operation, service }) => {
+    const signIn =
+      separates.has(service) && operation.auth.length > 0
+        ? `Own(separated, ${stringLiteral(service)}, ${ways(operation)})`
+        : ways(operation);
+    return `        Add(options, ${stringLiteral(name)}, ${signIn}, [${operation.requirements.map(need).join(", ")}]);`;
+  });
+  // A host may separate a service after adding the API, so the policies are made when first asked.
+  const register = separable.length
+    ? `        services.AddOptions<AuthorizationOptions>()
+            .Configure<IEnumerable<${separated}>>(AddPolicies);
+        return services.AddAuthorization();`
+    : "        return services.AddAuthorization(AddPolicies);";
+  const takes = separable.length
+    ? `
+        AuthorizationOptions options, IEnumerable<${separated}> separated`
+    : "AuthorizationOptions options";
+  const own = separable.length
+    ? `
+    // The ways to sign in to an operation, with the handlers of its service where it has its own.
+    private static Scheme[][] Own(
+        IEnumerable<${separated}> separated, string service, Scheme[][] ways)
+    {
+        var found = separated.FirstOrDefault(own => own.Name == service);
+        return found is null
+            ? ways
+            : [.. ways.Select(way => way
+                .Select(scheme => found.Schemes.Contains(scheme.Name)
+                    ? scheme with { Name = found.SchemeOf(scheme.Name) }
+                    : scheme)
+                .ToArray())];
+    }
+`
+    : "";
   const named = namedPolicies(policies);
   const generated = policies.map(({ name }) => name);
   // With no way to sign in declared, only the host's default scheme can sign a caller in.
@@ -141,7 +177,7 @@ internal static class AuthorizationSetup
     public static IServiceCollection AddGeneratedAuthorization(IServiceCollection services)
     {
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IAuthorizationHandler, SpecHandler>());
-        return services.AddAuthorization(AddPolicies);
+${register}
     }
 
     /// <summary>
@@ -235,11 +271,11 @@ ${
 }
 `
     : ""
-}    private static void AddPolicies(AuthorizationOptions options)
+}    private static void AddPolicies(${takes})
     {
 ${added.join("\n")}
     }
-
+${own}
     private static void Add(AuthorizationOptions options, string name, Scheme[][] ways, Need[] needs) =>
         options.AddPolicy(name, policy =>
         {

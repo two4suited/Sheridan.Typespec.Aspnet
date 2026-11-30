@@ -1,3 +1,4 @@
+import type { SeparableService } from "./authentication.js";
 import { registrationLine, type Registration } from "./stubs.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
@@ -23,6 +24,8 @@ export function renderApiSetup(
     configuration?: boolean;
     /** True when operations have policies. */
     authorization?: boolean;
+    /** The services a host can give authentication handlers of their own. */
+    separable?: SeparableService[];
   } = {
     calls: [],
     selector: false,
@@ -191,6 +194,24 @@ ${required
     : `    /// <summary>Maps the routes of the API. No routes are generated yet.</summary>
     public static ${application} Map${api}Api(
         this ${application} app) => app;`;
+  const [first] = endpoints.separable ?? [];
+  const separate = first
+    ? `    /// <summary>
+    /// Gives one service of the spec authentication handlers of its own, in place of those it
+    /// shares by name with other services. Each is named after the service and the scheme, such as
+    /// <c>${first.name}.${first.schemes[0]}</c>, and is yours to configure.
+    /// </summary>
+    /// <param name="services">The services of the host.</param>
+    /// <param name="service">The namespace of the service, as the spec writes it.</param>
+    /// <exception cref="global::System.ArgumentException">
+    /// No service of that name shares a scheme.
+    /// </exception>
+    public static ${services} Separate${api}Authentication(
+        this ${services} services, string service) =>
+        global::${rootNamespace}.Authentication.AuthenticationSetup.Separate(services, service);
+
+`
+    : "";
   const usings = validation ? ["global::Microsoft.Extensions.DependencyInjection"] : [];
   return csharpFile(
     rootNamespace,
@@ -205,7 +226,7 @@ ${register.join("\n")}
         return services;
     }
 
-    /// <summary>
+${separate}    /// <summary>
     /// Adds the middleware of the API. Call it straight after building the app, with only
     /// <c>UseCors()</c> before it.
     /// </summary>

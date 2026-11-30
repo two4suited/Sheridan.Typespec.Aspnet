@@ -24,6 +24,7 @@ import {
   renderValidators,
   renderValidatorStubs,
   schemesOf,
+  separatesValidators,
   unsupportedAuthentication,
   validatorRegistrations,
 } from "./render/shared/authentication.js";
@@ -272,7 +273,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   }
   // Schemes only matter where there are operations to protect.
   const schemes =
-    names.services.length > 0 ? schemesOf(model) : { bearer: [], validated: [], clashes: [] };
+    names.services.length > 0
+      ? schemesOf(model)
+      : { bearer: [], validated: [], separable: [], clashes: [] };
   const authentication = schemes.bearer.length + schemes.validated.length > 0;
   for (const { operation, scheme } of unsupportedAuthentication(model)) {
     reportDiagnostic(context.program, {
@@ -325,10 +328,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (policies.length > 0) {
     files.push({
       path: "Authorization/Policies.cs",
-      content: renderPolicies(options.rootNamespace, policies, [
-        ...schemes.bearer,
-        ...schemes.validated.map(({ id }) => id),
-      ]),
+      content: renderPolicies(
+        options.rootNamespace,
+        policies,
+        [...schemes.bearer, ...schemes.validated.map(({ id }) => id)],
+        schemes.separable,
+      ),
     });
   }
   /** What the host registers: its services, and what judges credentials. */
@@ -349,7 +354,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       checks: names.services.length > 0,
       openapi: openapi && names.services.length > 0,
       authentication,
-      configuration: schemes.bearer.length > 0,
+      configuration: schemes.bearer.length > 0 || separatesValidators(schemes),
+      separable: schemes.separable,
       authorization: policies.length > 0,
     }),
   });
