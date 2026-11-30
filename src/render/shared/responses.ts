@@ -2,6 +2,7 @@
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
+import { canEncode, encodedBody } from "./encoded-bodies.js";
 import type { HeaderWriter } from "./headers.js";
 import { isReference } from "./references.js";
 import type { ResultCase, ServiceContract } from "./services.js";
@@ -80,6 +81,9 @@ export function responseWriter(
           : body.type;
       const bare = body.type.replace(/\?$/, "");
       const read = `${value}.Body`;
+      const encoded = sentBody.kind === "single" ? sentBody.encoded : undefined;
+      // One that cannot be generated was reported when the result was named.
+      const encoding = encoded && canEncode(encoded) ? encoded.encoding : undefined;
       if (sentBody.kind === "file") {
         const fallback = sentBody.isText ? "text/plain" : "application/octet-stream";
         // Contents that share a case may name types of their own.
@@ -93,17 +97,24 @@ export function responseWriter(
           `${responses}.DownloadHttpResult.Held(${held})`,
           contentType ?? fallback,
         );
-      } else if (sent.every(isJson) && sentBody.kind === "single" && sentBody.base64url) {
-        const nullable = body.type.endsWith("?");
-        const encoded = `global::System.Buffers.Text.Base64Url.EncodeToString(${read})`;
-        // In parentheses, as a style may test the expression for null.
-        const text = nullable ? `(${read} is null ? null : ${encoded})` : encoded;
-        result = maker.json(status, "string", text, contentType, nullable);
       } else if (sent.every(isJson)) {
-        result = maker.json(status, held, read, contentType, body.type.endsWith("?"));
+        const nullable = body.type.endsWith("?");
+        const wrapper = encodedBody(model, rootNamespace, sentBody, body.type);
+        if (!wrapper || sentBody.kind !== "single") {
+          result = maker.json(status, held, read, contentType, nullable);
+        } else {
+          // A value type that only may be left out is taken out of its `?`.
+          const { type } = sentBody;
+          const unwrap = nullable && type.kind !== "nullable" && !isReference(model, type);
+          const made = `new ${wrapper}(${read}${unwrap ? ".Value" : ""})`;
+          // In parentheses, as a style may test the expression for null.
+          const sentAs = nullable ? `(${read} is null ? null : ${made})` : made;
+          result = maker.json(status, wrapper, sentAs, contentType, nullable);
+        }
       } else if (
         !sent.some(isJson) &&
-        (bare === "string" || (bare !== "byte[]" && sent.every(isText)))
+        // Encoded bytes are text, where other bytes are sent as they are.
+        (bare === "string" || ((bare !== "byte[]" || encoding) && sent.every(isText)))
       ) {
         // Numbers, dates and the like are written as plain text too.
         const text =
@@ -112,6 +123,7 @@ export function responseWriter(
             : headers(
                 {
                   type: sentBody.type,
+                  encoding,
                   wireName: "body",
                   source: operation.operation.operation.source,
                 },
@@ -182,14 +194,15 @@ export interface DocumentedCase {
 }
 
 /** The C# type of a case's body, which `typeof` can name. */
-function bodyType(model: ApiModel, chosen: ResultCase): string | undefined {
+function bodyType(model: ApiModel, rootNamespace: string, chosen: ResultCase): string | undefined {
   const { content } = chosen.found;
   const body = content.body && chosen.members.find((m) => m.name === "Body");
   if (!body) return undefined;
   // A document describes the bytes of a file, not the type holding them.
   if (content.body!.kind === "file") return "global::System.IO.Stream";
-  // Base64url bytes are sent as text.
-  if (content.body!.kind === "single" && content.body!.base64url) return "string";
+  // The values of an encoded body are described by the type that holds them.
+  const wrapper = encodedBody(model, rootNamespace, content.body!, body.type);
+  if (wrapper) return wrapper;
   const reference = content.body!.kind === "single" && isReference(model, content.body!.type);
   // `typeof` cannot name a nullable reference type.
   return reference ? body.type.replace(/\?$/, "") : body.type;
@@ -198,13 +211,14 @@ function bodyType(model: ApiModel, chosen: ResultCase): string | undefined {
 /** The types of the other bodies a status of an operation may have, beside `first`. */
 export function otherBodies(
   model: ApiModel,
+  rootNamespace: string,
   operation: Operation,
   key: string,
   first: string,
 ): string[] {
   const types = operation.cases
     .filter((chosen) => statusKey(chosen.found.response.status) === key)
-    .flatMap((chosen) => bodyType(model, chosen) ?? []);
+    .flatMap((chosen) => bodyType(model, rootNamespace, chosen) ?? []);
   return [...new Set(types)].filter((type) => type !== first);
 }
 
@@ -212,13 +226,17 @@ export function otherBodies(
  * The first case of each status that can be named in a document, which has one response for each
  * status.
  */
-export function documentedCases(model: ApiModel, operation: Operation): DocumentedCase[] {
+export function documentedCases(
+  model: ApiModel,
+  rootNamespace: string,
+  operation: Operation,
+): DocumentedCase[] {
   const found = new Map<string, DocumentedCase>();
   for (const chosen of operation.cases) {
     const { response, content } = chosen.found;
     const key = statusKey(response.status);
     if (!key || found.has(key)) continue;
-    const type = bodyType(model, chosen);
+    const type = bodyType(model, rootNamespace, chosen);
     found.set(key, {
       key,
       found: chosen,

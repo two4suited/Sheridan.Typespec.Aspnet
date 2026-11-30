@@ -4,6 +4,7 @@ import type { ApiModel, BodyModel, TypeRef } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { CaseName, OperationName, ServiceName } from "../../naming/services.js";
 import type { ResolvedOptions } from "../../options.js";
+import { canEncode } from "./encoded-bodies.js";
 import type { RenderedFile } from "./models.js";
 import { mapScalar, systemTypes } from "./scalars.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
@@ -98,7 +99,18 @@ export function renderServices(
     if (body.contentTypes.some((type) => streaming.includes(type))) {
       return refuse("streaming body", target);
     }
-    return body.kind === "single" ? typeOf(body.type, target) : refuse(`${body.kind} body`, target);
+    if (body.kind !== "single") return refuse(`${body.kind} body`, target);
+    const { encoded } = body;
+    if (encoded && !canEncode(encoded)) {
+      const { scalar, encoding } = encoded;
+      const what = [scalar, "as", encoding.name, encoding.wireType].filter(Boolean).join(" ");
+      reportDiagnostic(program, {
+        code: "body-encoding-not-applied",
+        format: { what },
+        target: encoded.source,
+      });
+    }
+    return typeOf(body.type, target);
   }
 
   function resultCases(operation: OperationName): ResultCase[] {

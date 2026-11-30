@@ -5,6 +5,7 @@ import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isXml, type BodyShapes } from "./body-formats.js";
+import { canEncode, encodedBody } from "./encoded-bodies.js";
 import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
@@ -456,7 +457,12 @@ export function bindingWriter(
       const name = named.body!;
       const type = signature[operation.parameters.length].type;
       const reference = body.kind !== "single" || isReference(model, body.type);
-      found.bodyType = `typeof(${reference ? type.replace(/\?$/, "") : type})`;
+      const wrapper = encodedBody(model, rootNamespace, body, type);
+      const encoding =
+        body.kind === "single" && body.encoded && canEncode(body.encoded)
+          ? body.encoded.encoding
+          : undefined;
+      found.bodyType = `typeof(${wrapper ?? (reference ? type.replace(/\?$/, "") : type)})`;
       const kind = body.kind === "single" ? holds(model, body.type) : "other";
       const attributes = validationAttributes(
         body.constraints ?? {},
@@ -488,37 +494,38 @@ export function bindingWriter(
           const merge = types.some((t) => t.includes("merge-patch"));
           const read = merge
             ? { problem: "merge patch sent as form or XML too" }
-            : shapes.of(body.type, types);
+            : shapes.of(body.type, types, encoding);
           if ("problem" in read) refuse(read.problem, operation.source);
           else {
             found.converted = { shape: read.shape, types: types.filter((t) => !isJson(t)) };
             found.accepts = types;
           }
         }
-        // Bytes as base64url are bound as text, which is then decoded.
-        const decoded =
-          body.kind === "single" && body.base64url && !convert
-            ? reader(body.type, { name: "base64url", wireType: "string" }, name, operation.source)
-            : undefined;
-        found.parameters.push({
-          source: "body",
-          type: decoded ? (body.optional || type.endsWith("?") ? "string?" : "string") : type,
-          name,
-          ...(attributes.length && { attributes }),
-        });
-        if (!decoded) found.values.push(name);
-        else {
-          const text = free("text");
-          found.values.push(
-            body.optional || type.endsWith("?")
-              ? `${name} is { } ${text} ? ${decoded.read(text)} : null`
-              : decoded.read(name),
-          );
+        if (!wrapper) {
+          found.parameters.push({
+            source: "body",
+            type,
+            name,
+            ...(attributes.length && { attributes }),
+          });
+          found.values.push(name);
+        } else {
+          // Bound in the type that reads the encoding, and checked once it is taken out.
+          const optional = body.optional || type.endsWith("?");
+          found.parameters.push({
+            source: "body",
+            type: optional ? nullable(wrapper) : wrapper,
+            name,
+          });
+          const value = `${name}${optional ? "?" : ""}.Value`;
+          found.values.push(attributes.length ? check(value, { name, type }, attributes) : value);
         }
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));
-        const method = held === "byte[]" ? "Bytes" : text || held === "string" ? "Text" : undefined;
+        // Encoded bytes are text, where other bytes are read as they are.
+        const raw = held === "byte[]" && !encoding;
+        const method = raw ? "Bytes" : text || held === "string" ? "Text" : undefined;
         if (body.kind !== "single" || !method || body.contentTypes.some(isJson)) {
           refuse(`body sent as ${body.contentTypes.join(", ")}`, operation.source);
         } else {
@@ -531,7 +538,7 @@ export function bindingWriter(
             found.values.push(checked(sent));
           } else {
             // Other values sent as text are read as parameters are.
-            const parsed = reader(body.type, undefined, name, operation.source);
+            const parsed = reader(body.type, encoding, name, operation.source);
             if (parsed) {
               const text = free("text");
               const read = parsed.read(text);

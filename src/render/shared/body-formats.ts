@@ -239,10 +239,15 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
      * The expression naming the shape of a body, or what keeps it from being read as one of the
      * content types.
      */
-    of(ref: TypeRef, contentTypes: string[]): { shape: string } | { problem: string } {
+    of(
+      ref: TypeRef,
+      contentTypes: string[],
+      /** The encoding of values that no property declares. */
+      encoding?: EncodingModel,
+    ): { shape: string } | { problem: string } {
       const before = named.size;
       try {
-        const found = shape(ref, undefined, contentTypes.some(isXml));
+        const found = shape(ref, encoding, contentTypes.some(isXml));
         const kind = shapes.get(found)!.kind;
         if (contentTypes.some(isForm) && kind !== "Object" && kind !== "Map") {
           return { problem: "form body that is not a model or dictionary" };

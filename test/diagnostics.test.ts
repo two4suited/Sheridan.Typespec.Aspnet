@@ -184,20 +184,22 @@ describe("encodings of whole bodies", () => {
     (await EmitterTester.diagnose(service(code))).map(({ code }) => code.split("/")[1]);
 
   it.each([
-    ["seconds in a list", `@encode("seconds", int32) scalar S extends duration; op r(): S[];`],
+    ["in a response", `@encode("custom") scalar S extends duration; op r(): S[];`],
+    ["in a request", `@encode("custom") scalar S extends duration; op r(@body b: S[]): void;`],
     [
-      "a list of Unix times",
-      `@encode("unixTimestamp", int64) scalar U extends utcDateTime; op r(@body b: U[]): void;`,
+      "of a text body",
+      `op r(@header contentType: "text/plain", @body @encode("custom") b: duration): void;`,
     ],
-  ])("warns that %s is not applied", async (_, code) => {
+  ])("warns of one that cannot be generated, %s", async (_, code) => {
     deepStrictEqual(await warned(code), ["body-encoding-not-applied"]);
   });
 
-  it("says nothing of the usual encodings or of a model", async () => {
+  it("says nothing of encodings that are applied, or of a model", async () => {
     deepStrictEqual(
-      await warned(`@encode("ISO8601") scalar S extends duration;
+      await warned(`@encode("seconds", int32) scalar S extends duration;
         model M { @encode("seconds", int32) d: duration }
-        @route("/a") op a(): S[]; @route("/b") op b(): M[]; @route("/c") op c(): utcDateTime[];`),
+        @route("/a") op a(): S[]; @route("/b") op b(): M[]; @route("/c") op c(): utcDateTime[];
+        @route("/d") op d(@body b: Record<S>): void;`),
       [],
     );
   });

@@ -185,7 +185,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         return {
           binding,
           arms: respond(found, binding.found, binding.context, service.namespace),
-          responses: responseAttributes(model, found),
+          responses: responseAttributes(model, options.rootNamespace, found),
           policy: policyOf(found.operation.operation),
           documentation: documentationOf(service, found, binding),
         };

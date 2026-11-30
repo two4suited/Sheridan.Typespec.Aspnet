@@ -337,7 +337,44 @@ public sealed class NullableReferenceItemConverter<T, TConverter> : JsonConverte
     }
 }
 
-/// <summary>The settings for reading and writing additional properties.</summary>
+/// <summary>
+/// A body that is not a model, whose values are written by the converter of their encoding.
+/// <typeparamref name="TWire"/> only tells the OpenAPI document the type that is sent.
+/// </summary>
+[JsonConverter(typeof(EncodedBodyFactory))]
+public sealed class EncodedBody<T, TConverter, TWire>(T value)
+    where TConverter : JsonConverter, new()
+{
+    public T Value => value;
+}
+
+public sealed class EncodedBodyFactory : JsonConverterFactory
+{
+    public override bool CanConvert(Type typeToConvert) =>
+        typeToConvert.IsGenericType &&
+        typeToConvert.GetGenericTypeDefinition() == typeof(EncodedBody<,,>);
+
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
+        (JsonConverter)Activator.CreateInstance(
+            typeof(EncodedBodyConverter<,,>).MakeGenericType(typeToConvert.GetGenericArguments()))!;
+}
+
+internal sealed class EncodedBodyConverter<T, TConverter, TWire>
+    : JsonConverter<EncodedBody<T, TConverter, TWire>>
+    where TConverter : JsonConverter, new()
+{
+    public override EncodedBody<T, TConverter, TWire> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        new(JsonSerializer.Deserialize<T>(ref reader, AdditionalJson.With<TConverter>.Options)!);
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        EncodedBody<T, TConverter, TWire> value,
+        JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value.Value, AdditionalJson.With<TConverter>.Options);
+}
+
+/// <summary>The settings for additional properties, and for encoded bodies.</summary>
 public static class AdditionalJson
 {
     public static JsonSerializerOptions Options { get; } = Create();

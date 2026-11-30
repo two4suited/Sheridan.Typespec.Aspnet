@@ -170,7 +170,9 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `base64`, `base64url` | Text |
 | Numbers and booleans as `string` | Quoted values |
 
-Other combinations cannot be generated and are reported as errors. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters. Where no property declares a value, as in a list sent as a whole body, the JSON settings hold converters for ISO 8601 durations and RFC 3339 dates ([ADR 0115](decisions/0115-convert-durations-and-dates-in-the-json-settings.md)). A body that is only base64url bytes is bound and written as text by its handler.
+Other combinations cannot be generated and are reported as errors, except on a body that is not a model. Years and months in an ISO 8601 duration are approximated, as `TimeSpan` has neither, and week durations such as `P1W` are rejected. Encodings also apply to array items and dictionary values; route, query, header and cookie values are read with the same converters. Where no property declares a value, as in a list sent as a whole body, the JSON settings hold converters for ISO 8601 durations and RFC 3339 dates ([ADR 0115](decisions/0115-convert-durations-and-dates-in-the-json-settings.md)).
+
+A body that is not a model and has another encoding is bound and sent as `EncodedBody<T, TConverter, TWire>`, which reads and writes `T` with the converter; the handler gives your service `T` itself. `TWire` only tells the OpenAPI document the type on the wire, and the type has no component of its own ([ADR 0131](decisions/0131-hold-encoded-bodies-in-a-type-that-names-the-converter.md)). A `text/plain` body is read and written as a parameter or header is. Bytes in it are Base64 or Base64url text when the spec has an `@encode`, and otherwise raw. A body that is only bytes is also raw in every other content type, XML included, unless JSON is one of its types ([ADR 0132](decisions/0132-send-text-bytes-as-text-only-when-encoded.md)). An encoding that cannot be generated is reported as `body-encoding-not-applied`, and the values are sent as without it.
 
 ## Models
 
@@ -346,7 +348,7 @@ A versioned API has one document for each version, which its route groups or con
 
 The document declares each scheme of `@useAuth` and the ways to sign in to each operation, following `@typespec/openapi3`: a document transformer adds the schemes of that document's version, and each operation names the ones it needs. Services sharing a document share a scheme of one name, with the scopes of all; `scheme-documented-once` warns where their declarations differ. Operations sharing a route have one entry, whose sign-in is that of one of them. An operation whose spec declares nothing lists nothing, though the server requires a signed-in caller. Policies, roles and claims are not described.
 
-The transformers also say what C# types do not: `@operationId`, the type and format of a header or query value sent with an encoding, query defaults, formats of small and decimal numbers and of encoded items, and `binary` for bytes outside JSON.
+The transformers also say what C# types do not: `@operationId`, the type and format of a header or query value sent with an encoding, query defaults, formats of small and decimal numbers and of encoded items, the values of encoded bodies, and `binary` for bytes outside JSON.
 
 ASP.NET Core describes the cases of a union without schema transformers, and the first use of a type makes its component, so the generated transformer builds each case itself, for an optional union too.
 

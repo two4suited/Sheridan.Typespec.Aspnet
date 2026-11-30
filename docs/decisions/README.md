@@ -132,3 +132,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
+| [0131](0131-hold-encoded-bodies-in-a-type-that-names-the-converter.md) | Hold encoded bodies in a type that names the converter | proposed |
+| [0132](0132-send-text-bytes-as-text-only-when-encoded.md) | Send bytes in a text body as text only when they are encoded | proposed |
