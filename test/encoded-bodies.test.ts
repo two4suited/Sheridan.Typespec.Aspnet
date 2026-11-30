@@ -84,6 +84,17 @@ describe.each(styles)("bodies that are not models, in the %s style", (style) => 
     );
   });
 
+  it("leaves the constraints of a body to ASP.NET Core's validation", async () => {
+    const written = await handlers(
+      `@encode("seconds", int32) scalar S extends duration;
+       interface Bodies { @put op r(@body @minItems(1) b: S[]): void; }`,
+      style,
+    );
+
+    expect(written).toMatch(/Validation\.ItemCount\(1, 2147483647\)\].*EncodedBody<.*> b\b/);
+    expect(written).not.toContain("Parameters.Check<");
+  });
+
   it("reads and writes a text body as encoded", async () => {
     const written = await handlers(
       `interface Bodies { @put op r(${text}, @body @encode("seconds", int32) b: duration): {

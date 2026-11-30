@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -44,4 +44,4 @@ Chosen option: "encode them in `text/plain` when the spec has an `@encode`", bec
 
 ## More Information
 
-Proposed by the agent for [issue 242](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/242).
+Proposed by the agent for [issue 242](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/242). The owner accepted it on 2026-11-30.

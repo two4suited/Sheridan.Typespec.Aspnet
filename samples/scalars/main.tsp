@@ -61,7 +61,10 @@ interface Encoded {
     @header contentType: "application/json";
     @body body: Seconds | null;
   };
-  @route("/limited") @put limited(@body @minItems(1) body: Seconds[]): void;
+  @route("/limited") @put limited(
+    @query @maxValue(5) take?: int32,
+    @body @minItems(1) body: Seconds[],
+  ): void;
 
   @route("/form") @put form(
     @header contentType: "application/x-www-form-urlencoded",

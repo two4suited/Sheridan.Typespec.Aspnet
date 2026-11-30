@@ -342,10 +342,14 @@ public sealed class NullableReferenceItemConverter<T, TConverter> : JsonConverte
 /// <typeparamref name="TWire"/> only tells the OpenAPI document the type that is sent.
 /// </summary>
 [JsonConverter(typeof(EncodedBodyFactory))]
-public sealed class EncodedBody<T, TConverter, TWire>(T value)
+public sealed class EncodedBody<T, TConverter, TWire>(T value) : IOptionalValue
     where TConverter : JsonConverter, new()
 {
     public T Value => value;
+
+    bool IOptionalValue.IsSet => true;
+
+    object? IOptionalValue.BoxedValue => value;
 }
 
 public sealed class EncodedBodyFactory : JsonConverterFactory
@@ -589,7 +593,7 @@ public sealed class OpenStringConverter<T> : JsonConverter<T>
         writer.WriteStringValue(value.Value);
 }
 
-/// <summary>Lets validation look inside a merge-patch property.</summary>
+/// <summary>Lets validation look inside a merge-patch property, or an encoded body.</summary>
 public interface IOptionalValue
 {
     bool IsSet { get; }

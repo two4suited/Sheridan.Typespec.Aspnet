@@ -247,7 +247,7 @@ export const $lib = createTypeSpecLibrary({
     "body-encoding-not-applied": {
       severity: "warning",
       messages: {
-        default: paramMessage`The encoding "${"what"}" of this body cannot be generated, so its values are sent as without it.`,
+        default: paramMessage`The encoding "${"what"}" of this body cannot be generated, so its values are sent as if it were not there.`,
       },
     },
     "default-not-applied": {

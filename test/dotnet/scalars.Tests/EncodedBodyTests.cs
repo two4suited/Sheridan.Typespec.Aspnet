@@ -1,6 +1,7 @@
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -138,6 +139,17 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("", sent);
+    }
+
+    [Fact]
+    public async Task ReportsAnEncodedBodyWithTheOtherBrokenValues()
+    {
+        var (status, problem) = await Put("limited?take=9", "[]", Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        using var found = JsonDocument.Parse(problem);
+        var broken = found.RootElement.GetProperty("errors").EnumerateObject();
+        Assert.Equal(["body", "take"], broken.Select(error => error.Name).Order());
     }
 
     [Fact]

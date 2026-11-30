@@ -552,25 +552,16 @@ export function bindingWriter(
             found.accepts = types;
           }
         }
-        if (!wrapper) {
-          found.parameters.push({
-            source: "body",
-            type,
-            name,
-            ...(attributes.length && { attributes }),
-          });
-          found.values.push(name);
-        } else {
-          // Bound in the type that reads the encoding, and checked once it is taken out.
-          const optional = body.optional || type.endsWith("?");
-          found.parameters.push({
-            source: "body",
-            type: optional ? nullable(wrapper) : wrapper,
-            name,
-          });
-          const value = `${name}${optional ? "?" : ""}.Value`;
-          found.values.push(attributes.length ? check(value, { name, type }, attributes) : value);
-        }
+        // An encoded body is bound in the type that reads the encoding, whose value the
+        // constraints look at.
+        const optional = body.optional || type.endsWith("?");
+        found.parameters.push({
+          source: "body",
+          type: !wrapper ? type : optional ? nullable(wrapper) : wrapper,
+          name,
+          ...(attributes.length && { attributes }),
+        });
+        found.values.push(!wrapper ? name : `${name}${optional ? "?" : ""}.Value`);
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -25,6 +25,7 @@ Chosen option: "a generated generic type", because both styles bind, send and de
 * `TWire` is read only by the OpenAPI transformer, which describes the type inline, with the type and format `@typespec/openapi3` gives the encoding.
 * A body of base64url bytes uses it too, in place of text decoded by its handler. This also applies the encoding to such a body sent as a form or XML.
 * A `text/plain` body is read and written as parameters and headers are.
+* Constraints of a body bound this way stay on its parameter, and look at the value it holds, so that ASP.NET Core's validation checks them with the others ([ADR 0129](0129-run-hand-checks-in-aspnet-validation.md)).
 * An encoding that cannot be generated is still the warning `body-encoding-not-applied`, not the error a property gets, so that a spec that compiled still does.
 
 ### Consequences
@@ -34,7 +35,7 @@ Chosen option: "a generated generic type", because both styles bind, send and de
 * Bad, because the signatures of such handlers hold the generated type. Handlers are not covered by the compatibility policy.
 * Bad, because converters the host adds do not reach these values.
 * Bad, because the served document differs from `@typespec/openapi3`, which leaves out an encoding written on the `@body` property.
-* Bad, because a union of several scalars in such a body still has no converter, and is sent as before without a warning.
+* A union of several scalars in such a body gets no converter: it is refused with the `unsupported-type` error, as before.
 
 This replaces the consequence of ADR 0115 that another `@encode` is not applied to a whole body. Its decision stands.
 
@@ -56,4 +57,4 @@ This replaces the consequence of ADR 0115 that another `@encode` is not applied 
 
 ## More Information
 
-Proposed by the agent for [issue 242](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/242).
+Proposed by the agent for [issue 242](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/242). The owner accepted it on 2026-11-30.
