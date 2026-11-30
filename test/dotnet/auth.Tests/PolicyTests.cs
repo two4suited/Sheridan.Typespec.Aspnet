@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -265,10 +267,36 @@ public class PolicyTests
     [Fact]
     public async Task DoesNotStartAGenericHostWithAPolicyInPlaceOfAGeneratedOne()
     {
-        using var host = new HostBuilder()
+        using var host = GenericHostWithAReplacedPolicy(captureStartupErrors: false);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync());
+
+        Assert.Contains("Spec.Auth.Items.needsRole", thrown.Message);
+    }
+
+    // As IIS in-process does: the app then starts, and must serve no route.
+    [Fact]
+    public async Task ServesNothingWhereStartupErrorsAreCaptured()
+    {
+        using var host = GenericHostWithAReplacedPolicy(captureStartupErrors: true);
+        await host.StartAsync();
+        var addresses = host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+        using var client = new HttpClient { BaseAddress = new Uri(addresses.Addresses.First()) };
+
+        foreach (var operation in new[] { "needsRole", "open" })
+        {
+            using var response = await client.GetAsync(Routes[operation]);
+
+            Assert.Equal(500, (int)response.StatusCode);
+        }
+    }
+
+    private static IHost GenericHostWithAReplacedPolicy(bool captureStartupErrors) =>
+        new HostBuilder()
             .ConfigureWebHost(web => web
                 .UseKestrel()
                 .UseUrls("http://127.0.0.1:0")
+                .CaptureStartupErrors(captureStartupErrors)
                 .ConfigureServices(services =>
                 {
                     services.AddRouting();
@@ -285,36 +313,6 @@ public class PolicyTests
                     app.UseEndpoints(MapRoutes);
                 }))
             .Build();
-
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync());
-
-        Assert.Contains("Spec.Auth.Items.needsRole", thrown.Message);
-    }
-
-    // IIS in-process captures startup errors: the app then starts, and must serve no route.
-    [Fact]
-    public async Task ServesNothingWhereStartupErrorsAreCaptured()
-    {
-        var builder = WebApplication.CreateBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.WebHost.CaptureStartupErrors(true);
-        Register(builder.Services);
-        Declared.Policies(builder.Services);
-        builder.Services.AddAuthorizationBuilder()
-            .AddPolicy("Spec.Auth.Items.needsRole", policy => policy.RequireAssertion(_ => true));
-        await using var app = builder.Build();
-        app.UseAuthApi();
-        MapRoutes(app);
-        await app.StartAsync();
-        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-
-        foreach (var operation in new[] { "needsRole", "open" })
-        {
-            using var response = await client.GetAsync(Routes[operation]);
-
-            Assert.Equal(500, (int)response.StatusCode);
-        }
-    }
 
     private static void MapRoutes(IEndpointRouteBuilder routes)
     {
