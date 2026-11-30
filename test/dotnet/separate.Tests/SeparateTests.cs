@@ -12,6 +12,7 @@ using Company;
 using Company.Authentication;
 using Company.Back.Office;
 using Company.Shop;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -201,6 +202,59 @@ public class SeparateTests
         await using var app = await Start(builder);
 
         Assert.Equal(status, await Ask(app, "/orders/both", Token(audience), key));
+    }
+
+    // The default signs a caller in before the policy asks the service's own handler, which alone
+    // decides. Operations declaring no way to sign in still use the default, as documented.
+    [Fact]
+    public async Task RefusesASharedTokenWhereTheSharedSchemeIsTheDefault()
+    {
+        var builder = Host();
+        builder.Services.AddAuthentication("BearerAuth");
+        Separate(builder, "Shop", "storefront");
+        await using var app = await Start(builder);
+
+        Assert.Equal(401, await Ask(app, Shop, Token("shop")));
+        Assert.Equal(200, await Ask(app, Shop, Token("storefront")));
+        Assert.Equal(200, await Ask(app, Office, Token("shop")));
+    }
+
+    // As the documentation shows for a host that cannot set the section, whose name holds dots.
+    [Fact]
+    public async Task TakesTheSettingsOfASeparatedSchemeFromCode()
+    {
+        var builder = Host();
+        builder.Services.SeparateCompanyAuthentication("Back.Office");
+        builder.Services.Configure<JwtBearerOptions>("Back.Office.BearerAuth", options =>
+        {
+            options.TokenValidationParameters.ValidIssuer = Issuer;
+            options.TokenValidationParameters.IssuerSigningKey = new SymmetricSecurityKey(Key);
+            options.TokenValidationParameters.ValidAudiences = ["office"];
+        });
+        builder.Services.AddKeyedSingleton<IKeyValidator>("Back.Office.Key", new Accepts("office"));
+        builder.Services.AddKeyedSingleton<IBasicAuthValidator>("Back.Office.BasicAuth", new Accepts("office"));
+        await using var app = await Start(builder);
+
+        Assert.Equal(200, await Ask(app, Office, Token("office")));
+        Assert.Equal(401, await Ask(app, Office, Token("shop")));
+    }
+
+    // An authority and an audience, set in code, are enough to start.
+    [Fact]
+    public void StartsWithAnAuthorityAndAnAudienceSetInCode()
+    {
+        var builder = Host();
+        builder.Services.SeparateCompanyAuthentication("Back.Office");
+        builder.Services.Configure<JwtBearerOptions>("Back.Office.BearerAuth", options =>
+        {
+            options.Authority = "https://login.example.com";
+            options.TokenValidationParameters.ValidAudiences = ["admin"];
+        });
+        builder.Services.AddKeyedSingleton<IKeyValidator>("Back.Office.Key", new Accepts("office"));
+        builder.Services.AddKeyedSingleton<IBasicAuthValidator>("Back.Office.BasicAuth", new Accepts("office"));
+        var app = builder.Build();
+
+        app.MapCompanyApi();
     }
 
     [Fact]
