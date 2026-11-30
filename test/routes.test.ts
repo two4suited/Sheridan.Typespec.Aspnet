@@ -345,7 +345,7 @@ describe("validation", () => {
     expect(written).toContain("class SendChecks : global::Demo.Requests.RequestChecks<SendChecks>");
     expect(written).toContain('Cookies["colors"]');
     expect(written).toContain("async () => global::Demo.Requests.Parameters.Check<string>(");
-    expect(getFile(outputs, "RequestChecks.cs")).toContain("class RequestChecksResolver");
+    expect(getFile(outputs, "Requests/RequestChecks.cs")).toContain("class RequestChecksResolver");
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
       "options.Resolvers.Insert(0, new global::Demo.Requests.RequestChecksResolver());",
     );
@@ -357,7 +357,7 @@ describe("validation", () => {
     const written = getFile(outputs, "PartsController.cs");
     expect(written).toContain("[global::Demo.Requests.RunsChecksAttribute<SendChecks>]");
     expect(written).toContain("this.HttpContext.Request.Cookies");
-    expect(getFile(outputs, "ActionBinding.cs")).toContain("runs.Create(http).Run(found,");
+    expect(getFile(outputs, "Requests/ActionBinding.cs")).toContain("runs.Create(http).Run(found,");
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("RequestChecksResolver");
   });
 });
