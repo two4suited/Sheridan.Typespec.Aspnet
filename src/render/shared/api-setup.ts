@@ -16,6 +16,8 @@ export function renderApiSetup(
     controllers?: boolean;
     /** True when handlers or actions check values themselves. */
     checks?: boolean;
+    /** True when handlers take checks for ASP.NET Core's validation to run. */
+    handChecks?: boolean;
     openapi?: boolean;
     /** True when the spec has schemes the generated code sets up. */
     authentication?: boolean;
@@ -74,7 +76,16 @@ export function renderApiSetup(
   if (validation) {
     // Called here, in the assembly whose endpoints take the types to be checked.
     // As deep as JSON is read, so that a deep body is judged rather than a fault.
-    register.push("        services.AddValidation(options => options.MaxDepth = 64);");
+    register.push(
+      endpoints.handChecks
+        ? `        services.AddValidation(options =>
+        {
+            options.MaxDepth = 64;
+            // Runs the checks of the values ASP.NET Core does not bind.
+            options.Resolvers.Insert(0, new global::${rootNamespace}.Requests.RequestChecksResolver());
+        });`
+        : "        services.AddValidation(options => options.MaxDepth = 64);",
+    );
   }
   if (endpoints.openapi) {
     register.push(
@@ -290,7 +301,7 @@ ${
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             var errors = new global::System.Collections.Generic.Dictionary<string, string[]>
             {
-                [exception.Name] = new string[] { exception.Message },
+                [exception.Name] = exception.Messages,
             };
             ${write("global::Microsoft.AspNetCore.Http.Results.ValidationProblem(errors)")}
         }

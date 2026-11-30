@@ -80,7 +80,9 @@ Any website can make a browser send a form to your server. If your host signs us
 
 ## Validation
 
-A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. Handlers check lists, cookies and text bodies themselves. Errors are listed by the name of the C# parameter or property.
+A request that breaks a [constraint](/models/) gets `400` with a problem listing the errors, and does not reach your service. `Add<Name>Api()` calls ASP.NET Core's `AddValidation()`, which checks parameters and bodies, including nested and derived models. One problem lists everything a request breaks: its body, its parameters, lists among them, and its cookies. A value that cannot be read at all, such as text where a number belongs, is refused before that, without a list. Errors are listed by the name of the C# parameter or property.
+
+ASP.NET Core cannot check a cookie, or a body sent as text, on its own. A handler of an operation that constrains one takes a generated `<Operation>Checks` parameter, which has its checks run with the others ([ADR 0129](/decisions/0129-run-hand-checks-in-aspnet-validation/)). A test that calls such a handler can pass `new()`, as the handler checks the values it reads too.
 
 Constraints on list items, and on values in a dictionary or union, are not checked; these report [`constraint-not-checked`](/diagnostics/).
 

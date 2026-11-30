@@ -78,7 +78,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |
 | [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
 | [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | accepted |
-| [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | accepted |
+| [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | superseded by 0129 |
 | [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | accepted |
 | [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | accepted |
 | [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | accepted |
@@ -132,3 +132,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
+| [0129](0129-run-hand-checks-in-aspnet-validation.md) | Run the checks of unbound values within ASP.NET Core's validation | accepted |
