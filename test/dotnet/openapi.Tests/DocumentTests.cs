@@ -53,6 +53,7 @@ public sealed class Documents : IAsyncLifetime
         builder.Services.AddSingleton(DispatchProxy.Create<ITimesService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IPetsService, NoService>());
         builder.Services.AddSingleton(DispatchProxy.Create<IDetailService, NoService>());
+        builder.Services.AddSingleton(DispatchProxy.Create<ISwatchesService, NoService>());
         await using var app = builder.Build();
         app.UseOpenApiApi();
         app.MapOpenApiApi();
@@ -299,6 +300,40 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             expected.SequenceEqual(served),
             "In the spec's document:\n" + string.Join("\n", expected)
             + "\nIn the served document:\n" + string.Join("\n", served));
+    }
+
+    private const string ShadeRef = """{"$ref":"#/components/schemas/Shade"}""";
+
+    private const string ShadeOrNull = """{"oneOf":[{"type":"null"},""" + ShadeRef + "]}";
+
+    private static void Says(string expected, JsonNode? schema) =>
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse(expected), schema),
+            $"Expected {expected}, and the document says {schema?.ToJsonString() ?? "nothing"}.");
+
+    [Fact]
+    public void AllowsNullOnlyWhereAUseOfAnEnumMayBeNull()
+    {
+        var schemas = documents.Served["components"]!["schemas"]!;
+        // The schema every use shares.
+        Says("""{"enum":["light","dark"]}""", schemas["Shade"]);
+
+        var swatch = schemas["Swatch"]!["properties"]!;
+        Says(ShadeRef, swatch["shade"]);
+        Says(ShadeRef, swatch["shades"]!["items"]);
+        Says(ShadeRef, swatch["named"]!["additionalProperties"]);
+        Says(ShadeOrNull, swatch["chosen"]);
+        Says(ShadeOrNull, swatch["gaps"]!["items"]);
+        Says(ShadeOrNull, swatch["holes"]!["additionalProperties"]);
+        Says(ShadeOrNull, swatch["grid"]!["items"]!["items"]);
+
+        var swatches = documents.Served["paths"]!["/swatches"]!;
+        Says(ShadeOrNull, swatches["put"]!["requestBody"]!["content"]!["application/json"]!["schema"]!["items"]);
+        Says(ShadeRef, swatches["put"]!["responses"]!["200"]!["content"]!["application/json"]!["schema"]!["items"]);
+
+        // In a merge patch, only the property that can be cleared may be null.
+        Says("""["light","dark",null]""", schemas["OptionalNullableOfShade"]!["enum"]);
+        Says("""["light","dark"]""", schemas["OptionalOfShade"]!["enum"]);
     }
 
     [Fact]

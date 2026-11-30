@@ -288,6 +288,35 @@ interface Pets {
   move(@body move: MergePatchUpdate<Move>): void;
 }
 
+// An enum with uses that may be null beside uses that may not, which share its schema.
+enum Shade {
+  light: "light",
+  dark: "dark",
+}
+
+model Swatch {
+  chosen: Shade | null;
+  gaps: (Shade | null)[];
+  holes: Record<Shade | null>;
+  grid: (Shade | null)[][];
+  shade: Shade;
+  shades: Shade[];
+  named: Record<Shade>;
+}
+
+model Repaint {
+  trim?: Shade;
+  base: Shade;
+}
+
+@route("/swatches")
+interface Swatches {
+  @get read(): Swatch;
+  @put write(@body shades: (Shade | null)[]): Shade[];
+  @patch(#{ implicitOptionality: false })
+  repaint(@body body: MergePatchUpdate<Repaint>): void;
+}
+
 // Dates and durations that no property declares.
 @route("/times")
 interface Times {
