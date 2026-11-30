@@ -83,7 +83,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | accepted |
 | [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | accepted |
 | [0079](0079-test-against-an-adapted-swagger-petstore.md) | Test against a hand-adapted copy of the Swagger Petstore | accepted |
-| [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted |
+| [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted, partly superseded by [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) |
 | [0081](0081-finish-the-pre-1-0-backlog-before-controllers.md) | Finish the pre-1.0 backlog before controllers | accepted |
 | [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
@@ -132,5 +132,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
+| [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |

@@ -176,6 +176,8 @@ Its paths include the [server path](#server-paths), which `@typespec/openapi3` l
 
 A `@discriminated` union is described as `@typespec/openapi3` describes it: `oneOf` its cases, with a discriminator that maps each name to a case. A case in an envelope has a component named after the union and the case, such as `PetDog`.
 
+A string enum has one schema, which lists its values without `null`. A property, or an item of a list or dictionary, typed `| null` allows `null` where it is used, as does a [merge-patch](/models/#requests-and-responses) property that can be cleared.
+
 Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)), among them:
 
 - Operations sharing a verb and route appear once, with the id of one of them.
@@ -185,6 +187,8 @@ Some details differ from `@typespec/openapi3` ([issue 117](https://github.com/tw
 - A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
 - A union response is a component of its own.
 - A `numeric` is described with the format `decimal`.
+- An optional property of a body other than a merge patch allows `null`, whatever its type.
+- A parameter or header typed `| null` does not allow `null`, as it cannot carry one.
 
 ## Testing
 
