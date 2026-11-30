@@ -39,6 +39,27 @@ describe("scaffolding", () => {
     );
   });
 
+  it.each(["minimal", "controllers"])(
+    "enforces HTTPS outside development, unless settings say otherwise: %s",
+    async (style) => {
+      const { host } = await compile({ style });
+
+      expect(await host("Acme.Shop.Api/Program.cs")).toContain(
+        [
+          'if (!app.Environment.IsDevelopment() && app.Configuration.GetValue("EnforceHttps", true))',
+          "{",
+          "    app.UseHsts();",
+          "    app.UseHttpsRedirection();",
+          "}",
+          "",
+          "app.UseAcmeShopApi();",
+        ].join("\n"),
+      );
+      const settings = await host("Acme.Shop.Api/appsettings.json");
+      expect(JSON.parse(settings!)).toMatchObject({ EnforceHttps: true });
+    },
+  );
+
   it("adds a test project when asked", async () => {
     const { host } = await compile({ "scaffold-tests": true });
 

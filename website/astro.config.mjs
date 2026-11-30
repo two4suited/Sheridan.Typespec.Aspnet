@@ -56,6 +56,7 @@ export default defineConfig({
             { slug: "minimal-api" },
             { slug: "controllers" },
             { slug: "authorization" },
+            { slug: "https" },
             { slug: "versioning" },
             { slug: "pagination" },
             { slug: "files" },

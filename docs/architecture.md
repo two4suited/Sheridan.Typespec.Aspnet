@@ -108,18 +108,21 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. A later feature may need `Program.cs` edited to register a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)), or to give what only a host can: validators for API keys and Basic, the policies a spec names, a scheme where the spec declares none, and `UseCors()` before `Use<Name>Api()`.
 
+What depends on where the app is deployed is the host's too. Outside Development, unless the `EnforceHttps` setting is `false`, the scaffolded `Program.cs` calls `UseHsts()` and `UseHttpsRedirection()` before `Use<Name>Api()` ([ADR 0139](decisions/0139-enforce-https-in-new-hosts.md)). The generated library serves HTTP and HTTPS alike, and an existing host is not changed. ASP.NET Core redirects only when it knows an HTTPS port, and behind a proxy that ends HTTPS the host turns the setting off or reads forwarded headers.
+
 The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too, and the spec's authentication handlers and policies; `Use<Name>Api()` adds the authentication and authorization middleware, the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
 | `Add<Name>Api()` | `IServiceCollection` | Registers framework services: JSON, problem details, OpenAPI, auth, and validation or controllers |
-| `Use<Name>Api()` | `WebApplication`, called straight after `Build()`, with only `UseCors()` before it, | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
+| `Use<Name>Api()` | `WebApplication`, called after `Build()`, with only forwarded headers, the HTTPS middleware and `UseCors()` before it, | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.
+- Where operations have policies, `Authorization/Policies.cs` checks that the host declares the policies the spec names, without schemes of their own, takes no generated policy's name and, where one is needed, has a default scheme. `Map<Name>Api()` runs the check, and so does a startup filter that `Add<Name>Api()` registers, after the host has set up its pipeline, so that a host that maps the routes itself is checked too ([ADR 0133](decisions/0133-check-authorization-as-the-app-starts.md)). The checks of services and token settings run in `Map<Name>Api()` only ([ADR 0134](decisions/0134-leave-other-startup-checks-with-mapping.md)).
 - Both styles: `Add<Name>Api()` calls `AddValidation()` from the generated assembly.
 - Controllers: `Add<Name>Api()` calls `AddControllers()` and adds the generated assembly as an application part; `Map<Name>Api()` calls `MapControllers()`.
-- When required configuration is missing, startup fails and names the section.
+- When required configuration is missing, `Map<Name>Api()` fails and names the section.
 - The [spike](../spikes/csharp-unions/README.md) host calls OpenAPI setup itself. It is not the target shape.
 
 ## Generated C# conventions
@@ -391,4 +394,4 @@ Not covered: files written before the manifest existed, and the old generated pr
 | Rendering | Vitest, with file snapshots |
 | Generated C# | Every sample is compiled with warnings as errors, locally before a push and by the release workflow, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
-| Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host |
+| Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host, with its HTTPS rules |
