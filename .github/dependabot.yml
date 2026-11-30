@@ -1,0 +1,68 @@
+# Weekly updates (ADR 0125). Versions written into scaffolded projects, in src/scaffold/, are
+# updated by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # The lowest versions the package supports, which it is tested against.
+      - dependency-name: "@typespec/compiler"
+      - dependency-name: "@typespec/http"
+      - dependency-name: "@typespec/versioning"
+      # The conformance tests, whose recorded outcome changes with them.
+      - dependency-name: "@typespec/http-specs"
+      - dependency-name: "@typespec/spec-api"
+      - dependency-name: "@typespec/spec-coverage-sdk"
+      - dependency-name: "@typespec/spector"
+      # The lowest Node.js supported.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # These are released together.
+      typespec:
+        patterns: ["@typespec/*"]
+        update-types: [minor, patch]
+      tooling:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      website:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: nuget
+    directories:
+      - /test/dotnet/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
