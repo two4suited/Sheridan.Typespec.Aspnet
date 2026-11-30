@@ -83,7 +83,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0077](0077-describe-operations-with-metadata-and-a-transformer.md) | Describe operations to OpenAPI with metadata and a transformer | accepted |
 | [0078](0078-make-handlers-public-for-tests.md) | Make Minimal API handlers public so that they can be tested | accepted |
 | [0079](0079-test-against-an-adapted-swagger-petstore.md) | Test against a hand-adapted copy of the Swagger Petstore | accepted |
-| [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted |
+| [0080](0080-read-string-enums-with-a-generated-converter.md) | Read string enums with a generated converter | accepted, partly superseded by [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) |
 | [0081](0081-finish-the-pre-1-0-backlog-before-controllers.md) | Finish the pre-1.0 backlog before controllers | accepted |
 | [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
@@ -134,3 +134,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
 | [0131](0131-hold-encoded-bodies-in-a-type-that-names-the-converter.md) | Hold encoded bodies in a type that names the converter | proposed |
 | [0132](0132-send-text-bytes-as-text-only-when-encoded.md) | Send bytes in a text body as text only when they are encoded | proposed |
+| [0133](0133-check-authorization-as-the-app-starts.md) | Check authorization as the app starts, however routes are mapped | accepted |
+| [0134](0134-leave-other-startup-checks-with-mapping.md) | Leave the service and token setting checks with `Map<Name>Api()` | accepted |
+| [0135](0135-allow-null-only-at-nullable-uses-of-an-enum.md) | Allow null only at the nullable uses of an enum | accepted |
+| [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |

@@ -11,6 +11,7 @@ export interface AspNetEmitterOptions {
   mocks?: boolean;
   openapi?: boolean;
   "collection-type"?: "array" | "enumerable";
+  /** @deprecated Has no effect. To be removed in 2.0. */
   "skip-format"?: boolean;
 }
 
@@ -70,7 +71,7 @@ const optionsSchema: JSONSchemaType<AspNetEmitterOptions> = {
     "skip-format": {
       type: "boolean",
       nullable: true,
-      description: "Do not format the generated C#. Default: false.",
+      description: "Deprecated: has no effect, and is removed in 2.0.",
     },
   },
   required: [],
@@ -259,6 +260,12 @@ export const $lib = createTypeSpecLibrary({
       severity: "warning",
       messages: {
         default: paramMessage`The constraint "${"name"}" cannot be checked here and is left out.`,
+      },
+    },
+    "deprecated-option": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Option "${"option"}" is deprecated: it has no effect, and is removed in 2.0. Remove it from your settings.`,
       },
     },
     "requires-host": {

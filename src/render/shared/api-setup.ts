@@ -45,7 +45,7 @@ export function renderApiSetup(
       `        global::${rootNamespace}.Authentication.AuthenticationSetup.AddGeneratedAuthentication(services);`,
     );
   } else if (endpoints.authorization) {
-    // The host registers the scheme. This lets a missing one be told when the API is mapped.
+    // The host registers the scheme. This lets a missing one be told as the app starts.
     register.push(
       "        global::Microsoft.Extensions.DependencyInjection.AuthenticationServiceCollectionExtensions.AddAuthentication(services);",
     );

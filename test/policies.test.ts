@@ -34,6 +34,22 @@ describe("authorization policies", () => {
     expect(setup).toContain("RequirePolicies(app.Services);");
   });
 
+  it.each(["minimal", "controllers"])(
+    "checks them as the app starts, however a %s host maps its routes",
+    async (style) => {
+      const [{ outputs }] = await HttpTester.import("sheridan-typespec-aspnet")
+        .using("AspNet")
+        .emit("sheridan-typespec-aspnet", { style })
+        .compileAndDiagnose("@service namespace Demo; op read(): void;");
+
+      const written = getFile(outputs, "Authorization/Policies.cs");
+      expect(written).toContain(
+        "global::Microsoft.AspNetCore.Hosting.IStartupFilter, AuthorizationStartupCheck>());",
+      );
+      expect(written).toContain("AuthorizationSetup.RequirePolicies(app.ApplicationServices);");
+    },
+  );
+
   it("checks that the host declares the policies the spec names", async () => {
     const outputs = await emit('@requiresPolicy("p") @requiresClaim("t") op read(): void;');
 
