@@ -261,6 +261,37 @@ public sealed class ItemCountAttribute(int minimum, int maximum)
     }
 }
 
+/// <summary>
+/// The number of items of a list a handler declares, as it was sent: separate values, or one that
+/// separates them with commas.
+/// </summary>
+public sealed class SentItemCountAttribute(int minimum, int maximum)
+    : ConstraintAttribute("The {0} field has the wrong number of items.")
+{
+    public int Minimum { get; } = minimum;
+
+    public int Maximum { get; } = maximum;
+
+    /// <summary>True for HTTP dates, each of which holds one comma.</summary>
+    public bool Dates { get; set; }
+
+    /// <summary>True when no values mean that the list was not given.</summary>
+    public bool OmittedWhenEmpty { get; set; }
+
+    protected override bool Satisfies(object value)
+    {
+        var count = value switch
+        {
+            string { Length: 0 } => 0,
+            string text when Dates => (text.Count(character => character == ',') + 2) / 2,
+            string text => text.Count(character => character == ',') + 1,
+            Array items => items.Length,
+            _ => -1,
+        };
+        return (OmittedWhenEmpty && count == 0) || (count >= Minimum && count <= Maximum);
+    }
+}
+
 /// <summary>Numeric limits, written as text so that large and decimal limits stay exact.</summary>
 public sealed class NumberRangeAttribute()
     : ConstraintAttribute("The {0} field is out of range.")

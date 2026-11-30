@@ -11,11 +11,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 #if CONTROLLERS
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 #endif
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Validation;
 using Xunit;
 
 namespace Validation_Sample.Tests;
@@ -108,6 +110,7 @@ public class ChangedHostTests(ChangedServer server) : IClassFixture<ChangedServe
     [InlineData("GET", "/search/ab", null)]
     [InlineData("GET", "/search/ab?rate=x", null)]
     [InlineData("GET", "/search/ab?rate=0&tags=a,b,c", null)]
+    [InlineData("POST", "/combined?tags=a,b", """{"required":"r","code":"a"}""")]
     public async Task RefusesABadRequestAllTheSame(string method, string path, string? body)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), path);
@@ -124,6 +127,76 @@ public class ChangedHostTests(ChangedServer server) : IClassFixture<ChangedServe
 }
 #endif
 
+/// <summary>A host that turns validation off, so that nothing runs before a handler.</summary>
+public sealed class UnvalidatedServer : Server
+{
+    protected override void Change(IServiceCollection services) =>
+        services.PostConfigure<ValidationOptions>(options => options.Resolvers.Clear());
+}
+
+// What a handler reads itself, it checks itself too.
+[Collection("Calls")]
+public class UnvalidatedHostTests(UnvalidatedServer server) : IClassFixture<UnvalidatedServer>
+{
+    [Fact]
+    public async Task ChecksNoParameterThatIsBound()
+    {
+        using var response = await server.Client.GetAsync("/search/a?rate=0");
+
+        // The service was reached, so validation is off.
+        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/count", "least=2", null, "least")]
+    [InlineData("/annotate", null, "abcd", "note")]
+    [InlineData("/annotate", "colors=a%2Cb", "abc", "colors")]
+    public async Task StillRefusesABrokenCookieOrText(string path, string? cookie, string? text, string name)
+    {
+        var request = new HttpRequestMessage(text is null ? HttpMethod.Get : HttpMethod.Post, path);
+        if (text is not null)
+        {
+            request.Content = new StringContent(text, Encoding.UTF8, "text/plain");
+        }
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(name, Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name);
+        Assert.Equal(before, Counter.Calls);
+    }
+}
+
+#if !CONTROLLERS
+public class DirectCallTests
+{
+    [Fact]
+    public async Task AHandlerGivenNewChecksStillChecksWhatItReads()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = "least=2";
+        var service = DispatchProxy.Create<IValidationSampleService, Counter>();
+
+        var thrown = await Assert.ThrowsAnyAsync<Exception>(() =>
+            ValidationSampleEndpoints.CountAsync(
+                new ValidationSampleEndpoints.CountChecks(), service, context, default));
+
+        // The class is internal to the generated code, which answers it as a problem.
+        Assert.Equal("RequestInvalidException", thrown.GetType().Name);
+        Assert.Equal("The least field is out of range.", thrown.Message);
+    }
+}
+#endif
+
+// Together with the other class that counts calls to the services, not beside it.
+[Collection("Calls")]
 public class HttpTests(Server server) : IClassFixture<Server>
 {
     private async Task Rejects(HttpRequestMessage request, string error)
@@ -258,7 +331,7 @@ public class HttpTests(Server server) : IClassFixture<Server>
     {
         // Whatever the sender says it accepts. What ASP.NET Core's validation refuses is written
         // by it, and checked below.
-        var validated = expected.Contains("errors") && path != "/note";
+        var validated = expected.Contains("errors");
         foreach (var accept in validated ? new string?[] { null } : [null, "text/plain"])
         {
             var request = new HttpRequestMessage(new HttpMethod(method), path);
@@ -291,6 +364,25 @@ public class HttpTests(Server server) : IClassFixture<Server>
             found.Remove("traceId");
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), found), found.ToJsonString());
         }
+    }
+
+    // Errors are JSON whatever the sender says it accepts.
+    [Theory]
+    [InlineData(null, "application/problem+json")]
+    [InlineData("application/json", "application/problem+json")]
+    [InlineData("text/plain", "application/json")]
+    public async Task WritesABrokenCookieAsAspNetDoes(string? accept, string type)
+    {
+        var request = Search("/count", ("Cookie", "least=2"));
+        if (accept is not null)
+        {
+            request.Headers.Add("Accept", accept);
+        }
+
+        using var response = await server.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
     }
 
     // What breaks a single parameter is written by ASP.NET Core itself, which follows Accept.
@@ -375,6 +467,139 @@ public class HttpTests(Server server) : IClassFixture<Server>
     [InlineData("Cookie", "theme=A1", "theme")]
     public Task RejectsABrokenHeaderOrCookie(string name, string value, string error) =>
         Rejects(Search("/search/ab?rate=0", (name, value)), error);
+
+    /// <summary>The names of what a problem says is broken, in order.</summary>
+    private async Task Names(HttpRequestMessage request, params string[] names)
+    {
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(
+            names.Order(StringComparer.Ordinal),
+            problem.RootElement.GetProperty("errors").EnumerateObject()
+                .Select(found => found.Name.ToLowerInvariant())
+                .Order(StringComparer.Ordinal));
+        Assert.Equal(before, Counter.Calls);
+    }
+
+    private static HttpRequestMessage With(
+        HttpRequestMessage request, params (string Name, string Value)[] headers)
+    {
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return request;
+    }
+
+    private const string GoodThing = """{"required":"r"}""";
+
+    private const string BadThing = """{"required":"r","code":"a"}""";
+
+    [Theory]
+    [InlineData("tags=a,b", "tags")]
+    [InlineData("ids=1", "ids")]
+    [InlineData("kinds=a&tags=a,b&ids=1", "ids", "tags")]
+    public Task NamesABrokenBodyAndListsTogether(string query, params string[] lists) =>
+        Names(Post($"/combined?{query}", BadThing), [.. lists, "code"]);
+
+    [Theory]
+    [InlineData("x-days", "Mon, 06 May 2024 07:08:09 GMT, Tue, 07 May 2024 07:08:09 GMT", "days")]
+    [InlineData("Cookie", "colors=a%2Cb", "colors")]
+    [InlineData("Cookie", "least=2", "least")]
+    public Task NamesABrokenBodyAndAHeaderOrCookieTogether(string header, string value, string name) =>
+        Names(With(Post("/combined", BadThing), (header, value)), "code", name);
+
+    [Fact]
+    public Task NamesEveryBrokenValueTogether() => Names(
+        With(
+            Post("/combined?tags=a,b&ids=1", BadThing),
+            ("x-days", "Mon, 06 May 2024 07:08:09 GMT, Tue, 07 May 2024 07:08:09 GMT"),
+            ("Cookie", "colors=a%2Cb; least=2; mark=1")),
+        "code", "colors", "days", "ids", "least", "mark", "tags");
+
+    [Theory]
+    [InlineData("""colors=a%2Cb; least=2""", "colors", "least")]
+    [InlineData("""mark=1""", "mark")]
+    public Task NamesBrokenCookiesWithoutOtherErrors(string cookies, params string[] names) =>
+        Names(With(Post("/combined", GoodThing), ("Cookie", cookies)), names);
+
+    // One message for each constraint, as for a value ASP.NET Core binds.
+    [Fact]
+    public async Task ReportsEachConstraintACookieBreaks()
+    {
+        using var response = await server.Client.SendAsync(
+            With(Post("/combined", GoodThing), ("Cookie", "mark=1")));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(2, problem.RootElement.GetProperty("errors").GetProperty("mark").GetArrayLength());
+    }
+
+    // Optional lists that are not sent are not counted, and a default one meets its limits.
+    [Fact]
+    public Task AcceptsAbsentLists() => Accepts(Post("/combined", GoodThing));
+
+    [Fact]
+    public Task AcceptsValidListsAndCookies() => Accepts(With(
+        Post("/combined?tags=a&ids=1&ids=2", GoodThing),
+        ("x-days", "Mon, 06 May 2024 07:08:09 GMT"),
+        ("Cookie", "colors=a; least=3; mark=ab")));
+
+    // A list of names is no value of an enum cookie, which is not read as one not sent.
+    [Theory]
+    [InlineData("color=red,dark-blue")]
+    [InlineData("least=3; color=red,dark-blue; mark=ab")]
+    public async Task RefusesACookieListingEnumNamesBesideConstrainedOnes(string cookies)
+    {
+        var before = Counter.Calls;
+        using var response = await server.Client.SendAsync(
+            With(Post("/combined", GoodThing), ("Cookie", cookies)));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        // It cannot be read, so no list of errors names it.
+        Assert.False(problem.RootElement.TryGetProperty("errors", out _));
+        Assert.Equal(before, Counter.Calls);
+    }
+
+    // It is read after validation, so the constraints a request breaks are listed first, as
+    // beside a name the enum does not declare.
+    [Theory]
+    [InlineData("color=red,dark-blue")]
+    [InlineData("color=green")]
+    public Task ListsBrokenConstraintsBeforeAnEnumCookieThatCannotBeRead(string cookie) => Names(
+        With(Post("/combined?tags=a,b", BadThing), ("Cookie", $"least=2; {cookie}")),
+        "code", "least", "tags");
+
+    [Fact]
+    public Task AcceptsAnEnumCookieBesideConstrainedOnes() => Accepts(With(
+        Post("/combined", GoodThing), ("Cookie", "least=3; color=dark-blue; mark=ab")));
+
+    private static HttpRequestMessage Note(string path, string text) =>
+        new(HttpMethod.Post, path)
+        {
+            Content = new StringContent(text, Encoding.UTF8, "text/plain"),
+        };
+
+    [Fact]
+    public Task NamesBrokenTextAndListsTogether() => Names(
+        With(Note("/annotate?tags=a,b", "abcd"), ("Cookie", "colors=a%2Cb")),
+        "colors", "note", "tags");
+
+    [Theory]
+    [InlineData("/annotate?tags=a,b", "abc", "tags")]
+    [InlineData("/annotate", "abcd", "note")]
+    public Task NamesWhatIsBrokenBesideValidText(string path, string text, string name) =>
+        Names(Note(path, text), name);
+
+    // The text is read to be checked, and again for the service.
+    [Fact]
+    public Task AcceptsValidText() => Accepts(Note("/annotate?tags=a", "abc"));
 
     [Theory]
     [InlineData("/search/ab?rate=0.5")]

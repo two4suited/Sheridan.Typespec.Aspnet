@@ -108,12 +108,14 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 
 **Host rule:** all framework registration and pipeline setup lives in the generated extensions. A later feature may need `Program.cs` edited to register a new service implementation ([ADR 0033](decisions/0033-register-services-in-program-cs.md)), or to give what only a host can: validators for API keys and Basic, the policies a spec names, a scheme where the spec declares none, and `UseCors()` before `Use<Name>Api()`.
 
+What depends on where the app is deployed is the host's too. Outside Development, unless the `EnforceHttps` setting is `false`, the scaffolded `Program.cs` calls `UseHsts()` and `UseHttpsRedirection()` before `Use<Name>Api()` ([ADR 0139](decisions/0139-enforce-https-in-new-hosts.md)). The generated library serves HTTP and HTTPS alike, and an existing host is not changed. ASP.NET Core redirects only when it knows an HTTPS port, and behind a proxy that ends HTTPS the host turns the setting off or reads forwarded headers.
+
 The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExtensions.cs`, where `<Name>` is the project name in PascalCase ([ADR 0065](decisions/0065-scaffold-a-host-that-need-not-change.md)). In both styles, `Add<Name>Api()` registers validation, OpenAPI and, when routes are shared, their selector, and with `controllers` the controllers too, and the spec's authentication handlers and policies; `Use<Name>Api()` adds the authentication and authorization middleware, the exception handler, status code pages and a middleware that answers a `NotImplementedException` with a 501 problem ([ADR 0067](decisions/0067-report-unimplemented-operations-by-throwing.md)) and unreadable requests with a 4xx problem (see [HTTP mapping](#http-mapping)).
 
 | Extension | On | Does |
 |---|---|---|
 | `Add<Name>Api()` | `IServiceCollection` | Registers framework services: JSON, problem details, OpenAPI, auth, and validation or controllers |
-| `Use<Name>Api()` | `WebApplication`, called straight after `Build()`, with only `UseCors()` before it, | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
+| `Use<Name>Api()` | `WebApplication`, called after `Build()`, with only forwarded headers, the HTTPS middleware and `UseCors()` before it, | Adds middleware in a fixed order, calling `UseAuthentication()` and `UseAuthorization()` explicitly when the spec has auth or an operation needs a signed-in caller |
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.
@@ -228,7 +230,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string or array | `Required`, allowing empty values | JSON can send null |
 
-In both styles `Add<Name>Api()` calls `AddValidation()`, and parameters carry the same attributes; lists and cookies are checked by the handler or action ([ADR 0075](decisions/0075-validate-with-aspnet-and-check-lists-in-handlers.md)). Constraints of models in a dictionary or union are warned about.
+In both styles `Add<Name>Api()` calls `AddValidation()`, parameters carry the same attributes, and one problem names everything a request breaks ([ADR 0129](decisions/0129-run-hand-checks-in-aspnet-validation.md)). A list parameter carries `SentItemCount`, which counts its items as they were sent. Cookies and bodies read by hand have no parameter to carry an attribute: a class in the endpoint class or controller, derived from `RequestChecks`, reads and checks them while validation runs, and the handler or action checks them again as it reads them. Constraints of models in a dictionary or union are warned about.
 
 Constraints on array items, dictionary values, union cases and additional properties are not checked yet and report a warning ([ADR 0056](decisions/0056-warn-about-constraints-on-held-values.md)), and a default value is not checked against its constraints. A constraint that cannot be checked, such as a date range or a pattern .NET cannot run, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
@@ -249,7 +251,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 
 | TypeSpec | C# |
 |---|---|
-| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names |
+| Enum of strings, or a union of string literals | `enum` written as the spec's values; anything else is refused, including numbers, other casing and comma-separated names. |
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of two or more cases holding unions or enums, all strings or all whole numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |
@@ -257,6 +259,8 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)) |
+
+ASP.NET Core leaves out a cookie holding a bare comma. A cookie typed as an enum, of strings or whole numbers, as a union of literals or as an enum member is refused with 400 instead of counting as not sent ([ADR 0130](decisions/0130-refuse-an-enum-cookie-holding-a-comma.md)). Other cookies sent that way, lists of enums among them, still count as not sent ([issue 268](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/268)).
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 
@@ -394,4 +398,4 @@ Not covered: files written before the manifest existed, and the old generated pr
 | Rendering | Vitest, with file snapshots |
 | Generated C# | Every sample is compiled with warnings as errors, locally before a push and by the release workflow, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
-| Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host |
+| Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host, with its HTTPS rules |

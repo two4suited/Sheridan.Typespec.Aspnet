@@ -163,6 +163,16 @@ interface Echo {
     @cookie visits?: int32,
   ): void;
 
+  @route("/enum-cookies")
+  @get
+  enumCookies(
+    @cookie needed: Color,
+    @cookie color?: Color,
+    @cookie fallback?: Color = Color.Red,
+    @cookie level?: Level,
+    @cookie shade?: "light" | "dark",
+  ): void;
+
   @route("/dates")
   @get
   dates(

@@ -20,15 +20,20 @@ using global::System.Threading.Tasks;
 using global::Microsoft.AspNetCore.Http;
 
 /// <summary>A value of a request that breaks a constraint of the spec.</summary>
-internal sealed class RequestInvalidException(string name, string message) : Exception(message)
+internal sealed class RequestInvalidException(string name, string[] messages) : Exception(messages[0])
 {
     public string Name { get; } = name;
+
+    /// <summary>One message for each constraint the value breaks.</summary>
+    public string[] Messages { get; } = messages;
 }
 
 /// <summary>Reads values of a request. What cannot be read is answered with 400.</summary>
 internal static class Parameters
 {
     private static readonly JsonSerializerOptions Options = Create(null);
+
+    private static readonly object BodyRead = new();
 
     /// <summary>Reads text as the JSON of the type is read: a number as it is, else a string.</summary>
     public static T Value<T>(string text, bool number, string name) =>
@@ -93,15 +98,28 @@ internal static class Parameters
     /// <summary>Returns a value that meets every constraint on it. An absent value does.</summary>
     public static T Check<T>(T value, string name, params ValidationAttribute[] constraints)
     {
-        foreach (var constraint in constraints)
-        {
-            if (!constraint.IsValid(value))
-            {
-                throw new RequestInvalidException(name, constraint.FormatErrorMessage(name));
-            }
-        }
+        var broken = constraints
+            .Where(constraint => !constraint.IsValid(value))
+            .Select(constraint => constraint.FormatErrorMessage(name))
+            .ToArray();
+        return broken.Length == 0 ? value : throw new RequestInvalidException(name, broken);
+    }
 
-        return value;
+    /// <summary>
+    /// The text of a cookie holding an enum, or null when none was sent. ASP.NET Core leaves out a
+    /// cookie holding a comma, such as a list of names, which would then pass as not sent.
+    /// </summary>
+    public static string? EnumCookie(HttpRequest request, string name)
+    {
+        var listed = request.Headers.Cookie
+            .SelectMany(header => (header ?? "").Split(';'))
+            .Select(pair => pair.Split('=', 2))
+            .Any(pair => pair is [var sent, var value]
+                && value.Contains(',')
+                && string.Equals(sent.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        return listed
+            ? throw new BadHttpRequestException($"The value \\"{name}\\" is not valid.")
+            : request.Cookies[name];
     }
 
     public static string Required(string? text, string name) =>
@@ -124,9 +142,15 @@ internal static class Parameters
     /// <summary>The body as bytes, or null when none was sent and none is required.</summary>
     public static async Task<byte[]> Bytes(HttpRequest request, bool optional, CancellationToken cancellationToken)
     {
-        using var buffer = new MemoryStream();
-        await request.Body.CopyToAsync(buffer, cancellationToken);
-        return optional && buffer.Length == 0 && request.ContentType is null ? null! : buffer.ToArray();
+        // Kept, as a body with constraints is read to be checked and again for the service.
+        if (request.HttpContext.Items[BodyRead] is not byte[] bytes)
+        {
+            using var buffer = new MemoryStream();
+            await request.Body.CopyToAsync(buffer, cancellationToken);
+            request.HttpContext.Items[BodyRead] = bytes = buffer.ToArray();
+        }
+
+        return optional && bytes.Length == 0 && request.ContentType is null ? null! : bytes;
     }
 
     private static T Read<T>(string text, bool number, string name, JsonSerializerOptions options)
