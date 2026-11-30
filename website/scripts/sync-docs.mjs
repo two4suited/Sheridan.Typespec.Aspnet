@@ -45,7 +45,7 @@ function resolve(source, link, isImage) {
     ? posix.normalize(path.slice(1))
     : posix.normalize(posix.join(posix.dirname(source), path));
   // The README is only partly copied, so links to it keep pointing at its options.
-  // Diagrams are served by the site itself, since the repository is private.
+  // Diagrams are served by the site itself.
   if (isImage && target.startsWith("docs/images/")) {
     if (!existsSync(join(root, target))) throw new Error(`${source} shows missing ${target}.`);
     return target.slice("docs".length);

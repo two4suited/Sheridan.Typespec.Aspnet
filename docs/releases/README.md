@@ -1,6 +1,6 @@
 # Releases
 
-A release is created by pushing a version tag. It is a GitHub release, holding the release notes and the packed emitter, and for a stable version the same package is published to [npm](https://www.npmjs.com/package/sheridan-typespec-aspnet) ([ADR 0069](../decisions/0069-publish-releases-to-npm.md)). Nothing is published to NuGet. The npm package is public, although the repository is private, and a published version cannot be replaced.
+A release is created by pushing a version tag. It is a GitHub release, holding the release notes and the packed emitter, and for a stable version the same package is published to [npm](https://www.npmjs.com/package/sheridan-typespec-aspnet) ([ADR 0069](../decisions/0069-publish-releases-to-npm.md)). Nothing is published to NuGet. A published version cannot be replaced.
 
 ![Release notes go through a pull request, are reviewed and merged, then a version tag creates a GitHub release, and a stable one also publishes the package to npm](../images/release-flow.png)
 
@@ -78,7 +78,7 @@ After each release, the Docs workflow builds the site from `main`, with the rele
 gh workflow run docs.yml --ref main
 ```
 
-Pages is set up once, by the owner, under the repository's **Settings → Pages → Source: GitHub Actions**. The site is public, although the repository is private. Until Pages is set up, the Docs run fails; the release is not affected.
+Pages is set up once, by the owner, under the repository's **Settings → Pages → Source: GitHub Actions**. Until Pages is set up, the Docs run fails; the release is not affected.
 
 ## Publishing to npm
 
@@ -102,7 +102,7 @@ Install from npm:
 npm install --save-dev sheridan-typespec-aspnet
 ```
 
-That installs the latest stable version. Pre-releases are not published (the `0.2.0` alphas went up by mistake with the first publish), and `v0.1.0` and earlier are not on npm. For a version that is not on npm, download it from its GitHub release, if it has one, which needs access to the repository:
+That installs the latest stable version. Pre-releases are not published (the `0.2.0` alphas went up by mistake with the first publish), and `v0.1.0` and earlier are not on npm. For a version that is not on npm, download it from its GitHub release, if it has one, with the [GitHub CLI](https://cli.github.com):
 
 ```bash
 gh release download v0.1.0 --repo two4suited/Sheridan.Typespec.Aspnet --pattern "*.tgz"

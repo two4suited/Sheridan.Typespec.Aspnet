@@ -12,7 +12,7 @@ From a spec, the emitter writes:
 
 It also sets up [authentication and authorization](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/authorization/) from the spec: every operation requires a signed-in caller unless the spec says `@useAuth(NoAuth)`. A [versioned service](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/versioning/) gets models and service interfaces for each version, and [`@list` operations](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/pagination/) get helpers for page links. [File bodies](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/files/) are streamed. Multipart bodies and streaming are not generated yet. See the [conformance page](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/conformance/) for what is, the [architecture](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/architecture/) for how, and the [issues](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues).
 
-Read the [documentation](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/), including the [compatibility policy](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/compatibility/). Links to files and issues in this README need access to the repository.
+Read the [documentation](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/), including the [compatibility policy](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/compatibility/).
 
 Install it from npm:
 
