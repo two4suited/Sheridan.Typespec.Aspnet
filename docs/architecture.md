@@ -117,9 +117,10 @@ The scaffolded `Program.cs` calls three generated extensions, in `<Name>ApiExten
 | `Map<Name>Api()` | `WebApplication` | Maps routes, and checks every service interface with `IServiceProviderIsService` |
 
 - A missing service stops startup with an error that prints the registration line to add.
+- Where operations have policies, `Authorization/Policies.cs` checks that the host declares the policies the spec names, without schemes of their own, takes no generated policy's name and, where one is needed, has a default scheme. `Map<Name>Api()` runs the check, and so does a startup filter that `Add<Name>Api()` registers, after the host has set up its pipeline, so that a host that maps the routes itself is checked too ([ADR 0133](decisions/0133-check-authorization-as-the-app-starts.md)). The checks of services and token settings run in `Map<Name>Api()` only ([ADR 0134](decisions/0134-leave-other-startup-checks-with-mapping.md)).
 - Both styles: `Add<Name>Api()` calls `AddValidation()` from the generated assembly.
 - Controllers: `Add<Name>Api()` calls `AddControllers()` and adds the generated assembly as an application part; `Map<Name>Api()` calls `MapControllers()`.
-- When required configuration is missing, startup fails and names the section.
+- When required configuration is missing, `Map<Name>Api()` fails and names the section.
 - The [spike](../spikes/csharp-unions/README.md) host calls OpenAPI setup itself. It is not the target shape.
 
 ## Generated C# conventions

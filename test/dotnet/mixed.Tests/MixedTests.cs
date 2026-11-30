@@ -52,19 +52,33 @@ public class MixedTests
     {
         var app = Build(_ => { });
 
-        var thrown = Assert.Throws<InvalidOperationException>(() => app.MapMixedApi());
+        Names(Assert.Throws<InvalidOperationException>(() => app.MapMixedApi()));
+    }
 
+    [Fact]
+    public async Task DoesNotStartSoWhereTheHostMapsTheRoutes()
+    {
+        await using var app = Build(_ => { });
+        MapRoutes(app);
+
+        Names(await Assert.ThrowsAsync<InvalidOperationException>(() => app.StartAsync()));
+    }
+
+    private static void Names(InvalidOperationException thrown)
+    {
         Assert.Contains("Spec.Mixed.Reports.plain", thrown.Message);
         Assert.DoesNotContain("Spec.Mixed.Reports.keyed", thrown.Message);
     }
 
-    // A host that serves the routes itself skips what Map...Api() checks.
+    // Schemes can change while the app runs, so each call asks too. The check at startup is taken
+    // out here, to reach what a call makes of such a scheme.
     [Theory]
     [InlineData("/reports/plain", 403)]
     [InlineData("/reports/keyed", 200)]
     public async Task TakesNoUnnamedSchemeOfOtherOperationsAtACall(string path, int status)
     {
-        await using var app = Build(_ => { });
+        await using var app = Build(services => services.Remove(services.Single(
+            service => service.ImplementationType?.Name == "AuthorizationStartupCheck")));
         MapRoutes(app);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
