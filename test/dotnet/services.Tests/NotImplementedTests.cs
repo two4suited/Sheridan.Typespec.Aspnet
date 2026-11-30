@@ -12,10 +12,8 @@ namespace Services.Tests;
 
 public class NotImplementedTests
 {
-    [Theory]
-    [InlineData(null)]
-    [InlineData("text/plain")]
-    public async Task AnswersWithAProblemWhenAnOperationIsNotImplemented(string? accept)
+    [Fact]
+    public async Task AnswersWithAProblemWhenAnOperationIsNotImplemented()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -26,11 +24,6 @@ public class NotImplementedTests
         app.Run(_ => throw new NotImplementedException("secret"));
         await app.StartAsync();
         using var client = new HttpClient();
-
-        if (accept is not null)
-        {
-            client.DefaultRequestHeaders.Add("Accept", accept);
-        }
 
         var response = await client.GetAsync(app.Urls.First());
 

@@ -166,26 +166,38 @@ public class PolicyTests
 #if CONTROLLERS
     // MVC's writer would answer with XML, whether the host added MVC before or after the API.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RefusesWithJsonWhereTheHostAddsXml(bool before)
+    [InlineData(true, "application/xml")]
+    [InlineData(false, "application/xml")]
+    [InlineData(true, "application/xml, application/json;q=0.5")]
+    [InlineData(false, "application/xml, application/json;q=0.5")]
+    public async Task RefusesWithJsonWhereTheHostAddsXml(bool before, string accept)
     {
         Action<IServiceCollection> xml = services => Microsoft.Extensions.DependencyInjection
             .MvcXmlMvcBuilderExtensions.AddXmlSerializerFormatters(services.AddControllers());
 
         Assert.Equal(401, await Ask(
             "list",
-            accept: "application/xml",
+            accept: accept,
             also: before ? null : xml,
             first: before ? xml : null));
         Assert.Equal(403, await Ask(
             "needsRole",
             Token(("role", "viewer")),
-            accept: "application/xml",
+            accept: accept,
             also: before ? null : xml,
             first: before ? xml : null));
     }
 #endif
+
+    // The generated routes are marked, whoever maps them.
+    [Fact]
+    public async Task RefusesWithAProblemOnRoutesTheHostMaps()
+    {
+        Assert.Equal(401, await Ask("list", accept: "text/plain", ownMapping: true));
+        Assert.Equal(
+            403,
+            await Ask("needsRole", Token(("role", "viewer")), accept: "text/plain", ownMapping: true));
+    }
 
     [Fact]
     public async Task LetsAnyoneCallWhatTheSpecLeavesOpen()

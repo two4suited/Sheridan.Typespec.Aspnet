@@ -161,6 +161,8 @@ function condition(rootNamespace: string, found: Condition, bodyType: string): s
 /** Renders the endpoint class of every group. */
 export function renderEndpoints(
   rootNamespace: string,
+  /** The class of the extensions, which declares the mark of a generated endpoint. */
+  extensions: string,
   services: ServiceName[],
   routing: Routing,
   handle: (service: ServiceName, index: number) => Handled,
@@ -192,6 +194,12 @@ export function renderEndpoints(
         `        var endpoint${index} = ${call};`,
         ...describe(`endpoint${index}`, handled[index].documentation),
       ];
+      // Says whose problems are always sent as JSON.
+      lines.push(
+        `        ${withMetadata}(`,
+        `            endpoint${index},`,
+        `            new global::${rootNamespace}.${extensions}.GeneratedRoute());`,
+      );
       const { policy } = handled[index];
       // Anonymous is said too, so that a fallback policy of the host does not close the operation.
       lines.push(

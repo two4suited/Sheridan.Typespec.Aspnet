@@ -138,6 +138,10 @@ public class Server : IAsyncLifetime
         app = builder.Build();
         app.UseResultsApi();
         app.MapResultsApi();
+        // Endpoints of the host, which answer as ASP.NET Core does.
+        app.MapGet("/host/missing", () => Results.StatusCode(404));
+        app.MapGet("/host/refused", () => Results.StatusCode(401));
+        app.MapGet("/host/fail", string () => throw new InvalidOperationException("secret"));
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!.Addresses.First();
@@ -368,14 +372,11 @@ public abstract class ProblemTests(Server server)
     }
 
     [Theory]
-    [InlineData("GET", "/nowhere", null, 404)]
-    [InlineData("PUT", "/out/headers", null, 405)]
     [InlineData("POST", "/out/double", null, 400)]
     [InlineData("POST", "/out/double?value=two", null, 400)]
     [InlineData("POST", "/out/pet", "{", 400)]
     [InlineData("POST", "/out/pet", "{}", 400)]
     [InlineData("POST", "/out/pet", "{\"kind\":\"dog\"}", 400)]
-    [InlineData("POST", "/out/echo", "{}", 415)]
     public async Task AnswersTheSendersMistakeWithAProblem(
         string method, string path, string? json, int expected)
     {
@@ -395,6 +396,33 @@ public abstract class ProblemTests(Server server)
             // The same problem, whatever the sender says it accepts.
             first ??= Untraced(body);
             Assert.Equal(first, Untraced(body));
+        }
+    }
+
+    // No generated endpoint is reached, so ASP.NET Core answers as its Accept header allows.
+    [Theory]
+    [InlineData("GET", "/nowhere", null, 404)]
+    [InlineData("PUT", "/out/headers", null, 405)]
+    [InlineData("POST", "/out/echo", "{}", 415)]
+    [InlineData("GET", "/host/missing", null, 404)]
+    [InlineData("GET", "/host/refused", null, 401)]
+    public async Task LeavesOtherProblemsToFollowAccept(
+        string method, string path, string? json, int expected)
+    {
+        foreach (var accept in Accepted)
+        {
+            var request = Request(new HttpMethod(method), path, accept);
+            if (json is not null)
+            {
+                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            }
+
+            var (status, type, _) = await Send(request);
+
+            var allowed = accept is null or "application/json";
+            Assert.Equal(
+                (expected, allowed ? "application/problem+json" : "text/plain"),
+                (status, type));
         }
     }
 
@@ -474,6 +502,17 @@ public sealed class ProductionProblemTests(Server server)
     : ProblemTests(server), IClassFixture<Server>
 {
     [Theory]
+    [InlineData("text/plain")]
+    [InlineData("application/xml")]
+    public async Task LeavesAFailureOfTheHostToFollowAccept(string accept)
+    {
+        var (status, type, body) = await Send(Request(HttpMethod.Get, "/host/fail", accept));
+
+        Assert.Equal((500, "text/plain"), (status, type));
+        Assert.DoesNotContain("secret", body);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("text/plain")]
     [InlineData("text/html")]
@@ -492,6 +531,17 @@ public sealed class ProductionProblemTests(Server server)
 public sealed class DevelopmentProblemTests(DevelopmentServer server)
     : ProblemTests(server), IClassFixture<DevelopmentServer>
 {
+    [Theory]
+    [InlineData("text/plain")]
+    [InlineData("application/xml")]
+    public async Task LeavesAFailureOfTheHostToTheDeveloperPage(string accept)
+    {
+        var (status, type, body) = await Send(Request(HttpMethod.Get, "/host/fail", accept));
+
+        Assert.Equal((500, "text/plain"), (status, type));
+        Assert.Contains("secret", body);
+    }
+
     // ASP.NET Core's developer page answers a browser, and others with a problem showing what failed.
     [Theory]
     [InlineData("text/plain", "application/problem+json")]
@@ -521,12 +571,8 @@ public sealed class CustomizedProblemServer : Server
     {
         services.Configure<ProblemDetailsOptions>(options =>
             options.CustomizeProblemDetails = context => context.ProblemDetails.Extensions["by"] = "host");
-        // Registered after the API's own, and still asked first for what it takes.
+        // Registered after the API's own, and still writes what it takes.
         services.AddSingleton<IProblemDetailsWriter, CsvProblemWriter>();
-        // A second writer of the generated kind, as another generated API would add.
-        var generated = services.Single(service =>
-            service.ImplementationType?.Name == "JsonProblemWriter").ImplementationType!;
-        services.AddSingleton(typeof(IProblemDetailsWriter), generated);
     }
 
     /// <summary>A writer of the host's, for those who ask for CSV.</summary>
@@ -545,7 +591,7 @@ public sealed class CustomizedProblemTests(CustomizedProblemServer server)
 {
     private async Task<string> Ask(string accept)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/nowhere");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/out/fail");
         request.Headers.Add("Accept", accept);
         using var response = await server.Client.SendAsync(request);
         return await response.Content.ReadAsStringAsync();

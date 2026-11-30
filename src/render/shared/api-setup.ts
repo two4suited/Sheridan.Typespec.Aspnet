@@ -4,67 +4,49 @@ import { csharpFile, stringLiteral } from "./writer.js";
 
 /**
  * ASP.NET Core's own writer declines a request whose Accept header excludes JSON. This writes the
- * problems it and the others decline, as it writes them (ADR 0138). With controllers, it also takes
- * those of a generated action from MVC's writer, which follows the host's output formatters.
+ * problems of generated endpoints it declines, and leaves all others as they were (ADR 0138). With
+ * controllers, it also takes those of generated actions from MVC's writer, which follows the host's
+ * output formatters.
  */
 function jsonProblemWriter(rootNamespace: string, controllers: boolean): string {
-  const generated = controllers
+  // What a generated endpoint carries, and no endpoint of the host does.
+  const mark = controllers
+    ? `global::${rootNamespace}.Requests.BodilessResponsesAttribute`
+    : "GeneratedRoute";
+  const notMvc = controllers
     ? `
-                // MVC would write the problem of a generated action as the host's formatters
-                // allow, as XML where the host adds that.
-                var endpoint = global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(
-                    context.HttpContext);
-                var generated = endpoint?.Metadata
-                    .GetMetadata<global::${rootNamespace}.Requests.BodilessResponsesAttribute>() is not null;`
+                    // MVC's follows the host's output formatters, which may write XML.
+                    && writer.GetType().Assembly != typeof(global::Microsoft.AspNetCore.Mvc.ControllerBase).Assembly`
     : "";
-  const asked = controllers
-    ? `(!generated
-                            || writer.GetType().Assembly
-                                != typeof(global::Microsoft.AspNetCore.Mvc.ControllerBase).Assembly)
-                        && writer.CanWrite(context)`
-    : "writer.CanWrite(context)";
-  return `    // ASP.NET Core writes a problem only where the request's Accept header allows JSON, and
-    // otherwise answers with text or nothing. This writes what no other writer takes.
+  const declared = controllers
+    ? ""
+    : `    // Marks each generated endpoint, however its routes are mapped.
+    internal sealed class GeneratedRoute;
+
+`;
+  return `${declared}    // ASP.NET Core writes a problem only where the request's Accept header allows JSON, and
+    // otherwise answers with text or nothing. For a generated endpoint, this writes it as JSON.
     private sealed class JsonProblemWriter : global::Microsoft.AspNetCore.Http.IProblemDetailsWriter
     {
-        // Set while the other writers are asked. Each generated API has a writer like this one,
-        // and two of them must not ask each other without end.
-        private const string Asking = "Sheridan.TypeSpec.AskingProblemWriters";
-
-        public bool CanWrite(global::Microsoft.AspNetCore.Http.ProblemDetailsContext context)
-        {
-            var items = context.HttpContext.Items;
-            if (items.ContainsKey(Asking))
-            {
-                return false;
-            }
-
-            items[Asking] = null;
-            try
-            {${generated}
-                var writers = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
-                    .GetServices<global::Microsoft.AspNetCore.Http.IProblemDetailsWriter>(
-                        context.HttpContext.RequestServices);
-                foreach (var writer in writers)
-                {
-                    if (${asked})
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-            finally
-            {
-                items.Remove(Asking);
-            }
-        }
+        public bool CanWrite(global::Microsoft.AspNetCore.Http.ProblemDetailsContext context) =>
+            IsGenerated(context.HttpContext);
 
         public global::System.Threading.Tasks.ValueTask WriteAsync(
             global::Microsoft.AspNetCore.Http.ProblemDetailsContext context)
         {
             var http = context.HttpContext;
+            var writers = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                .GetServices<global::Microsoft.AspNetCore.Http.IProblemDetailsWriter>(http.RequestServices);
+            foreach (var writer in writers)
+            {
+                // Another writer that can write the problem does, one of the host's among them.
+                if (writer.GetType() != typeof(JsonProblemWriter)${notMvc}
+                    && writer.CanWrite(context))
+                {
+                    return writer.WriteAsync(context);
+                }
+            }
+
             var problem = context.ProblemDetails;
             problem.Status ??= http.Response.StatusCode;
             // Making the result fills in the title and type of the status.
@@ -84,6 +66,14 @@ function jsonProblemWriter(rootNamespace: string, controllers: boolean): string 
                     options: null,
                     contentType: "application/problem+json",
                     cancellationToken: http.RequestAborted));
+        }
+
+        internal static bool IsGenerated(global::Microsoft.AspNetCore.Http.HttpContext context)
+        {
+            // The exception handler sets the endpoint aside, and says which it was.
+            var endpoint = global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)
+                ?? context.Features.Get<global::Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Endpoint;
+            return endpoint?.Metadata.GetMetadata<${mark}>() is not null;
         }
     }`;
 }
@@ -225,12 +215,19 @@ export function renderApiSetup(
       : `await ${result}.ExecuteAsync(context);`;
   const writeProblem = endpoints.controllers
     ? `
-    // MVC writes the problems of its actions its own way, leaving out the errors of a value, so
-    // the action is set aside while a problem is written as for a Minimal API endpoint.
+    // MVC writes the problems of its actions its own way, leaving out the errors of a value. A
+    // generated action's are taken by the writer below before MVC's. Any other endpoint is set
+    // aside while a problem is written as for a Minimal API endpoint.
     private static async global::System.Threading.Tasks.Task WriteProblem(
         global::Microsoft.AspNetCore.Http.HttpContext context,
         global::Microsoft.AspNetCore.Http.IResult problem)
     {
+        if (JsonProblemWriter.IsGenerated(context))
+        {
+            await problem.ExecuteAsync(context);
+            return;
+        }
+
         var endpoint = global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context);
         global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.SetEndpoint(context, null);
         try

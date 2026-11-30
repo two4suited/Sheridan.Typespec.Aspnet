@@ -200,15 +200,21 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   } else {
     const respond = resultWriter(context.program, model, options.rootNamespace, headers);
     files.push(
-      ...renderEndpoints(options.rootNamespace, names.services, routing, (service, index) => {
-        const { found, binding } = read(service, index);
-        return {
-          binding,
-          result: respond(found, binding.found, binding.context, service.namespace),
-          documentation: documentationOf(service, found, binding),
-          policy: policyOf(found.operation.operation),
-        };
-      }),
+      ...renderEndpoints(
+        options.rootNamespace,
+        `${projects.api}ApiExtensions`,
+        names.services,
+        routing,
+        (service, index) => {
+          const { found, binding } = read(service, index);
+          return {
+            binding,
+            result: respond(found, binding.found, binding.context, service.namespace),
+            documentation: documentationOf(service, found, binding),
+            policy: policyOf(found.operation.operation),
+          };
+        },
+      ),
     );
   }
   const formats = shapes.render(controllers);

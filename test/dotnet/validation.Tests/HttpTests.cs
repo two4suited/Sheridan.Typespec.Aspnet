@@ -350,6 +350,13 @@ public class HttpTests(Server server) : IClassFixture<Server>
             using var response = await server.Client.SendAsync(request);
 
             Assert.Equal(status, (int)response.StatusCode);
+            // Routing refuses a content type before any endpoint, as text if JSON is not accepted.
+            if (status == 415 && type is not null && accept is not null)
+            {
+                Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+                continue;
+            }
+
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
             var found = JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
             found.Remove("traceId");
