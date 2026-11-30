@@ -211,7 +211,7 @@ Typed additional properties are read and written through a second member, `__Add
 
 The infrastructure files declare their `using` directives inside the namespace, so a spec type named like a framework type does not hide it there.
 
-String enums are read by a generated converter that takes only a declared name, exactly as written. ASP.NET Core cannot see those names, so a generated schema transformer lists them in the OpenAPI document, also for items of lists and dictionaries ([ADR 0080](decisions/0080-read-string-enums-with-a-generated-converter.md)). A test compares property names and enum values with TypeSpec's own OpenAPI output.
+String enums are read by a generated converter that takes only a declared name, exactly as written. ASP.NET Core cannot see those names, so a generated schema transformer lists them in the OpenAPI document, also for items of lists and dictionaries ([ADR 0080](decisions/0080-read-string-enums-with-a-generated-converter.md)). The schema an enum's uses share never lists `null`: a use that may be null says so itself ([ADR 0135](decisions/0135-allow-null-only-at-nullable-uses-of-an-enum.md)). A test compares property names and enum values with TypeSpec's own OpenAPI output.
 
 ## Validation
 
