@@ -390,7 +390,7 @@ ASP.NET Core writes a problem only for a request whose `Accept` header allows JS
 ## Regeneration
 
 1. The emitter lists the files it generates in `.sheridan-typespec-aspnet-manifest.json` in the folder it writes them to.
-2. Before changing anything, a compile checks each place it is to write. Where something is that does not start with the generated notice, cannot be read, or is a dangling link, it reports `file-not-generated` and writes and deletes nothing ([ADR 0145](decisions/0145-never-overwrite-files-the-emitter-did-not-write.md)).
+2. Before changing anything, a compile checks each place it is to write. Where something is that does not start with the generated notice, cannot be read, or is reached through a link inside that folder, it reports `file-not-generated` and writes and deletes nothing. The manifest itself is not checked, as its name is the emitter's ([ADR 0145](decisions/0145-never-overwrite-files-the-emitter-did-not-write.md)).
 3. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it can be read, still starts with the generated notice, and neither it nor a folder above it in the project is a link; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
 4. Deletion happens before writing, so a file renamed only in letter case survives, and the new manifest is written before the files, so an interrupted compile leaves none unlisted.
 5. A spec with errors changes nothing, and nor does a dry run.

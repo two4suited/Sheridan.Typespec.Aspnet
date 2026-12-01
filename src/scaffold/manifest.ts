@@ -40,11 +40,15 @@ function entries(text: string): string[] | undefined {
   }
 }
 
-/** True when a file is where its path says: neither it nor a folder above it is a link. */
+/**
+ * True when a file is where its path says: neither it nor a folder above it is a link. Case does
+ * not count, as a file system that ignores it may answer with the case a file had before.
+ */
 async function within(program: Program, path: string, root: string): Promise<boolean> {
   const real = await program.host.realpath(path);
   const expected = `${await program.host.realpath(root)}${path.slice(root.length)}`;
-  return real.replaceAll("\\", "/") === expected.replaceAll("\\", "/");
+  const plain = (found: string) => found.replaceAll("\\", "/").toLowerCase();
+  return plain(real) === plain(expected);
 }
 
 /**
@@ -59,7 +63,7 @@ export async function checkOverwrites(
   const found = await Promise.all(
     files.map(async (file) => {
       const path = joinPaths(folder, file);
-      return (await replaceable(program, path)) ? undefined : path;
+      return (await replaceable(program, path, folder)) ? undefined : path;
     }),
   );
   for (const path of found) {
@@ -70,12 +74,22 @@ export async function checkOverwrites(
   return found.every((path) => path === undefined);
 }
 
-/** True when nothing is at the path, or a file this emitter wrote. */
-async function replaceable(program: Program, path: string): Promise<boolean> {
+/**
+ * True when a file can be written at the path without losing anything or leaving the folder: what is
+ * there is nothing, or a generated file, and no link leads to it.
+ */
+async function replaceable(program: Program, path: string, folder: string): Promise<boolean> {
   try {
     const content = await read(program, path);
-    // Writing through a dangling link would create a file somewhere else.
-    return content === undefined ? !(await listed(program, path)) : isGenerated(content);
+    if (content !== undefined) {
+      return isGenerated(content) && (await within(program, path, folder));
+    }
+    // The nearest thing above a missing file says where it would be written.
+    for (let at = path; at.length > folder.length; at = getDirectoryPath(at)) {
+      // Writing through a dangling link would create a file somewhere else.
+      if (await listed(program, at)) return at !== path && (await within(program, at, folder));
+    }
+    return true;
   } catch {
     return false;
   }

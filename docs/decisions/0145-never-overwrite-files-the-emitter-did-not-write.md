@@ -18,7 +18,7 @@ Generated files were written over whatever was there. In a folder the developer 
 
 ## Decision Outcome
 
-Chosen option: "An error in every layout", because the owner chose it. A file counts as generated when it starts with the generated notice ([ADR 0031](0031-head-generated-files-with-a-notice.md)), as for deletion ([ADR 0066](0066-delete-only-listed-files-that-are-still-generated.md)). Anything else, something unreadable and a dangling link report `file-not-generated`, and nothing is written or deleted.
+Chosen option: "An error in every layout", because the owner chose it. A file counts as generated when it starts with the generated notice ([ADR 0031](0031-head-generated-files-with-a-notice.md)), as for deletion ([ADR 0066](0066-delete-only-listed-files-that-are-still-generated.md)). Anything else, something unreadable, and a path that a link inside the output folder leads to or from report `file-not-generated`, and nothing is written or deleted. The manifest is not checked: its name is the emitter's own, and one that cannot be read is replaced after a warning, as before.
 
 ### Consequences
 
@@ -27,7 +27,7 @@ Chosen option: "An error in every layout", because the owner chose it. A file co
 
 ### Confirmation
 
-Covered by `test/regeneration.test.ts`.
+Covered by `test/regeneration.test.ts`, and `test/overwrite.test.ts` for links and folders.
 
 ## Pros and Cons of the Options
 
