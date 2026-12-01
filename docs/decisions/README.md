@@ -145,3 +145,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
 | [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |
 | [0141](0141-check-held-constraints-with-attributes.md) | Check held constraints with attributes on what holds the values | accepted |
+| [0142](0142-write-generated-code-into-an-existing-project.md) | Write generated code into an existing project with two options | accepted |
+| [0143](0143-refuse-a-scaffolded-host-without-a-generated-project.md) | Refuse a scaffolded host without a generated project | accepted |
+| [0144](0144-leave-the-old-output-when-the-layout-changes.md) | Leave the old output when the layout changes | accepted |
+| [0145](0145-never-overwrite-files-the-emitter-did-not-write.md) | Never overwrite files the emitter did not write | accepted |

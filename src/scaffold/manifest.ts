@@ -1,6 +1,7 @@
 // The record of what was generated, so that only files this emitter wrote are ever deleted.
 import { getDirectoryPath, joinPaths, NoTarget, type Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
+import { listed } from "./write.js";
 
 export const manifestName = ".sheridan-typespec-aspnet-manifest.json";
 
@@ -30,7 +31,7 @@ function inside(path: unknown): path is string {
 }
 
 /** The files a manifest lists, or undefined when it cannot be understood. */
-function listed(text: string): string[] | undefined {
+function entries(text: string): string[] | undefined {
   try {
     const { version, files } = JSON.parse(text) as { version?: unknown; files?: unknown };
     return version === 1 && Array.isArray(files) && files.every(inside) ? files : undefined;
@@ -39,11 +40,59 @@ function listed(text: string): string[] | undefined {
   }
 }
 
-/** True when a file is where its path says: neither it nor a folder above it is a link. */
+/**
+ * True when a file is where its path says: neither it nor a folder above it is a link. Case does
+ * not count, as a file system that ignores it may answer with the case a file had before.
+ */
 async function within(program: Program, path: string, root: string): Promise<boolean> {
   const real = await program.host.realpath(path);
   const expected = `${await program.host.realpath(root)}${path.slice(root.length)}`;
-  return real.replaceAll("\\", "/") === expected.replaceAll("\\", "/");
+  const plain = (found: string) => found.replaceAll("\\", "/").toLowerCase();
+  return plain(real) === plain(expected);
+}
+
+/**
+ * Reports each place a file is to be generated that holds something this emitter did not write.
+ * Returns true when there is none, so that the files can be written.
+ */
+export async function checkOverwrites(
+  program: Program,
+  folder: string,
+  files: string[],
+): Promise<boolean> {
+  const found = await Promise.all(
+    files.map(async (file) => {
+      const path = joinPaths(folder, file);
+      return (await replaceable(program, path, folder)) ? undefined : path;
+    }),
+  );
+  for (const path of found) {
+    if (path !== undefined) {
+      reportDiagnostic(program, { code: "file-not-generated", format: { path }, target: NoTarget });
+    }
+  }
+  return found.every((path) => path === undefined);
+}
+
+/**
+ * True when a file can be written at the path without losing anything or leaving the folder: what is
+ * there is nothing, or a generated file, and no link leads to it.
+ */
+async function replaceable(program: Program, path: string, folder: string): Promise<boolean> {
+  try {
+    const content = await read(program, path);
+    if (content !== undefined) {
+      return isGenerated(content) && (await within(program, path, folder));
+    }
+    // The nearest thing above a missing file says where it would be written.
+    for (let at = path; at.length > folder.length; at = getDirectoryPath(at)) {
+      // Writing through a dangling link would create a file somewhere else.
+      if (await listed(program, at)) return at !== path && (await within(program, at, folder));
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -70,7 +119,7 @@ export async function deleteStale(
     return unreadable();
   }
   if (text === undefined) return;
-  const previous = listed(text);
+  const previous = entries(text);
   if (!previous) return unreadable();
   const keep = new Set(current);
   for (const file of previous.filter((path) => !keep.has(path))) {

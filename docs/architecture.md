@@ -87,7 +87,8 @@ Generated code and developer code go to different folders ([ADR 0030](decisions/
 `<Name>` follows [ADR 0004](decisions/0004-derive-csharp-names-from-service-namespace.md).
 
 - `host-output-dir` is declared as an absolute path option, so `{project-root}` and `{output-dir}` work. The default is computed from the TypeSpec project root.
-- The generated project is written with the normal emitter writer, which overwrites. Host files need their own writer that skips existing files.
+- Generated files are written with the normal emitter writer, which overwrites, after a check that nothing but a generated file is in the way. Host files need their own writer that skips existing files.
+- With `generated-folder: false` the files, and the manifest, go straight into the emitter output folder. With `generated-project: false`, which needs `scaffold-host: false`, no project file is written. Together they generate into a project of the developer ([ADR 0142](decisions/0142-write-generated-code-into-an-existing-project.md)).
 - The emitter output folder cannot be inside the host or test project, which would compile its files twice.
 - The solution and host project refer to the generated project by relative path. They are never edited, so after `emitter-output-dir` changes, correct the paths yourself. A new project name creates a new solution and host, as their names follow it. Each compile warns when the host project, and the `Directory.Build.props` and `.targets` beside it and above it up to the host folder, do not hold the expected reference, or the solution lacks the test project. A reference made another way, such as through an MSBuild property, is not recognised.
 - `tsp compile` must run before `dotnet build`, locally and in CI, whenever the generated folder is not committed.
@@ -388,13 +389,14 @@ ASP.NET Core writes a problem only for a request whose `Accept` header allows JS
 
 ## Regeneration
 
-1. The emitter lists the files of the generated project in `.sheridan-typespec-aspnet-manifest.json` in that project's folder.
-2. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it can be read, still starts with the generated notice, and neither it nor a folder above it in the project is a link; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
-3. Deletion happens before writing, so a file renamed only in letter case survives, and the new manifest is written before the files, so an interrupted compile leaves none unlisted.
-4. A spec with errors changes nothing, and nor does a dry run.
-5. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.
+1. The emitter lists the files it generates in `.sheridan-typespec-aspnet-manifest.json` in the folder it writes them to.
+2. Before changing anything, a compile checks each place it is to write. Where something is that does not start with the generated notice, cannot be read, or is reached through a link inside that folder, it reports `file-not-generated` and writes and deletes nothing. The manifest itself is not checked, as its name is the emitter's ([ADR 0145](decisions/0145-never-overwrite-files-the-emitter-did-not-write.md)).
+3. On the next compile it deletes the listed files it no longer produces, and folders left empty. A file is deleted only when it can be read, still starts with the generated notice, and neither it nor a folder above it in the project is a link; otherwise it is left, with a warning. A manifest that cannot be read, or that names a path outside the folder, deletes nothing ([ADR 0066](decisions/0066-delete-only-listed-files-that-are-still-generated.md)).
+4. Deletion happens before writing, so a file renamed only in letter case survives, and the new manifest is written before the files, so an interrupted compile leaves none unlisted.
+5. A spec with errors changes nothing, and nor does a dry run.
+6. A host file is written only when it does not exist. It is never changed or deleted, so one you delete is created again.
 
-Not covered: files written before the manifest existed, and the old generated project, solution and host after the project name changes. Delete those yourself. A new service interface gets a new stub file; existing stubs are not changed, so a new operation of an existing interface must be added to its stub by hand.
+Not covered: files written before the manifest existed, the old output after `emitter-output-dir` or `generated-folder` changes ([ADR 0144](decisions/0144-leave-the-old-output-when-the-layout-changes.md)), and the old generated project, solution and host after the project name changes. Delete those yourself. A new service interface gets a new stub file; existing stubs are not changed, so a new operation of an existing interface must be added to its stub by hand.
 
 ## Testing
 

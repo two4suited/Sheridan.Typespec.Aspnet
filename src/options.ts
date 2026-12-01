@@ -7,7 +7,7 @@ import {
 } from "@typespec/compiler";
 import { reportDiagnostic, type AspNetEmitterOptions } from "./lib.js";
 import { isNamespaceName } from "./names.js";
-import { projectNames } from "./scaffold/names.js";
+import { generatedDir, projectNames } from "./scaffold/names.js";
 import { isInside } from "./paths.js";
 
 /** Options with every default applied. */
@@ -18,6 +18,8 @@ export interface ResolvedOptions {
   hostOutputDir: string;
   scaffoldHost: boolean;
   scaffoldTests: boolean;
+  generatedFolder: boolean;
+  generatedProject: boolean;
   mocks: boolean;
   openapi: boolean;
   collectionType: "array" | "enumerable";
@@ -97,12 +99,18 @@ export function resolveOptions(
     hostOutputDir: options["host-output-dir"] ?? resolvePath(program.projectRoot, "server"),
     scaffoldHost,
     scaffoldTests: options["scaffold-tests"] ?? false,
+    generatedFolder: options["generated-folder"] ?? true,
+    generatedProject: options["generated-project"] ?? true,
     mocks: options.mocks ?? false,
     openapi: options.openapi ?? true,
     collectionType: options["collection-type"] ?? "array",
   };
 
   if (scaffoldHost) {
+    if (!resolved.generatedProject) {
+      valid = false;
+      reportDiagnostic(program, { code: "host-needs-project", target: NoTarget });
+    }
     const generated = resolvePath(program.projectRoot, context.emitterOutputDir);
     const host = resolvePath(program.projectRoot, resolved.hostOutputDir);
     if (isInside(generated, host)) {
@@ -111,7 +119,7 @@ export function resolveOptions(
     }
     // A host or test project compiles every file under it, including generated ones.
     const names = projectNames(resolved.projectName);
-    const own = resolvePath(generated, names.generated);
+    const own = generatedDir(generated, names, resolved.generatedFolder);
     if ([names.host, names.tests].some((name) => isInside(resolvePath(host, name), own))) {
       valid = false;
       reportDiagnostic(program, { code: "generated-inside-host", target: NoTarget });

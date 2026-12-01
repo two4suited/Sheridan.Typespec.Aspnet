@@ -37,12 +37,16 @@ Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All ar
 | `host-output-dir` | Absolute path; use `{project-root}/…`. Must be outside the emitter output folder | `{project-root}/server` |
 | `scaffold-host` | `true`, `false` | `true` |
 | `scaffold-tests` | `true`, `false` | `false` |
+| `generated-folder` | `true`, `false` | `true` |
+| `generated-project` | `true`, `false`; `false` needs `scaffold-host: false` | `true` |
 | `mocks` | `true`, `false` | `false` |
 | `openapi` | `true`, `false` | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
 | `skip-format` | Deprecated, with no effect: `true`, `false` | `false` |
 
 `skip-format` is still accepted, so older settings keep working, but setting it to either value reports a warning. It is [removed in 2.0](docs/decisions/0137-deprecate-skip-format.md).
+
+With `generated-folder` and `generated-project` both `false`, the C# files go [into a project of your own](https://brianpsheridan.com/Sheridan.Typespec.Aspnet/regeneration/#generating-into-your-own-project).
 
 With `scaffold-host: false`, turning on `scaffold-tests`, `mocks` or `host-output-dir` reports a warning. The defaults are recorded in [ADR 0034](docs/decisions/0034-choose-emitter-option-defaults.md).
 

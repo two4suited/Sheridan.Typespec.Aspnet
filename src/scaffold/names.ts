@@ -1,3 +1,4 @@
+import { resolvePath } from "@typespec/compiler";
 import { pascalCase } from "../naming/identifiers.js";
 
 /** The names of the projects and of the generated setup, which all follow the project name. */
@@ -19,4 +20,11 @@ export function projectNames(projectName: string): ProjectNames {
     tests: `${projectName}.Api.Tests`,
     api: pascalCase(projectName),
   };
+}
+
+/** The folder the generated files are written to, without a trailing separator. */
+export function generatedDir(output: string, names: ProjectNames, ownFolder: boolean): string {
+  return ownFolder
+    ? resolvePath(output, names.generated)
+    : resolvePath(output).replace(/(?<=[^/:])\/$/, "");
 }

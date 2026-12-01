@@ -51,8 +51,8 @@ import { renderServices } from "./render/shared/services.js";
 import { hasDeprecations, registrations, renderStubs } from "./render/shared/stubs.js";
 import { renderRequestChecks } from "./render/shared/request-checks.js";
 import { renderValidation } from "./render/shared/validation.js";
-import { deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
-import { projectNames } from "./scaffold/names.js";
+import { checkOverwrites, deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
+import { generatedDir, projectNames } from "./scaffold/names.js";
 import { generatedProject, scaffoldFiles } from "./scaffold/projects.js";
 import { checkReferences, checkSettings } from "./scaffold/references.js";
 import { writeOnce } from "./scaffold/write.js";
@@ -396,12 +396,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     return;
   }
   const project = generatedProject(projects, openapi, schemes.bearer.length > 0);
-  const folder = resolvePath(context.emitterOutputDir, projects.generated);
-  const generated = [
-    { ...project, path: project.path.slice(projects.generated.length + 1) },
-    ...files,
-  ];
+  const folder = generatedDir(context.emitterOutputDir, projects, options.generatedFolder);
+  const generated = options.generatedProject ? [project, ...files] : [...files];
   const paths = generated.map((file) => file.path);
+  // Checked before anything changes: the folder may hold files of the developer.
+  if (!(await checkOverwrites(context.program, folder, paths))) {
+    return;
+  }
   // Deleted first, so that a file renamed only in letter case is not deleted after it is written.
   await deleteStale(context.program, folder, paths);
   // The manifest comes before the files, so that an interrupted compile leaves none unlisted.
@@ -419,7 +420,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const host = resolvePath(root, options.hostOutputDir);
   const reference = getRelativePathFromDirectory(
     host,
-    resolvePath(root, context.emitterOutputDir, project.path),
+    resolvePath(root, folder, project.path),
     false,
   );
   await checkReferences(context.program, host, projects, reference, options.scaffoldTests);
