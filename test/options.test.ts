@@ -36,6 +36,8 @@ describe("option defaults", () => {
       scaffoldHost: true,
       scaffoldTests: false,
       mocks: false,
+      generatedFolder: true,
+      generatedProject: true,
       openapi: true,
       collectionType: "array",
     });
@@ -126,6 +128,29 @@ describe("option validation", () => {
     );
 
     expectDiagnosticEmpty(diagnostics);
+  });
+
+  it("rejects a scaffolded host without a generated project", async () => {
+    const [result, diagnostics] = await EmitterTester.compileAndDiagnose(
+      service,
+      withOptions({ "generated-project": false }),
+    );
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/host-needs-project" });
+    expect(result.outputs).toEqual({});
+  });
+
+  it("rejects a host project holding files generated into the output folder", async () => {
+    const diagnostics = await EmitterTester.diagnose(
+      service,
+      withOptions({
+        "emitter-output-dir": "/server/Acme.Widgets.Api/Contracts",
+        "host-output-dir": "/server",
+        "generated-folder": false,
+      }),
+    );
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/generated-inside-host" });
   });
 
   it("rejects a host folder inside the generated output", async () => {

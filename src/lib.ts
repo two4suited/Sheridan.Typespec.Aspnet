@@ -7,6 +7,8 @@ export interface AspNetEmitterOptions {
   "root-namespace"?: string;
   "host-output-dir"?: string;
   "scaffold-host"?: boolean;
+  "generated-folder"?: boolean;
+  "generated-project"?: boolean;
   "scaffold-tests"?: boolean;
   mocks?: boolean;
   openapi?: boolean;
@@ -46,6 +48,18 @@ const optionsSchema: JSONSchemaType<AspNetEmitterOptions> = {
       type: "boolean",
       nullable: true,
       description: "Create the host project when it is missing. Default: true.",
+    },
+    "generated-folder": {
+      type: "boolean",
+      nullable: true,
+      description:
+        "Put the generated files in a {project-name}.Generated folder of the emitter output folder. Default: true.",
+    },
+    "generated-project": {
+      type: "boolean",
+      nullable: true,
+      description:
+        "Write a project file for the generated code. False needs scaffold-host false. Default: true.",
     },
     "scaffold-tests": {
       type: "boolean",
@@ -104,6 +118,19 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default:
           "The emitter output folder cannot be inside the host or test project, which would compile the generated files twice. Set emitter-output-dir or host-output-dir to another folder.",
+      },
+    },
+    "host-needs-project": {
+      severity: "error",
+      messages: {
+        default:
+          "The scaffolded host refers to the generated project, which is not written when generated-project is false. Set scaffold-host to false.",
+      },
+    },
+    "file-not-generated": {
+      severity: "error",
+      messages: {
+        default: paramMessage`"${"path"}" is where a file is generated, but what is there was not written by this emitter or cannot be read, so nothing is written or deleted. Move or delete it, or generate into another folder.`,
       },
     },
     "reserved-namespace": {

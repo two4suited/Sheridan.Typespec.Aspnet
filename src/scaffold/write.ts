@@ -1,7 +1,7 @@
 import { getBaseFileName, getDirectoryPath, type Program } from "@typespec/compiler";
 
 /** True when the folder lists the name, as it does for a link whose target is missing. */
-async function listed(program: Program, path: string): Promise<boolean> {
+export async function listed(program: Program, path: string): Promise<boolean> {
   try {
     const entries = await program.host.readDir(getDirectoryPath(path));
     return entries.includes(getBaseFileName(path));

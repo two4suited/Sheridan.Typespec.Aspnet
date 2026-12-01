@@ -181,3 +181,119 @@ describe("regeneration", () => {
     expectDiagnostics(diagnostics, []);
   });
 });
+
+describe("generating into a folder of the developer", () => {
+  const options = {
+    "generated-folder": false,
+    "generated-project": false,
+    "scaffold-host": false,
+  };
+  const root = "tsp-output/sheridan-typespec-aspnet";
+  const project = `${root}/Mine.csproj`;
+
+  /** The files a first compile into the output folder leaves, with a project of the developer. */
+  async function flat(spec: string, settings: Record<string, unknown> = options) {
+    const { result, text } = await compile(spec, {}, settings);
+    const disk: Files = { [project]: "<Project />" };
+    for (const path of Object.keys(result.outputs)) {
+      disk[`${root}/${path}`] = (await text(`${root}/${path}`))!;
+    }
+    return disk;
+  }
+
+  it("writes the files into the output folder, with no project file", async () => {
+    const { result, diagnostics } = await compile(one, {}, options);
+
+    expectDiagnostics(diagnostics, []);
+    const written = Object.keys(result.outputs);
+    expect(written).toContain("IAService.cs");
+    expect(written).toContain("Serialization/JsonSetup.cs");
+    expect(written).toContain(manifest);
+    expect(written.filter((path) => /\.csproj$|\.Generated\//.test(path))).toEqual([]);
+  });
+
+  it("recompiles over its own files and leaves the developer's", async () => {
+    const disk = await flat(two);
+    disk[`${root}/Mine.cs`] = "// mine";
+
+    const { text, diagnostics } = await compile(one, disk, options);
+
+    expectDiagnostics(diagnostics, []);
+    expect(await text(`${root}/IBService.cs`)).toBeUndefined();
+    expect(await text(`${root}/IAService.cs`)).toBeDefined();
+    expect(await text(`${root}/Mine.cs`)).toBe("// mine");
+    expect(await text(project)).toBe("<Project />");
+  });
+
+  it.each(["IAService.cs", "Serialization/JsonSetup.cs"])(
+    "changes nothing when %s is a file of the developer",
+    async (name) => {
+      const disk = await flat(two);
+      disk[`${root}/${name}`] = "// mine";
+
+      const { text, diagnostics } = await compile(one, disk, options);
+
+      expectDiagnostics(diagnostics, [{ code: "sheridan-typespec-aspnet/file-not-generated" }]);
+      expect(await text(`${root}/${name}`)).toBe("// mine");
+      // Neither the stale files nor the manifest are touched.
+      expect(await text(`${root}/IBService.cs`)).toBeDefined();
+      expect(await text(`${root}/${manifest}`)).toBe(disk[`${root}/${manifest}`]);
+    },
+  );
+
+  it("does not overwrite such a file with no manifest", async () => {
+    const { text, diagnostics } = await compile(
+      one,
+      { [`${root}/IAService.cs`]: "// mine" },
+      options,
+    );
+
+    expectDiagnostics(diagnostics, [{ code: "sheridan-typespec-aspnet/file-not-generated" }]);
+    expect(await text(`${root}/IAService.cs`)).toBe("// mine");
+    expect(await text(`${root}/${manifest}`)).toBeUndefined();
+  });
+
+  it("does not overwrite a file of the developer in the default layout", async () => {
+    const { text, diagnostics } = await compile(one, {
+      [`${output}/Demo.Generated.csproj`]: "<Project />",
+    });
+
+    expectDiagnostics(diagnostics, [{ code: "sheridan-typespec-aspnet/file-not-generated" }]);
+    expect(await text(`${output}/Demo.Generated.csproj`)).toBe("<Project />");
+    expect(await text("server/Demo.slnx")).toBeUndefined();
+  });
+
+  it("removes the project file it wrote once it is turned off", async () => {
+    const disk = await flat(one, { ...options, "generated-project": true });
+    expect(disk[`${root}/Demo.Generated.csproj`]).toBeDefined();
+
+    const { text, diagnostics } = await compile(one, disk, options);
+
+    expectDiagnostics(diagnostics, []);
+    expect(await text(`${root}/Demo.Generated.csproj`)).toBeUndefined();
+    expect(await text(project)).toBe("<Project />");
+  });
+
+  it("deletes stale files when the output folder ends with a separator", async () => {
+    const settings = { ...options, "emitter-output-dir": "{project-root}/contracts/" };
+    const first = await compile(two, {}, settings);
+    const disk: Files = {};
+    for (const path of [manifest, "IBService.cs", "BReadResult.cs"]) {
+      disk[`contracts/${path}`] = (await first.text(`contracts/${path}`))!;
+    }
+
+    const { text, diagnostics } = await compile(one, disk, settings);
+
+    expectDiagnostics(diagnostics, []);
+    expect(await text("contracts/IBService.cs")).toBeUndefined();
+  });
+
+  it("refers a scaffolded host to a project file in the output folder", async () => {
+    const { text } = await compile(one, {}, { "generated-folder": false });
+
+    expect(await text("server/Demo.Api/Demo.Api.csproj")).toContain(
+      `Include="../../${root}/Demo.Generated.csproj"`,
+    );
+    expect(await text(`${root}/Demo.Generated.csproj`)).toBeDefined();
+  });
+});
