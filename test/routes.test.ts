@@ -283,15 +283,16 @@ describe("results", () => {
 });
 
 describe("cookies", () => {
-  it("reads one holding an enum so that a list of names is refused", async () => {
+  it("reads every one so that a bare comma is refused", async () => {
     const code = `
       enum Color { red, blue }
       interface Parts {
         read(
           @cookie color?: Color,
           @cookie shade: "light" | "dark",
-          @cookie one?: Color.red,
           @cookie theme?: string,
+          @cookie visits?: int32,
+          @cookie names?: string[],
         ): void;
       }
     `;
@@ -299,17 +300,13 @@ describe("cookies", () => {
 
     expect(found).toEqual([]);
     const written = getFile(outputs, "PartsEndpoints.cs");
-    for (const name of ["color", "shade", "one"]) {
-      expect(written).toContain(`Parameters.EnumCookie(httpContext.Request, "${name}")`);
-    }
-    expect(written).toContain('httpContext.Request.Cookies["theme"]');
-
     const controllers = await emit(code, { style: "controllers" });
     const action = getFile(controllers.outputs, "PartsController.cs");
-    for (const name of ["color", "shade", "one"]) {
-      expect(action).toContain(`Parameters.EnumCookie(this.HttpContext.Request, "${name}")`);
+    for (const name of ["color", "shade", "theme", "visits", "names"]) {
+      expect(written).toContain(`Parameters.Cookie(httpContext.Request, "${name}")`);
+      expect(action).toContain(`Parameters.Cookie(this.HttpContext.Request, "${name}")`);
     }
-    expect(action).toContain('this.HttpContext.Request.Cookies["theme"]');
+    expect(written + action).not.toContain("Request.Cookies[");
   });
 });
 
@@ -361,7 +358,7 @@ describe("validation", () => {
     const written = getFile(outputs, "PartsEndpoints.cs");
     expect(written).toContain("SendChecks checks,");
     expect(written).toContain("class SendChecks : global::Demo.Requests.RequestChecks<SendChecks>");
-    expect(written).toContain('Cookies["colors"]');
+    expect(written).toContain('Parameters.Cookie(httpContext.Request, "colors")');
     expect(written).toContain("async () => global::Demo.Requests.Parameters.Check<string>(");
     expect(getFile(outputs, "Requests/RequestChecks.cs")).toContain("class RequestChecksResolver");
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
@@ -374,7 +371,7 @@ describe("validation", () => {
 
     const written = getFile(outputs, "PartsController.cs");
     expect(written).toContain("[global::Demo.Requests.RunsChecksAttribute<SendChecks>]");
-    expect(written).toContain("this.HttpContext.Request.Cookies");
+    expect(written).toContain('Parameters.Cookie(this.HttpContext.Request, "colors")');
     expect(getFile(outputs, "Requests/ActionBinding.cs")).toContain("runs.Create(http).Run(found,");
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("RequestChecksResolver");
   });

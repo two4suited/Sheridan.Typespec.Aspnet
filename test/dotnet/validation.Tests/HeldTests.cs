@@ -304,6 +304,15 @@ public class HeldTests(Server server) : IClassFixture<Server>
         """{"ids":["The ids field is out of range. At: ids[0]."],"sent":["The sent field is out of range. At: sent[1]."],"crumbs":["The crumbs field has the wrong length. At: crumbs[1]."]}""");
 
     [Fact]
+    public async Task RefusesAConstrainedCookieHoldingABareComma()
+    {
+        using var response = await server.Client.SendAsync(
+            Get("/held/search/1", ("Cookie", "crumbs=abc,abc")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public Task AcceptsListParametersAtTheLimitsAndLeftOut() => Accepts(Get(
         "/held/search/1,5?tags=ab,c&words=ab&scores=5&totals=50",
         ("x-scores", "5, 1"), ("Cookie", "crumbs=ab")));

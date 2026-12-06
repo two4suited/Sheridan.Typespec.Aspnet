@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0149](0149-refuse-every-declared-cookie-holding-a-comma.md)
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---

@@ -108,10 +108,10 @@ internal static class Parameters
     }
 
     /// <summary>
-    /// The text of a cookie holding an enum, or null when none was sent. ASP.NET Core leaves out a
-    /// cookie holding a comma, such as a list of names, which would then pass as not sent.
+    /// The text of a cookie, or null when none was sent. ASP.NET Core leaves out a cookie holding a
+    /// bare comma, which would then pass as not sent, so it is refused.
     /// </summary>
-    public static string? EnumCookie(HttpRequest request, string name)
+    public static string? Cookie(HttpRequest request, string name)
     {
         var listed = request.Headers.Cookie
             .SelectMany(header => (header ?? "").Split(';'))
