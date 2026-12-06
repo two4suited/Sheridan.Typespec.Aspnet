@@ -96,6 +96,11 @@ interface Items {
   @useAuth(BasicAuth)
   @get
   byPassword(): string[];
+
+  @route("/by-shared-key")
+  @useAuth(SharedAccessKey)
+  @get
+  bySharedKey(): string[];
 }
 
 model Item {
@@ -111,6 +116,12 @@ model Scoped is OAuth2Auth<
   ],
   ["items.listed"]
 >;
+
+// An HTTP scheme other than Bearer and Basic: its credentials are handed to a validator as sent.
+model SharedAccessKey {
+  type: AuthType.http;
+  scheme: "SharedAccessKey";
+}
 
 model QueryKey is ApiKeyAuth<ApiKeyLocation.query, "key">;
 

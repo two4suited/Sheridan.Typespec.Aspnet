@@ -53,6 +53,23 @@ describe("authentication", () => {
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
   });
 
+  it("has a host judge the credentials of another HTTP scheme", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model SharedAccessKey { type: AuthType.http; scheme: "SharedAccessKey"; }
+      interface Parts { @useAuth(SharedAccessKey) @get read(): void; }
+    `);
+
+    expect(diagnostics).toEqual([]);
+    expect(getFile(outputs, "Authentication/AuthenticationSetup.cs")).toContain(
+      'options.HttpScheme = "SharedAccessKey";',
+    );
+    expect(getFile(outputs, "Authentication/Validators.cs")).toContain(
+      "ValidateAsync(\n        string credentials,",
+    );
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain("ISharedAccessKeyValidator");
+  });
+
   it.each([
     '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)',
     "@useAuth(BearerAuth | bearerauth)",
@@ -195,8 +212,8 @@ describe("authentication", () => {
   });
 
   it.each([
-    "@useAuth(DigestAuth)",
-    "@useAuth(BearerAuth | DigestAuth)",
+    "@useAuth([BearerAuth, DigestAuth])",
+    "@useAuth([BasicAuth, DigestAuth])",
     "@useAuth([BearerAuth, BasicAuth])",
     '@useAuth([BearerAuth, ApiKeyAuth<ApiKeyLocation.header, "Authorization">])',
     "@useAuth([Upper, Lower])",

@@ -307,11 +307,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       ? schemesOf(model)
       : { bearer: [], validated: [], separable: [], clashes: [] };
   const authentication = schemes.bearer.length + schemes.validated.length > 0;
-  for (const { operation, scheme } of unsupportedAuthentication(model)) {
+  for (const { operation } of unsupportedAuthentication(model)) {
     reportDiagnostic(context.program, {
       code: "unsupported-authentication",
-      messageId: scheme === undefined ? "shared" : "default",
-      format: { scheme: scheme ?? "" },
       target: operation.source,
     });
   }

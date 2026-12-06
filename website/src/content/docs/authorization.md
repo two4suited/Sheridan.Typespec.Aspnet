@@ -37,7 +37,7 @@ namespace Admin {
 
 ## Authentication
 
-`Add<Name>Api()` adds a handler for each scheme of the spec, named after it and [shared by the services](#several-services) that name it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
+`Add<Name>Api()` adds a handler for each scheme of the spec, named after it and [shared by the services](#several-services) that name it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth`, `BasicAuth` and any other HTTP scheme get a generated one that asks [your validator](#api-keys-basic-and-other-http-schemes).
 
 ### Combining schemes
 
@@ -48,7 +48,7 @@ namespace Admin {
 | `A \| NoAuth` | Nothing is needed |
 | On an operation or interface | What it declares, in place of what is around it |
 
-Other HTTP schemes, such as Digest, and schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
+Schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
 
 ### Tokens
 
@@ -69,7 +69,7 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 
 A new host has an empty section to fill in. The server, which calls `Map<Name>Api()`, does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
-### API keys and Basic authentication
+### API keys, Basic and other HTTP schemes
 
 For each such scheme the generated project declares an interface, such as `IApiKeyAuthValidator` or `IBasicAuthValidator`, and a new host gets a stub that refuses every credential:
 
@@ -80,6 +80,8 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
         Task.FromResult<ClaimsPrincipal?>(null);
 }
 ```
+
+An HTTP scheme such as `{ type: AuthType.http; scheme: "SharedAccessKey" }` is handed what follows its name in `Authorization`, as sent, in `ValidateAsync(string credentials, …)`, and a challenge answers `401` with `WWW-Authenticate: SharedAccessKey` ([ADR 0152](/decisions/0152-judge-other-http-schemes-with-a-validator/)). Parse and compare the credentials yourself.
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. `Map<Name>Api()` does not let the app start until each validator is registered; the message gives the line.
 

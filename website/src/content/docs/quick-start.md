@@ -140,7 +140,7 @@ To read the OpenAPI document at `/openapi/v1.json`, run the server in developmen
 
 ## Without the host
 
-With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `Widgets` here: your service namespace, or `project-name`) from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-and-basic-authentication) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. [Enforce HTTPS](/https/#what-a-new-host-does) yourself, as a new host does. See [generated models](/models/) for the JSON settings.
+With `scaffold-host: false`, reference `<Name>.Generated.csproj` (`<Name>` is `Widgets` here: your service namespace, or `project-name`) from your own .NET 11 project, call `Add<Name>Api()`, register each service and [validator](/authorization/#api-keys-basic-and-other-http-schemes) and declare the [policies the spec names](/authorization/#policies) when configuring services, and call `Use<Name>Api()` and `Map<Name>Api()` on the app. [Configure the spec's schemes](/authorization/#authentication), or register your own where it declares none. [Enforce HTTPS](/https/#what-a-new-host-does) yourself, as a new host does. See [generated models](/models/) for the JSON settings.
 
 ## Install from a GitHub release
 

@@ -35,7 +35,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
 | Unions that cannot be told apart, or mix kinds of value | `type/property/additional-properties`, `type/property/optionality`, `type/property/value-types`, `type/union`, `versioning/removed` |
 | Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |
-| Custom HTTP authentication | `authentication/http/custom` |
 
 ## Failing scenarios
 

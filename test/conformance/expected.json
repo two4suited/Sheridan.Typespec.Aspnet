@@ -4,9 +4,7 @@
       "failed": ["Authentication_ApiKey_invalid"]
     },
     "authentication/http/custom": {
-      "generate": [
-        "unsupported-authentication: HTTP \"SharedAccessKey\" authentication cannot be generated. Use Bearer, Basic, an API key, OAuth2 or OpenID Connect."
-      ]
+      "failed": ["Authentication_Http_Custom_invalid"]
     },
     "authentication/oauth2": {
       "failed": ["Authentication_OAuth2_invalid"]
@@ -139,9 +137,7 @@
       "failed": ["Authentication_ApiKey_invalid"]
     },
     "authentication/http/custom": {
-      "generate": [
-        "unsupported-authentication: HTTP \"SharedAccessKey\" authentication cannot be generated. Use Bearer, Basic, an API key, OAuth2 or OpenID Connect."
-      ]
+      "failed": ["Authentication_Http_Custom_invalid"]
     },
     "authentication/oauth2": {
       "failed": ["Authentication_OAuth2_invalid"]
