@@ -20,6 +20,8 @@ const isSimpleType = (type: string) =>
 function sendableUnasked({ verb, body }: OperationModel): boolean {
   if (verb !== "post") return false;
   if (!body || body.optional || body.contentTypes.some(isSimpleType)) return true;
+  // ASP.NET Core binds a body that may be `null` as one that may be left out.
+  if (body.kind === "single" && body.type.kind === "nullable") return true;
   // A file of named types is refused without one, and ASP.NET Core refuses such JSON.
   if (body.kind === "file" || body.contentTypes.some(isJson)) return false;
   // XML of anything but text and bytes is turned into JSON, only with a content type.

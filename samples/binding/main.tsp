@@ -216,4 +216,7 @@ interface Echo {
   bytes(@header contentType: "application/octet-stream", @body data: bytes): void;
   // No parameter asks for the content type, so a request may name none.
   @route("/raw") @post raw(@body data: bytes): void;
+  // ASP.NET Core takes a body that may be null as one that may be left out.
+  @route("/nullable") @post nullable(@body widget: Widget | null): void;
+  @route("/anything") @post anything(@body value: unknown): void;
 }

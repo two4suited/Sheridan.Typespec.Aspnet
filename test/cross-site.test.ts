@@ -31,6 +31,7 @@ const routes = {
   read: '@route("/read") @get read(): void;',
   bodiless: '@route("/bodiless") @post bodiless(): void;',
   optional: '@route("/optional") @post optional(@body item?: Item): void;',
+  nullable: '@route("/nullable") @post nullable(@body item: Item | null): void;',
   text: '@route("/text") @post text(@header contentType: "text/plain", @body note: string): void;',
   bytes:
     '@route("/bytes") @post bytes(@header contentType: "application/octet-stream", @body data: bytes): void;',
@@ -71,6 +72,7 @@ describe("cross-site requests", () => {
   it.each([
     "bodiless",
     "optional",
+    "nullable",
     "text",
     "bytes",
     "anyFile",

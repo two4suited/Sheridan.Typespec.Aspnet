@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by [0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md)
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
@@ -43,7 +43,7 @@ Chosen option: "Refuse requests from other origins", because a new and an existi
 * Bad, because a link on another site to a `GET` signed in with a cookie key is refused.
 * Bad, because behind a proxy that changes `Host`, a browser that sends no `Sec-Fetch-Site`, such as one using plain HTTP, is refused until the proxy's forwarded headers are applied or the public origin is listed.
 * Bad, because a browser sending neither header is not protected, and over plain HTTP a link or image of another site sends neither with a `GET`.
-* Bad, because an operation that takes no form and no cookie key is not judged, so a host with its own cookies still guards those itself, such as a `POST` without a body, one of `text/plain`, or a file body of any content type, which another site's form can send too. [Issue 265](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/265) tracks these.
+* Bad, because an operation that takes no form and no cookie key is not judged, so a host with its own cookies still guards those itself, such as a `POST` without a body, one of `text/plain`, or a file body of any content type, which another site's form can send too. [ADR 0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md) now judges those a browser sends without asking, when they hold a cookie.
 
 ### Confirmation
 

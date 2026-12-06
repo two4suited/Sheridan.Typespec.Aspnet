@@ -147,6 +147,20 @@ public class CrossSiteTests
         Assert.Equal((501, true), (listed.Status, listed.Received));
     }
 
+    // What a page sends without asking: no body and no content type.
+    [Theory]
+    [InlineData("/echo/nullable", 403)]
+    // A required body is refused without one, so the browser asks before sending it.
+    [InlineData("/echo/body", 400)]
+    [InlineData("/echo/anything", 400)]
+    public async Task LetsNoEmptyRequestOfAnotherSiteReachTheService(string path, int status)
+    {
+        var answer = await Ask(
+            [("Cookie", "host-session=1"), .. From(Other, "cross-site")], path, "", type: null);
+
+        Assert.Equal((status, false), (answer.Status, answer.Received));
+    }
+
     // An XML model is not judged, as it is refused without its content type.
     [Fact]
     public async Task RefusesAnXmlModelSentWithoutItsContentType()
