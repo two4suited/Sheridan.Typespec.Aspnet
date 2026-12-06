@@ -307,9 +307,12 @@ public class HeldTests(Server server) : IClassFixture<Server>
     public async Task RefusesAConstrainedCookieHoldingABareComma()
     {
         using var response = await server.Client.SendAsync(
-            Get("/held/search/1", ("Cookie", "crumbs=abc,abc")));
+            Get("/held/search/1", ("Cookie", "crumbs=ab,ab")));
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
 
+        // Each item is valid, so it is the comma that is refused, with nothing to list.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(problem["errors"]);
     }
 
     [Fact]
