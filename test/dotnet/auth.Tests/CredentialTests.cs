@@ -160,11 +160,19 @@ public class CredentialTests
     [InlineData("sharedaccesskey right", "caller")]
     [InlineData("SharedAccessKey wrong", "refused")]
     [InlineData("SharedAccessKey unsigned", "refused")]
-    [InlineData("SharedAccessKey ", "none")]
+    [InlineData("SharedAccessKey ", "refused")]
+    [InlineData("SharedAccessKey", "refused")]
+    [InlineData("sharedaccesskey", "refused")]
     [InlineData("SharedAccessKeys right", "none")]
     [InlineData("Bearer right", "none")]
     public async Task ReadsCredentialsOfAnotherHttpScheme(string header, string who) =>
         Assert.Equal(who, (await Ask("SharedAccessKey", headers: ("Authorization", header))).Who);
+
+    [Fact]
+    public async Task RefusesASecondAuthorizationHeaderWithOtherHttpCredentials() =>
+        Assert.Equal(
+            "refused",
+            (await Ask("SharedAccessKey", headers: [("Authorization", "SharedAccessKey right"), ("Authorization", "Bearer x")])).Who);
 
     [Fact]
     public async Task AsksForCredentialsOfAnotherHttpScheme() =>

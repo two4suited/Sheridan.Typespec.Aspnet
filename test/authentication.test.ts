@@ -71,6 +71,53 @@ describe("authentication", () => {
   });
 
   it.each([
+    ["", "an empty name"],
+    ["Shared Key", "a name with a space"],
+    ["a<b", "a name with a bracket"],
+  ])("refuses the HTTP scheme named %j, %s", async (name) => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model Odd { type: AuthType.http; scheme: "${name}"; }
+      interface Parts { @useAuth(Odd) @get read(): void; }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain(
+      "sheridan-typespec-aspnet/unsupported-authentication",
+    );
+    expect(diagnostics.map((d) => d.message).join()).toContain("not a valid scheme name");
+    expect(outputs).toEqual({});
+  });
+
+  it("gives each of two custom schemes its own handler as alternatives", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model KeyA { type: AuthType.http; scheme: "KeyA"; }
+      model KeyB { type: AuthType.http; scheme: "KeyB"; }
+      interface Parts { @useAuth(KeyA | KeyB) @get read(): void; }
+    `);
+
+    expect(diagnostics).toEqual([]);
+    const setup = getFile(outputs, "Authentication/AuthenticationSetup.cs");
+    expect(setup.match(/builder\.AddScheme<HttpOptions, HttpHandler>/g)).toHaveLength(2);
+    expect(setup).toContain('options.HttpScheme = "KeyA";');
+    expect(setup).toContain('options.HttpScheme = "KeyB";');
+  });
+
+  it("refuses a custom scheme required with an API key in the Authorization header", async () => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(`
+      @service namespace Demo;
+      model Key { type: AuthType.http; scheme: "Key"; }
+      interface Parts {
+        @useAuth([Key, ApiKeyAuth<ApiKeyLocation.header, "Authorization">]) @get read(): void;
+      }
+    `);
+
+    expect(diagnostics.map((d) => d.code)).toContain(
+      "sheridan-typespec-aspnet/unsupported-authentication",
+    );
+  });
+
+  it.each([
     '@useAuth(ApiKeyAuth<ApiKeyLocation.header, "a"> | ApiKeyAuth<ApiKeyLocation.header, "b">)',
     "@useAuth(BearerAuth | bearerauth)",
   ])("refuses schemes it cannot tell apart by name: %s", async (auth) => {
@@ -133,6 +180,22 @@ describe("authentication", () => {
       const policies = getFile(outputs, "Authorization/Policies.cs");
       expect(policies).toContain('Own(separated, "One", [[new("BearerAuth", [])]');
       expect(policies).toContain('Own(separated, "Two.Inner", ');
+    });
+
+    it("lets a host separate a custom HTTP scheme that services share", async () => {
+      const outputs = await services(`
+        model SharedAccessKey { type: AuthType.http; scheme: "SharedAccessKey"; }
+        @service @useAuth(SharedAccessKey) namespace One { @route("/one") op read(): void; }
+        @service @useAuth(SharedAccessKey) namespace Two { @route("/two") op read(): void; }
+      `);
+
+      const setup = getFile(outputs, "Authentication/AuthenticationSetup.cs");
+      expect(setup).toContain('builder.AddScheme<HttpOptions, HttpHandler>("One.SharedAccessKey"');
+      expect(setup).toContain('builder.AddScheme<HttpOptions, HttpHandler>("Two.SharedAccessKey"');
+      expect(setup).toContain(
+        'GetRequiredKeyedService<ISharedAccessKeyValidator>("Two.SharedAccessKey")',
+      );
+      expect(setup).toContain('(typeof(ISharedAccessKeyValidator), "One.SharedAccessKey")');
     });
 
     it("checks the validators of a separated service at startup", async () => {

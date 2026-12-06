@@ -108,7 +108,7 @@ builder.Services.AddScoped<global::Demo.IPartsService, global::Demo.Api.Services
 
 `Map<Name>Api()` makes this check. Copy the line above `builder.Build()`.
 
-A spec with `ApiKeyAuth` or `BasicAuth` adds a line for each [validator](/authorization/#api-keys-basic-and-other-http-schemes) too, checked in the same way. A spec may also ask your host to [declare policies, or to register a way to sign in](/authorization/).
+A spec with `ApiKeyAuth`, `BasicAuth` or another HTTP scheme adds a line for each [validator](/authorization/#api-keys-basic-and-other-http-schemes) too, checked in the same way. A spec may also ask your host to [declare policies, or to register a way to sign in](/authorization/).
 
 ## The request
 

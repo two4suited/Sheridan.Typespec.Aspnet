@@ -81,11 +81,11 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 }
 ```
 
-An HTTP scheme such as `{ type: AuthType.http; scheme: "SharedAccessKey" }` is handed what follows its name in `Authorization`, as sent, in `ValidateAsync(string credentials, …)`, and a challenge answers `401` with `WWW-Authenticate: SharedAccessKey` ([ADR 0152](/decisions/0152-judge-other-http-schemes-with-a-validator/)). Parse and compare the credentials yourself.
+An HTTP scheme such as `{ type: AuthType.http; scheme: "SharedAccessKey" }` is handed what follows its name in `Authorization`, as sent, in `ValidateAsync(string credentials, …)`, and a challenge answers `401` with `WWW-Authenticate: SharedAccessKey` ([ADR 0152](/decisions/0152-judge-other-http-schemes-with-a-validator/)). Parse and compare the credentials yourself: they may hold commas and the parameters of other schemes, so refuse what you cannot parse.
 
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. `Map<Name>Api()` does not let the app start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, and the credentials of other HTTP schemes travel the same way, so serve all of them over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
 
 ## Several services
 
@@ -124,7 +124,7 @@ The name is the service's namespace as the spec writes it, such as `Admin` or `C
 
   `JwtBearerOptions` is in `Microsoft.AspNetCore.Authentication.JwtBearer`. A settings section of that name, where there is one, replaces what is set before it.
 
-- **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
+- **API keys, Basic and other HTTP schemes:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
 
   ```csharp
   builder.Services.AddKeyedScoped<IApiKeyAuthValidator, AdminKeyValidator>("Admin.ApiKeyAuth");

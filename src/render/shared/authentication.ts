@@ -1,5 +1,6 @@
 // Authentication for the schemes of `@useAuth`: JWT bearer handlers, which the host configures
-// (ADR 0098), and handlers for API keys and Basic, which ask a validator of the host (ADR 0099).
+// (ADR 0098), and handlers for API keys, Basic and other HTTP schemes, which ask a validator of the
+// host (ADR 0099, ADR 0152).
 import type { Type } from "@typespec/compiler";
 import type { ApiModel, AuthSchemeModel, OperationModel } from "../../model/types.js";
 import { pascalCase } from "../../naming/identifiers.js";
@@ -14,6 +15,9 @@ const isBearer = (scheme: AuthSchemeModel) =>
 
 const isBasic = (scheme: AuthSchemeModel) =>
   scheme.type === "http" && scheme.scheme?.toLowerCase() === "basic";
+
+/** The characters of an HTTP scheme name, which is a token (RFC 9110). */
+const isToken = (name: string) => /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name);
 
 /** Any other HTTP scheme, whose credentials are handed to a validator as they are sent. */
 const isCustom = (scheme: AuthSchemeModel) =>
@@ -144,6 +148,8 @@ const reads = (scheme: AuthSchemeModel): string | undefined => {
 /** An operation asking for a way to sign in that no generated server can offer. */
 export interface Unsupported {
   operation: OperationModel;
+  /** Set when the scheme has a name that cannot be one, rather than a clash of what it reads. */
+  scheme?: string;
 }
 
 /**
@@ -159,6 +165,8 @@ export function unsupportedAuthentication(model: ApiModel): Unsupported[] {
       if (operation.anonymous) return [];
       for (const option of operation.auth) {
         const required = option.requirements.map(({ scheme }) => schemes.get(scheme)!);
+        const named = required.find((scheme) => isCustom(scheme) && !isToken(scheme.scheme ?? ""));
+        if (named) return [{ operation, scheme: named.scheme ?? "" }];
         // A scheme written twice is one scheme.
         const read = [...new Set(required)].flatMap((scheme) => reads(scheme) ?? []);
         if (new Set(read).size < read.length) return [{ operation }];
@@ -181,6 +189,9 @@ export function validatorRegistrations(
   }));
 }
 
+const xmlEscape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 const claims = "global::System.Security.Claims.ClaimsPrincipal";
 const task = "global::System.Threading.Tasks.Task";
 const cancellation = "global::System.Threading.CancellationToken cancellationToken";
@@ -199,7 +210,7 @@ export function renderValidators(rootNamespace: string, schemes: ValidatedScheme
       scheme.kind === "apiKey"
         ? "an API key"
         : scheme.kind === "custom"
-          ? `the credentials of the HTTP scheme ${scheme.httpScheme}, as they follow its name in the Authorization header`
+          ? `the credentials of the HTTP scheme ${xmlEscape(scheme.httpScheme ?? "")}, as they follow its name in the Authorization header`
           : "a user name and password";
     return [
       `/// <summary>Judges ${what} for the scheme <c>${pascalCase(scheme.id)}</c>.</summary>`,
@@ -635,9 +646,11 @@ internal sealed class HttpHandler(
     IOptionsMonitor<HttpOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<HttpOptions>(options, logger, encoder)
 {
+    // A value names the scheme when it starts with it and a space, or is the scheme alone.
     private bool Names(string? value) =>
         value is not null
-        && value.StartsWith(Options.HttpScheme + " ", StringComparison.OrdinalIgnoreCase);
+        && (value.StartsWith(Options.HttpScheme + " ", StringComparison.OrdinalIgnoreCase)
+            || value.Trim().Equals(Options.HttpScheme, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -652,7 +665,9 @@ internal sealed class HttpHandler(
             return AuthenticateResult.NoResult();
         }
 
-        var credentials = header[(Options.HttpScheme.Length + 1)..].Trim();
+        var credentials = header.Trim().Length > Options.HttpScheme.Length
+            ? header.Trim()[Options.HttpScheme.Length..].Trim()
+            : "";
         if (credentials.Length == 0)
         {
             return AuthenticateResult.Fail("The credentials are empty.");
