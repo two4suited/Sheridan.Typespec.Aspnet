@@ -141,6 +141,61 @@ public class HeldTests(Server server) : IClassFixture<Server>
         """));
 
     [Theory]
+    [InlineData("/held", """{"tags":["ab",null]}""", "Tags", "Tags[1]")]
+    [InlineData("/held", """{"pairs":[null]}""", "Pairs", "Pairs[0]")]
+    [InlineData("/held", """{"pairs":[["a",null]]}""", "Pairs", "Pairs[0][1]")]
+    [InlineData("/held", """{"deep":[{"k":null}]}""", "Deep", "Deep[0][k]")]
+    [InlineData("/held", """{"keys":[null]}""", "Keys", "Keys[0]")]
+    [InlineData("/held", """{"marks":["a",null]}""", "Marks", "Marks[1]")]
+    [InlineData("/held", """{"named":{"k":null}}""", "Named", "Named[k]")]
+    [InlineData("/held", """{"grid":[[null]]}""", "Grid", "Grid[0][0]")]
+    [InlineData("/held", """{"choices":{"k":null}}""", "Choices", "Choices[k]")]
+    [InlineData("/held", """{"rows":[[null]]}""", "Rows", "Rows[0][0]")]
+    [InlineData("/held/tags", """["a",null]""", "tags", "tags[1]")]
+    [InlineData("/held/named", """{"k":null}""", "named", "named[k]")]
+    [InlineData("/held/grid", """[null]""", "grid", "grid[0]")]
+    public Task RefusesAHeldNull(string path, string body, string name, string place) => Refuses(
+        Send(path, body),
+        $$"""{"{{name}}":["The {{name}} field must not hold null. At: {{place}}."]}""");
+
+    // In a merge patch, null removes a value from a dictionary.
+    [Theory]
+    [InlineData("""{"named":{"k":null}}""", false)]
+    [InlineData("""{"choices":{"k":null}}""", false)]
+    [InlineData("""{"deep":[{"k":null}]}""", true)]
+    [InlineData("""{"marks":[null]}""", true)]
+    public async Task RefusesANullInAPatchOnlyWhereItRemovesNothing(string body, bool refused)
+    {
+        using var response = await server.Client.SendAsync(
+            Send("/held", body, "application/merge-patch+json", "PATCH"));
+
+        Assert.Equal(
+            refused ? HttpStatusCode.BadRequest : HttpStatusCode.NotImplemented,
+            response.StatusCode);
+    }
+
+    // Refused as the JSON is read, so with no errors to list.
+    [Fact]
+    public async Task RefusesANullThatAModelDoesNotName()
+    {
+        using var response = await server.Client.SendAsync(
+            Send("/held/entries", """{"id":"i","a":null}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"scores":{"a":null}}""")]
+    [InlineData("""{"scores":null,"tags":null,"named":null}""")]
+    [InlineData("""{"maybe":{"a":null}}""")]
+    public async Task DoesNotCallANullElsewhereHeld(string body)
+    {
+        using var response = await server.Client.SendAsync(Send("/held", body));
+
+        Assert.DoesNotContain("must not hold null", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
     [InlineData("""{"tags":["abc"]}""", "Tags")]
     [InlineData("""{"scores":{"a":6}}""", "Scores")]
     [InlineData("""{"named":{"k":{"name":"abc"}}}""", "Named")]
@@ -150,6 +205,8 @@ public class HeldTests(Server server) : IClassFixture<Server>
     [InlineData("""{"solo":{"letter":"ab"}}""", "Solo")]
     [InlineData("""{"marks":[6]}""", "Marks")]
     [InlineData("""{"deep":[{"k":["abc"]}]}""", "Deep")]
+    [InlineData("""{"tags":[null]}""", "Tags")]
+    [InlineData("""{"grid":[[null]]}""", "Grid")]
     public async Task RefusesABrokenHeldValueOfAPatch(string body, string name)
     {
         using var response = await server.Client.SendAsync(

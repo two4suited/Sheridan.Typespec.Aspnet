@@ -28,27 +28,49 @@ function attributes(file: string, property: string): string[] {
   return found;
 }
 
+/** The depths at which a property refuses `null`. */
+function depths(file: string, property: string): string[] {
+  const before = file
+    .split(new RegExp(` ${property} \\{`))[0]
+    .split("\n    public ")
+    .at(-2)!;
+  return [...before.matchAll(/NoNulls\(Depth = (\d+)\)/g)].map((found) => found[1]);
+}
+
 describe("constraints on what a property holds", () => {
   it.each([
-    ["Short[]", ["TextLength(0, 2, Depth = 1)"]],
-    ["Record<Short[]> | null", ["TextLength(0, 2, Depth = 2)"]],
+    ["Short[]", ["TextLength(0, 2, Depth = 1)", "NoNulls(Depth = 1)"]],
+    [
+      "Record<Short[]> | null",
+      ["TextLength(0, 2, Depth = 2)", "NoNulls(Depth = 1)", "NoNulls(Depth = 2)"],
+    ],
     ["Record<Small>", ['NumberRange(Maximum = "5", Depth = 1)']],
-    ["(Short | int32)[]", ["TextLength(0, 2, Depth = 1)"]],
-    ["Short[] | int32", ["TextLength(0, 2, Depth = 1)"]],
+    ["(Short | int32)[]", ["TextLength(0, 2, Depth = 1)", "NoNulls(Depth = 1)"]],
+    ["Short[] | int32", ["TextLength(0, 2, Depth = 1)", "NoNulls(Depth = 1)"]],
     [
       "Short | Small",
       ["TextLength(0, 2, Depth = 0)", 'NumberRange(Maximum = "5", Depth = 0, Of = typeof(int))'],
     ],
-    ["Few[]", ["ItemCount(0, 2, Depth = 1)"]],
-    ["Few | int32", ["ItemCount(0, 2, Depth = 0)"]],
-    ["Key[]", ["Uuid(Depth = 1)"]],
-    ["Word[]", ['Pattern("^a", Depth = 1)']],
-    ["Host[]", []],
-    ["Record<Inner>", ["ModelsWithin()"]],
-    ["Inner[][]", ["ModelsWithin()"]],
-    ["Record<Inner | int32>[]", ["ModelsWithin()"]],
-    ["Inner[]", []],
+    ["Few[]", ["ItemCount(0, 2, Depth = 1)", "NoNulls(Depth = 1)", "NoNulls(Depth = 2)"]],
+    ["Few | int32", ["ItemCount(0, 2, Depth = 0)", "NoNulls(Depth = 1)"]],
+    ["Key[]", ["Uuid(Depth = 1)", "NoNulls(Depth = 1)"]],
+    ["Word[]", ['Pattern("^a", Depth = 1)', "NoNulls(Depth = 1)"]],
+    ["Host[]", ["NoNulls(Depth = 1)"]],
+    ["Record<Inner>", ["NoNulls(Depth = 1)", "ModelsWithin()"]],
+    ["Inner[][]", ["NoNulls(Depth = 1)", "NoNulls(Depth = 2)", "ModelsWithin()"]],
+    ["Record<Inner | int32>[]", ["NoNulls(Depth = 1)", "NoNulls(Depth = 2)", "ModelsWithin()"]],
+    ["Inner[]", ["NoNulls(Depth = 1)"]],
     ["Inner | int32", []],
+    // Nothing is said where null is allowed, or where JSON refuses it for the C# type.
+    ["(string | null)[]", []],
+    ["Record<Inner | null>", ["ModelsWithin()"]],
+    ["unknown[]", []],
+    ["int32[]", []],
+    ['("a" | "b")[]', []],
+    ['("a" | string)[]', []],
+    ["bytes[]", ["NoNulls(Depth = 1)"]],
+    ["(string | null)[][]", ["NoNulls(Depth = 1)"]],
+    ["(string | int32 | null)[]", []],
   ])("checks %s", async (type, expected) => {
     const { outputs, found } = await emit(`
       @maxItems(2) model Few is Array<string>;
@@ -77,6 +99,43 @@ describe("constraints on what a property holds", () => {
     expect(attributes(getFile(outputs, "Holder.cs"), "AdditionalProperties")).toContain(
       "ModelsWithin()",
     );
+  });
+
+  it("accepts the null that removes a value from a dictionary in a merge patch", async () => {
+    const { outputs } = await emit(`
+      model Widget {
+        named?: Record<string>;
+        nested?: Record<Record<string>>;
+        lists?: Record<string[]>;
+        words?: string[];
+        maps?: Record<string>[];
+      }
+      @patch op change(@body patch: MergePatchUpdate<Widget>): void;
+      @route("/whole") @put op whole(@body widget: Widget): void;
+    `);
+
+    const patch = getFile(outputs, "WidgetMergePatchUpdate.cs");
+    const nulls = (property: string) => depths(patch, property);
+    expect(nulls("Named")).toEqual([]);
+    expect(nulls("Nested")).toEqual([]);
+    expect(nulls("Lists")).toEqual(["2"]);
+    expect(nulls("Words")).toEqual(["1"]);
+    expect(nulls("Maps")).toEqual(["1", "2"]);
+    // The model itself is not a patch, and refuses them.
+    expect(depths(getFile(outputs, "Widget.cs"), "Named")).toEqual(["1"]);
+  });
+
+  it("leaves a null that a model does not name to the JSON reader", async () => {
+    const { outputs } = await emit(`
+      model Widget { id: string; ...Record<string> }
+      model Holder { id: string; ...Record<string[]> }
+      op read(@body holder: Holder): Widget;
+    `);
+
+    expect(getFile(outputs, "Widget.cs")).not.toContain("NoNulls");
+    const holder = getFile(outputs, "Holder.cs");
+    expect(holder).toContain("NoNulls(Depth = 2)");
+    expect(holder).not.toContain("NoNulls(Depth = 1)");
   });
 
   it("checks the properties of a merge patch", async () => {
@@ -206,7 +265,10 @@ describe("constraints on what a request holds", () => {
     // A cookie is checked once read, with the values ASP.NET Core does not bind.
     expect(written).toContain("new TextLengthAttribute(0, 2) { Depth = 1 }");
     expect(written).toContain("Checks");
-    expect(written).toContain("TextLength(0, 2, Depth = 1)] string[] items");
+    expect(written).toContain("TextLength(0, 2, Depth = 1)] [NoNulls(Depth = 1)] string[] items");
+    // A parameter cannot carry null.
+    expect(written).not.toContain("NoNulls(Depth = 1, Sent");
+    expect(written).not.toContain("new NoNullsAttribute");
     expect(written).toMatch(/ModelsWithin\(\)\] [^\n]*Dictionary<string, [^\n]*> named/);
   });
 

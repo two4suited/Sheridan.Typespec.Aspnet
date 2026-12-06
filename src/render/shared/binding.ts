@@ -2,7 +2,13 @@
 // declare the same values on their handlers; only the attributes differ.
 import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
-import type { ApiModel, EncodingModel, ParameterModel, TypeRef } from "../../model/types.js";
+import type {
+  ApiModel,
+  EncodingModel,
+  HeldConstraint,
+  ParameterModel,
+  TypeRef,
+} from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isXml, type BodyShapes } from "./body-formats.js";
 import { canEncode, encodedBody } from "./encoded-bodies.js";
@@ -76,6 +82,9 @@ interface Reader {
 const nativeTypes = new Set(
   "string bool sbyte short int long byte ushort uint ulong float double decimal".split(" "),
 );
+
+/** The limits on what a parameter holds, which never include `null`, as it cannot carry one. */
+const sendable = (held: HeldConstraint[] = []) => held.filter((limit) => !limit.notNull);
 
 const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
 
@@ -380,7 +389,7 @@ export function bindingWriter(
   ): { parameter?: HandlerParameter; value: string } {
     const kind = holds(model, input.type);
     const namespace = `global::${rootNamespace}.Validation`;
-    const list = input.heldConstraints ?? [];
+    const list = sendable(input.heldConstraints);
     const held = heldChecks(list, namespace);
     for (const name of [
       ...uncheckedConstraints(input.constraints ?? {}, kind),
@@ -499,7 +508,7 @@ export function bindingWriter(
         namespace,
       );
       if (checks.length) found.checks.set(index, checks.map(construct));
-      const within = heldChecks(input.heldConstraints ?? [], namespace).attributes;
+      const within = heldChecks(sendable(input.heldConstraints), namespace).attributes;
       if (!bound.parameter && checks.length + within.length > 0) {
         found.handChecks.push({ value: bound.value, waits: false });
       }

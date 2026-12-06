@@ -238,7 +238,7 @@ function collectOperation(
     body: requestBody && {
       ...requestBody,
       optional: bodyOptional,
-      ...(body!.property && withChecks(program, body!.property)),
+      ...(body!.property && withChecks(program, body!.property, merge)),
       ...(body!.property && {
         ...documentation(program, body!.property),
         name: body!.property.name,
@@ -312,9 +312,12 @@ function headerEncoding(program: Program, property: ModelProperty) {
 }
 
 /** The constraints on a property, apart from its encoding. */
-function withChecks(program: Program, property: ModelProperty) {
+function withChecks(program: Program, property: ModelProperty, patch = false) {
   const constraints = constraintsOf(program, property);
-  const held = heldConstraints(program, property.type);
+  // A merge patch removes a value from a dictionary with `null`.
+  const held = heldConstraints(program, property.type).filter(
+    (limit) => !patch || !limit.removable,
+  );
   return {
     ...(constraints && { constraints }),
     ...(held.length && { heldConstraints: held }),

@@ -25,6 +25,7 @@ import {
   modelsWithin,
   uncheckedConstraints,
   validationAttributes,
+  withoutRemovals,
 } from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -242,7 +243,7 @@ export function renderModels(
         `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
         `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
         ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
-        ...checks(property, false),
+        ...checks(property, false, true),
       ],
       wireName: property.wireName,
       type: `${wrapper}<${type.text}>`,
@@ -273,13 +274,14 @@ export function renderModels(
     }
   }
 
-  function checks(property: PropertyModel, required: boolean): string[] {
+  function checks(property: PropertyModel, required: boolean, patch = false): string[] {
     const found = validationAttributes(
       property.constraints ?? {},
       holds(model, property.type),
       validation,
     );
-    const held = heldChecks(property.heldConstraints ?? [], validation);
+    const limits = property.heldConstraints ?? [];
+    const held = heldChecks(patch ? withoutRemovals(limits) : limits, validation);
     reportUnchecked(
       [
         ...uncheckedConstraints(property.constraints ?? {}, holds(model, property.type)),
