@@ -143,7 +143,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0137](0137-deprecate-skip-format.md) | Deprecate the `skip-format` option | accepted |
 | [0138](0138-send-problems-as-json-whatever-accept-says.md) | Send the problems of generated endpoints as JSON whatever `Accept` says | accepted |
 | [0139](0139-enforce-https-in-new-hosts.md) | Enforce HTTPS in new hosts outside development | accepted |
-| [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | accepted |
+| [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) | Refuse cross-site requests to form operations and cookie keys | superseded in part by [0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md) |
 | [0141](0141-check-held-constraints-with-attributes.md) | Check held constraints with attributes on what holds the values | accepted |
 | [0142](0142-write-generated-code-into-an-existing-project.md) | Write generated code into an existing project with two options | accepted |
 | [0143](0143-refuse-a-scaffolded-host-without-a-generated-project.md) | Refuse a scaffolded host without a generated project | accepted |
@@ -153,3 +153,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0147](0147-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted |
 | [0148](0148-refuse-null-held-values-with-validation.md) | Refuse null list items and dictionary values with validation | accepted |
 | [0149](0149-refuse-every-declared-cookie-holding-a-comma.md) | Refuse every declared cookie holding a comma | accepted |
+| [0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md) | Refuse cross-site POSTs that hold a cookie | accepted |

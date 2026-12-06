@@ -1,4 +1,5 @@
 // What each case of a result sends, whatever the style. A style supplies the result types.
+import { isJson } from "./body-formats.js";
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
@@ -43,8 +44,6 @@ export interface ResultMaker {
 type Operation = ServiceContract["operations"][number];
 
 const isText = (type: string) => type.toLowerCase().startsWith("text/");
-
-const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
 
 export function responseWriter(
   program: Program,

@@ -10,7 +10,7 @@ import type {
   TypeRef,
 } from "../../model/types.js";
 import type { OperationName } from "../../naming/services.js";
-import { isForm, isXml, type BodyShapes } from "./body-formats.js";
+import { isForm, isJson, isXml, type BodyShapes } from "./body-formats.js";
 import { canEncode, encodedBody } from "./encoded-bodies.js";
 import { readFile } from "./files.js";
 import { isReference } from "./references.js";
@@ -89,8 +89,6 @@ const sendable = (held: HeldConstraint[] = []) => held.filter((limit) => !limit.
 const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
 
 const bare = (ref: TypeRef): TypeRef => (ref.kind === "nullable" ? bare(ref.type) : ref);
-
-const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/i.test(type.split(";")[0]);
 
 /** What a document and a declared content type say a file holds. */
 const streamType = "typeof(global::System.IO.Stream)";

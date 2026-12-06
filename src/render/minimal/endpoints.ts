@@ -1,4 +1,5 @@
 // A class for each group of operations, mapping its routes to named handlers.
+import type { Judged } from "../shared/cross-site.js";
 import { documentName } from "../shared/documentation.js";
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
@@ -97,7 +98,7 @@ export interface Handled {
    * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
    * or none to judge every request.
    */
-  crossSite: string[] | undefined;
+  crossSite: Judged | undefined;
 }
 
 /** The calls naming and describing the endpoint held in `endpoint`. */
@@ -239,9 +240,11 @@ export function renderEndpoints(
       // After the body's reader, so that it wraps it and a refused body is not read.
       const { crossSite } = handled[index];
       if (crossSite) {
-        const values = [`endpoint${index}`, ...crossSite.map(stringLiteral)].join(", ");
+        const method = crossSite === "cookies" ? "ProtectCookies" : "Protect";
+        const names = Array.isArray(crossSite) ? crossSite.map(stringLiteral) : [];
+        const values = [`endpoint${index}`, ...names].join(", ");
         lines.push(
-          `        global::${rootNamespace}.Requests.CrossSiteRequests.Protect(${values});`,
+          `        global::${rootNamespace}.Requests.CrossSiteRequests.${method}(${values});`,
         );
       }
       if (found) {

@@ -100,9 +100,10 @@ Any website can make a browser send a form to your server, so these operations [
 
 ## Cross-site requests
 
-A browser adds a user's cookies to a request that another site's page makes it send. In both styles, the server refuses such requests ([ADR 0140](/decisions/0140-refuse-cross-site-requests-to-forms-and-cookie-keys/)) to:
+A browser adds a user's cookies to a request that another site's page makes it send. In both styles, the server refuses such requests ([ADR 0140](/decisions/0140-refuse-cross-site-requests-to-forms-and-cookie-keys/), [ADR 0150](/decisions/0150-refuse-cross-site-posts-that-hold-a-cookie/)) to:
 
 - operations that take a form, `application/x-www-form-urlencoded` or `multipart/form-data`, in whichever format a request is sent and however the caller signs in;
+- requests that hold **any cookie**, to a `POST` another site can send without a form: one with no body, with a body that may be left out or be `null`, with one taking `text/plain` or a file of any content type, or with one read by hand, such as bytes, which is taken without a content type. So a host that signs users in with cookies of its own is covered;
 - requests that hold the cookie, to other operations a caller may sign in to with an [API key in a cookie](/authorization/#api-keys-and-basic-authentication), whatever the verb, `GET` included. A cookie of that name counts, in any case, even one sent empty or twice, or one ASP.NET Core cannot read. A request without it, such as one signed in with a token, is not judged.
 
 A request is judged by the first of these that applies:
@@ -139,9 +140,9 @@ Each entry is an origin: a scheme, host and any port, without a path. Case, a fi
 
 - **CORS is separate.** A page of another origin needs both a CORS policy, applied with `UseCors()` before `Use<Name>Api()`, and its origin listed here. The CORS policy is not read.
 - **Behind a proxy** that changes the `Host` header, a request without `Sec-Fetch-Site`, which browsers leave out over plain HTTP and older ones always, is refused. Apply the proxy's [forwarded headers](/https/#behind-a-proxy-that-handles-https), `X-Forwarded-Host` included, or list the public origin.
-- **Other operations are not judged.** If your host signs users in with cookies of its own, guard those that change data and take no form yourself, such as a `POST` without a body, or one taking `text/plain` or a file of any content type, which another site's form can send too ([issue 265](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/265)).
+- **Other operations are not judged.** A browser asks first, with a CORS preflight, before another site sends a `PUT`, `PATCH` or `DELETE`, or a `POST` that must hold JSON other than `null`. A `GET` that changes data is judged only for a cookie key, so make it a `POST`. Credentials a browser sends by itself other than cookies, such as a remembered Basic password, do not have a request judged on these `POST`s.
 - A request with neither header is accepted even from a browser: a very old one, or any over plain HTTP following another site's link or image with `GET`. Serve the API over HTTPS only.
-- A spec without such an operation generates none of this, and the OpenAPI document does not list the `403`.
+- A spec without such an operation generates none of this. The served OpenAPI document does not list the `403`.
 
 ## Validation
 
@@ -199,7 +200,7 @@ More than six types are nested in `Results<>`. A response with several content t
 | A request that cannot be read or breaks a constraint | `400` problem |
 | An unknown route, method or content type | `404`, `405` or `415` problem |
 | A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
-| A [cross-site request](#cross-site-requests) to a form operation, or with a cookie key | `403` problem, before the body is read |
+| A refused [cross-site request](#cross-site-requests) | `403` problem, before the body is read |
 | An operation that is not implemented | `501` problem |
 | Any other exception | `500` problem outside development, without details; in development, ASP.NET Core shows them |
 

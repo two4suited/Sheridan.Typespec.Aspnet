@@ -15,6 +15,8 @@ const mediaType = (type: string) => type.split(";")[0].trim().toLowerCase();
 
 export const isForm = (type: string) => mediaType(type) === "application/x-www-form-urlencoded";
 
+export const isJson = (type: string) => /^application\/(?:[\w.-]+\+)?json$/.test(mediaType(type));
+
 export const isXml = (type: string) =>
   /^(?:application|text)\/xml$|^application\/[\w.-]+\+xml$/.test(mediaType(type));
 
