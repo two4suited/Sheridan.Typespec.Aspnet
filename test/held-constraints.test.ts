@@ -28,6 +28,15 @@ function attributes(file: string, property: string): string[] {
   return found;
 }
 
+/** The depths at which a property refuses `null`. */
+function depths(file: string, property: string): string[] {
+  const before = file
+    .split(new RegExp(` ${property} \\{`))[0]
+    .split("\n    public ")
+    .at(-2)!;
+  return [...before.matchAll(/NoNulls\(Depth = (\d+)\)/g)].map((found) => found[1]);
+}
+
 describe("constraints on what a property holds", () => {
   it.each([
     ["Short[]", ["TextLength(0, 2, Depth = 1)", "NoNulls(Depth = 1)"]],
@@ -90,6 +99,30 @@ describe("constraints on what a property holds", () => {
     expect(attributes(getFile(outputs, "Holder.cs"), "AdditionalProperties")).toContain(
       "ModelsWithin()",
     );
+  });
+
+  it("accepts the null that removes a value from a dictionary in a merge patch", async () => {
+    const { outputs } = await emit(`
+      model Widget {
+        named?: Record<string>;
+        nested?: Record<Record<string>>;
+        lists?: Record<string[]>;
+        words?: string[];
+        maps?: Record<string>[];
+      }
+      @patch op change(@body patch: MergePatchUpdate<Widget>): void;
+      @route("/whole") @put op whole(@body widget: Widget): void;
+    `);
+
+    const patch = getFile(outputs, "WidgetMergePatchUpdate.cs");
+    const nulls = (property: string) => depths(patch, property);
+    expect(nulls("Named")).toEqual([]);
+    expect(nulls("Nested")).toEqual([]);
+    expect(nulls("Lists")).toEqual(["2"]);
+    expect(nulls("Words")).toEqual(["1"]);
+    expect(nulls("Maps")).toEqual(["1", "2"]);
+    // The model itself is not a patch, and refuses them.
+    expect(depths(getFile(outputs, "Widget.cs"), "Named")).toEqual(["1"]);
   });
 
   it("leaves a null that a model does not name to the JSON reader", async () => {

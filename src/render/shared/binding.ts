@@ -83,7 +83,7 @@ const nativeTypes = new Set(
   "string bool sbyte short int long byte ushort uint ulong float double decimal".split(" "),
 );
 
-/** The limits on what a parameter holds, which never include \`null\`, as it cannot carry one. */
+/** The limits on what a parameter holds, which never include `null`, as it cannot carry one. */
 const sendable = (held: HeldConstraint[] = []) => held.filter((limit) => !limit.notNull);
 
 const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);

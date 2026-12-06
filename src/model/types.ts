@@ -66,6 +66,8 @@ export interface HeldConstraint {
   deeper?: true;
   /** Set where the spec allows no `null` among the values, which C# could hold there. */
   notNull?: true;
+  /** Set with `notNull` for values that a merge patch removes from a dictionary with `null`. */
+  removable?: true;
 }
 
 /** Limits a value must meet. Numbers are text, so that large and decimal limits stay exact. */

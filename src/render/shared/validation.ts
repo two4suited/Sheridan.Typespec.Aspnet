@@ -78,6 +78,9 @@ export function modelsWithin(model: ApiModel, ref: TypeRef, namespace: string): 
   return unreached(model, ref) ? [`${namespace}.ModelsWithin()`] : [];
 }
 
+/** The limits on what a merge patch holds, in which `null` removes a value from a dictionary. */
+export const withoutRemovals = (held: HeldConstraint[]) => held.filter((limit) => !limit.removable);
+
 /**
  * The attributes checking what a list, dictionary or union holds, and the constraints that none
  * can check. `sent` is given for a list a handler declares, which holds the text as it was sent.

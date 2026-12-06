@@ -249,32 +249,48 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
 function refusedNulls(program: Program, type: Type, held: boolean): HeldConstraint[] {
   const refused = new Set<number>();
   const allowed = new Set<number>();
+  const removable = new Set<number>();
   const around = new Set<Type>();
   const read = new Map<Type, Set<string>>();
-  function walk(type: Type, depth: number, held: boolean): void {
+  /**
+   * `entry` is set for a value of a dictionary, and `replaced` within a list, which a merge patch
+   * sends whole.
+   */
+  function walk(type: Type, depth: number, held: boolean, entry: boolean, replaced: boolean): void {
     const current = withoutNull(type);
     if (held) {
       if (allowsNull(type)) allowed.add(depth);
-      else if (nullInCSharp(current)) refused.add(depth);
+      else if (nullInCSharp(current)) {
+        refused.add(depth);
+        if (entry && !replaced) removable.add(depth);
+      }
     }
     const before = read.get(current) ?? new Set<string>();
-    if (around.has(current) || before.has(`${depth}`)) return;
-    read.set(current, before.add(`${depth}`));
+    const how = [depth, replaced].join();
+    if (around.has(current) || before.has(how)) return;
+    read.set(current, before.add(how));
     around.add(current);
     // A union is judged as the value that holds a case of it.
     const union = current.kind === "Union";
+    const list = current.kind === "Model" && isArrayModelType(program, current);
     for (const inner of heldBy(program, current)) {
-      walk(inner, union ? depth : depth + 1, !union);
+      if (union) walk(inner, depth, false, false, replaced);
+      else walk(inner, depth + 1, true, !list, replaced || list);
     }
     around.delete(current);
   }
-  walk(type, held ? 1 : 0, held);
+  walk(type, held ? 1 : 0, held, held, false);
   return (
     [...refused]
-      // What a model does not name is refused a \`null\` of its own as the JSON is read.
+      // What a model does not name is refused a `null` of its own as the JSON is read.
       .filter((depth) => !allowed.has(depth) && !(held && depth === 1))
       .sort((a, b) => a - b)
-      .map((depth) => ({ depth, constraints: {}, notNull: true }))
+      .map((depth) => ({
+        depth,
+        constraints: {},
+        notNull: true,
+        ...(removable.has(depth) && { removable: true }),
+      }))
   );
 }
 

@@ -158,6 +158,22 @@ public class HeldTests(Server server) : IClassFixture<Server>
         Send(path, body),
         $$"""{"{{name}}":["The {{name}} field must not hold null. At: {{place}}."]}""");
 
+    // In a merge patch, null removes a value from a dictionary.
+    [Theory]
+    [InlineData("""{"named":{"k":null}}""", false)]
+    [InlineData("""{"choices":{"k":null}}""", false)]
+    [InlineData("""{"deep":[{"k":null}]}""", true)]
+    [InlineData("""{"marks":[null]}""", true)]
+    public async Task RefusesANullInAPatchOnlyWhereItRemovesNothing(string body, bool refused)
+    {
+        using var response = await server.Client.SendAsync(
+            Send("/held", body, "application/merge-patch+json", "PATCH"));
+
+        Assert.Equal(
+            refused ? HttpStatusCode.BadRequest : HttpStatusCode.NotImplemented,
+            response.StatusCode);
+    }
+
     // Refused as the JSON is read, so with no errors to list.
     [Fact]
     public async Task RefusesANullThatAModelDoesNotName()

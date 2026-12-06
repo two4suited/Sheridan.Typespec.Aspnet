@@ -23,7 +23,8 @@ Chosen option: "Refuse it with an attribute", because the error then joins the o
 * A generated `NoNulls` attribute names each depth at which the spec allows no `null` and C# could hold one: for text, `bytes`, `url`, models, lists, dictionaries and C# unions. JSON already refuses it for other types.
 * Where one case of a union allows `null` at a depth and another does not, that depth is not checked.
 * A `null` that additional properties hold directly is refused as the JSON is read, as before, with no errors listed. Deeper ones are listed by the attribute.
-* Parameters are given no attribute, as they cannot carry `null`.
+* In a merge patch, a `null` value of a dictionary is accepted unless the dictionary is within a list, as it removes the value ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)), though TypeSpec's types do not mark it nullable. A list is sent whole, so its items are checked.
+* Route, query, header and cookie parameters are given no attribute, as they cannot carry `null`.
 
 ### Consequences
 
@@ -50,4 +51,4 @@ Chosen option: "Refuse it with an attribute", because the error then joins the o
 
 ## More Information
 
-The owner chose to refuse these requests on 2026-12-05. The agent chose how.
+The owner chose to refuse these requests on 2026-12-05 and, after the review, to keep accepting the `null` that removes a value in a merge patch. The agent chose how.
