@@ -61,8 +61,8 @@
     },
     "routes": {
       "generate": [
-        "unsupported-route: This route cannot be generated: a path parameter written as \"{.…}\".",
-        "unsupported-route: This route cannot be generated: a path parameter written as \"{;…}\"."
+        "unsupported-type: This type cannot be generated: model in a parameter.",
+        "unsupported-type: This type cannot be generated: record in a param parameter."
       ]
     },
     "server/versions/versioned": {
@@ -194,8 +194,8 @@
     },
     "routes": {
       "generate": [
-        "unsupported-route: This route cannot be generated: a path parameter written as \"{.…}\".",
-        "unsupported-route: This route cannot be generated: a path parameter written as \"{;…}\"."
+        "unsupported-type: This type cannot be generated: model in a parameter.",
+        "unsupported-type: This type cannot be generated: record in a param parameter."
       ]
     },
     "server/versions/versioned": {

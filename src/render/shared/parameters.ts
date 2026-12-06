@@ -56,6 +56,10 @@ internal static class Parameters
             ? []
             : text.Split(',', trim ? StringSplitOptions.TrimEntries : StringSplitOptions.None);
 
+    /// <summary>The items of a list written as one value, with another separator.</summary>
+    public static string[] SplitBy(string text, string separator) =>
+        text.Length == 0 ? [] : text.Split(separator);
+
     /// <summary>The items of a list of HTTP dates, each of which holds one comma.</summary>
     public static string[] SplitDates(string text)
     {

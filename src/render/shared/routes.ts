@@ -93,9 +93,7 @@ export function parseRoute(operation: OperationModel): Route | string {
     path += operation.uriTemplate.slice(last, found.index);
     last = found.index + text.length;
     if (operator === "?" || operator === "&") continue;
-    if (operator === "#" || operator === "." || operator === ";") {
-      return `a path parameter written as "{${operator}…}"`;
-    }
+    if (operator === "#") return `a path parameter written as "{${operator}…}"`;
     for (const variable of variables.split(",")) {
       const name = decode(variable.replace(/\*$|:\d+$/, ""));
       if (/[{}/?*:=]/.test(name)) return `a path parameter named "${name}"`;
@@ -103,13 +101,18 @@ export function parseRoute(operation: OperationModel): Route | string {
       names.add(name.toLowerCase());
       const rest = operator === "+";
       const mayBeLeftOut = optional.has(name);
+      // The value follows a label or a matrix name in its segment, which a later part cannot split.
+      if (mayBeLeftOut && (operator === "." || operator === ";")) {
+        return `an optional path parameter written as "{${operator}…}"`;
+      }
+      const lead = operator === "." ? "." : operator === ";" ? `;${name}=` : "";
       const marker = `\u0000${parameters.length}\u0000`;
       parameters.push({
         text: `{${rest ? "**" : ""}${name}${mayBeLeftOut && !rest ? "?" : ""}}`,
         trailing: rest || mayBeLeftOut,
         whole: rest || mayBeLeftOut,
       });
-      path += operator === "/" ? `/${marker}` : marker;
+      path += operator === "/" ? `/${marker}` : `${lead}${marker}`;
     }
   }
   path += operation.uriTemplate.slice(last);

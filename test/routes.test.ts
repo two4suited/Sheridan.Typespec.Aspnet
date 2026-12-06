@@ -35,6 +35,10 @@ describe("endpoints", () => {
     ['@route("/a{/page}") op read(page?: string): void;', '"/{page?}"'],
     ['@route("/a?x=1") op read(): void;', 'MapGroup(api, "/a")'],
     ['@route("/a/{x}.{y}") op read(x: string, y: string): void;', '"/a/{x}.{y}"'],
+    ['@route("/a{.ext}") op read(@path ext: string): void;', '"/a.{ext}"'],
+    ['@route("/a{.x,y}") op read(@path x: string, @path y: string): void;', '"/a.{x}.{y}"'],
+    ['@route("/a{;m}") op read(@path m: string): void;', '"/a;m={m}"'],
+    ['@route("/a{;m*}") op read(@path m: string[]): void;', '"/a;m={m}"'],
   ])("maps the route of %s", async (code, expected) => {
     const { outputs, found } = await emit(`interface Parts { ${code} }`);
 
@@ -43,8 +47,9 @@ describe("endpoints", () => {
   });
 
   it.each([
-    '@route("/a{;m}") op read(@path m: string): void;',
-    '@route("/a{.ext}") op read(@path ext: string): void;',
+    '@route("/a{#m}") op read(@path m: string): void;',
+    '@route("/a{.ext}") op read(@path ext?: string): void;',
+    '@route("/a{;m}") op read(@path m?: string): void;',
     '@route("/a/{x}{y}") op read(x: string, y: string): void;',
     '@route("/a{/page}/b") op read(page?: string): void;',
     '@route("/a/{+rest}/b") op read(rest: string): void;',

@@ -28,6 +28,7 @@ A group carries the `@tag`s of its interface and the namespaces around it, or th
 | In TypeSpec | ASP.NET Core |
 |---|---|
 | `{id}` | `{id}` |
+| A label or matrix path parameter, `{.id}` or `{;id}` | The text `.{id}` or `;id={id}` in its segment ([ADR 0153](/decisions/0153-bind-label-and-matrix-path-parameters/)) |
 | An optional path parameter, `{/page}` | `{page?}`, at the end of the route |
 | A reserved expansion, `{+path}` | `{**path}`, at the end of the route |
 | Query expressions and values in a route | Left out of the route |

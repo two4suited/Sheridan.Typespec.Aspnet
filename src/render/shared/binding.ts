@@ -270,10 +270,21 @@ export function bindingWriter(
 
     const headers = input.in === "header";
     // An HTTP date holds a comma of its own.
+    // A label or matrix list is joined as its style says (RFC 6570).
+    const joiner =
+      input.in !== "path"
+        ? undefined
+        : input.style === "label" && input.explode
+          ? "."
+          : input.style === "matrix"
+            ? `;${input.wireName}=`
+            : undefined;
     const split = (text: string) =>
       input.encoding?.name === "rfc7231"
         ? `${parameters}.SplitDates(${text})`
-        : `${parameters}.Split(${text}, ${headers})`;
+        : joiner
+          ? `${parameters}.SplitBy(${text}, ${stringLiteral(joiner)})`
+          : `${parameters}.Split(${text}, ${headers})`;
     if (input.in === "cookie") {
       const text = cookieText(context, input.wireName);
       const sent = `${parameters}.Required(${text}, ${stringLiteral(input.wireName)})`;
