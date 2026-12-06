@@ -362,6 +362,8 @@ function subtypesFirst(model: ApiModel, cases: UnionCase[]): UnionCase[] {
       : !!a.model && !!b.model && ancestors(a.model).includes(b.model);
   const ordered = new Set<UnionCase>();
   const add = (next: UnionCase) => {
+    // Its subtypes were added before it.
+    if (ordered.has(next)) return;
     cases.filter((other) => derives(other, next)).forEach(add);
     ordered.add(next);
   };

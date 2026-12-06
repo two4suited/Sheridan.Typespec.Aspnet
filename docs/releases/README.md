@@ -67,7 +67,7 @@ The [release workflow](../../.github/workflows/release.yml) then checks the tag,
 
 If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job. If only publishing to npm fails, correct the cause and use **Re-run failed jobs**, not all jobs. If `npm view sheridan-typespec-aspnet@<version> version` already prints the version, it was published, and there is nothing to re-run.
 
-A fix to an older milestone, such as `v0.2.1` after `v0.3.0`, moves `latest` back to it. Afterwards, the package owner points it at the newest version again:
+A fix to an older version, such as `v0.2.1` after `v0.3.0`, moves `latest` back to it. Afterwards, the package owner points it at the newest version again:
 
 ```bash
 npm dist-tag add sheridan-typespec-aspnet@<newest-version> latest

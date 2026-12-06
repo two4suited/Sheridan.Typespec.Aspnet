@@ -23,7 +23,8 @@ Chosen option: "A label for each planned version", because it says which version
 ### Consequences
 
 * Good, because planning is one label on an issue, which can be moved to another version by changing it.
-* Neutral, because what 0059 and [0048](0048-update-documentation-per-issue-and-per-milestone.md) did when a milestone ended is done when every issue with a version's label is closed: the documentation is checked and the release proposed to the owner.
+* Neutral, because only milestones go from 0059: the rest of it stands, with semantic `vX.Y.Z` tags, the last number for fixes, and alphas when asked.
+* Neutral, because only the timing of [0048](0048-update-documentation-per-issue-and-per-milestone.md) changes: what was done when a milestone ended, there and in 0059, is done when every issue with a version's label is closed. The documentation is checked and the release proposed to the owner.
 * Neutral, because closed milestones are kept. Issues planned for no version are labelled `backlog` ([0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md)).
 * Bad, because GitHub shows no progress bar for a label.
 
