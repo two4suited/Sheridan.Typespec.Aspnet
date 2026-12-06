@@ -239,7 +239,69 @@ export function heldConstraints(program: Program, type: Type, held = false): Hel
     add(type, 0, { deeper: true });
     for (const inner of heldBy(program, type)) endless.add(withoutNull(inner));
   }
-  return [...found.values()];
+  return [...found.values(), ...refusedNulls(program, type, held)];
+}
+
+/**
+ * The depths of a value at which a list or dictionary may not hold `null`. A depth that any case of
+ * a union allows it at is left out. A type holding itself is read once.
+ */
+function refusedNulls(program: Program, type: Type, held: boolean): HeldConstraint[] {
+  const refused = new Set<number>();
+  const allowed = new Set<number>();
+  const around = new Set<Type>();
+  const read = new Map<Type, Set<string>>();
+  function walk(type: Type, depth: number, held: boolean): void {
+    const current = withoutNull(type);
+    if (held) {
+      if (allowsNull(type)) allowed.add(depth);
+      else if (nullInCSharp(current)) refused.add(depth);
+    }
+    const before = read.get(current) ?? new Set<string>();
+    if (around.has(current) || before.has(`${depth}`)) return;
+    read.set(current, before.add(`${depth}`));
+    around.add(current);
+    // A union is judged as the value that holds a case of it.
+    const union = current.kind === "Union";
+    for (const inner of heldBy(program, current)) {
+      walk(inner, union ? depth : depth + 1, !union);
+    }
+    around.delete(current);
+  }
+  walk(type, held ? 1 : 0, held);
+  return (
+    [...refused]
+      // What a model does not name is refused a \`null\` of its own as the JSON is read.
+      .filter((depth) => !allowed.has(depth) && !(held && depth === 1))
+      .sort((a, b) => a - b)
+      .map((depth) => ({ depth, constraints: {}, notNull: true }))
+  );
+}
+
+/** True for a type whose values include `null`, as those of `unknown` do. */
+function allowsNull(type: Type, seen = new Set<Type>()): boolean {
+  if (isNullType(type)) return true;
+  if (type.kind === "Intrinsic") return type.name === "unknown";
+  if (type.kind !== "Union" || seen.has(type)) return false;
+  seen.add(type);
+  return [...type.variants.values()].some((variant) => allowsNull(variant.type, seen));
+}
+
+/** True for a type whose C# values can be `null`; JSON already refuses it for the others. */
+function nullInCSharp(type: Type): boolean {
+  if (type.kind === "Model" || type.kind === "String") return true;
+  if (type.kind === "Scalar") {
+    let builtin: Scalar | undefined = type;
+    while (builtin && !isBuiltin(builtin)) builtin = builtin.baseScalar;
+    return ["string", "bytes", "url"].includes(builtin?.name ?? "");
+  }
+  if (type.kind !== "Union") return false;
+  // Literals, with `string` or without, are an enum or an open set, both value types.
+  const others = [...type.variants.values()].filter(
+    ({ type }) => type.kind !== "String" && type.kind !== "Number",
+  );
+  if (others.length === type.variants.size) return true;
+  return !others.every(({ type }) => type.kind === "Scalar" && type.name === "string");
 }
 
 /** The cases of a union, or what a list or dictionary holds. */

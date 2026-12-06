@@ -64,6 +64,8 @@ export interface HeldConstraint {
   severalLists?: true;
   /** Set for what a type holding itself holds again, at depths that have no end. */
   deeper?: true;
+  /** Set where the spec allows no `null` among the values, which C# could hold there. */
+  notNull?: true;
 }
 
 /** Limits a value must meet. Numbers are text, so that large and decimal limits stay exact. */

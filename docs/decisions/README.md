@@ -151,3 +151,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0145](0145-never-overwrite-files-the-emitter-did-not-write.md) | Never overwrite files the emitter did not write | accepted |
 | [0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md) | Label unplanned issues instead of using a Backlog milestone | accepted |
 | [0147](0147-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted |
+| [0148](0148-refuse-null-held-values-with-validation.md) | Refuse null list items and dictionary values with validation | accepted |

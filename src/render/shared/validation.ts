@@ -89,7 +89,11 @@ export function heldChecks(
 ): { attributes: string[]; unchecked: string[] } {
   const attributes = new Set<string>();
   const unchecked = new Set<string>();
-  for (const { depth, constraints, builtin, list, union, severalLists, deeper } of held) {
+  for (const { depth, constraints, builtin, list, union, severalLists, deeper, notNull } of held) {
+    if (notNull) {
+      attributes.add(`${namespace}.NoNulls(Depth = ${depth})`);
+      continue;
+    }
     // No depth says where a type holding itself holds its values again.
     if (deeper) {
       for (const name of Object.keys(constraints)) {
@@ -301,8 +305,18 @@ public abstract class ConstraintAttribute : ValidationAttribute
     private void Find(object? value, int depth, string at, List<string> places)
     {
         value = Held.Value(value);
-        if (value is null || places.Count > Held.Most)
+        if (places.Count > Held.Most)
         {
+            return;
+        }
+
+        if (value is null)
+        {
+            if (depth == 0 && RefusesNull)
+            {
+                places.Add(at);
+            }
+
             return;
         }
 
@@ -354,6 +368,9 @@ public abstract class ConstraintAttribute : ValidationAttribute
     /// True for a value the constraint is about, as a union may hold another in its place.
     /// </summary>
     protected virtual bool Judges(object value) => true;
+
+    /// <summary>True when <c>null</c> among the values breaks the constraint.</summary>
+    protected virtual bool RefusesNull => false;
 
     protected abstract bool Satisfies(object value);
 }
@@ -489,6 +506,14 @@ internal static class Held
     public static string Listed(List<string> found, string separator) =>
         string.Join(separator, found.Take(Most)) +
         (found.Count > Most ? $"{separator}and more" : "");
+}
+
+/// <summary>A list or dictionary holding <c>null</c> where the spec allows none.</summary>
+public sealed class NoNullsAttribute() : ConstraintAttribute("The {0} field must not hold null.")
+{
+    protected override bool RefusesNull => true;
+
+    protected override bool Satisfies(object value) => true;
 }
 
 /// <summary>Length of text in Unicode characters, as JSON Schema counts it.</summary>

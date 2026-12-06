@@ -160,7 +160,11 @@ Constraints on list items, on values in a dictionary or union, and on additional
 }
 ```
 
-One message names at most ten places. Errors of models in a list or union are listed by their own paths, such as `levels[1].Letter`; those of models in a dictionary, or in a list of lists, are listed under what holds them ([ADR 0141](/decisions/0141-check-held-constraints-with-attributes/)).
+One message names at most ten places.
+
+A `null` item in a list, or value in a dictionary, is refused the same way unless the spec allows it, as `(string | null)[]` does: `The Tags field must not hold null. At: Tags[1].` A `null` among a model's additional properties is refused as the JSON is read, with no errors listed. Where the cases of a union differ on whether `null` is allowed, it is accepted.
+
+Errors of models in a list or union are listed by their own paths, such as `levels[1].Letter`; those of models in a dictionary, or in a list of lists, are listed under what holds them ([ADR 0141](/decisions/0141-check-held-constraints-with-attributes/)).
 
 ## Responses
 
