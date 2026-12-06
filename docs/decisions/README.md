@@ -149,3 +149,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0143](0143-refuse-a-scaffolded-host-without-a-generated-project.md) | Refuse a scaffolded host without a generated project | accepted |
 | [0144](0144-leave-the-old-output-when-the-layout-changes.md) | Leave the old output when the layout changes | accepted |
 | [0145](0145-never-overwrite-files-the-emitter-did-not-write.md) | Never overwrite files the emitter did not write | accepted |
+| [0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md) | Label unplanned issues instead of using a Backlog milestone | accepted |
