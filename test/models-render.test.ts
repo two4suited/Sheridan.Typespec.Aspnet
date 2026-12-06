@@ -30,6 +30,29 @@ describe("model files", () => {
     expect(model).not.toContain("JsonPolymorphic");
   });
 
+  it("writes a union's subtype cases before their bases", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model Base { id: string; }
+      model Other { note: string; }
+      model Middle extends Base { size: int32; }
+      model Leaf extends Middle { made: utcDateTime; }
+      @discriminated union Pet {
+        base: Base, other: Other, middle: Middle, bases: Base[], leaf: Leaf, middles: Middle[],
+      }
+      op read(): Pet;
+    `);
+
+    const written = [...getFile(outputs, "Pet.cs").matchAll(/case global::Demo\.(\S+) case\d+:/g)];
+    expect(written.map((found) => found[1])).toEqual([
+      "Leaf",
+      "Middle",
+      "Base",
+      "Other",
+      "Middle[]",
+      "Base[]",
+    ]);
+  });
+
   it("counts no template as a model deriving from one", async () => {
     const { outputs } = await Emitter.compile(`${service}
       @discriminator("kind") model Fish { kind: string; }

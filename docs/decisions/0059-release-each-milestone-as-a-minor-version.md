@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0147](0147-plan-releases-with-version-labels.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---

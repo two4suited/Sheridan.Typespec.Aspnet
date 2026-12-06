@@ -519,7 +519,7 @@ export function renderModels(
         const item = choiceContext.caseOf(ref.element);
         // .NET writes an array of bytes as base64 text, and a union case has no converter.
         if (item?.type === "byte") return undefined;
-        return item && { type: `${item.type}[]`, kind: "array" };
+        return item && { type: `${item.type}[]`, kind: "array", element: item };
       }
       if (ref.kind !== "named") return undefined;
       const type = model.types.get(ref.id)!;

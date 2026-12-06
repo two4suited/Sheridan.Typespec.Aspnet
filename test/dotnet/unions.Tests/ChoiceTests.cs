@@ -67,6 +67,17 @@ public class ChoiceTests
     public void RefusesValuesOutsideTheSpec(Type type, string json) =>
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(json, type, Options));
 
+    [Theory]
+    [InlineData(typeof(Freight), """{"kind":"parcel","value":{"weight":1}}""")]
+    [InlineData(typeof(Freight), """{"kind":"crate","value":{"slats":2,"weight":1}}""")]
+    [InlineData(typeof(Freight), """{"kind":"pallet","value":{"stacked":true,"slats":2,"weight":1}}""")]
+    [InlineData(typeof(Freight), """{"kind":"parcels","value":[{"weight":1}]}""")]
+    [InlineData(typeof(Freight), """{"kind":"crates","value":[{"slats":2,"weight":1}]}""")]
+    [InlineData(typeof(Loose), """{"kind":"parcel","weight":1}""")]
+    [InlineData(typeof(Loose), """{"kind":"crate","slats":2,"weight":1}""")]
+    public void UnionsOfAModelAndItsSubtypeKeepTheirCase(Type type, string json) =>
+        Assert.Equal(json, JsonSerializer.Serialize(JsonSerializer.Deserialize(json, type, Options), type, Options));
+
     [Fact]
     public void UnionsReadAndWriteTheirCases()
     {

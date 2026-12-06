@@ -6,7 +6,7 @@ A release is created by pushing a version tag. It is a GitHub release, holding t
 
 ## Versions and tags
 
-Versions follow [Semantic Versioning](https://semver.org), with one minor version for each milestone ([ADR 0059](../decisions/0059-release-each-milestone-as-a-minor-version.md)).
+Versions follow [Semantic Versioning](https://semver.org), with a minor version planned as a label on its issues, such as `v1.3.0` ([ADR 0147](../decisions/0147-plan-releases-with-version-labels.md)).
 
 | Item | Form | Example |
 |---|---|---|
@@ -16,11 +16,11 @@ Versions follow [Semantic Versioning](https://semver.org), with one minor versio
 
 A version with a label after `-` is marked as a pre-release on GitHub, and is not published to npm. Other versions are published to npm under `latest`.
 
-Before 1.0, the middle number follows the milestone, so the release notes say what breaks. From 1.0 on, a breaking change raises `X`.
+Before 1.0, the middle number followed the milestone, so the release notes say what breaks. From 1.0 on, a breaking change raises `X`.
 
 ## When to release
 
-Each milestone is released as one minor version ([ADR 0059](../decisions/0059-release-each-milestone-as-a-minor-version.md)).
+A planned version is ready when every issue with its label is closed. Until `v1.1.0`, versions were planned as milestones:
 
 | Milestone | Release |
 |---|---|
@@ -32,15 +32,15 @@ Each milestone is released as one minor version ([ADR 0059](../decisions/0059-re
 
 `v1.2.0` belongs to no milestone: the owner asked for it after [issue 276](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/276).
 
-While a milestone is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other release needs the owner's approval too.
+While a version is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other release needs the owner's approval too.
 
-When a milestone ends:
+When a version is ready:
 
-1. In a release pull request, write the notes of the milestone's version from every change since the last release, combining the notes of any alphas, and remove the alpha notes files.
+1. In a release pull request, write the notes of the version from every change since the last release, combining the notes of any alphas, and remove the alpha notes files.
 2. After the merge, tag and check the release.
 3. With the owner's confirmation, delete any alpha releases on GitHub with `gh release delete <tag>`. Their git tags are kept.
 
-If a released milestone needs a fix, raise the last number, such as `v0.2.1`.
+If a released version needs a fix, raise the last number, such as `v0.2.1`.
 
 `v0.0.1` is the one release made by hand, from the code first tagged `v0.1.0-alpha.1`: the workflow cannot build it, as that code has another version. Its package was packed from that code with the version changed, and the release created with `gh release create v0.0.1 --target <commit> --notes-file docs/releases/v0.0.1.md --latest=false`. The tag this creates starts a workflow run that fails, which is expected.
 
@@ -67,7 +67,7 @@ The [release workflow](../../.github/workflows/release.yml) then checks the tag,
 
 If creating the release fails part way, delete the draft it leaves with `gh release delete <tag>`, then re-run the failed job. If only publishing to npm fails, correct the cause and use **Re-run failed jobs**, not all jobs. If `npm view sheridan-typespec-aspnet@<version> version` already prints the version, it was published, and there is nothing to re-run.
 
-A fix to an older milestone, such as `v0.2.1` after `v0.3.0`, moves `latest` back to it. Afterwards, the package owner points it at the newest version again:
+A fix to an older version, such as `v0.2.1` after `v0.3.0`, moves `latest` back to it. Afterwards, the package owner points it at the newest version again:
 
 ```bash
 npm dist-tag add sheridan-typespec-aspnet@<newest-version> latest
