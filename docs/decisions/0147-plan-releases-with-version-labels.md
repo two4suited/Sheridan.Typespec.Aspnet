@@ -8,7 +8,7 @@ decision-makers: Brian Sheridan
 
 ## Context and Problem Statement
 
-[0059](0059-release-each-milestone-as-a-minor-version.md) planned each minor version as a milestone. After `v1.2.0` every open issue was in the Backlog milestone. How is the work of the next versions marked?
+[0059](0059-release-each-milestone-as-a-minor-version.md) planned each minor version as a milestone. After `v1.2.0` no open issue was planned for a version. How is the work of the next versions marked?
 
 ## Considered Options
 
@@ -24,7 +24,7 @@ Chosen option: "A label for each planned version", because it says which version
 
 * Good, because planning is one label on an issue, which can be moved to another version by changing it.
 * Neutral, because what 0059 and [0048](0048-update-documentation-per-issue-and-per-milestone.md) did when a milestone ended is done when every issue with a version's label is closed: the documentation is checked and the release proposed to the owner.
-* Neutral, because existing milestones are kept, and an issue stays in the Backlog milestone.
+* Neutral, because closed milestones are kept. Issues planned for no version are labelled `backlog` ([0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md)).
 * Bad, because GitHub shows no progress bar for a label.
 
 ### Confirmation

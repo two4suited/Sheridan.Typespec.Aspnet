@@ -62,7 +62,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0056](0056-warn-about-constraints-on-held-values.md) | Warn about constraints on held values | superseded by 0141 |
 | [0057](0057-override-redeclared-properties-of-the-same-type.md) | Override redeclared properties of the same type | accepted |
 | [0058](0058-copy-unions-and-hierarchies-for-requests.md) | Copy unions and hierarchies for requests | accepted |
-| [0059](0059-release-each-milestone-as-a-minor-version.md) | Release each milestone as a minor version | superseded by 0146 |
+| [0059](0059-release-each-milestone-as-a-minor-version.md) | Release each milestone as a minor version | superseded by 0147 |
 | [0060](0060-rename-the-project-to-sheridan-typespec-aspnet.md) | Rename the project to Sheridan.Typespec.Aspnet | accepted |
 | [0061](0061-pass-operation-inputs-as-plain-parameters.md) | Pass operation inputs as plain parameters | accepted |
 | [0062](0062-name-interfaces-for-loose-operations-after-their-namespace.md) | Name interfaces for loose operations after their namespace | accepted |
@@ -149,4 +149,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0143](0143-refuse-a-scaffolded-host-without-a-generated-project.md) | Refuse a scaffolded host without a generated project | accepted |
 | [0144](0144-leave-the-old-output-when-the-layout-changes.md) | Leave the old output when the layout changes | accepted |
 | [0145](0145-never-overwrite-files-the-emitter-did-not-write.md) | Never overwrite files the emitter did not write | accepted |
-| [0146](0146-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted |
+| [0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md) | Label unplanned issues instead of using a Backlog milestone | accepted |
+| [0147](0147-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted |

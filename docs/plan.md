@@ -73,9 +73,10 @@ public interface IWidgetsService
 | M5 Authentication and authorization | `@useAuth` plus new authorization decorators |
 | M6 Advanced HTTP features | Versioning, pagination, files |
 | M7 Release 1.0 | Conformance, docs, 1.0 release |
-| Backlog | After 1.0 |
 
 M3 comes before M4 so the shared layer is proven once before the second style is added.
+
+Work not planned for a version is not in a milestone: its issues carry the `backlog` label ([ADR 0146](decisions/0146-label-unplanned-issues-instead-of-a-backlog-milestone.md)).
 
 ---
 
@@ -684,8 +685,8 @@ Changelog, compatibility policy and a dependency update bot, released through th
 **Done when**
 - [ ] `v1.0.0` is tagged, released with reviewed notes, and installs by the method chosen in the release workflow issue
 
-## Milestone: Backlog
-> Wanted after 1.0.
+## Backlog
+> Wanted after 1.0. These are some of the issues labelled `backlog`; the [label on GitHub](https://github.com/two4suited/Sheridan.Typespec.Aspnet/labels/backlog) is the full list.
 
 ### B1: Resource-based authorization hooks
 Labels: type:feature, area:auth
