@@ -182,6 +182,13 @@ interface Echo {
   ): void;
 
   @route("/rest/{+rest}") @get rest(rest: string): void;
+  // Label and matrix expansion (RFC 6570), of one value and of lists.
+  @route("/label{.id}") @get label(@path id: int32): void;
+  @route("/label-list{.ids}") @get labelList(@path ids: string[]): void;
+  @route("/label-exploded{.ids*}") @get labelExploded(@path ids: int32[]): void;
+  @route("/matrix{;id}") @get matrix(@path id: int32): void;
+  @route("/matrix-list{;ids}") @get matrixList(@path ids: string[]): void;
+  @route("/matrix-exploded{;ids*}") @get matrixExploded(@path ids: int32[]): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 
   @route("/base64url")

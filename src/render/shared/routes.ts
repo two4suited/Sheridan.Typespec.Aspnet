@@ -87,15 +87,13 @@ export function parseRoute(operation: OperationModel): Route | string {
   let last = 0;
   let problem: string | undefined;
   // Parameters are replaced by markers, so that their text is not read as part of the route.
-  const parameters: { text: string; trailing: boolean; whole: boolean }[] = [];
+  const parameters: { text: string; trailing: boolean; whole: boolean; list: boolean }[] = [];
   for (const found of operation.uriTemplate.matchAll(expression)) {
     const [text, operator, variables] = found;
     path += operation.uriTemplate.slice(last, found.index);
     last = found.index + text.length;
     if (operator === "?" || operator === "&") continue;
-    if (operator === "#" || operator === "." || operator === ";") {
-      return `a path parameter written as "{${operator}…}"`;
-    }
+    if (operator === "#") return `a path parameter written as "{${operator}…}"`;
     for (const variable of variables.split(",")) {
       const name = decode(variable.replace(/\*$|:\d+$/, ""));
       if (/[{}/?*:=]/.test(name)) return `a path parameter named "${name}"`;
@@ -103,13 +101,28 @@ export function parseRoute(operation: OperationModel): Route | string {
       names.add(name.toLowerCase());
       const rest = operator === "+";
       const mayBeLeftOut = optional.has(name);
+      // The value follows a label or a matrix name in its segment, which a later part cannot split.
+      if (mayBeLeftOut && (operator === "." || operator === ";")) {
+        return `an optional path parameter written as "{${operator}…}"`;
+      }
+      // The lead is decoded with the rest of the text, so a "%" in the name is written as "%25".
+      const lead =
+        operator === "." ? "." : operator === ";" ? `;${name.replaceAll("%", "%25")}=` : "";
+      // An exploded list of a label or matrix is told apart from what comes before it only by
+      // its name, and ASP.NET Core matches the parts of a segment from the right.
+      const input = operation.parameters.find((p) => p.in === "path" && p.wireName === name);
+      let type = input?.type;
+      while (type?.kind === "nullable") type = type.type;
+      const list =
+        (operator === "." || operator === ";") && !!input?.explode && type?.kind === "array";
       const marker = `\u0000${parameters.length}\u0000`;
       parameters.push({
         text: `{${rest ? "**" : ""}${name}${mayBeLeftOut && !rest ? "?" : ""}}`,
         trailing: rest || mayBeLeftOut,
         whole: rest || mayBeLeftOut,
+        list,
       });
-      path += operator === "/" ? `/${marker}` : marker;
+      path += operator === "/" ? `/${marker}` : `${lead}${marker}`;
     }
   }
   path += operation.uriTemplate.slice(last);
@@ -131,6 +144,9 @@ export function parseRoute(operation: OperationModel): Route | string {
     const held = pieces.filter((_, index) => index % 2 === 1).map((n) => parameters[Number(n)]);
     if (pieces.some((piece, index) => index > 0 && index < pieces.length - 1 && piece === "")) {
       return "two path parameters with nothing between them";
+    }
+    if (held.some((p, index) => p.list && index > 0)) {
+      return "an exploded label or matrix list after another parameter in its segment";
     }
     if (held.some((p) => p.whole) && (held.length > 1 || pieces[0] || pieces.at(-1))) {
       return "an optional or reserved path parameter that shares its segment";

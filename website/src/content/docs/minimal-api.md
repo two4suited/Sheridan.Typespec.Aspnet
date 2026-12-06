@@ -28,6 +28,7 @@ A group carries the `@tag`s of its interface and the namespaces around it, or th
 | In TypeSpec | ASP.NET Core |
 |---|---|
 | `{id}` | `{id}` |
+| A label or matrix path parameter, `{.id}` or `{;id}` | The text `.{id}` or `;id={id}` in its segment, matched ignoring case. The OpenAPI document gives it a `style` and `explode`, and the path `{id}`, as OpenAPI adds the prefix itself ([ADR 0153](/decisions/0153-bind-label-and-matrix-path-parameters/)) |
 | An optional path parameter, `{/page}` | `{page?}`, at the end of the route |
 | A reserved expansion, `{+path}` | `{**path}`, at the end of the route |
 | Query expressions and values in a route | Left out of the route |
@@ -49,7 +50,7 @@ Each handler declares its inputs with `[FromRoute]`, `[FromQuery]`, `[FromHeader
 | Text, numbers, booleans | As ASP.NET Core reads them |
 | Dates, durations, enums, string unions, URLs, bytes, `@encode` | As in JSON, such as `2024-05-06T07:08:09Z`, `PT1M` or an enum's value |
 | Date and time headers | HTTP dates, such as `Mon, 06 May 2024 07:08:09 GMT`, unless encoded otherwise; a list of them is separated by commas too |
-| Lists | One value separated by commas; header items are trimmed |
+| Lists | One value separated by commas; header items are trimmed. In a path, an exploded label list is separated by `.`, as in `.1.2.3`, and an exploded matrix list repeats its name, as in `;ids=1;ids=2`; a matrix list that is not exploded uses commas, as in `;ids=1,2`. These are refused: an exploded list that is not the first parameter of its segment, and an exploded label list of `float32`, `float64`, `decimal`, dates, times or durations, whose items can hold a `.`. An empty matrix value, written `;x` without `=`, is not routed, and a separator sent percent-encoded is read as one |
 | Query lists with `explode` | Repeated values, as in `?id=1&id=2`. None sent is an empty list if required, and otherwise `null` or the default |
 | Cookies | From the request. One with a bare comma, as in `a,b`, is refused with 400; ASP.NET Core would otherwise read it as not sent. Send a comma as `%2C`, in lists too |
 | JSON bodies | With the [generated JSON settings](/models/); allowed on `GET` and `DELETE` |

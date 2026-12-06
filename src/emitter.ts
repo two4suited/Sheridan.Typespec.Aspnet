@@ -289,6 +289,16 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
             return { name, ...(version && { version: version.name }) };
           }),
         ),
+        model.services.some(({ groups }) =>
+          groups.some((group) =>
+            group.operations.some((operation) =>
+              operation.parameters.some(
+                (input) =>
+                  input.in === "path" && (input.style === "label" || input.style === "matrix"),
+              ),
+            ),
+          ),
+        ),
       ),
     });
   }

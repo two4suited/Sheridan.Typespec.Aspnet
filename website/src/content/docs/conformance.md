@@ -31,7 +31,7 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | Multipart bodies | `payload/multipart` |
 | Streams | `streaming/jsonl`, `streaming/sse` |
 | Delimited array encodings | `encode/array`, `parameters/collection-format` |
-| Label and matrix path parameters | `routes` |
+| Record and model valued parameters | `routes` |
 | XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
 | Unions that cannot be told apart, or mix kinds of value | `type/property/additional-properties`, `type/property/optionality`, `type/property/value-types`, `type/union`, `versioning/removed` |
 | Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |

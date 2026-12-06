@@ -152,6 +152,40 @@ public class BindingTests(Server server) : IClassFixture<Server>
         Request("GET", "/echo/path/7/2024-05-06/dark-blue"),
         """{"id":7,"day":"2024-05-06","color":"dark-blue"}""");
 
+    [Theory]
+    [InlineData("/echo/label.7", """{"id":7}""")]
+    [InlineData("/echo/label-list.a,b", """{"ids":["a","b"]}""")]
+    [InlineData("/echo/label-exploded.1.2.3", """{"ids":[1,2,3]}""")]
+    [InlineData("/echo/matrix;id=7", """{"id":7}""")]
+    [InlineData("/echo/matrix-list;ids=a,b", """{"ids":["a","b"]}""")]
+    [InlineData("/echo/matrix-list;IDS=a,b", """{"ids":["a","b"]}""")]
+    [InlineData("/echo/matrix-exploded;ids=1;ids=2", """{"ids":[1,2]}""")]
+    [InlineData("/echo/matrix-exploded;ids=1;IDS=2", """{"ids":[1,2]}""")]
+    public Task BindsLabelsAndMatrices(string path, string expected) =>
+        Receives(Request("GET", path), expected);
+
+    [Theory]
+    [InlineData("/echo/label.x")]
+    [InlineData("/echo/label-exploded.1,2")]
+    [InlineData("/echo/matrix-exploded;ids=1;ids=x")]
+    public Task RefusesBadLabelsAndMatrices(string path) => Refuses(Request("GET", path));
+
+    // Without explode a matrix list is written with commas, so a repeated name is part of one item.
+    [Fact]
+    public Task DoesNotSplitAMatrixListWithoutExplodeAtItsName() => Receives(
+        Request("GET", "/echo/matrix-list;ids=a;ids=b"), """{"ids":["a;ids=b"]}""");
+
+    [Theory]
+    [InlineData("/echo/label")]
+    [InlineData("/echo/matrix;other=7")]
+    public async Task DoesNotRouteALabelOrMatrixWithoutItsValue(string path)
+    {
+        var (status, received) = await Send(Request("GET", path));
+
+        Assert.Equal(HttpStatusCode.NotFound, status);
+        Assert.Null(received);
+    }
+
     [Fact]
     public Task BindsQueryValues() => Receives(
         Request("GET", "/echo/query?text=a%20b&count=5&flag=true&price=1.5"

@@ -12,12 +12,15 @@ export function renderOpenApi(
   /** The ways to sign in that each document declares. */
   schemes: DocumentSchemes[] = [],
   unions: DocumentedUnion[] = [],
+  /** True when a path holds a label or matrix, which OpenAPI writes as a plain parameter. */
+  prefixed = false,
 ): string {
   const versioned = documents.length > 0;
   const secured = schemes.some((document) => document.schemes.length > 0);
   const transformers = [
     ...(secured ? ["DeclareSchemes"] : []),
     ...(unions.length ? ["DescribeUnions"] : []),
+    ...(prefixed ? ["Unprefix"] : []),
   ];
   const declare = transformers
     .map((name) => `\n        options.AddDocumentTransformer(${name});`)
@@ -63,7 +66,9 @@ internal sealed record DocumentedParameter(
     bool Required = false,
     ValidationAttribute[]? Constraints = null,
     string? Encoded = null,
-    string? Default = null);
+    string? Default = null,
+    string? Style = null,
+    bool Explode = false);
 
 /// <summary>A response header, with how it is written where its type does not say.</summary>
 internal sealed record DocumentedHeader(string Name, Type Type, bool Required, string? Encoded = null);
@@ -181,6 +186,12 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
             if (described.Required)
             {
                 (parameter as OpenApiParameter)!.Required = true;
+            }
+
+            if (described.Style is not null)
+            {
+                parameter.Style = described.Style == "label" ? ParameterStyle.Label : ParameterStyle.Matrix;
+                parameter.Explode = described.Explode;
             }
 
             if (described.Encoded is not null)
@@ -322,7 +333,7 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                 .ToList();
         }
     }
-${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions) : ""}
+${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions) : ""}${prefixed ? UNPREFIX : ""}
 
     // A value, or each item of a list, with the type and format it is written with.
     private static IOpenApiSchema Written(IOpenApiSchema? held, string written)
@@ -742,3 +753,42 @@ ${declared.join("\n")}
     }
 `;
 }
+
+/** The C# that writes `{x}` as the path of a label or matrix, as OpenAPI adds the prefix itself. */
+const UNPREFIX = `
+    // A route holds the text of a label or matrix, such as ".{id}" or ";id={id}".
+    private static Task Unprefix(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (path, item) in (document.Paths ?? []).ToArray())
+        {
+            var key = path;
+            foreach (var parameter in (item.Operations ?? []).Values
+                .SelectMany(operation => operation.Parameters ?? []))
+            {
+                if (parameter.In != ParameterLocation.Path || parameter.Name is null)
+                {
+                    continue;
+                }
+
+                key = parameter.Style switch
+                {
+                    ParameterStyle.Label => key.Replace($".{{{parameter.Name}}}", $"{{{parameter.Name}}}"),
+                    ParameterStyle.Matrix => key.Replace(
+                        $";{parameter.Name}={{{parameter.Name}}}", $"{{{parameter.Name}}}"),
+                    _ => key,
+                };
+            }
+
+            if (key != path)
+            {
+                document.Paths!.Remove(path);
+                document.Paths[key] = item;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+`;

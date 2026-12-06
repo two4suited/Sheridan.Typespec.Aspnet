@@ -369,6 +369,7 @@ function collectParameter(
     optional: property.optional,
     ...(property.defaultValue && defaultOf(program, property)),
     explode: "explode" in parameter ? Boolean(parameter.explode) : false,
+    ...(parameter.type === "path" && parameter.style && { style: parameter.style }),
     ...("allowReserved" in parameter && parameter.allowReserved && { allowReserved: true }),
     source: property,
   };

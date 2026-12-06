@@ -190,6 +190,8 @@ export interface ParameterModel extends Documented {
   largeDefault?: true;
   /** For arrays and objects in the query or path: one item per name rather than a joined value. */
   explode: boolean;
+  /** How a path parameter is written into the route: `{x}`, `{.x}`, `{;x}` or `{/x}`. */
+  style?: "simple" | "label" | "matrix" | "path" | "fragment";
   encoding?: EncodingModel;
   constraints?: Constraints;
   /** Constraints on what an array parameter holds. */
