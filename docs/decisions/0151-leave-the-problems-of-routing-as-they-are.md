@@ -27,7 +27,7 @@ Chosen option: "Leave them as ASP.NET Core writes them", because routing chooses
 
 ### Confirmation
 
-`test/dotnet/results.Tests` sends requests to unknown addresses and to the host's own endpoints ([0138](0138-send-problems-as-json-whatever-accept-says.md)).
+`LeavesOtherProblemsToFollowAccept` in `test/dotnet/results.Tests` sends a wrong method and a wrong content type to generated routes, with each `Accept` header. The tests of [0138](0138-send-problems-as-json-whatever-accept-says.md) also send requests to unknown addresses and to the host's own endpoints.
 
 ## Pros and Cons of the Options
 
