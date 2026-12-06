@@ -214,4 +214,6 @@ interface Echo {
   @route("/bytes")
   @post
   bytes(@header contentType: "application/octet-stream", @body data: bytes): void;
+  // No parameter asks for the content type, so a request may name none.
+  @route("/raw") @post raw(@body data: bytes): void;
 }

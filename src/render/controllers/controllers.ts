@@ -1,4 +1,5 @@
 // A controller for each group of operations, routing requests to thin actions.
+import type { Judged } from "../shared/cross-site.js";
 import { documentName } from "../shared/documentation.js";
 import type { OperationModel } from "../../model/types.js";
 import type { ServiceName } from "../../naming/services.js";
@@ -67,7 +68,7 @@ export interface Action {
    * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
    * or none to judge every request.
    */
-  crossSite: string[] | undefined;
+  crossSite: Judged | undefined;
 }
 
 function declaration(
@@ -216,6 +217,14 @@ function discovery(bodies: string[]): string[] {
   ];
 }
 
+/** The attribute of an action that refuses cross-site requests. */
+function crossSiteAttribute(rootNamespace: string, judged: Judged): string {
+  const requests = `global::${rootNamespace}.Requests`;
+  if (judged === "cookies") return `${requests}.RefuseCrossSiteCookiesAttribute`;
+  const names = Array.isArray(judged) && judged.length ? `(${list(judged)})` : "";
+  return `${requests}.RefuseCrossSiteAttribute${names}`;
+}
+
 /** Renders the controller of every group. */
 export function renderControllers(
   rootNamespace: string,
@@ -263,11 +272,7 @@ export function renderControllers(
         policy === undefined
           ? `${authorization}.AllowAnonymousAttribute`
           : `${authorization}.AuthorizeAttribute(Policy = ${stringLiteral(policy)})`,
-        ...(crossSite
-          ? [
-              `global::${rootNamespace}.Requests.RefuseCrossSiteAttribute${crossSite.length ? `(${list(crossSite)})` : ""}`,
-            ]
-          : []),
+        ...(crossSite ? [crossSiteAttribute(rootNamespace, crossSite)] : []),
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
         ...(operation.maxRequestBodySize === undefined
           ? []

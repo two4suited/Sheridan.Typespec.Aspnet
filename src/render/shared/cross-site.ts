@@ -1,19 +1,47 @@
-// How requests that another site makes a browser send are refused, in either style (ADR 0140).
+// How requests that another site makes a browser send are refused, in either style (ADR 0140, 0150).
 import type { ApiModel, OperationModel } from "../../model/types.js";
-import { isForm } from "./body-formats.js";
+import { isForm, isJson, isXml } from "./body-formats.js";
 import { csharpFile } from "./writer.js";
 
+const mediaType = (type: string) => type.split(";")[0].trim().toLowerCase();
+
 // The types a browser sends a form as, besides plain text.
-const isFormType = (type: string) =>
-  isForm(type) || type.split(";")[0].trim().toLowerCase() === "multipart/form-data";
+const isFormType = (type: string) => isForm(type) || mediaType(type) === "multipart/form-data";
+
+// What a form or a page's own request can name without the browser asking first.
+const isSimpleType = (type: string) =>
+  ["*/*", "text/*", "text/plain", "application/*"].includes(mediaType(type));
 
 /**
- * The operations that refuse cross-site requests, each with the cookies a request must hold one of
- * to be judged. An operation that takes a form judges every request, and lists none. Another that
- * a caller may sign in to with an API key in a cookie, which a browser sends by itself, judges the
- * requests that hold it.
+ * True when another site's page can have a browser send a request the operation takes, though it
+ * declares no form: a \`POST\` with no body, with one that may be left out or sent as plain text, or
+ * with one read by hand, which is taken without a content type.
  */
-export function crossSiteProtected(model: ApiModel): Map<OperationModel, string[]> {
+function sendableUnasked({ verb, body }: OperationModel): boolean {
+  if (verb !== "post") return false;
+  if (!body || body.optional || body.contentTypes.some(isSimpleType)) return true;
+  // A file of named types is refused without one, and ASP.NET Core refuses such JSON.
+  if (body.kind === "file" || body.contentTypes.some(isJson)) return false;
+  // XML of anything but text and bytes is turned into JSON, only with a content type.
+  const converted =
+    body.kind === "single" &&
+    body.contentTypes.every(isXml) &&
+    (body.type.kind === "named" || body.type.kind === "array" || body.type.kind === "record");
+  return !converted;
+}
+
+/**
+ * Which requests of an operation are judged: all of them, those holding any cookie, or those
+ * holding one of the cookies named.
+ */
+export type Judged = "all" | "cookies" | string[];
+
+/**
+ * The operations that refuse cross-site requests. One that takes a form judges every request. A
+ * \`POST\` another site can send without one judges those holding a cookie. Another that a caller may
+ * sign in to with an API key in a cookie, which a browser sends by itself, judges those holding it.
+ */
+export function crossSiteProtected(model: ApiModel): Map<OperationModel, Judged> {
   return new Map(
     model.services.flatMap(({ authSchemes, groups }) => {
       const cookies = new Map(
@@ -23,8 +51,9 @@ export function crossSiteProtected(model: ApiModel): Map<OperationModel, string[
       );
       return groups
         .flatMap((group) => group.operations)
-        .flatMap((operation): [OperationModel, string[]][] => {
-          if (operation.body?.contentTypes.some(isFormType)) return [[operation, []]];
+        .flatMap((operation): [OperationModel, Judged][] => {
+          if (operation.body?.contentTypes.some(isFormType)) return [[operation, "all"]];
+          if (sendableUnasked(operation)) return [[operation, "cookies"]];
           const held = operation.auth.flatMap(({ requirements }) =>
             requirements.flatMap(({ scheme }) => cookies.get(scheme) ?? []),
           );
@@ -37,7 +66,14 @@ export function crossSiteProtected(model: ApiModel): Map<OperationModel, string[
 /** Wraps the handler of a Minimal API endpoint. */
 const endpointConvention = `
     /// <summary>Refuses cross-site requests to an endpoint, before its body is read.</summary>
-    public static void Protect(IEndpointConventionBuilder endpoint, params string[] cookies)
+    public static void Protect(IEndpointConventionBuilder endpoint, params string[] cookies) =>
+        Wrap(endpoint, context => Require(context, cookies));
+
+    /// <summary>Refuses those that hold a cookie, whatever its name.</summary>
+    public static void ProtectCookies(IEndpointConventionBuilder endpoint) =>
+        Wrap(endpoint, RequireOfCookies);
+
+    private static void Wrap(IEndpointConventionBuilder endpoint, Action<HttpContext> require)
     {
         // Wraps the handler itself, so that it does not matter where middleware sits.
         endpoint.Finally(built =>
@@ -45,7 +81,7 @@ const endpointConvention = `
             var next = built.RequestDelegate!;
             built.RequestDelegate = context =>
             {
-                Require(context, cookies);
+                require(context);
                 return next(context);
             };
         });
@@ -62,6 +98,17 @@ internal sealed class RefuseCrossSiteAttribute(params string[] cookies)
     // An authorization filter runs before any that reads the request.
     public void OnAuthorization(AuthorizationFilterContext context) =>
         CrossSiteRequests.Require(context.HttpContext, cookies);
+}`;
+
+/** A filter of an action whose requests are judged when they hold a cookie. */
+const cookiesFilter = `
+
+/// <summary>Refuses cross-site requests that hold a cookie, before the body is read.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class RefuseCrossSiteCookiesAttribute : Attribute, IAuthorizationFilter
+{
+    public void OnAuthorization(AuthorizationFilterContext context) =>
+        CrossSiteRequests.RequireOfCookies(context.HttpContext);
 }`;
 
 /** The generated file, for a spec with an operation to protect. */
@@ -81,7 +128,8 @@ using global::Microsoft.Extensions.Logging;
 using global::Microsoft.Extensions.Options;
 
 /// <summary>
-/// Which cross-site requests the operations that take a form, or an API key in a cookie, accept.
+/// Which cross-site requests the protected operations accept: those that take a form or an API key
+/// in a cookie, and a <c>POST</c> that another site can send without a form.
 /// Read from the section <c>CrossSiteRequests</c> of configuration, and changed in code.
 /// </summary>
 public sealed class CrossSiteRequestOptions
@@ -167,6 +215,16 @@ ${controllers ? "" : endpointConvention}
             "A cross-site request is refused.", StatusCodes.Status403Forbidden);
     }
 
+    /// <summary>The same, of a request that holds any cookie.</summary>
+    public static void RequireOfCookies(HttpContext context)
+    {
+        // Read from the header, so that a cookie ASP.NET Core drops counts as well.
+        if (context.Request.Headers.Cookie.Any(header => !string.IsNullOrWhiteSpace(header)))
+        {
+            Require(context);
+        }
+    }
+
     // Asked as the key's handler reads a cookie, and of the header too, so that a cookie ASP.NET
     // Core drops, or one sent twice, counts as well.
     private static bool Holds(HttpRequest request, string[] cookies) =>
@@ -245,6 +303,6 @@ internal sealed class CrossSiteStartupCheck : global::Microsoft.AspNetCore.Hosti
             next(app);
             CrossSiteRequests.RequireOrigins(app.ApplicationServices);
         };
-}${controllers ? actionFilter : ""}`,
+}${controllers ? actionFilter + cookiesFilter : ""}`,
   );
 }

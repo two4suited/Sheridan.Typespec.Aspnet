@@ -75,6 +75,16 @@ public class CrossSiteTests
     public async Task AcceptsAnotherSiteWithoutTheCookie(string? cookie) =>
         Assert.Equal(
             501,
+            await Ask("/items/open-cookie", "cross-site", cookie is null ? null : "Cookie", cookie ?? ""));
+
+    // A form of another site can send a POST without a body, so any cookie has it judged.
+    [Theory]
+    [InlineData(null, 501)]
+    [InlineData("other=right", 403)]
+    [InlineData("session=right", 403)]
+    public async Task JudgesAPostOfAnotherSiteThatHoldsAnyCookie(string? cookie, int status) =>
+        Assert.Equal(
+            status,
             await Ask(
                 "/items/open-cookie", "cross-site", cookie is null ? null : "Cookie", cookie ?? "", "POST"));
 
@@ -94,8 +104,7 @@ public class CrossSiteTests
     [InlineData("session=right; session=right")]
     [InlineData("@;session=right")]
     public async Task RefusesAnotherSiteTheCookie(string cookie) =>
-        Assert.Equal(
-            403, await Ask("/items/open-cookie", "cross-site", "Cookie", cookie, "POST"));
+        Assert.Equal(403, await Ask("/items/open-cookie", "cross-site", "Cookie", cookie));
 
     [Fact]
     public async Task AcceptsItsOwnSiteTheCookie() =>

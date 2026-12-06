@@ -86,6 +86,12 @@ interface Items {
   @post
   openByCookie(): void;
 
+  // Judged only for the cookie, as no form of another site can make a browser read it.
+  @route("/open-cookie")
+  @useAuth(NoAuth | CookieKey)
+  @get
+  readByCookie(): void;
+
   @route("/by-password")
   @useAuth(BasicAuth)
   @get

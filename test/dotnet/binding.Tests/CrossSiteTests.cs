@@ -38,7 +38,7 @@ public class CrossSiteTests
         (string Name, string Value)[] headers,
         string path = "/echo/order-form",
         string body = "id=4",
-        string type = Form,
+        string? type = Form,
         string method = "POST",
         Action<WebApplicationBuilder>? configure = null,
         bool cors = false)
@@ -71,7 +71,11 @@ public class CrossSiteTests
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method != "OPTIONS")
         {
-            request.Content = new StringContent(body, Encoding.UTF8, type);
+            request.Content = new StringContent(body, Encoding.UTF8, type ?? "text/plain");
+            if (type is null)
+            {
+                request.Content.Headers.ContentType = null;
+            }
         }
 
         foreach (var (name, value) in headers)
@@ -114,6 +118,57 @@ public class CrossSiteTests
         }
 
         return [.. headers];
+    }
+
+    // A page of another site can have these sent without the browser asking first.
+    [Theory]
+    [InlineData("/echo/text", "text/plain")]
+    [InlineData("/echo/bytes", "application/octet-stream")]
+    // Read by hand, so taken without a content type.
+    [InlineData("/echo/raw", null)]
+    // The body may be left out.
+    [InlineData("/echo/maybe", "application/json")]
+    public async Task RefusesAnotherSiteARequestWithAnyCookie(string path, string? type)
+    {
+        var body = "{\"name\":\"w\"}";
+        var cookie = ("Cookie", "host-session=1");
+
+        var refused = await Ask([cookie, .. From(Other, "cross-site")], path, body, type);
+        var own = await Ask([cookie, .. From("{own}", "same-origin")], path, body, type);
+        var without = await Ask(From(Other, "cross-site"), path, body, type);
+        var listed = await Ask(
+            [cookie, .. From(Listed, "cross-site")], path, body, type,
+            configure: builder => builder.Configuration["CrossSiteRequests:AllowedOrigins:0"] = Listed);
+
+        Assert.Equal(403, refused.Status);
+        Assert.False(refused.Received);
+        Assert.Equal((501, true), (own.Status, own.Received));
+        Assert.Equal((501, true), (without.Status, without.Received));
+        Assert.Equal((501, true), (listed.Status, listed.Received));
+    }
+
+    // An XML model is not judged, as it is refused without its content type.
+    [Fact]
+    public async Task RefusesAnXmlModelSentWithoutItsContentType()
+    {
+        var answer = await Ask(
+            [("Cookie", "host-session=1"), .. From(Other, "cross-site")],
+            "/echo/order-list", "<Part><id>1</id></Part>", type: null);
+
+        Assert.Equal((415, false), (answer.Status, answer.Received));
+    }
+
+    // Another site has to ask before it sends JSON that must be there, or any other verb.
+    [Theory]
+    [InlineData("POST", "/echo/body")]
+    [InlineData("DELETE", "/echo/delete")]
+    public async Task LeavesOtherOperationsToTheBrowser(string method, string path)
+    {
+        var answer = await Ask(
+            [("Cookie", "host-session=1"), .. From(Other, "cross-site")],
+            path, "{\"name\":\"w\"}", "application/json", method);
+
+        Assert.Equal((501, true), (answer.Status, answer.Received));
     }
 
     [Theory]

@@ -7,6 +7,7 @@ async function emit(operations: string, style = "minimal") {
   const [{ outputs }] = await tester.compileAndDiagnose(`
     @service namespace Demo;
     model Item { name: string; }
+    model Png extends File { contentType: "image/png"; }
     model CookieKey is ApiKeyAuth<ApiKeyLocation.cookie, "session">;
     model OtherKey is ApiKeyAuth<ApiKeyLocation.cookie, "other">;
     interface Parts { ${operations} }
@@ -25,9 +26,21 @@ const routes = {
     '@route("/signed") @useAuth(CookieKey) @post signed(@header contentType: "application/x-www-form-urlencoded", @body item: Item): void;',
   two: '@route("/two") @useAuth(CookieKey | OtherKey | CookieKey) @get two(): void;',
   json: '@route("/json") @post json(@body item: Item): void;',
+  image: '@route("/image") @post image(@body file: Png): void;',
+  put: '@route("/put") @put put(): void;',
+  read: '@route("/read") @get read(): void;',
+  bodiless: '@route("/bodiless") @post bodiless(): void;',
+  optional: '@route("/optional") @post optional(@body item?: Item): void;',
+  text: '@route("/text") @post text(@header contentType: "text/plain", @body note: string): void;',
+  bytes:
+    '@route("/bytes") @post bytes(@header contentType: "application/octet-stream", @body data: bytes): void;',
+  anyFile: '@route("/file") @post anyFile(@body file: File): void;',
+  xmlText:
+    '@route("/xml-text") @post xmlText(@header contentType: "application/xml", @body note: string): void;',
+  keyedBodiless: '@route("/keyed") @useAuth(CookieKey) @post keyedBodiless(): void;',
   xml: '@route("/xml") @post xml(@header contentType: "application/xml", @body item: Item): void;',
   header:
-    '@route("/header") @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">) @post header(): void;',
+    '@route("/header") @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">) @get header(): void;',
 };
 
 describe("cross-site requests", () => {
@@ -39,7 +52,6 @@ describe("cross-site requests", () => {
     // Otherwise only a request holding the cookie is.
     ["cookie", 'endpoint0, "session"'],
     ["either", 'endpoint0, "session"'],
-    ["open", 'endpoint0, "session"'],
     ["two", 'endpoint0, "session", "other"'],
   ] as const)("refuses them to the %s operation", async (name, given) => {
     const outputs = await emit(routes[name]);
@@ -55,13 +67,35 @@ describe("cross-site requests", () => {
     );
   });
 
+  // A page of another site can have these sent without the browser asking first.
+  it.each([
+    "bodiless",
+    "optional",
+    "text",
+    "bytes",
+    "anyFile",
+    "xmlText",
+    "open",
+    "keyedBodiless",
+  ] as const)("judges the requests with cookies of the %s operation", async (name) => {
+    const outputs = await emit(routes[name]);
+
+    expect(getFile(outputs, "PartsEndpoints.cs")).toContain(
+      "global::Demo.Requests.CrossSiteRequests.ProtectCookies(endpoint0);",
+    );
+    const controller = getFile(await emit(routes[name], "controllers"), "PartsController.cs");
+    expect(controller).toContain("global::Demo.Requests.RefuseCrossSiteCookiesAttribute");
+  });
+
   it("protects only the operations that need it", async () => {
     const outputs = await emit(Object.values(routes).join("\n"));
     const endpoints = getFile(outputs, "PartsEndpoints.cs");
 
     // The operations are mapped in the order of the spec.
-    expect(endpoints.match(/Protect\(endpoint\d/g)).toEqual(
-      [0, 1, 2, 3, 4, 5, 6].map((index) => `Protect(endpoint${index}`),
+    const names = Object.keys(routes);
+    const spared = ["json", "image", "put", "read", "xml", "header"];
+    expect(endpoints.match(/(?<=Protect(?:Cookies)?\(endpoint)\d+/g)).toEqual(
+      names.flatMap((name, index) => (spared.includes(name) ? [] : [String(index)])),
     );
   });
 
@@ -74,7 +108,8 @@ describe("cross-site requests", () => {
   });
 
   it("generates nothing where no operation needs it", async () => {
-    const outputs = await emit(`${routes.json}\n${routes.xml}\n${routes.header}`);
+    const spared = [routes.json, routes.image, routes.put, routes.read, routes.xml, routes.header];
+    const outputs = await emit(spared.join("\n"));
 
     expect(Object.keys(outputs).some((path) => path.endsWith("CrossSiteRequests.cs"))).toBe(false);
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("CrossSite");
