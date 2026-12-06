@@ -280,6 +280,20 @@ public class BindingTests(Server server) : IClassFixture<Server>
     public Task BindsEnumCookies(string cookies, string expected) => Receives(
         Request("GET", "/echo/enum-cookies", headers: [("Cookie", cookies)]), expected);
 
+    // ASP.NET Core leaves such a cookie out, so it would otherwise count as not sent.
+    [Theory]
+    [InlineData("session=a,b")]
+    [InlineData("session=s; visits=1,2")]
+    [InlineData("session=s; Visits=1,2")]
+    [InlineData("session=\"a,b\"")]
+    public Task RefusesAnyCookieHoldingABareComma(string cookies) =>
+        Refuses(Request("GET", "/echo/headers", headers: [("x-name", "n"), ("Cookie", cookies)]));
+
+    [Fact]
+    public Task ReadsACommaSentEncoded() => Receives(
+        Request("GET", "/echo/headers", headers: [("x-name", "n"), ("Cookie", "session=a%2Cb; other=c,d")]),
+        """{"session":"a,b","visits":null}""");
+
     [Fact]
     public Task ReadsListsOfHttpDatesAndTheirDefaults() => Receives(
         Request("GET", "/echo/dates?count=1", headers:

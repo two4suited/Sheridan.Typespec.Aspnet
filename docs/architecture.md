@@ -266,7 +266,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)) |
 
-ASP.NET Core leaves out a cookie holding a bare comma. A cookie typed as an enum, of strings or whole numbers, as a union of literals or as an enum member is refused with 400 instead of counting as not sent ([ADR 0130](decisions/0130-refuse-an-enum-cookie-holding-a-comma.md)). Other cookies sent that way, lists of enums among them, still count as not sent ([issue 268](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/268)).
+ASP.NET Core leaves out a cookie holding a bare comma. Every cookie an operation declares is read by a generated helper that refuses such a cookie with 400, instead of letting it count as not sent ([ADR 0149](decisions/0149-refuse-every-declared-cookie-holding-a-comma.md)). A comma sent as `%2C` is read. A cookie that signs a caller in is not a declared parameter, and is read as before.
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 

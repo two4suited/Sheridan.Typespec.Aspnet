@@ -184,19 +184,6 @@ export function bindingWriter(
       : refuse(`${declared.kind} in a parameter`, target);
   }
 
-  /** True when only the values an enum, or a union of literals, declares are taken. */
-  function isEnum(ref: TypeRef): boolean {
-    const value = bare(ref);
-    if (value.kind === "enumMember") return true;
-    const declared = value.kind === "named" ? model.types.get(value.id)! : undefined;
-    return (
-      declared?.kind === "enum" ||
-      // A union that also takes any string takes a list of names.
-      (declared?.kind === "union" &&
-        declared.variants.every(({ type: variant }) => variant.kind === "literal"))
-    );
-  }
-
   /** The default of a native value, as a C# literal. */
   function literal(value: unknown, type: string): string | undefined {
     if (type === "string") return typeof value === "string" ? stringLiteral(value) : undefined;
@@ -236,6 +223,10 @@ export function bindingWriter(
       target: input.source,
     });
   }
+
+  /** The expression reading the text of a cookie. */
+  const cookieText = (context: string, name: string) =>
+    `${parameters}.Cookie(${context}.Request, ${stringLiteral(name)})`;
 
   function bindList(
     input: ParameterModel,
@@ -286,7 +277,7 @@ export function bindingWriter(
         ? `${parameters}.SplitDates(${text})`
         : `${parameters}.Split(${text}, ${headers})`;
     if (input.in === "cookie") {
-      const text = `${context}.Request.Cookies[${stringLiteral(input.wireName)}]`;
+      const text = cookieText(context, input.wireName);
       const sent = `${parameters}.Required(${text}, ${stringLiteral(input.wireName)})`;
       const value = fallback
         ? `${text} is { } ${name} ? ${convert(split(name))} : ${convert(fallback)}`
@@ -331,11 +322,7 @@ export function bindingWriter(
 
     // A cookie is never declared on the handler, so its location is never one.
     const location = input.in === "path" ? "route" : (input.in as "query" | "header");
-    const wire = stringLiteral(input.wireName);
-    const cookie = isEnum(input.type)
-      ? `${parameters}.EnumCookie(${context}.Request, ${wire})`
-      : `${context}.Request.Cookies[${wire}]`;
-    const stored = input.in === "cookie" ? cookie : held;
+    const stored = input.in === "cookie" ? cookieText(context, input.wireName) : held;
 
     if (!stored && found.native) {
       const parameter: HandlerParameter = {
