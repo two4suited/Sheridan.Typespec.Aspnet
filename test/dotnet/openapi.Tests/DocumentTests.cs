@@ -182,7 +182,11 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
                     }
                 }
 
-                lines.Add($"{name} {location} {wire} required={parameter["required"]?.ToString() ?? "false"}: "
+                // A label or matrix says how its value is joined, and its prefix is not in the path.
+                var style = location == "path" && parameter["style"]?.ToString() is "label" or "matrix"
+                    ? $" style={parameter["style"]} explode={parameter["explode"]?.ToString() ?? "false"}"
+                    : "";
+                lines.Add($"{name} {location} {wire} required={parameter["required"]?.ToString() ?? "false"}{style}: "
                     + Shape(document, parameter["schema"]));
             }
 

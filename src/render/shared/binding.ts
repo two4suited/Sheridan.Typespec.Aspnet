@@ -234,6 +234,27 @@ export function bindingWriter(
   ): { parameter?: HandlerParameter; value: string } | undefined {
     const item = reader(element, input.encoding, input.wireName, input.source);
     if (!item) return undefined;
+    // An exploded label list is split at each ".", which these items hold in their own text.
+    const dotted = new Set([
+      "float",
+      "double",
+      "decimal",
+      "global::System.DateTimeOffset",
+      "global::System.TimeOnly",
+      "global::System.TimeSpan",
+    ]);
+    if (
+      input.in === "path" &&
+      input.style === "label" &&
+      input.explode &&
+      dotted.has(item.type) &&
+      !/^u?int/.test(input.encoding?.wireType ?? "")
+    ) {
+      return refuse(
+        `exploded label list of ${item.type.replace("global::System.", "")}, which can hold a "."`,
+        input.source,
+      );
+    }
     const itemType = element.kind === "nullable" ? nullable(item.type) : item.type;
     const convert = (list: string) =>
       item.type === "string"
@@ -270,11 +291,12 @@ export function bindingWriter(
 
     const headers = input.in === "header";
     // An HTTP date holds a comma of its own.
-    // A label or matrix list is joined as its style says (RFC 6570).
+    // An exploded label or matrix list is joined as its style says (RFC 6570). Without explode,
+    // both are written with commas, as `;ids=a,b`.
     const joiner =
-      input.in !== "path"
+      input.in !== "path" || !input.explode
         ? undefined
-        : input.style === "label" && input.explode
+        : input.style === "label"
           ? "."
           : input.style === "matrix"
             ? `;${input.wireName}=`

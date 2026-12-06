@@ -156,6 +156,12 @@ interface Detail {
     @body found: Widget | Problem;
   };
   @route("/numbers") @get numbers(): Numbers;
+  // Label and matrix path parameters are written with a style, not in the path.
+  @route("/label{.id}") @get label(@path id: int32): void;
+  @route("/label-list{.ids*}") @get labelList(@path ids: int32[]): void;
+  @route("/matrix{;id}") @get matrix(@path id: int32): void;
+  @route("/matrix-list{;ids}") @get matrixList(@path ids: string[]): void;
+  @route("/matrix-exploded{;ids*}") @get matrixExploded(@path ids: int32[]): void;
 }
 
 model Cat {

@@ -157,8 +157,10 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/label-list.a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/label-exploded.1.2.3", """{"ids":[1,2,3]}""")]
     [InlineData("/echo/matrix;id=7", """{"id":7}""")]
-    [InlineData("/echo/matrix-list;ids=a;ids=b", """{"ids":["a","b"]}""")]
+    [InlineData("/echo/matrix-list;ids=a,b", """{"ids":["a","b"]}""")]
+    [InlineData("/echo/matrix-list;IDS=a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/matrix-exploded;ids=1;ids=2", """{"ids":[1,2]}""")]
+    [InlineData("/echo/matrix-exploded;ids=1;IDS=2", """{"ids":[1,2]}""")]
     public Task BindsLabelsAndMatrices(string path, string expected) =>
         Receives(Request("GET", path), expected);
 
@@ -167,6 +169,11 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/label-exploded.1,2")]
     [InlineData("/echo/matrix-exploded;ids=1;ids=x")]
     public Task RefusesBadLabelsAndMatrices(string path) => Refuses(Request("GET", path));
+
+    // Without explode a matrix list is written with commas, so a repeated name is part of one item.
+    [Fact]
+    public Task DoesNotSplitAMatrixListWithoutExplodeAtItsName() => Receives(
+        Request("GET", "/echo/matrix-list;ids=a;ids=b"), """{"ids":["a;ids=b"]}""");
 
     [Theory]
     [InlineData("/echo/label")]

@@ -56,9 +56,30 @@ internal static class Parameters
             ? []
             : text.Split(',', trim ? StringSplitOptions.TrimEntries : StringSplitOptions.None);
 
-    /// <summary>The items of a list written as one value, with another separator.</summary>
-    public static string[] SplitBy(string text, string separator) =>
-        text.Length == 0 ? [] : text.Split(separator);
+    /// <summary>
+    /// The items of a list written as one value, with another separator. The separator is matched
+    /// ignoring case, as ASP.NET Core matches the text of a route.
+    /// </summary>
+    public static string[] SplitBy(string text, string separator)
+    {
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        var items = new List<string>();
+        var from = 0;
+        for (var at = text.IndexOf(separator, StringComparison.OrdinalIgnoreCase);
+            at >= 0;
+            at = text.IndexOf(separator, from, StringComparison.OrdinalIgnoreCase))
+        {
+            items.Add(text[from..at]);
+            from = at + separator.Length;
+        }
+
+        items.Add(text[from..]);
+        return [.. items];
+    }
 
     /// <summary>The items of a list of HTTP dates, each of which holds one comma.</summary>
     public static string[] SplitDates(string text)

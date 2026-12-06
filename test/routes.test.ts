@@ -39,6 +39,13 @@ describe("endpoints", () => {
     ['@route("/a{.x,y}") op read(@path x: string, @path y: string): void;', '"/a.{x}.{y}"'],
     ['@route("/a{;m}") op read(@path m: string): void;', '"/a;m={m}"'],
     ['@route("/a{;m*}") op read(@path m: string[]): void;', '"/a;m={m}"'],
+    ['@route("/a{;x,y}") op read(@path x: string, @path y: string): void;', '"/a;x={x};y={y}"'],
+    ['@route("/a{;y*,x}") op read(@path y: string[], @path x: string): void;', '"/a;y={y};x={x}"'],
+    ['@route("/a{.x,y}") op read(@path x: string, @path y: string[]): void;', '"/a.{x}.{y}"'],
+    ['@route("/a{.x*}") op read(@path x: int32[]): void;', '"/a.{x}"'],
+    ['@route("/a{.x}") op read(@path x: float64[]): void;', '"/a.{x}"'],
+    // The name is decoded once: "%2541" is the name "m%41", not "mA".
+    ['@route("/a{;m%2541}") op read(@path `m%41`: string): void;', ";m%41={m%41}"],
   ])("maps the route of %s", async (code, expected) => {
     const { outputs, found } = await emit(`interface Parts { ${code} }`);
 
@@ -52,6 +59,11 @@ describe("endpoints", () => {
     '@route("/a{;m}") op read(@path m?: string): void;',
     '@route("/a/{x}{y}") op read(x: string, y: string): void;',
     '@route("/a{/page}/b") op read(page?: string): void;',
+    // ASP.NET Core matches the parts of a segment from the right, so an exploded list that is not
+    // the first splits wrongly.
+    '@route("/a{;x,y*}") op read(@path x: string, @path y: string[]): void;',
+    '@route("/a{.x,y*}") op read(@path x: string, @path y: string[]): void;',
+    '@route("/a/{x}-{.y*}") op read(@path x: string, @path y: string[]): void;',
     '@route("/a/{+rest}/b") op read(rest: string): void;',
     '@route("/a/v{+rest}") op read(rest: string): void;',
   ])("writes nothing for %s", async (code) => {
@@ -59,6 +71,35 @@ describe("endpoints", () => {
 
     expect(found).toContain("unsupported-route");
     expect(outputs).toEqual({});
+  });
+
+  it.each([
+    "float32[]",
+    "float64[]",
+    "float[]",
+    "decimal[]",
+    "numeric[]",
+    "utcDateTime[]",
+    "offsetDateTime[]",
+    "plainTime[]",
+    "duration[]",
+  ])("refuses an exploded label list of %s, whose items can hold a dot", async (type) => {
+    const { outputs, found } = await emit(
+      `interface Parts { @route("/a{.x*}") op read(@path x: ${type}): void; }`,
+    );
+
+    expect(found).toContain("unsupported-type");
+    expect(outputs).toEqual({});
+  });
+
+  it.each([
+    '@route("/a{.x}") op read(@path x: float64[]): void;',
+    '@route("/a{.x*}") op read(@path x: int32[]): void;',
+    '@route("/a{.x*}") op read(@path x: string[]): void;',
+  ])("reads a label list that holds no dot in %s", async (code) => {
+    const { found } = await emit(`interface Parts { ${code} }`);
+
+    expect(found).toEqual([]);
   });
 
   it.each([

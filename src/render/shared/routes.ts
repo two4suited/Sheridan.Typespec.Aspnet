@@ -87,7 +87,7 @@ export function parseRoute(operation: OperationModel): Route | string {
   let last = 0;
   let problem: string | undefined;
   // Parameters are replaced by markers, so that their text is not read as part of the route.
-  const parameters: { text: string; trailing: boolean; whole: boolean }[] = [];
+  const parameters: { text: string; trailing: boolean; whole: boolean; list: boolean }[] = [];
   for (const found of operation.uriTemplate.matchAll(expression)) {
     const [text, operator, variables] = found;
     path += operation.uriTemplate.slice(last, found.index);
@@ -105,12 +105,22 @@ export function parseRoute(operation: OperationModel): Route | string {
       if (mayBeLeftOut && (operator === "." || operator === ";")) {
         return `an optional path parameter written as "{${operator}…}"`;
       }
-      const lead = operator === "." ? "." : operator === ";" ? `;${name}=` : "";
+      // The lead is decoded with the rest of the text, so a "%" in the name is written as "%25".
+      const lead =
+        operator === "." ? "." : operator === ";" ? `;${name.replaceAll("%", "%25")}=` : "";
+      // An exploded list of a label or matrix is told apart from what comes before it only by
+      // its name, and ASP.NET Core matches the parts of a segment from the right.
+      const input = operation.parameters.find((p) => p.in === "path" && p.wireName === name);
+      let type = input?.type;
+      while (type?.kind === "nullable") type = type.type;
+      const list =
+        (operator === "." || operator === ";") && !!input?.explode && type?.kind === "array";
       const marker = `\u0000${parameters.length}\u0000`;
       parameters.push({
         text: `{${rest ? "**" : ""}${name}${mayBeLeftOut && !rest ? "?" : ""}}`,
         trailing: rest || mayBeLeftOut,
         whole: rest || mayBeLeftOut,
+        list,
       });
       path += operator === "/" ? `/${marker}` : `${lead}${marker}`;
     }
@@ -134,6 +144,9 @@ export function parseRoute(operation: OperationModel): Route | string {
     const held = pieces.filter((_, index) => index % 2 === 1).map((n) => parameters[Number(n)]);
     if (pieces.some((piece, index) => index > 0 && index < pieces.length - 1 && piece === "")) {
       return "two path parameters with nothing between them";
+    }
+    if (held.some((p, index) => p.list && index > 0)) {
+      return "an exploded label or matrix list after another parameter in its segment";
     }
     if (held.some((p) => p.whole) && (held.length > 1 || pieces[0] || pieces.at(-1))) {
       return "an optional or reserved path parameter that shares its segment";
