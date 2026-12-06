@@ -14,10 +14,11 @@ The Backlog milestone held every open issue after 1.1, including those already l
 
 * A `backlog` label on issues not planned for a version, and no Backlog milestone
 * Keep the Backlog milestone
+* A milestone for each planned version, such as v1.3.0, and no Backlog milestone
 
 ## Decision Outcome
 
-Chosen option: "A `backlog` label", because the owner chose it.
+Chosen option: "A `backlog` label", because the owner chose it. The Backlog milestone never closes and mixes planned with unplanned issues. Planned issues already have version labels, so a milestone for each version would repeat them.
 
 * An open issue planned for a version has that version's label.
 * An open issue not planned for a version has the `backlog` label.

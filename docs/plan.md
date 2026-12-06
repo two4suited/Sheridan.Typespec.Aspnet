@@ -686,7 +686,7 @@ Changelog, compatibility policy and a dependency update bot, released through th
 - [ ] `v1.0.0` is tagged, released with reviewed notes, and installs by the method chosen in the release workflow issue
 
 ## Backlog
-> Wanted after 1.0. Issues labelled `backlog`, in no milestone.
+> Wanted after 1.0. These are some of the issues labelled `backlog`; the [label on GitHub](https://github.com/two4suited/Sheridan.Typespec.Aspnet/labels/backlog) is the full list.
 
 ### B1: Resource-based authorization hooks
 Labels: type:feature, area:auth
