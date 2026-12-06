@@ -10,6 +10,7 @@ import type {
 } from "../../model/types.js";
 import { pascalCase } from "../../naming/identifiers.js";
 import type { Names } from "../../naming/names.js";
+import { lineage } from "./hierarchy.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 const json = "global::System.Text.Json";
@@ -107,6 +108,8 @@ export interface UnionCase {
   /** What the case looks like in JSON. */
   kind: "string" | "number" | "boolean" | "array" | "object";
   model?: ModelDeclaration;
+  /** What an array holds. */
+  element?: Omit<UnionCase, "tag">;
 }
 
 /** A \`@discriminated\` union, as a document describes it. */
@@ -239,7 +242,15 @@ export function renderChoice(
         `[${attribute}.JsonConverter(typeof(${converter}))]`,
         declaration,
         "",
-        discriminatedConverter(converter, self, cases, property, envelope, envelopeProperty),
+        discriminatedConverter(
+          converter,
+          self,
+          cases,
+          subtypesFirst(context.model, cases),
+          property,
+          envelope,
+          envelopeProperty,
+        ),
       ];
     } else {
       const objects = cases.filter((c) => c.kind === "object");
@@ -338,10 +349,31 @@ export function renderChoice(
   };
 }
 
+/**
+ * The cases in the order a C# \`switch\` over their types takes them: one whose type derives from
+ * another's comes first, as C# refuses a branch that an earlier one already covers.
+ */
+function subtypesFirst(model: ApiModel, cases: UnionCase[]): UnionCase[] {
+  const { ancestors } = lineage(model);
+  // An array of a subtype is also an array of its base.
+  const derives = (a: Omit<UnionCase, "tag">, b: Omit<UnionCase, "tag">): boolean =>
+    a.element && b.element
+      ? derives(a.element, b.element)
+      : !!a.model && !!b.model && ancestors(a.model).includes(b.model);
+  const ordered = new Set<UnionCase>();
+  const add = (next: UnionCase) => {
+    cases.filter((other) => derives(other, next)).forEach(add);
+    ordered.add(next);
+  };
+  cases.forEach(add);
+  return [...ordered];
+}
+
 function discriminatedConverter(
   converter: string,
   self: string,
   cases: UnionCase[],
+  written: UnionCase[],
   property: string,
   envelope: "object" | "none",
   envelopeProperty: string,
@@ -372,7 +404,7 @@ ${cases.map((c) => `            ${stringLiteral(c.tag!)} => ${cast}Case<${c.type
     {
         switch (value)
         {
-${cases
+${written
   .map(
     (c, i) => `            case ${c.type} case${i}:
                 Write(writer, ${stringLiteral(c.tag!)}, case${i}, options);

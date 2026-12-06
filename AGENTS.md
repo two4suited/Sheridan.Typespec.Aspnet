@@ -13,7 +13,7 @@ Any discussion should be made into an ADR.
 
 ## Documentation
 
-Update the documentation with each issue, in the same pull request ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)). If an issue's documentation was not updated then, it must be updated when its milestone ends.
+Update the documentation with each issue, in the same pull request ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)). If an issue's documentation was not updated then, it must be updated before its version is released.
 
 - Update whatever the feature changes: the [README](README.md) (including its options table), [the architecture](docs/architecture.md), [CONTRIBUTING](CONTRIBUTING.md), and the site pages in `website/src/content/docs/`.
 - Edit the source documents, not the copies listed in `website/.gitignore`, which each build overwrites ([ADR 0037](docs/decisions/0037-generate-site-pages-from-repository-documents.md)).
@@ -22,9 +22,9 @@ Update the documentation with each issue, in the same pull request ([ADR 0048](d
 - Diagrams are drawn by `website/scripts/diagrams.mjs`. When behaviour they show changes, edit it, run `npm run diagrams` in `website/`, and commit the PNG files.
 - Check with `npm run build` in `website/`, which fails on broken links.
 
-**At the end of each milestone**, before calling it done:
+**When every issue with a version's label is closed** ([ADR 0146](docs/decisions/0146-plan-releases-with-version-labels.md)), before calling the version ready:
 
-- Go through every issue closed in the milestone and check that the documentation covers what it changed.
+- Go through every closed issue with that label and check that the documentation covers what it changed.
 - Read the README, CONTRIBUTING, the architecture and every site page for statements that are no longer true.
 - Fix the gaps in a pull request, and say what was found.
 
@@ -45,6 +45,6 @@ Follow [the release process](docs/releases/README.md). Pushing a stable version 
 
 **Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 
-Milestone N is released as `v0.N.0`; M0 is `v0.0.1` and M7 is `v1.0.0` ([ADR 0059](docs/decisions/0059-release-each-milestone-as-a-minor-version.md)). At the end of a milestone, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
+A planned minor version is a label on its issues, such as `v1.3.0`, not a milestone ([ADR 0146](docs/decisions/0146-plan-releases-with-version-labels.md)). When the version is ready, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
 
 Do not release after each issue ([ADR 0102](docs/decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the release notes; say in its description what is breaking. Make an alpha only when the owner asks for one, and ask before any other release, such as a beta, release candidate or stable version.

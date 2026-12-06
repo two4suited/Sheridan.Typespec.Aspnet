@@ -110,7 +110,37 @@ union Open {
   string,
 }
 
+model Parcel {
+  weight: int32;
+}
+
+model Crate extends Parcel {
+  slats: int32;
+}
+
+model Pallet extends Crate {
+  stacked: boolean;
+}
+
+// Each base is named before the models extending it.
+@discriminated
+union Freight {
+  parcel: Parcel,
+  crate: Crate,
+  pallet: Pallet,
+  parcels: Parcel[],
+  crates: Crate[],
+}
+
+@discriminated(#{ envelope: "none" })
+union Loose {
+  parcel: Parcel,
+  crate: Crate,
+}
+
 model Holder {
+  freight?: Freight;
+  loose?: Loose;
   shape?: Shape;
   animalia?: Animalia;
   beast?: Beast;
