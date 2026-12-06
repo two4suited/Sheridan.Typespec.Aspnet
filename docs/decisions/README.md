@@ -154,3 +154,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0148](0148-refuse-null-held-values-with-validation.md) | Refuse null list items and dictionary values with validation | accepted |
 | [0149](0149-refuse-every-declared-cookie-holding-a-comma.md) | Refuse every declared cookie holding a comma | accepted |
 | [0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md) | Refuse cross-site POSTs that hold a cookie | accepted |
+| [0151](0151-leave-the-problems-of-routing-as-they-are.md) | Leave the problems of routing as ASP.NET Core writes them | accepted |

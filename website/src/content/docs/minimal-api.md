@@ -212,7 +212,7 @@ Elsewhere, ASP.NET Core answers as it otherwise would: a problem where `Accept` 
 
 - endpoints and controllers of your own;
 - an unknown address;
-- the `404`, `405` and `415` for an unknown route, method or content type, even at the path of a generated route. Routing answers these before it has chosen an endpoint.
+- the `404`, `405` and `415` for an unknown route, method or content type, even at the path of a generated route. Routing answers these itself, with no generated endpoint chosen ([ADR 0151](/decisions/0151-leave-the-problems-of-routing-as-they-are/)).
 
 ## OpenAPI
 
