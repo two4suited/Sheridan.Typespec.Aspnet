@@ -20,7 +20,7 @@ If you keep `tsp-output` out of source control, run `tsp compile` before `dotnet
 |---|---|---|
 | A new operation | Its interface gains a method | Add the method to your service; the build fails until you do |
 | A new interface | It gets a new [stub](/service-layer/#stubs) | [Register it](/service-layer/#registration) in `Program.cs` |
-| A new validator for [API keys or Basic](/authorization/#api-keys-and-basic-authentication) | It gets a new stub | Register it in `Program.cs` |
+| A new validator for [API keys, Basic or other HTTP schemes](/authorization/#api-keys-basic-and-other-http-schemes) | It gets a new stub | Register it in `Program.cs` |
 | A removed type or operation | Its generated files are deleted | Remove your code that used it |
 | A removed interface | Its generated files are deleted; its stub and its line in `Program.cs` stay | Delete both, or the build fails |
 | A file you added to the generated folder | It is not deleted | Keep your code out of that folder anyway |
@@ -79,7 +79,7 @@ The two options also work alone. `generated-folder: false` by itself writes `<Na
 |---|---|
 | `Microsoft.AspNetCore.App` framework reference | Always. A project with `Sdk="Microsoft.NET.Sdk.Web"` has it already |
 | `Microsoft.AspNetCore.OpenApi` | Unless the `openapi` option is `false` |
-| `Microsoft.AspNetCore.Authentication.JwtBearer` | When `@useAuth` names `BearerAuth`, an OAuth2 flow or OpenID Connect. [API keys and Basic](/authorization/#api-keys-and-basic-authentication) need no package |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` | When `@useAuth` names `BearerAuth`, an OAuth2 flow or OpenID Connect. [API keys, Basic and other HTTP schemes](/authorization/#api-keys-basic-and-other-http-schemes) need no package |
 
 Leave out the packages you do not need. A spec or option change can add a need, and the compile does not edit your project: the build then fails until you add the reference.
 

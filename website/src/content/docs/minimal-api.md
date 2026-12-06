@@ -104,7 +104,7 @@ A browser adds a user's cookies to a request that another site's page makes it s
 
 - operations that take a form, `application/x-www-form-urlencoded` or `multipart/form-data`, in whichever format a request is sent and however the caller signs in;
 - requests that hold **any cookie**, to a `POST` another site can send without a form: one with no body, with a body that may be left out or be `null`, with one taking `text/plain` or a wildcard type that includes it, such as a file of any content type (`*/*`), or with one read by hand, such as bytes, which is taken without a content type. So a host that signs users in with cookies of its own is covered;
-- requests that hold the cookie, to other operations a caller may sign in to with an [API key in a cookie](/authorization/#api-keys-and-basic-authentication), whatever the verb, `GET` included. A cookie of that name counts, in any case, even one sent empty or twice, or one ASP.NET Core cannot read. A request without it, such as one signed in with a token, is not judged.
+- requests that hold the cookie, to other operations a caller may sign in to with an [API key in a cookie](/authorization/#api-keys-basic-and-other-http-schemes), whatever the verb, `GET` included. A cookie of that name counts, in any case, even one sent empty or twice, or one ASP.NET Core cannot read. A request without it, such as one signed in with a token, is not judged.
 
 A request is judged by the first of these that applies:
 

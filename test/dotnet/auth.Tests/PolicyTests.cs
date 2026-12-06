@@ -53,6 +53,7 @@ public class PolicyTests
         ["byQuery"] = "/items/by-query",
         ["byCookie"] = "/items/by-cookie",
         ["byPassword"] = "/items/by-password",
+        ["bySharedKey"] = "/items/by-shared-key",
         ["needsRole"] = "/items/role",
         ["needsClaim"] = "/items/claim",
         ["needsAnyClaim"] = "/items/any-claim",
@@ -220,6 +221,7 @@ public class PolicyTests
     [InlineData("byQuery")]
     [InlineData("byCookie")]
     [InlineData("byPassword")]
+    [InlineData("bySharedKey")]
     [InlineData("needsClaim")]
     [InlineData("needsAnyClaim")]
     [InlineData("needsBoth")]

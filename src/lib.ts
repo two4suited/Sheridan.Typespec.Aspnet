@@ -186,9 +186,9 @@ export const $lib = createTypeSpecLibrary({
     "unsupported-authentication": {
       severity: "error",
       messages: {
-        default: paramMessage`HTTP "${"scheme"}" authentication cannot be generated. Use Bearer, Basic, an API key, OAuth2 or OpenID Connect.`,
-        shared:
+        default:
           "These schemes cannot all be required, as they read the same header, query value or cookie, of which a request has one. Offer them as alternatives, or give an API key another name.",
+        name: paramMessage`The HTTP authentication scheme "${"scheme"}" is not a valid scheme name. A name is made of letters, digits and the characters ! # $ % & ' * + - . ^ _ \` | ~, with no spaces. Name a scheme that way, or use another.`,
       },
     },
     "duplicate-scheme": {

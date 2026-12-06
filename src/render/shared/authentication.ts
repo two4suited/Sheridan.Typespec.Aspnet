@@ -1,5 +1,6 @@
 // Authentication for the schemes of `@useAuth`: JWT bearer handlers, which the host configures
-// (ADR 0098), and handlers for API keys and Basic, which ask a validator of the host (ADR 0099).
+// (ADR 0098), and handlers for API keys, Basic and other HTTP schemes, which ask a validator of the
+// host (ADR 0099, ADR 0152).
 import type { Type } from "@typespec/compiler";
 import type { ApiModel, AuthSchemeModel, OperationModel } from "../../model/types.js";
 import { pascalCase } from "../../naming/identifiers.js";
@@ -15,14 +16,23 @@ const isBearer = (scheme: AuthSchemeModel) =>
 const isBasic = (scheme: AuthSchemeModel) =>
   scheme.type === "http" && scheme.scheme?.toLowerCase() === "basic";
 
+/** The characters of an HTTP scheme name, which is a token (RFC 9110). */
+const isToken = (name: string) => /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name);
+
+/** Any other HTTP scheme, whose credentials are handed to a validator as they are sent. */
+const isCustom = (scheme: AuthSchemeModel) =>
+  scheme.type === "http" && !isBearer(scheme) && !isBasic(scheme);
+
 /** True for a scheme the generated code adds a handler for. */
 const isGenerated = (scheme: AuthSchemeModel) =>
-  isBearer(scheme) || scheme.type === "apiKey" || isBasic(scheme);
+  isBearer(scheme) || scheme.type === "apiKey" || isBasic(scheme) || isCustom(scheme);
 
 /** A scheme whose credentials a validator of the host judges. */
 export interface ValidatedScheme {
   id: string;
-  kind: "apiKey" | "basic";
+  kind: "apiKey" | "basic" | "custom";
+  /** The HTTP scheme a custom scheme reads, such as `SharedAccessKey`. */
+  httpScheme?: string;
   /** Where an API key is read from. */
   in?: string;
   /** The name of the header, query value or cookie holding an API key. */
@@ -94,8 +104,10 @@ export function schemesOf(model: ApiModel): Schemes & { clashes: Clash[] } {
     .filter((scheme) => !isBearer(scheme))
     .map((scheme): ValidatedScheme => {
       const validator = `${pascalCase(scheme.id)}Validator`;
-      return scheme.type === "apiKey"
-        ? { id: scheme.id, kind: "apiKey", in: scheme.in, name: scheme.name, validator }
+      if (scheme.type === "apiKey")
+        return { id: scheme.id, kind: "apiKey", in: scheme.in, name: scheme.name, validator };
+      return isCustom(scheme)
+        ? { id: scheme.id, kind: "custom", httpScheme: scheme.scheme ?? "", validator }
         : { id: scheme.id, kind: "basic", validator };
     });
   return {
@@ -128,13 +140,15 @@ function separableServices(
  */
 const reads = (scheme: AuthSchemeModel): string | undefined => {
   if (scheme.type === "apiKey") return `${scheme.in}:${scheme.name?.toLowerCase()}`;
-  return isBearer(scheme) || isBasic(scheme) ? "header:authorization" : undefined;
+  return isBearer(scheme) || isBasic(scheme) || isCustom(scheme)
+    ? "header:authorization"
+    : undefined;
 };
 
 /** An operation asking for a way to sign in that no generated server can offer. */
 export interface Unsupported {
   operation: OperationModel;
-  /** An HTTP scheme with no handler, or nothing for schemes that read the same value. */
+  /** Set when the scheme has a name that cannot be one, rather than a clash of what it reads. */
   scheme?: string;
 }
 
@@ -151,10 +165,8 @@ export function unsupportedAuthentication(model: ApiModel): Unsupported[] {
       if (operation.anonymous) return [];
       for (const option of operation.auth) {
         const required = option.requirements.map(({ scheme }) => schemes.get(scheme)!);
-        const other = required.find(
-          (scheme) => scheme.type === "http" && !isBearer(scheme) && !isBasic(scheme),
-        );
-        if (other) return [{ operation, scheme: other.scheme }];
+        const named = required.find((scheme) => isCustom(scheme) && !isToken(scheme.scheme ?? ""));
+        if (named) return [{ operation, scheme: named.scheme ?? "" }];
         // A scheme written twice is one scheme.
         const read = [...new Set(required)].flatMap((scheme) => reads(scheme) ?? []);
         if (new Set(read).size < read.length) return [{ operation }];
@@ -177,6 +189,9 @@ export function validatorRegistrations(
   }));
 }
 
+const xmlEscape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 const claims = "global::System.Security.Claims.ClaimsPrincipal";
 const task = "global::System.Threading.Tasks.Task";
 const cancellation = "global::System.Threading.CancellationToken cancellationToken";
@@ -184,12 +199,19 @@ const cancellation = "global::System.Threading.CancellationToken cancellationTok
 const parameters = (scheme: ValidatedScheme) =>
   scheme.kind === "apiKey"
     ? ["string apiKey", cancellation]
-    : ["string userName", "string password", cancellation];
+    : scheme.kind === "custom"
+      ? ["string credentials", cancellation]
+      : ["string userName", "string password", cancellation];
 
 /** The interfaces a host implements to judge credentials. */
 export function renderValidators(rootNamespace: string, schemes: ValidatedScheme[]): string {
   const body = schemes.map((scheme) => {
-    const what = scheme.kind === "apiKey" ? "an API key" : "a user name and password";
+    const what =
+      scheme.kind === "apiKey"
+        ? "an API key"
+        : scheme.kind === "custom"
+          ? `the credentials of the HTTP scheme ${xmlEscape(scheme.httpScheme ?? "")}, as they follow its name in the Authorization header`
+          : "a user name and password";
     return [
       `/// <summary>Judges ${what} for the scheme <c>${pascalCase(scheme.id)}</c>.</summary>`,
       `public interface I${scheme.validator}`,
@@ -237,11 +259,22 @@ function addHandler(scheme: ValidatedScheme, name: string, validator: string, in
           `    options.In = ${stringLiteral(scheme.in ?? "header")};`,
           `    options.KeyName = ${stringLiteral(scheme.name ?? "")};`,
         ]
-      : [];
-  const given = scheme.kind === "apiKey" ? "key" : "userName, password";
+      : scheme.kind === "custom"
+        ? [`    options.HttpScheme = ${stringLiteral(scheme.httpScheme ?? "")};`]
+        : [];
+  const given =
+    scheme.kind === "apiKey"
+      ? "key"
+      : scheme.kind === "custom"
+        ? "credentials"
+        : "userName, password";
   const lambda =
-    scheme.kind === "apiKey" ? "(provider, key, stop)" : "(provider, userName, password, stop)";
-  const type = scheme.kind === "apiKey" ? "ApiKey" : "Basic";
+    scheme.kind === "apiKey"
+      ? "(provider, key, stop)"
+      : scheme.kind === "custom"
+        ? "(provider, credentials, stop)"
+        : "(provider, userName, password, stop)";
+  const type = scheme.kind === "apiKey" ? "ApiKey" : scheme.kind === "custom" ? "Http" : "Basic";
   return [
     `builder.AddScheme<${type}Options, ${type}Handler>(${stringLiteral(name)}, options =>`,
     "{",
@@ -281,6 +314,7 @@ export function renderAuthentication(rootNamespace: string, schemes: Schemes): s
   const handlers = [
     ...(validated.some((s) => s.kind === "apiKey") ? [apiKeyHandler] : []),
     ...(validated.some((s) => s.kind === "basic") ? [basicHandler] : []),
+    ...(validated.some((s) => s.kind === "custom") ? [httpHandler] : []),
     ...(separable.length > 0 ? [separatedService] : []),
   ];
   return csharpFile(
@@ -592,6 +626,60 @@ internal sealed class BasicHandler(
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         var realm = Scheme.Name.Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"");
         Response.Headers.Append("WWW-Authenticate", $"Basic realm=\\"{realm}\\", charset=\\"UTF-8\\"");
+        return Task.CompletedTask;
+    }
+}`;
+
+const httpHandler = `
+
+internal sealed class HttpOptions : AuthenticationSchemeOptions
+{
+    /// <summary>The name of the HTTP scheme, which starts the Authorization header.</summary>
+    public string HttpScheme { get; set; } = "";
+
+    public Func<IServiceProvider, string, CancellationToken, Task<ClaimsPrincipal?>> Judge { get; set; } =
+        (_, _, _) => Task.FromResult<ClaimsPrincipal?>(null);
+}
+
+/// <summary>Signs in a caller by the credentials of an HTTP scheme the spec names.</summary>
+internal sealed class HttpHandler(
+    IOptionsMonitor<HttpOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<HttpOptions>(options, logger, encoder)
+{
+    // A value names the scheme when it starts with it and a space, or is the scheme alone.
+    private bool Names(string? value) =>
+        value is not null
+        && (value.StartsWith(Options.HttpScheme + " ", StringComparison.OrdinalIgnoreCase)
+            || value.Trim().Equals(Options.HttpScheme, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var values = Request.Headers.Authorization;
+        if (values.Count > 1 && values.Any(Names))
+        {
+            return AuthenticateResult.Fail("More than one Authorization header is sent.");
+        }
+
+        if (values.Count != 1 || values[0] is not { } header || !Names(header))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var credentials = header.Trim().Length > Options.HttpScheme.Length
+            ? header.Trim()[Options.HttpScheme.Length..].Trim()
+            : "";
+        if (credentials.Length == 0)
+        {
+            return AuthenticateResult.Fail("The credentials are empty.");
+        }
+
+        var principal = await Options.Judge(Context.RequestServices, credentials, Context.RequestAborted);${judged}
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        Response.Headers.Append("WWW-Authenticate", Options.HttpScheme);
         return Task.CompletedTask;
     }
 }`;

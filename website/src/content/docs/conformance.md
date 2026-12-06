@@ -35,7 +35,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
 | Unions that cannot be told apart, or mix kinds of value | `type/property/additional-properties`, `type/property/optionality`, `type/property/value-types`, `type/union`, `versioning/removed` |
 | Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |
-| Custom HTTP authentication | `authentication/http/custom` |
 
 ## Failing scenarios
 
@@ -51,7 +50,7 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 
 | Scenarios | The server | The scenario expects |
 |---|---|---|
-| `authentication/api-key` and `authentication/oauth2`: invalid or missing credentials | `401` | `403` |
+| `authentication/api-key`, `authentication/http/custom` and `authentication/oauth2`: invalid or missing credentials | `401` | `403` |
 | `payload/content-negotiation`: an `Accept` header naming none of a response's content types | `404` | `400` |
 | `type/enum/fixed`: an unknown value of a fixed enum | `400` | `500` |
 | `encode/datetime`: a date and time in a response header | `2022-08-26T18:38:00Z` | `2022-08-26T18:38:00.000Z` |

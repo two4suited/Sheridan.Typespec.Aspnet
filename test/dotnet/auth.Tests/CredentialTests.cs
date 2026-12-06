@@ -17,7 +17,7 @@ namespace Auth.Tests;
 
 /// <summary>Accepts the credential "right", and says who else it was asked about.</summary>
 public sealed class Validators
-    : IApiKeyAuthValidator, IQueryKeyValidator, ICookieKeyValidator, IBasicAuthValidator
+    : IApiKeyAuthValidator, IQueryKeyValidator, ICookieKeyValidator, IBasicAuthValidator, ISharedAccessKeyValidator
 {
     private static ClaimsPrincipal Caller(string name, string? type = "test") =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.Name, name)], type));
@@ -45,12 +45,17 @@ public sealed class Validators
         Task.FromResult<ClaimsPrincipal?>(
             password == "p:w" ? Caller(userName) : null);
 
+    Task<ClaimsPrincipal?> ISharedAccessKeyValidator.ValidateAsync(
+        string credentials, CancellationToken cancellationToken) =>
+        Judge(credentials);
+
     public static void Add(IServiceCollection services)
     {
         services.AddSingleton<IApiKeyAuthValidator, Validators>();
         services.AddSingleton<IQueryKeyValidator, Validators>();
         services.AddSingleton<ICookieKeyValidator, Validators>();
         services.AddSingleton<IBasicAuthValidator, Validators>();
+        services.AddSingleton<ISharedAccessKeyValidator, Validators>();
     }
 }
 
@@ -150,6 +155,29 @@ public class CredentialTests
             "Basic realm=\"BasicAuth\", charset=\"UTF-8\"",
             (await Ask("BasicAuth", "/challenge")).Challenge);
 
+    [Theory]
+    [InlineData("SharedAccessKey right", "caller")]
+    [InlineData("sharedaccesskey right", "caller")]
+    [InlineData("SharedAccessKey wrong", "refused")]
+    [InlineData("SharedAccessKey unsigned", "refused")]
+    [InlineData("SharedAccessKey ", "refused")]
+    [InlineData("SharedAccessKey", "refused")]
+    [InlineData("sharedaccesskey", "refused")]
+    [InlineData("SharedAccessKeys right", "none")]
+    [InlineData("Bearer right", "none")]
+    public async Task ReadsCredentialsOfAnotherHttpScheme(string header, string who) =>
+        Assert.Equal(who, (await Ask("SharedAccessKey", headers: ("Authorization", header))).Who);
+
+    [Fact]
+    public async Task RefusesASecondAuthorizationHeaderWithOtherHttpCredentials() =>
+        Assert.Equal(
+            "refused",
+            (await Ask("SharedAccessKey", headers: [("Authorization", "SharedAccessKey right"), ("Authorization", "Bearer x")])).Who);
+
+    [Fact]
+    public async Task AsksForCredentialsOfAnotherHttpScheme() =>
+        Assert.Equal("SharedAccessKey", (await Ask("SharedAccessKey", "/challenge")).Challenge);
+
 #if STUBS
     /// <summary>The stubs of a new host refuse every credential.</summary>
     [Fact]
@@ -161,6 +189,7 @@ public class CredentialTests
         Assert.Null(await new global::Auth.Api.Authentication.QueryKeyValidator().ValidateAsync("right", token));
         Assert.Null(await new global::Auth.Api.Authentication.CookieKeyValidator().ValidateAsync("right", token));
         Assert.Null(await new global::Auth.Api.Authentication.BasicAuthValidator().ValidateAsync("ann", "p:w", token));
+        Assert.Null(await new global::Auth.Api.Authentication.SharedAccessKeyValidator().ValidateAsync("right", token));
     }
 #endif
 }

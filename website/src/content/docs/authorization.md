@@ -37,7 +37,7 @@ namespace Admin {
 
 ## Authentication
 
-`Add<Name>Api()` adds a handler for each scheme of the spec, named after it and [shared by the services](#several-services) that name it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth` and `BasicAuth` get a generated one that asks [your validator](#api-keys-and-basic-authentication).
+`Add<Name>Api()` adds a handler for each scheme of the spec, named after it and [shared by the services](#several-services) that name it, and `Use<Name>Api()` adds the authentication and authorization middleware. `BearerAuth`, `OAuth2Auth` and `OpenIdConnectAuth` get a JWT bearer handler; `ApiKeyAuth`, `BasicAuth` and any other HTTP scheme get a generated one that asks [your validator](#api-keys-basic-and-other-http-schemes).
 
 ### Combining schemes
 
@@ -48,7 +48,7 @@ namespace Admin {
 | `A \| NoAuth` | Nothing is needed |
 | On an operation or interface | What it declares, in place of what is around it |
 
-Other HTTP schemes, such as Digest, and schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
+Schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
 
 ### Tokens
 
@@ -69,7 +69,7 @@ Say whose tokens to accept in your host's settings, in the section ASP.NET Core 
 
 A new host has an empty section to fill in. The server, which calls `Map<Name>Api()`, does not start until each scheme has an audience, in `ValidAudiences`, and an `Authority`, or a `ValidIssuer` with `SigningKeys`. To configure a scheme in code instead, do so after `Add<Name>Api()`, as the settings section replaces what is set before it. To try it locally, `dotnet user-jwts create --scheme BearerAuth` writes such a section for development. Keep keys out of source control.
 
-### API keys and Basic authentication
+### API keys, Basic and other HTTP schemes
 
 For each such scheme the generated project declares an interface, such as `IApiKeyAuthValidator` or `IBasicAuthValidator`, and a new host gets a stub that refuses every credential:
 
@@ -81,9 +81,11 @@ public class ApiKeyAuthValidator : IApiKeyAuthValidator
 }
 ```
 
+An HTTP scheme such as `{ type: AuthType.http; scheme: "SharedAccessKey" }` is handed what follows its name in `Authorization`, as sent, in `ValidateAsync(string credentials, …)`, and a challenge answers `401` with `WWW-Authenticate: SharedAccessKey` ([ADR 0152](/decisions/0152-judge-other-http-schemes-with-a-validator/)). Parse and compare the credentials yourself: they may hold commas and the parameters of other schemes, so refuse what you cannot parse.
+
 Return a principal whose identity has an authentication type, or `null` to refuse. Compare secrets in constant time, such as with `CryptographicOperations.FixedTimeEquals`, store password hashes rather than passwords, and limit how often a caller may try. `Map<Name>Api()` does not let the app start until each validator is registered; the message gives the line.
 
-A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, so serve both over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
+A key is read from the header, query value or cookie the spec names. Keys in a query often end up in logs, and Basic authentication sends the password with every request, and the credentials of other HTTP schemes travel the same way, so serve all of them over [HTTPS](/https/) only. A browser sends cookies from other sites too, so a [cross-site request](/minimal-api/#cross-site-requests) that carries a cookie key is refused.
 
 ## Several services
 
@@ -122,7 +124,7 @@ The name is the service's namespace as the spec writes it, such as `Admin` or `C
 
   `JwtBearerOptions` is in `Microsoft.AspNetCore.Authentication.JwtBearer`. A settings section of that name, where there is one, replaces what is set before it.
 
-- **API keys and Basic:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
+- **API keys, Basic and other HTTP schemes:** register a validator with the handler's name as its key. The validator registered without a key is not asked for this service, and `Map<Name>Api()` fails without the keyed one.
 
   ```csharp
   builder.Services.AddKeyedScoped<IApiKeyAuthValidator, AdminKeyValidator>("Admin.ApiKeyAuth");
