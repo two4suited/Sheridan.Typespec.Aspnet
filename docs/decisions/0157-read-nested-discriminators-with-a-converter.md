@@ -25,7 +25,11 @@ Chosen option: "A generated converter on each model that has nested discriminato
 * Each discriminated model in a hierarchy with more than one discriminator gets a nested `DiscriminatorConverter`. It reads the discriminator from the JSON, picks the derived model whose own value it is, and deserializes that. Derived records do not inherit the converter, so the choice stops at a model with no discriminator of its own.
 * Writing serializes the runtime type, so each model names its values as `[JsonPropertyName]` properties: the abstract one on the model that declares the discriminator, and an `override` with the value on each model that gives one. A leaf names only the value of the level it is the first to set.
 * Hierarchies with one discriminator are unchanged, and stay on `[JsonPolymorphic]`.
-* A literal narrowing a property of an enum or open set in a base model keeps the base's C# type, so that the override matches.
+* A literal narrowing a required property of an enum or open set in a base model keeps the base's C# type and gives its member, so that the override matches. An optional property stays optional.
+* A model is listed in a converter once, by the first model of its path that gives the value, so a leaf repeating a base's value adds no second arm. Two models giving one value are refused.
+* A converter hides that of its base, which `new` says.
+* ASP.NET Core's validation finds the models of a hierarchy by `[JsonDerivedType]`, which would give `System.Text.Json` a polymorphism it cannot chain and break the schemas of the document. Each root instead has a never-called method that tells `AddValidation()` of its concrete models, as the interface of additional values does.
+* The OpenAPI document describes each root as `oneOf` with a discriminator mapping, through the transformer of `@discriminated` unions ([ADR 0122](0122-describe-discriminated-unions-with-the-transformer.md)).
 
 ### Consequences
 

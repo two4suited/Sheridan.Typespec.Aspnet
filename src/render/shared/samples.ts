@@ -252,12 +252,27 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
     return undefined;
   }
 
+  /** What a model gives a discriminator, itself or through a base. */
+  function effective(declaration: ModelDeclaration, property: string): string | undefined {
+    for (const type of [declaration, ...hierarchy.ancestors(declaration)]) {
+      const value = discriminatorValue(model, type, property);
+      if (value) return value;
+    }
+    return undefined;
+  }
+
   /** The models a model of this type may be: itself, or those its discriminator can name. */
   function concrete(declared: ModelDeclaration): ModelDeclaration[] {
     const root = hierarchy.root(declared);
     if (!root) return [declared];
     return [declared, ...hierarchy.descendants(declared)].filter(
-      (type) => type !== root && discriminatorValue(model, type, root.discriminator!),
+      (type) =>
+        type !== root &&
+        // A model that others are told apart from by a discriminator of its own is abstract.
+        !(type.discriminator && hierarchy.descendants(type).length > 0) &&
+        [type, ...hierarchy.ancestors(type)]
+          .filter((level) => level.discriminator)
+          .every((level) => effective(type, level.discriminator!)),
     );
   }
 
@@ -271,9 +286,7 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
         : tag.kind === "member"
           ? (tag.value ?? tag.name)
           : undefined;
-    return concrete(declared).find(
-      (type) => discriminatorValue(model, type, property) === String(wanted),
-    );
+    return concrete(declared).find((type) => effective(type, property) === String(wanted));
   }
 
   /**
@@ -343,12 +356,17 @@ export function sampleWriter(model: ApiModel, names: Names, typeOf: TypeText) {
     value: Writer,
   ): string | undefined {
     const given = new Map(sample?.kind === "object" ? sample.properties : []);
-    const discriminator = hierarchy.root(declaration)?.discriminator;
+    // Each level of a hierarchy has its discriminator written by the serializer.
+    const discriminators = new Set(
+      [declaration, ...hierarchy.ancestors(declaration)].flatMap((type) =>
+        type.discriminator ? [type.discriminator] : [],
+      ),
+    );
     const inner = `${place.indent}    `;
     const lines: string[] = [];
     for (const { owner, property, required } of properties(declaration)) {
       // The serializer writes the discriminator, and a constant is already set.
-      if (property.name === discriminator || (isConstant(property) && !required)) continue;
+      if (discriminators.has(property.name) || (isConstant(property) && !required)) continue;
       const example = given.get(property.name) ?? property.example;
       // What may be left out is, unless there is an example of it.
       if (!required && property.optional && !example) continue;

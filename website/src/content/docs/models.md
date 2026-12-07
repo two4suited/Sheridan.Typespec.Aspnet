@@ -55,7 +55,7 @@ Only models used by an operation are generated.
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
 | `@discriminated` union | A C# union read by its discriminator. In an envelope it is a JSON body, even with a string case, unless you [name a content type](/models/#bodies-that-are-unions) |
 | A union holding itself through a model | Refused while [`openapi`](/options/) is on, as [the document cannot describe it](/diagnostics/) |
-| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A model deriving from another and declaring a discriminator of its own is read through a converter ([ADR 0157](/decisions/0157-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
+| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A hierarchy in which a model derives from another and declares a discriminator of its own is read through converters, one for each model that declares one ([ADR 0157](/decisions/0157-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
 
 ## Bodies that are unions
 

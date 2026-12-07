@@ -136,6 +136,36 @@ describe("model files", () => {
     expect(saw).not.toContain("DiscriminatorConverter");
   });
 
+  it("lists a derived type once, and hides a converter of a base", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { age: int32; }
+      @discriminator("sharktype") model Shark extends Fish { kind: "shark"; sharktype: string; }
+      model SawShark extends Shark { kind: "shark"; sharktype: "saw"; }
+      op read(): Fish;
+    `);
+
+    const fish = getFile(outputs, "Fish.cs");
+    expect(fish.match(/"shark" =>/g)).toHaveLength(1);
+    // Validation is told of the models to check.
+    expect(fish).toContain("(global::Demo.SawShark body) =>");
+    expect(fish).not.toContain("(global::Demo.Shark body) =>");
+    expect(fish).not.toContain("JsonDerivedType");
+    expect(getFile(outputs, "Shark.cs")).toContain(
+      "internal new sealed class DiscriminatorConverter",
+    );
+  });
+
+  it("keeps an optional enum property optional when a literal narrows it", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union PetKind { cat: "cat", dog: "dog" }
+      model PetBase { kind?: PetKind; }
+      model Dog extends PetBase { kind?: "dog"; }
+      op read(): Dog;
+    `);
+
+    expect(getFile(outputs, "Dog.cs")).toContain("PetKind? Kind");
+  });
+
   it("gives an override of an enum property the enum's type", async () => {
     const { outputs } = await Emitter.compile(`${service}
       union PetKind { cat: "cat", dog: "dog" }

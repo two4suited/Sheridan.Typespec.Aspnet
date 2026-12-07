@@ -259,6 +259,17 @@ public class HttpTests(Server server) : IClassFixture<Server>
         Rejects(Post("/pets", """{"kind":"cat","lives":10}"""), "lives");
 
     [Theory]
+    [InlineData("""{"kind":"parrot","breed":"macaw","wingspan":0}""", "wingspan")]
+    [InlineData(
+        """{"kind":"sparrow","friend":{"kind":"parrot","breed":"macaw","wingspan":0}}""", "wingspan")]
+    public Task RejectsABrokenModelOfNestedDiscriminators(string json, string error) =>
+        Rejects(Post("/birds", json), error);
+
+    [Fact]
+    public Task AcceptsAModelOfNestedDiscriminators() =>
+        Accepts(Post("/birds", """{"kind":"parrot","breed":"macaw","wingspan":2}"""));
+
+    [Theory]
     [InlineData("/old", """{"name":"abc"}""", "name")]
     [InlineData("/batch", """[{},{}]""", "levels")]
     public Task RejectsABrokenBody(string path, string json, string error) =>
