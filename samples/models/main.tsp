@@ -197,8 +197,32 @@ model Fish {
   size: int32;
 }
 
+/** Told apart by kind, and patched with the models deriving from it. */
+@discriminator("kind")
+model Pet {
+  name: string;
+  nick?: string;
+}
+
+model Dog extends Pet {
+  kind: "dog";
+  bark?: string;
+  age: int32;
+}
+
+model Cat extends Pet {
+  kind: "cat";
+  lives?: int32;
+}
+
+model Owner {
+  pet: Pet;
+}
+
 @route("/widgets")
 interface Widgets {
+  @route("/pets") @patch patchPet(@body patch: MergePatchUpdate<Pet>): void;
+  @route("/owners") @patch patchOwner(@body patch: MergePatchUpdate<Owner>): void;
   @route("/fish") @get fish(): Fish;
   @route("/encoded") @get encoded(): Encoded;
   @route("/totals") @get totals(): MoreTotals;

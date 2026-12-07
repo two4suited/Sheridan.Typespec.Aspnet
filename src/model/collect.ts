@@ -402,11 +402,18 @@ function markPatch(
   }
   if (type?.kind !== "model") return;
   if (collector.isPolymorphic(type.source as Model)) {
-    reportDiagnostic(program, {
-      code: "unsupported-type",
-      format: { kind: "discriminated model in a merge-patch body" },
-      target: type.source,
-    });
+    // TypeSpec patches the base of a hierarchy only; the models deriving from it are built here.
+    if (type.base !== undefined) {
+      reportDiagnostic(program, {
+        code: "unsupported-type",
+        format: { kind: "derived model in a merge-patch body" },
+        target: type.source,
+      });
+      return;
+    }
+    collector.patchDerived(type);
+    type.patch = true;
+    for (const property of type.properties) markPatch(program, collector, property.type, seen);
     return;
   }
   // A base model is not rewritten for the patch, so its properties would lose their presence.

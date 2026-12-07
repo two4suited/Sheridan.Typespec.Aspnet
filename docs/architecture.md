@@ -252,7 +252,7 @@ A merge-patch body (`MergePatchUpdate<T>`) records whether each property was sen
 | `Optional<T>` | Absent, or set to a value; `null` is refused |
 | `OptionalNullable<T>` | Absent, set, or cleared with `null` |
 
-A union or `@discriminator` hierarchy whose models lose properties is copied whole, as `PetCreate` with `DogCreate` and `CatCreate` ([ADR 0058](decisions/0058-copy-unions-and-hierarchies-for-requests.md)). A copy of a union must still be able to tell its cases apart. A derived model cannot hide a property that its base shows. `@discriminator` models, derived models and undiscriminated unions of models cannot appear in a merge patch. These are reported as errors ([issue 93](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/93)).
+A union or `@discriminator` hierarchy whose models lose properties is copied whole, as `PetCreate` with `DogCreate` and `CatCreate` ([ADR 0058](decisions/0058-copy-unions-and-hierarchies-for-requests.md)). A copy of a union must still be able to tell its cases apart. A derived model cannot hide a property that its base shows. TypeSpec patches only the base of a `@discriminator` hierarchy, so each model deriving from it is declared again as a patch of its own, with the patch of its base as its base ([ADR 0160](decisions/0160-build-the-derived-patches-of-a-discriminated-model.md)). A model-typed property of such a model, and a derived model used by another way than through its base, such as a case of a `@discriminated` union, are reported as errors.
 
 ## Enums and unions
 

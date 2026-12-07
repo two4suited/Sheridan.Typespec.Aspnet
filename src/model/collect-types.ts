@@ -53,6 +53,7 @@ import type {
   Documented,
   EncodingModel,
   HeldConstraint,
+  ModelDeclaration,
   PropertyModel,
   TypeDeclaration,
   TypeId,
@@ -412,6 +413,8 @@ function derivedFrom(model: Model): Model[] {
 export class TypeCollector {
   readonly types = new Map<TypeId, TypeDeclaration>();
   #count = 0;
+  /** The roots of discriminated merge-patch models whose derived models are patched. */
+  readonly #patched = new Set<TypeId>();
   /** Declared types, keyed by the TypeSpec type and then by which properties were kept. */
   #ids = new Map<Type, Map<string, TypeId>>();
   readonly #unversioned = this.#ids;
@@ -921,6 +924,70 @@ export class TypeCollector {
     this.types.set(id, undefined as unknown as TypeDeclaration);
     this.types.set(id, build(id));
     return { kind: "named", id };
+  }
+
+  /**
+   * The derived models of a discriminated merge-patch model, as patches of their own. TypeSpec
+   * patches the base only, so each model that derives from it, at any depth, is declared again
+   * with its own properties absent, set or cleared, and the patch of its base as its base.
+   */
+  patchDerived(root: ModelDeclaration): void {
+    if (this.#patched.has(root.id)) return;
+    this.#patched.add(root.id);
+    const suffix = /MergePatch\w*$/.exec(root.name ?? "")?.[0] ?? "MergePatch";
+    const copy = (model: Model, parent: ModelDeclaration, usage: string[]) => {
+      const ref = this.reference(model, usage);
+      const original = ref.kind === "named" ? this.types.get(ref.id) : undefined;
+      if (original?.kind !== "model") return;
+      const id = `t${++this.#count}`;
+      const declaration: ModelDeclaration = {
+        ...original,
+        id,
+        name: `${original.name}${suffix}`,
+        base: parent.id,
+        patch: true,
+        properties: original.properties.map((property) => {
+          // The discriminator names the case, and is not patched.
+          if (property.type.kind === "literal" || property.type.kind === "enumMember") {
+            return property;
+          }
+          const held = this.#patchable(property);
+          if (!held) return property;
+          // A property that was optional can be cleared, as TypeSpec patches a model.
+          return {
+            ...property,
+            optional: true,
+            type:
+              property.optional && property.type.kind !== "nullable"
+                ? { kind: "nullable", type: property.type }
+                : property.type,
+          };
+        }),
+      };
+      this.types.set(id, declaration);
+      for (const derived of derivedFrom(model)) copy(derived, declaration, usage);
+    };
+    for (const derived of derivedFrom(root.source as Model)) {
+      copy(derived, root, [root.name ?? "Patch"]);
+    }
+  }
+
+  /** True when a property of a derived model can be patched as it stands. */
+  #patchable(property: PropertyModel): boolean {
+    let type: TypeRef = property.type;
+    while (type.kind === "nullable") type = type.type;
+    if (type.kind === "array" || type.kind === "record" || type.kind === "scalar") return true;
+    if (type.kind !== "named") return true;
+    const found = this.types.get(type.id);
+    if (found?.kind === "model" || found?.kind === "union") {
+      reportDiagnostic(this.program, {
+        code: "unsupported-type",
+        format: { kind: "model property in a derived model of a merge-patch body" },
+        target: property.source,
+      });
+      return false;
+    }
+    return true;
   }
 
   #unsupported(type: Type, what: string): TypeRef {
