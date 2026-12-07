@@ -689,22 +689,22 @@ Changelog, compatibility policy and a dependency update bot, released through th
 > Wanted after 1.0. These are some of the issues labelled `backlog`; the [label on GitHub](https://github.com/two4suited/Sheridan.Typespec.Aspnet/labels/backlog) is the full list.
 
 ### B1: Resource-based authorization hooks
-Labels: type:feature, area:auth
+Labels: type:spike, area:auth
 
 Let the service layer authorize against a loaded object through `IAuthorizationService`.
 
 ### B2: Native AOT for Minimal API output
-Labels: type:feature, area:minimal-api
+Labels: type:spike, area:minimal-api
 
 `CreateSlimBuilder`, `PublishAot` and a generated `JsonSerializerContext`. Check union and validation support under AOT. Controllers cannot support AOT.
 
 ### B3: .NET 10 LTS target
-Labels: type:feature, area:core
+Labels: type:spike, area:core
 
 Needs a result shape without C# 15 unions.
 
 ### B4: Handler-per-operation service style
-Labels: type:feature, area:service
+Labels: type:spike, area:service
 
 An option generating one handler interface per operation.
 

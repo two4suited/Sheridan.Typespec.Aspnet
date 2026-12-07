@@ -20,7 +20,7 @@ CI and release runs printed warnings that none of the checks failed on or listed
 
 Chosen option: "Fix or silence each known warning, fail on new TypeSpec warnings, and track the rest in one open issue", because a log with no expected warnings makes a new one stand out.
 
-* [Issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109) belongs to no milestone and stays open.
+* [Issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109) belongs to no milestone and stays open. Superseded by [0156](0156-triage-the-issues-planned-for-no-version.md): it was closed on 2026-12-06.
 * A sample suppresses each warning it causes on purpose with `#suppress`, and the sample and smoke compiles run with `--warn-as-error`.
 * A warning that cannot be fixed here is silenced as narrowly as possible, with a comment saying why.
 
