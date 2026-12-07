@@ -585,6 +585,13 @@ export function renderModels(
     names,
     rootNamespace: options.rootNamespace,
     caseOf(ref) {
+      if (ref.kind === "literal") {
+        if (typeof ref.value === "string") return { type: "string", kind: "string" };
+        if (typeof ref.value === "boolean") return { type: "bool", kind: "boolean" };
+        if (!Number.isSafeInteger(ref.value)) return { type: "double", kind: "number" };
+        // As the stubs write a whole literal, in a `long`.
+        return { type: "long", kind: "number" };
+      }
       if (ref.kind === "scalar") {
         const mapped = mapScalar(ref.name);
         if (!mapped || mapped.attributes.length) return undefined;
