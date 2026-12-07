@@ -262,8 +262,9 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | Enum or literals of whole numbers | `enum : long`; undeclared numbers are refused |
 | `"a" \| "b" \| string` | A record struct with known values that accepts any string |
 | Union of two or more cases holding unions or enums, all strings or all whole numbers | As if every value were written in it, each once ([ADR 0114](decisions/0114-flatten-unions-of-values.md)) |
-| Union of types that differ in JSON, such as `string \| int32` | A C# `union` |
-| Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has |
+| Union of types that differ in JSON, such as `string \| int32` | A C# `union`. A literal in one that mixes kinds of value is held as its kind of value, and a whole number and a fraction are told apart by the number ([ADR 0159](decisions/0159-hold-mixed-unions-by-kind-of-value.md)) |
+| Literals of numbers with fractions | A record struct of `double` with each value as a member |
+| Union of models | A C# `union` with a classifier that recognizes each model by a required property only it has, or an optional one that is there. One may have neither, and is taken last |
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)). With more than one discriminator in a hierarchy, each of those models has a nested converter that picks the derived model by its discriminator, and each model writes its values itself ([ADR 0158](decisions/0158-read-nested-discriminators-with-a-converter.md)) |
 
@@ -273,7 +274,7 @@ ASP.NET Core leaves out a cookie holding a bare comma. Every cookie an operation
 
 The generated JSON setup lets the discriminator appear in any position. A payload without a discriminator for an abstract base throws `NotSupportedException` rather than `JsonException`; both servers answer it with 400.
 
-Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
+Not generated, and reported as errors: empty or mixed enums, unions whose cases look the same in JSON (two strings, or two whole numbers) or need a converter, open sets of numbers, default union variants, and discriminated models without a value.
 
 ## Naming
 

@@ -411,8 +411,10 @@ export function renderModels(
       (property.default !== undefined && held.kind === "named"
         ? memberOf(held.id, property.default)
         : undefined);
+    // An optional property of one value is left out until it is set: its type allows only the
+    // value, and does not give it.
     initial ??=
-      property.type.kind === "literal"
+      property.type.kind === "literal" && !property.optional
         ? literal(property.type.text ?? property.type.value, type.scalar)
         : undefined;
     const constant =
@@ -603,6 +605,12 @@ export function renderModels(
         if (item?.type === "byte") return undefined;
         return item && { type: `${item.type}[]`, kind: "array", element: item };
       }
+      // A literal is held as its kind of value; the value itself is not checked.
+      if (ref.kind === "literal") {
+        if (typeof ref.value === "string") return { type: "string", kind: "string" };
+        if (typeof ref.value === "boolean") return { type: "bool", kind: "boolean" };
+        return { type: Number.isInteger(ref.value) ? "long" : "double", kind: "number" };
+      }
       if (ref.kind !== "named") return undefined;
       const type = model.types.get(ref.id)!;
       if (type.kind === "scalar") {
@@ -615,7 +623,11 @@ export function renderModels(
       if (type.kind === "model") return { type: text, kind: "object", model: type };
       const shape = shapeOf(type, name.name);
       if (!shape || shape.kind === "union") return undefined;
-      return { type: text, kind: shape.kind === "enum" && shape.numeric ? "number" : "string" };
+      return {
+        type: text,
+        kind:
+          shape.kind === "floats" || (shape.kind === "enum" && shape.numeric) ? "number" : "string",
+      };
     },
   };
   const choiceFiles = [...model.types.values()]

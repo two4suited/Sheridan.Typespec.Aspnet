@@ -52,7 +52,9 @@ Only models used by an operation are generated.
 | `"small" \| "large" \| string` | A record struct: `Size.Small`, or any other string |
 | A union holding unions or enums beside other values, all strings or all numbers, such as `union State { "moving", Done, string }` | One `enum` or record struct with every value |
 | `string \| int32` | `union Id(string, int)` |
-| `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own |
+| A union mixing literals with other values, such as `Cat \| "a" \| int32 \| boolean` | A C# union holding each literal as its kind of value, so the literal itself is not checked ([ADR 0159](/decisions/0159-hold-mixed-unions-by-kind-of-value/)). A whole number and a fraction are told apart by the number |
+| `1.5 \| 2.25` | A record struct of `double` with each value as a member; others are refused |
+| `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own, or an optional one that is there. One model may have neither, and is taken when no other is recognized |
 | `@discriminated` union | A C# union read by its discriminator. In an envelope it is a JSON body, even with a string case, unless you [name a content type](/models/#bodies-that-are-unions) |
 | A union holding itself through a model | Refused while [`openapi`](/options/) is on, as [the document cannot describe it](/diagnostics/) |
 | `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A hierarchy in which a model derives from another and declares a discriminator of its own is read through converters, one for each model that declares one ([ADR 0158](/decisions/0158-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
@@ -98,7 +100,7 @@ if (patch.Name.IsSet)
 | In TypeSpec | In C# |
 |---|---|
 | A required property | A `required` property: reading JSON without it fails |
-| An optional property | A nullable property, left out of JSON when empty, or its default value |
+| An optional property | A nullable property, left out of JSON when empty, or its default value. One of a single literal type, such as `a?: "x"`, has no default unless the spec gives it |
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |

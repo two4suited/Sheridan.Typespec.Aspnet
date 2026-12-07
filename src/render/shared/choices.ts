@@ -29,6 +29,8 @@ export interface Choice {
 export type Shape =
   | { kind: "enum"; numeric: boolean; choices: Choice[] }
   | { kind: "open"; choices: Choice[] }
+  /** A closed set of numbers with fractions, which an enum cannot hold. */
+  | { kind: "floats"; choices: Choice[] }
   | { kind: "union" };
 
 // Names every record struct already has, plus the two this emitter adds to open sets.
@@ -44,6 +46,11 @@ const openMembers = [
   "ToString",
   "Value",
 ];
+
+/** A C# double for a number. */
+function double(value: number): string {
+  return Number.isInteger(value) ? `${value}.0` : String(value);
+}
 
 function choices(
   typeName: string,
@@ -87,17 +94,25 @@ export function shapeOf(type: TypeDeclaration, typeName: string): Shape | undefi
   if (literals.length === type.variants.length && literals.length > 0 && (text || numeric)) {
     return { kind: "enum", numeric, choices: choices(typeName, literals) };
   }
+  if (
+    literals.length === type.variants.length &&
+    literals.length > 0 &&
+    literals.every((literal) => typeof literal.value === "number")
+  ) {
+    return { kind: "floats", choices: choices(typeName, literals, openMembers) };
+  }
   // `"a" | "b" | string`: known values, with any other allowed.
   const open = others.length === 1 && others[0].type.kind === "scalar" ? others[0].type : undefined;
   if (literals.length > 0 && text && open?.name === "string") {
     return { kind: "open", choices: choices(typeName, literals, openMembers) };
   }
-  return literals.length === 0 ? { kind: "union" } : undefined;
+  // Anything else is a union of the kinds of value it holds, a literal as its kind of value.
+  return { kind: "union" };
 }
 
 /** The member of an enum or open set holding a value. */
 export function memberFor(shape: Shape | undefined, value: unknown): string | undefined {
-  if (!shape || shape.kind === "union") return undefined;
+  if (!shape || shape.kind === "union" || shape.kind === "floats") return undefined;
   return shape.choices.find((choice) => choice.value === value)?.name;
 }
 
@@ -203,6 +218,37 @@ export function renderChoice(
       `    public static ${self} From(string value) => new(value);`,
       "}",
     ];
+  } else if (shape.kind === "floats") {
+    lines = [
+      ...head,
+      `[${attribute}.JsonConverter(typeof(${serialization}.FloatSetConverter<${self}>))]`,
+      `public readonly record struct ${name.name}(double Value) : ${serialization}.IFloatSet<${self}>`,
+      "{",
+      ...shape.choices.map(
+        (choice) =>
+          `${docComment(choice.doc, "    ")
+            .map((line) => `${line}\n`)
+            .join(
+              "",
+            )}    public static ${self} ${choice.name} => new(${double(choice.value as number)});`,
+      ),
+      "",
+      `    public static bool TryFrom(double value, out ${self} result)`,
+      "    {",
+      "        switch (value)",
+      "        {",
+      ...shape.choices.flatMap((choice) => [
+        `            case ${double(choice.value as number)}:`,
+        `                result = ${choice.name};`,
+        "                return true;",
+      ]),
+      "            default:",
+      "                result = default;",
+      "                return false;",
+      "        }",
+      "    }",
+      "}",
+    ];
   } else {
     const union = type as UnionDeclaration;
     const cases: UnionCase[] = [];
@@ -214,6 +260,15 @@ export function renderChoice(
         );
       }
       cases.push({ ...found, ...(union.discriminator && { tag: variant.name }) });
+    }
+    // Literals, and scalars with the same C# type, are one case: what a union holds is its kind
+    // of value, and a literal's own value is not checked.
+    if (!union.discriminator) {
+      const seen = new Set<string>();
+      const unique = cases.filter(
+        (c) => c.kind === "object" || (!seen.has(c.type) && !!seen.add(c.type)),
+      );
+      cases.splice(0, cases.length, ...unique);
     }
     if (new Set(cases.map((c) => c.type)).size !== cases.length) {
       return refuse("union whose cases share a C# type");
@@ -255,12 +310,19 @@ export function renderChoice(
     } else {
       const objects = cases.filter((c) => c.kind === "object");
       const kinds = cases.filter((c) => c.kind !== "object").map((c) => c.kind);
-      if (new Set(kinds).size !== kinds.length) {
+      // A whole number and a fraction look the same only when both are numbers of one sort.
+      const numbers = cases.filter((c) => c.kind === "number");
+      const integral = numbers.filter((c) => /^(s?byte|u?(short|int|long))$/.test(c.type));
+      const split = numbers.length === 2 && integral.length === 1;
+      if (
+        new Set(kinds).size !== kinds.length &&
+        !(split && kinds.length - 1 === new Set(kinds).size)
+      ) {
         return refuse("union whose cases look the same in JSON");
       }
       // With ASP.NET's usual options a number may be written as a string, so say which is which.
       const scalarClash = kinds.includes("string") && kinds.includes("number");
-      if (objects.length < 2 && !scalarClash) {
+      if (objects.length < 2 && !scalarClash && !split) {
         lines = [...head, declaration];
       } else {
         // Each object needs a required property that no other has, to be recognized by.
@@ -272,18 +334,23 @@ export function renderChoice(
           }
           return found;
         };
-        const marks = objects.map((c) =>
+        // A property that only this object has tells it apart, if it is required, or if it is
+        // there. One object may have none, and is taken when no other is recognized.
+        const unique = (c: UnionCase, required: boolean) =>
           properties(c).find(
             (p) =>
-              !p.optional &&
+              p.optional !== required &&
               objects.every(
                 (o) => o === c || !properties(o).some((other) => other.wireName === p.wireName),
               ),
-          ),
-        );
+          );
+        const marks = objects.map((c) => unique(c, true) ?? unique(c, false));
         if (
           objects.length > 1 &&
-          (marks.includes(undefined) || objects.some((c) => c.model?.additionalProperties))
+          (marks.filter((mark) => mark === undefined).length > 1 ||
+            // What is recognized by an optional property needs one to be taken without it.
+            (marks.some((mark) => mark?.optional) && !marks.includes(undefined)) ||
+            objects.some((c) => c.model?.additionalProperties))
         ) {
           return refuse("union of objects that cannot be told apart; add a discriminator");
         }
@@ -308,8 +375,17 @@ export function renderChoice(
           `        ${json}.JsonSerializerOptions options) =>`,
           `        static (ref ${json}.Utf8JsonReader reader) =>`,
           "        {",
+          ...(split
+            ? [
+                `            if (reader.TokenType == ${token}.Number)`,
+                "            {",
+                "                var number = reader;",
+                `                return number.TryGetInt64(out _) ? typeof(${integral[0].type}) : typeof(${numbers.find((c) => c !== integral[0])!.type});`,
+                "            }",
+              ]
+            : []),
           ...cases
-            .filter((c) => c.kind !== "object")
+            .filter((c) => c.kind !== "object" && !(split && c.kind === "number"))
             .flatMap((c) =>
               tokens[c.kind].map(
                 (t) =>
@@ -327,10 +403,17 @@ export function renderChoice(
                 "            {",
                 "                var copy = reader;",
                 `                using var document = ${json}.JsonDocument.ParseValue(ref copy);`,
-                ...objects.map(
-                  (c, i) =>
-                    `                if (document.RootElement.TryGetProperty(${stringLiteral(marks[i]!.wireName)}, out _)) return typeof(${c.type});`,
-                ),
+                ...objects
+                  .map((c, i) => ({ c, mark: marks[i] }))
+                  .filter(({ mark }) => mark)
+                  .sort((a, b) => Number(a.mark!.optional) - Number(b.mark!.optional))
+                  .map(
+                    ({ c, mark }) =>
+                      `                if (document.RootElement.TryGetProperty(${stringLiteral(mark!.wireName)}, out _)) return typeof(${c.type});`,
+                  ),
+                ...objects
+                  .filter((_, i) => !marks[i])
+                  .map((c) => `                return typeof(${c.type});`),
                 "            }",
                 "",
               ]

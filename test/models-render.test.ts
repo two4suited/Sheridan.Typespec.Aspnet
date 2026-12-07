@@ -252,8 +252,6 @@ describe("model files", () => {
     ],
     ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
     ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
-    ['union U { "a", int32 } model Widget { u: U; }', "unsupported-type"],
-    ["union U { int32, float64 } model Widget { u: U; }", "unsupported-type"],
     [
       "model A { x?: string; } model B { y?: string; } union U { A, B } model Widget { u: U; }",
       "unsupported-type",
@@ -273,6 +271,46 @@ describe("model files", () => {
 
     expectDiagnostics(diagnostics, { code: `sheridan-typespec-aspnet/${diagnostic}` });
     expect(result.outputs).toEqual({});
+  });
+
+  it("holds a literal of a mixed union as its kind of value", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model Cat { lives: int32; }
+      union U { Cat, "a", 2, 3.5, true }
+      model Widget { u: U; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain("public union U(global::Demo.Cat, string, long, double, bool);");
+    // A whole number goes to the whole-number case, and a fraction to the other.
+    expect(union).toContain("number.TryGetInt64(out _) ? typeof(long) : typeof(double)");
+  });
+
+  it("writes a set of numbers with fractions as a record struct of them", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union Ratio { 1.5, 2.25 }
+      model Widget { ratio: Ratio; }
+      op read(): Widget;
+    `);
+
+    const ratio = getFile(outputs, "Ratio.cs");
+    expect(ratio).toContain("FloatSetConverter<global::Demo.Ratio>");
+    expect(ratio).toContain("case 2.25:");
+  });
+
+  it("recognizes the object with no property of its own by the others missing", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model A { kind: "k"; start: string; }
+      model B { kind: "k"; start: utcDateTime; end?: utcDateTime; }
+      union U { A, B }
+      model Widget { u: U; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain('TryGetProperty("end", out _)) return typeof(global::Demo.B);');
+    expect(union).toContain("return typeof(global::Demo.A);");
   });
 
   it("warns once however many body shapes hold the property", async () => {

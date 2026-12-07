@@ -674,6 +674,42 @@ public sealed class OpenStringConverter<T> : JsonConverter<T>
         writer.WriteStringValue(value.Value);
 }
 
+/// <summary>A number with known values only, which an enum cannot hold when they have fractions.</summary>
+public interface IFloatSet<TSelf>
+    where TSelf : IFloatSet<TSelf>
+{
+    double Value { get; }
+
+    static abstract bool TryFrom(double value, out TSelf result);
+}
+
+/// <summary>Numbers with known values. Others are refused.</summary>
+public sealed class FloatSetConverter<T> : JsonConverter<T>
+    where T : IFloatSet<T>
+{
+    public override T Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number
+            && T.TryFrom(reader.GetDouble(), out var value))
+        {
+            return value;
+        }
+
+        throw new JsonException($"Expected a value of {typeof(T).Name}.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        if (!T.TryFrom(value.Value, out _))
+        {
+            throw new JsonException($"Not a value of {typeof(T).Name}.");
+        }
+
+        writer.WriteNumberValue(value.Value);
+    }
+}
+
 /// <summary>Lets validation look inside a merge-patch property, or an encoded body.</summary>
 public interface IOptionalValue
 {

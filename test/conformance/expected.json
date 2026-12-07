@@ -81,31 +81,6 @@
         "Type_Model_Inheritance_SingleDiscriminator_getMissingDiscriminator",
         "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
       ]
-    },
-    "type/property/additional-properties": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union of objects that cannot be told apart; add a discriminator."
-      ]
-    },
-    "type/property/optionality": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/property/value-types": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "versioning/removed": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON."
-      ]
     }
   },
   "minimal": {
@@ -189,31 +164,6 @@
       "failed": [
         "Type_Model_Inheritance_SingleDiscriminator_getMissingDiscriminator",
         "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
-      ]
-    },
-    "type/property/additional-properties": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union of objects that cannot be told apart; add a discriminator."
-      ]
-    },
-    "type/property/optionality": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/property/value-types": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "versioning/removed": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON."
       ]
     }
   }

@@ -139,6 +139,7 @@ union Loose {
 }
 
 model Holder {
+  readings?: Readings;
   freight?: Freight;
   loose?: Loose;
   shape?: Shape;
@@ -207,4 +208,43 @@ interface Garages {
 @route("/echo")
 interface Echoes {
   @post echo(@body body: Wrapped): Wrapped;
+}
+
+/** Numbers with fractions, which no enum can hold. */
+union Ratio {
+  1.5,
+  2.25,
+}
+
+/** Literals with other kinds of value are held as their kind of value. */
+union Mixed {
+  Cat,
+  "a",
+  2,
+  3.5,
+  true,
+}
+
+model Dated {
+  kind: "span";
+  start: string;
+}
+
+model Ranged {
+  kind: "span";
+  start: utcDateTime;
+  end?: utcDateTime;
+}
+
+/** Told apart by the optional end, the other being taken when it is missing. */
+union Span {
+  Dated,
+  Ranged,
+}
+
+model Readings {
+  ratio: Ratio;
+  mixed: Mixed;
+  span: Span;
+  note?: "fixed";
 }

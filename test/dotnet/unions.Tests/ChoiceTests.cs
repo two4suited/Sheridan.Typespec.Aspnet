@@ -87,6 +87,50 @@ public class ChoiceTests
         Assert.Equal("\"a\"", Write(new Id("a")));
     }
 
+    [Theory]
+    [InlineData("1.5", "1.5")]
+    [InlineData("2.25", "2.25")]
+    public void ReadsAndWritesASetOfNumbersWithFractions(string json, string written) =>
+        Assert.Equal(written, Write(Read<Ratio>(json)));
+
+    [Theory]
+    [InlineData("3")]
+    [InlineData("\"1.5\"")]
+    public void RefusesANumberOutsideASetOfNumbers(string json) =>
+        Assert.Throws<JsonException>(() => Read<Ratio>(json));
+
+    [Theory]
+    [InlineData("\"a\"")]
+    [InlineData("2")]
+    [InlineData("3.5")]
+    [InlineData("true")]
+    [InlineData("""{"lives":9}""")]
+    public void HoldsEachKindOfValueOfAMixedUnion(string json) =>
+        Assert.Equal(json, Write(Read<Mixed>(json)));
+
+    [Fact]
+    public void TellsAWholeNumberFromAFraction()
+    {
+        Assert.IsType<long>(Read<Mixed>("2").Value);
+        Assert.IsType<double>(Read<Mixed>("3.5").Value);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"span","start":"x"}""", typeof(Dated))]
+    [InlineData("""{"kind":"span","start":"2021-01-01T00:00:00Z"}""", typeof(Dated))]
+    [InlineData("""{"kind":"span","start":"2021-01-01T00:00:00Z","end":"2021-01-02T00:00:00Z"}""", typeof(Ranged))]
+    public void TakesTheModelWithNoPropertyOfItsOwnLast(string json, Type expected) =>
+        Assert.IsType(expected, Read<Span>(json).Value);
+
+    [Fact]
+    public void LeavesAnOptionalLiteralOutUntilItIsSet()
+    {
+        var readings = Read<Readings>("""{"ratio":1.5,"mixed":"a","span":{"kind":"span","start":"x"}}""");
+
+        Assert.Null(readings.Note);
+        Assert.DoesNotContain("note", Write(readings));
+    }
+
     [Fact]
     public void DiscriminatedUnionsFollowTheirEnvelope()
     {
