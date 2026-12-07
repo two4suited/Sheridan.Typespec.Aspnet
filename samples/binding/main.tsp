@@ -1,7 +1,9 @@
 // Compiled so that the .NET tests in test/dotnet/binding.Tests can see what a service receives.
 import "@typespec/http";
+import "@typespec/xml";
 
 using Http;
+using TypeSpec.Xml;
 
 @service
 @useAuth(NoAuth)
@@ -99,6 +101,30 @@ model Written {
   @visibility(Lifecycle.Create) name: string;
 }
 
+@name("XmlShelf")
+model Shelf {
+  @attribute @name("shelf-id") id: int32;
+
+  @name("Label")
+  label: string;
+
+  @unwrapped
+  note?: string;
+
+  @name("AllBooks")
+  books: Book[];
+
+  @unwrapped
+  tags: string[];
+
+  empty: Book[];
+}
+
+@name("XmlBook")
+model Book {
+  title: string;
+}
+
 @route("/echo")
 interface Echo {
   @route("/order")
@@ -121,6 +147,10 @@ interface Echo {
     @header contentType: "application/xml" | "application/x-www-form-urlencoded",
     @body pet: Pet,
   ): void;
+
+  @route("/shelf")
+  @post
+  shelf(@header contentType: "application/xml", @body shelf: Shelf): void;
 
   @route("/node")
   @post

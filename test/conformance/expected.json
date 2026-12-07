@@ -34,15 +34,45 @@
       "generate": ["unsupported-type: This type cannot be generated: multipart body."]
     },
     "payload/pageable": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: response body sent as application/xml."
+      "failed": [
+        "Payload_Pageable_ServerDrivenPagination_AlternateInitialVerb_post",
+        "Payload_Pageable_ServerDrivenPagination_ContinuationToken_requestHeaderResponseHeader",
+        "Payload_Pageable_ServerDrivenPagination_ContinuationToken_requestQueryResponseHeader",
+        "Payload_Pageable_ServerDrivenPagination_link",
+        "Payload_Pageable_ServerDrivenPagination_linkString",
+        "Payload_Pageable_ServerDrivenPagination_nestedLink",
+        "Payload_Pageable_XmlPagination_listWithContinuation",
+        "Payload_Pageable_XmlPagination_listWithNextLink"
       ]
     },
     "payload/xml": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: @typespec/xml decorator in a form or XML body.",
-        "unsupported-type: This type cannot be generated: XML name \"SimpleModelData\" from @encodedName in a form or XML body.",
-        "unsupported-type: This type cannot be generated: response body sent as application/xml."
+      "failed": [
+        "Payload_Xml_ModelWithArrayOfModelValue_get",
+        "Payload_Xml_ModelWithAttributesValue_get",
+        "Payload_Xml_ModelWithDatetimeValue_get",
+        "Payload_Xml_ModelWithDictionaryValue_get",
+        "Payload_Xml_ModelWithEmptyArrayValue_get",
+        "Payload_Xml_ModelWithEncodedNamesValue_get",
+        "Payload_Xml_ModelWithEnumValue_get",
+        "Payload_Xml_ModelWithNamespaceOnPropertiesValue_get",
+        "Payload_Xml_ModelWithNamespaceValue_get",
+        "Payload_Xml_ModelWithNestedModelValue_get",
+        "Payload_Xml_ModelWithOptionalFieldValue_get",
+        "Payload_Xml_ModelWithRenamedArraysValue_get",
+        "Payload_Xml_ModelWithRenamedAttributeValue_get",
+        "Payload_Xml_ModelWithRenamedFieldsValue_get",
+        "Payload_Xml_ModelWithRenamedNestedModelValue_get",
+        "Payload_Xml_ModelWithRenamedPropertyValue_get",
+        "Payload_Xml_ModelWithRenamedUnwrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithRenamedWrappedAndItemModelArrayValue_get",
+        "Payload_Xml_ModelWithRenamedWrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithSimpleArraysValue_get",
+        "Payload_Xml_ModelWithTextValue_get",
+        "Payload_Xml_ModelWithUnwrappedArrayValue_get",
+        "Payload_Xml_ModelWithUnwrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithWrappedPrimitiveCustomItemNamesValue_get",
+        "Payload_Xml_SimpleModelValue_get",
+        "Payload_Xml_XmlErrorValue_get"
       ]
     },
     "server/versions/versioned": {
@@ -126,15 +156,45 @@
       "generate": ["unsupported-type: This type cannot be generated: multipart body."]
     },
     "payload/pageable": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: response body sent as application/xml."
+      "failed": [
+        "Payload_Pageable_ServerDrivenPagination_AlternateInitialVerb_post",
+        "Payload_Pageable_ServerDrivenPagination_ContinuationToken_requestHeaderResponseHeader",
+        "Payload_Pageable_ServerDrivenPagination_ContinuationToken_requestQueryResponseHeader",
+        "Payload_Pageable_ServerDrivenPagination_link",
+        "Payload_Pageable_ServerDrivenPagination_linkString",
+        "Payload_Pageable_ServerDrivenPagination_nestedLink",
+        "Payload_Pageable_XmlPagination_listWithContinuation",
+        "Payload_Pageable_XmlPagination_listWithNextLink"
       ]
     },
     "payload/xml": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: @typespec/xml decorator in a form or XML body.",
-        "unsupported-type: This type cannot be generated: XML name \"SimpleModelData\" from @encodedName in a form or XML body.",
-        "unsupported-type: This type cannot be generated: response body sent as application/xml."
+      "failed": [
+        "Payload_Xml_ModelWithArrayOfModelValue_get",
+        "Payload_Xml_ModelWithAttributesValue_get",
+        "Payload_Xml_ModelWithDatetimeValue_get",
+        "Payload_Xml_ModelWithDictionaryValue_get",
+        "Payload_Xml_ModelWithEmptyArrayValue_get",
+        "Payload_Xml_ModelWithEncodedNamesValue_get",
+        "Payload_Xml_ModelWithEnumValue_get",
+        "Payload_Xml_ModelWithNamespaceOnPropertiesValue_get",
+        "Payload_Xml_ModelWithNamespaceValue_get",
+        "Payload_Xml_ModelWithNestedModelValue_get",
+        "Payload_Xml_ModelWithOptionalFieldValue_get",
+        "Payload_Xml_ModelWithRenamedArraysValue_get",
+        "Payload_Xml_ModelWithRenamedAttributeValue_get",
+        "Payload_Xml_ModelWithRenamedFieldsValue_get",
+        "Payload_Xml_ModelWithRenamedNestedModelValue_get",
+        "Payload_Xml_ModelWithRenamedPropertyValue_get",
+        "Payload_Xml_ModelWithRenamedUnwrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithRenamedWrappedAndItemModelArrayValue_get",
+        "Payload_Xml_ModelWithRenamedWrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithSimpleArraysValue_get",
+        "Payload_Xml_ModelWithTextValue_get",
+        "Payload_Xml_ModelWithUnwrappedArrayValue_get",
+        "Payload_Xml_ModelWithUnwrappedModelArrayValue_get",
+        "Payload_Xml_ModelWithWrappedPrimitiveCustomItemNamesValue_get",
+        "Payload_Xml_SimpleModelValue_get",
+        "Payload_Xml_XmlErrorValue_get"
       ]
     },
     "server/versions/versioned": {

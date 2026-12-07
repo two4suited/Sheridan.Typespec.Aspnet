@@ -89,14 +89,17 @@ A body may declare JSON, `application/x-www-form-urlencoded` and XML (`applicati
 
 | Value | In a form | In XML |
 |---|---|---|
-| Property | A field of the property's JSON name | A child element of that name; the outermost element may have any name |
-| List | The field repeated | The element repeated. A list that is the whole body, or is in another list, holds an element of any name for each item |
+| Property | A field of the property's JSON name | A child element of its XML name: the name `@name` or `@encodedName("application/xml", ...)` gives it, or its own. `@attribute` makes it an attribute, and `@ns` puts it in a namespace. The outermost element may have any name when read |
+| List | The field repeated | An element of the property's name holding an element for each item (`<colors><string>red</string></colors>`), or, with `@unwrapped`, an element of the name for each item. Items repeated in elements of the property's name are read too. A list that is the whole body, or is in another list, holds an element of any name for each item |
+| Text | Not applicable | An `@unwrapped` property that is not a list or model is the text of the element |
 | Model or dictionary | The body's fields; one inside it is written as JSON | Child elements, named by property or key |
 | Required list that is not sent | Empty | Empty |
 
 Fields, elements and attributes the spec does not declare are ignored. XML with a document type, or with elements more than 64 below the outermost, is refused with `400`, and XML over 4 MB with `413`. Forms have the limits ASP.NET Core sets, and their field names are merged without regard to case, keeping the first spelling. Neither format can send `null`.
 
-Reported as errors: a form body that is not a model or dictionary, unions whose cases are not written alike, `@discriminated` unions, tuples, merge patches, `@typespec/xml` decorators and XML names set with `@encodedName`. A `string` or `bytes` body sent only as XML is read whole, as text and byte bodies are.
+A response body sent only as XML is written the same way, from the JSON the generated converters make: the outermost element is named for the model, a namespace has its prefix declared on the element, and an empty list is an empty element ([ADR 0161](/decisions/0161-name-and-lay-out-xml-by-the-xml-decorators/)). `@typespec/xml` is used when your spec loads it. A response of one body that offers both JSON and XML is reported as an error. The XML is written with the generated JSON settings, not changes a host makes to the HTTP JSON options. A dictionary key is an element name, with characters XML cannot hold encoded (`bad key` is `bad_x0020_key`), and a character XML cannot carry is written as U+FFFD. An element is read by its XML name, not its JSON name.
+
+Reported as errors: a form body that is not a model or dictionary, unions whose cases are not written alike, `@discriminated` unions, tuples and merge patches, in a form or XML body. A `string` or `bytes` body sent only as XML is read whole, as text and byte bodies are.
 
 Any website can make a browser send a form to your server, so these operations [refuse cross-site requests](#cross-site-requests).
 

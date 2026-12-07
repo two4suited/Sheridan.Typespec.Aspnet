@@ -190,7 +190,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     operations.some(({ operation }) => protectedOperations.has(operation)),
   );
   if (controllers) {
-    const respond = actionResultWriter(context.program, model, options.rootNamespace, headers);
+    const respond = actionResultWriter(
+      context.program,
+      model,
+      options.rootNamespace,
+      headers,
+      shapes,
+    );
     files.push(
       ...renderControllers(options.rootNamespace, names.services, routing, (service, index) => {
         const { found, binding } = read(service, index);
@@ -205,7 +211,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       }),
     );
   } else {
-    const respond = resultWriter(context.program, model, options.rootNamespace, headers);
+    const respond = resultWriter(context.program, model, options.rootNamespace, headers, shapes);
     files.push(
       ...renderEndpoints(
         options.rootNamespace,

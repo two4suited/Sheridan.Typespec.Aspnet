@@ -2,6 +2,7 @@
 import type { Program } from "@typespec/compiler";
 import type { ApiModel } from "../../model/types.js";
 import type { HeaderWriter } from "../shared/headers.js";
+import type { BodyShapes } from "../shared/body-formats.js";
 import { arm, responseWriter, type ResultMaker } from "../shared/responses.js";
 import type { ServiceContract } from "../shared/services.js";
 import { stringLiteral } from "../shared/writer.js";
@@ -64,6 +65,7 @@ export function resultWriter(
   model: ApiModel,
   rootNamespace: string,
   headers: HeaderWriter,
+  shapes: BodyShapes,
 ) {
   const responses = `global::${rootNamespace}.Responses`;
 
@@ -102,7 +104,7 @@ export function resultWriter(
       return { type, expression: `new ${type}(${code}, ${body}, ${stringLiteral(contentType)})` };
     },
   };
-  const respond = responseWriter(program, model, rootNamespace, headers, maker);
+  const respond = responseWriter(program, model, rootNamespace, headers, maker, shapes);
 
   /** Maps every case of an operation. `value` and `context` are free names in the handler. */
   return function map(
