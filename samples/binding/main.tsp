@@ -29,6 +29,23 @@ model Widget {
   name: string;
 }
 
+/** A model written as one parameter, as pairs of its properties and values. */
+model Pair {
+  field: string;
+  value?: int32;
+}
+
+/** A number with a limit, which each value of a record must meet. */
+@maxValue(10)
+scalar Small extends int32;
+
+/** A model whose properties have limits. */
+model Named {
+  @minLength(2) name: string;
+  @maxValue(9) size?: int32;
+  @encodedName("application/json", "wire-id") id?: int32;
+}
+
 /** Lists written as one string, each with another delimiter. */
 model Tagged {
   @encode(ArrayEncoding.pipeDelimited) tags: string[];
@@ -212,6 +229,38 @@ interface Echo {
     @header("x-pipes") @encode(ArrayEncoding.pipeDelimited) piped?: string[],
   ): void;
   @route("/delimited-body") @post delimitedBody(@body body: Tagged): void;
+  // Records and models, with each expansion.
+  @route("/record-simple/{rec}") @get recordSimple(@path rec: Record<int32>): void;
+  @route("/record-simple-exploded/{rec*}") @get recordSimpleExploded(
+    @path rec: Record<int32>,
+  ): void;
+  @route("/record-label{.rec}") @get recordLabel(@path rec: Record<int32>): void;
+  @route("/record-label-exploded{.rec*}") @get recordLabelExploded(@path rec: Record<int32>): void;
+  @route("/record-matrix{;rec}") @get recordMatrix(@path rec: Record<int32>): void;
+  @route("/record-matrix-exploded{;rec*}") @get recordMatrixExploded(
+    @path rec: Record<int32>,
+  ): void;
+  @route("/record-path{/rec}") @get recordPath(@path rec: Record<int32>): void;
+  @route("/record-path-exploded{/rec*}") @get recordPathExploded(@path rec: Record<int32>): void;
+  @route("/path-list{/ids*}") @get pathList(@path ids: int32[]): void;
+  @route("/model-label-exploded{.pair*}") @get modelLabelExploded(@path pair: Pair): void;
+  @route("/model-simple/{pair}") @get modelSimple(@path pair: Pair): void;
+  @route("/record-query{?rec}") @get recordQuery(@query rec?: Record<int32>): void;
+  @route("/record-query-exploded{?rec*}") @get recordQueryExploded(@query rec: Record<int32>): void;
+  @route("/model-query{?pair}") @get modelQuery(@query pair: Pair): void;
+  @route("/model-query-exploded{?pair*}") @get modelQueryExploded(
+    @query pair: Pair,
+    @query other?: string,
+  ): void;
+  @route("/record-text-matrix{;rec*}") @get recordTextMatrix(@path rec: Record<string>): void;
+  // The limits of what a record's values and a model's properties are, which are checked.
+  @route("/record-limited{?rec}") @get recordLimited(@query rec: Record<Small>): void;
+  @route("/record-limited-exploded{?rec*}") @get recordLimitedExploded(
+    @query rec: Record<Small>,
+  ): void;
+  @route("/model-limited{?named}") @get modelLimited(@query named: Named): void;
+  @route("/model-limited-exploded{?named*}") @get modelLimitedExploded(@query named: Named): void;
+  @route("/model-limited-simple/{named}") @get modelLimitedSimple(@path named: Named): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 
   @route("/base64url")

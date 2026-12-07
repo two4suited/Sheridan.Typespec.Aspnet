@@ -193,6 +193,8 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                 parameter.Style = described.Style switch
                 {
                     "label" => ParameterStyle.Label,
+                    "form" => ParameterStyle.Form,
+                    "simple" => ParameterStyle.Simple,
                     "spaceDelimited" => ParameterStyle.SpaceDelimited,
                     "pipeDelimited" => ParameterStyle.PipeDelimited,
                     _ => ParameterStyle.Matrix,
@@ -802,8 +804,10 @@ const UNPREFIX = `
                 key = parameter.Style switch
                 {
                     ParameterStyle.Label => key.Replace($".{{{parameter.Name}}}", $"{{{parameter.Name}}}"),
-                    ParameterStyle.Matrix => key.Replace(
-                        $";{parameter.Name}={{{parameter.Name}}}", $"{{{parameter.Name}}}"),
+                    // An exploded record or model has no name of its own to write.
+                    ParameterStyle.Matrix => key
+                        .Replace($";{parameter.Name}={{{parameter.Name}}}", $"{{{parameter.Name}}}")
+                        .Replace($";{{{parameter.Name}}}", $"{{{parameter.Name}}}"),
                     _ => key,
                 };
             }

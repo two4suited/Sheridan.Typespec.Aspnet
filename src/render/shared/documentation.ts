@@ -174,9 +174,18 @@ export function documentationWriter(
               "ArrayEncoding.pipeDelimited": "pipeDelimited",
             }[input.encoding?.name ?? ""]
           : undefined;
-      const styled =
-        delimited !== undefined ||
-        (input.in === "path" && (input.style === "label" || input.style === "matrix"));
+      // A record or model is written as pairs, which its style and explode say how.
+      let inner = input.type;
+      while (inner.kind === "nullable") inner = inner.type;
+      const object =
+        inner.kind === "record" ||
+        (inner.kind === "named" && model.types.get(inner.id)?.kind === "model");
+      const prefixed = input.in === "path" && (input.style === "label" || input.style === "matrix");
+      // OpenAPI 3 has no style "path": such a value is written as a simple one.
+      const style =
+        delimited ??
+        (prefixed ? input.style : object ? (input.in === "query" ? "form" : "simple") : undefined);
+      const styled = style !== undefined;
       const said = shown && !declared?.attributes?.length && !unsaid && !styled;
       if (said && !written && fallback === undefined) return [];
       const reference = isReference(model, input.type);
@@ -186,9 +195,7 @@ export function documentationWriter(
         ...(shown ? [] : [`Type: ${typeOf(plain, reference)}`]),
         ...(input.optional || input.default !== undefined ? [] : ["Required: true"]),
         ...(written ? [`Encoded: ${stringLiteral(written)}`] : []),
-        ...(styled
-          ? [`Style: ${stringLiteral(delimited ?? input.style!)}`, `Explode: ${input.explode}`]
-          : []),
+        ...(styled ? [`Style: ${stringLiteral(style)}`, `Explode: ${input.explode}`] : []),
         ...(fallback === undefined
           ? []
           : [

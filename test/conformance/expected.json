@@ -45,12 +45,6 @@
         "unsupported-type: This type cannot be generated: response body sent as application/xml."
       ]
     },
-    "routes": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: model in a parameter.",
-        "unsupported-type: This type cannot be generated: record in a param parameter."
-      ]
-    },
     "server/versions/versioned": {
       "failed": [
         "Server_Versions_Versioned_withPathApiVersion",
@@ -162,12 +156,6 @@
         "unsupported-type: This type cannot be generated: @typespec/xml decorator in a form or XML body.",
         "unsupported-type: This type cannot be generated: XML name \"SimpleModelData\" from @encodedName in a form or XML body.",
         "unsupported-type: This type cannot be generated: response body sent as application/xml."
-      ]
-    },
-    "routes": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: model in a parameter.",
-        "unsupported-type: This type cannot be generated: record in a param parameter."
       ]
     },
     "server/versions/versioned": {

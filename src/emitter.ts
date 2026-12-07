@@ -134,6 +134,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     context.program,
     model,
     options.rootNamespace,
+    names,
     services.typeOf,
     shapes,
     controllers,

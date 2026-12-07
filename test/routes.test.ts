@@ -44,6 +44,15 @@ describe("endpoints", () => {
     ['@route("/a{.x,y}") op read(@path x: string, @path y: string[]): void;', '"/a.{x}.{y}"'],
     ['@route("/a{.x*}") op read(@path x: int32[]): void;', '"/a.{x}"'],
     ['@route("/a{.x}") op read(@path x: float64[]): void;', '"/a.{x}"'],
+    // An exploded record or model has no name of its own to write.
+    ['@route("/a{;m*}") op read(@path m: Record<int32>): void;', '"/a;{m}"'],
+    ['@route("/a{;m}") op read(@path m: Record<int32>): void;', '"/a;m={m}"'],
+    ['@route("/a{.m*}") op read(@path m: Record<int32>): void;', '"/a.{m}"'],
+    // Each part of an exploded path-style value is a segment of its own.
+    ['@route("/a{/p*}") op read(@path p: int32[]): void;', '"/{**p}"'],
+    ['@route("/a{/p*}") op read(@path p: Record<int32>): void;', '"/{**p}"'],
+    ['@route("/a{/p}") op read(@path p: Record<int32>): void;', '"/a/{p}"'],
+    ['@route("/a{/p*}") op read(@path p: string): void;', '"/a/{p}"'],
     // The name is decoded once: "%2541" is the name "m%41", not "mA".
     ['@route("/a{;m%2541}") op read(@path `m%41`: string): void;', ";m%41={m%41}"],
   ])("maps the route of %s", async (code, expected) => {
@@ -64,6 +73,8 @@ describe("endpoints", () => {
     '@route("/a{;x,y*}") op read(@path x: string, @path y: string[]): void;',
     '@route("/a{.x,y*}") op read(@path x: string, @path y: string[]): void;',
     '@route("/a/{x}-{.y*}") op read(@path x: string, @path y: string[]): void;',
+    '@route("/a{.x,y*}") op read(@path x: string, @path y: Record<int32>): void;',
+    '@route("/a{/p*}/b") op read(@path p: Record<int32>): void;',
     '@route("/a/{+rest}/b") op read(rest: string): void;',
     '@route("/a/v{+rest}") op read(rest: string): void;',
   ])("writes nothing for %s", async (code) => {
@@ -130,6 +141,20 @@ describe("endpoints", () => {
     expect(found).toContain("ambiguous-route");
   });
 
+  // ASP.NET Core ranks a catch-all below a route of single segments, so it never clashes (ADR 0151).
+  it("accepts a catch-all beside routes it ranks below", async () => {
+    const { found } = await emit(`
+      interface Parts {
+        @route("/a{/p*}") @get a(@path p: int32[]): void;
+        @route("/b/{id}") @get b(@path id: string): void;
+        @route("/a/{id}") @get d(@path id: string): void;
+        @route("/c") @get c(): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+  });
+
   it("accepts segments whose literal text differs", async () => {
     const { found } = await emit(`
       interface Parts {
@@ -192,7 +217,19 @@ describe("endpoints", () => {
 
 describe("binding", () => {
   it.each([
-    "op read(@query filter: { a: string }): void;",
+    "op read(@query filter: Record<string[]>): void;",
+    "op read(@header filter: Record<int32>): void;",
+    "op read(@cookie filter: Record<int32>): void;",
+    "op read(@query filter: { a: string; b?: int32 = 2 }): void;",
+    "op read(@query filter: { a: string[] }): void;",
+    "op read(@query filter: { a: string; ...Record<string> }): void;",
+    "op read(@query filter: { a: { b: string } }): void;",
+    "op read(@query filter?: Record<int32> = #{ a: 1 }): void;",
+    // Exploded, each would read every name of the query.
+    '@route("/a{?x*,y*}") op read(@query x: { a: string }, @query y: Record<int32>): void;',
+    '@route("/a{.x*}") op read(@path x: Record<float64>): void;',
+    '@route("/a{.x*}") op read(@path x: Record<utcDateTime>): void;',
+    '@route("/a{.x*}") op read(@path x: { a: string; b: decimal }): void;',
     "op read(@query either: string | int32): void;",
     "op read(@query nested: string[][]): void;",
     "op read(@header @encode(ArrayEncoding.newlineDelimited) ids: string[]): void;",
@@ -205,6 +242,51 @@ describe("binding", () => {
 
     expect(found).toContain("unsupported-type");
     expect(outputs).toEqual({});
+  });
+
+  it("accepts an exploded label record of values that hold no dot", async () => {
+    const { found } = await emit(`
+      interface Parts {
+        @route("/a{.x*}") @get a(@path x: Record<int32>): void;
+        @route("/b{.x*}") @get b(@path x: { @encode("unixTimestamp", int32) at: utcDateTime }): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+  });
+
+  it("checks the values of a record and the properties of a model where they are built", async () => {
+    const { outputs, found } = await emit(`
+      @maxValue(10) scalar small extends int32;
+      model Named { @minLength(2) name: string; }
+      interface Parts {
+        @route("/a") @get a(@query rec: Record<small>): void;
+        @route("/b") @get b(@query named: Named): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    // Not left on the text, where no handler's attribute can judge a built value.
+    expect(written).toContain("Parameters.Check<");
+    expect(written).toContain("ModelsWithinAttribute() { Top = true }");
+    expect(written).toContain("NumberRangeAttribute");
+  });
+
+  it("reads the query names of a record as the rest of the query is, ignoring case", async () => {
+    const { outputs } = await emit('@route("/a{?x*}") op read(@query x: Record<int32>): void;');
+
+    expect(getFile(outputs, "Requests/Parameters.cs")).toContain(
+      "new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)",
+    );
+  });
+
+  it("reads a literal query name with an escape that is not one", async () => {
+    const { found } = await emit(
+      '@route("/a?%zz=1{&x*}") op read(@query x: Record<string>): void;',
+    );
+
+    expect(found).toEqual([]);
   });
 
   it("turns form and XML bodies into JSON before binding them", async () => {

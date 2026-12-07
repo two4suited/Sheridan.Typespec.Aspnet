@@ -158,3 +158,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0152](0152-judge-other-http-schemes-with-a-validator.md) | Judge other HTTP authentication schemes with a validator | accepted |
 | [0153](0153-bind-label-and-matrix-path-parameters.md) | Bind label and matrix path parameters | accepted |
 | [0154](0154-generate-delimited-array-encodings.md) | Generate delimited array encodings | accepted |
+| [0155](0155-bind-records-and-models-in-parameters.md) | Bind records and models in parameters | accepted |

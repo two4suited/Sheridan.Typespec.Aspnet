@@ -183,9 +183,22 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
                 }
 
                 // A label, matrix or delimited list says how its value is joined, and its prefix is not in the path.
-                var style = parameter["style"]?.ToString() is "label" or "matrix" or "spaceDelimited" or "pipeDelimited"
-                    ? $" style={parameter["style"]} explode={parameter["explode"]?.ToString() ?? "false"}"
-                    : "";
+                // A record or model says it too, whether it is in the query or in the path.
+                var schema = parameter["schema"] is { } sent ? Resolve(document, sent) : null;
+                var pairs = schema is not null
+                    && (schema["additionalProperties"] is not null
+                        || schema["properties"] is not null
+                        || schema["type"]?.ToString() == "object");
+                var said = parameter["style"]?.ToString();
+                var style = "";
+                if (said is "label" or "matrix" or "spaceDelimited" or "pipeDelimited" || pairs)
+                {
+                    // The style of a value that says none is the one OpenAPI gives its place.
+                    said ??= location is "query" or "cookie" ? "form" : "simple";
+                    var explode = parameter["explode"]?.GetValue<bool>() ?? said == "form";
+                    style = $" style={said} explode={explode}";
+                }
+
                 lines.Add($"{name} {location} {wire} required={parameter["required"]?.ToString() ?? "false"}{style}: "
                     + Shape(document, parameter["schema"]));
             }

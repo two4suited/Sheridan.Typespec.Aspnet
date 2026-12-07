@@ -82,6 +82,91 @@ internal static class Parameters
         return trim ? [.. items.Select(item => item.Trim())] : [.. items];
     }
 
+    /// <summary>The pairs of a record or model written as one value: "a,1,b,2".</summary>
+    public static Dictionary<string, string> Pairs(string text)
+    {
+        var parts = Split(text, false);
+        if (parts.Length % 2 != 0)
+        {
+            throw new BadHttpRequestException("A record or model must be written as pairs of a name and a value.");
+        }
+
+        var pairs = new Dictionary<string, string>();
+        for (var at = 0; at < parts.Length; at += 2)
+        {
+            Add(pairs, parts[at], parts[at + 1]);
+        }
+
+        return pairs;
+    }
+
+    /// <summary>The pairs of an exploded record or model: "a=1,b=2", with the separator its style uses.</summary>
+    public static Dictionary<string, string> Entries(string text, string separator)
+    {
+        var pairs = new Dictionary<string, string>();
+        foreach (var entry in SplitBy(text, separator))
+        {
+            var at = entry.IndexOf('=');
+            if (at < 0)
+            {
+                // A matrix writes a name with an empty value without the "=", as in ";a;b=2".
+                if (separator == ";" && entry.Length > 0)
+                {
+                    Add(pairs, entry, "");
+                    continue;
+                }
+
+                throw new BadHttpRequestException("A record or model must be written as names and values.");
+            }
+
+            Add(pairs, entry[..at], entry[(at + 1)..]);
+        }
+
+        return pairs;
+    }
+
+    /// <summary>
+    /// The pairs of an exploded query: each name that is sent, but those the operation declares. Names of
+    /// the query are matched ignoring case, as ASP.NET Core matches those it binds.
+    /// </summary>
+    public static Dictionary<string, string> Query(HttpRequest request, params string[] except)
+    {
+        var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, values) in request.Query)
+        {
+            if (except.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Add(pairs, name, values.Count == 1
+                ? values[0] ?? ""
+                : throw new BadHttpRequestException($"The value \\"{name}\\" must be sent once."));
+        }
+
+        return pairs;
+    }
+
+    private static void Add(Dictionary<string, string> pairs, string name, string value)
+    {
+        if (!pairs.TryAdd(name, value))
+        {
+            throw new BadHttpRequestException($"The value \\"{name}\\" is sent twice.");
+        }
+    }
+
+    /// <summary>The values of a record, read from their text.</summary>
+    public static Dictionary<string, T> Map<T>(Dictionary<string, string> pairs, Converter<string, T> read) =>
+        pairs.ToDictionary(pair => pair.Key, pair => read(pair.Value));
+
+    /// <summary>A model, made from the pairs of its properties.</summary>
+    public static T Make<T>(Dictionary<string, string> pairs, Func<Dictionary<string, string>, T> make) =>
+        make(pairs);
+
+    /// <summary>The text of a property of a model in a parameter, or null when none was sent.</summary>
+    public static string? Field(Dictionary<string, string> pairs, string name) =>
+        pairs.GetValueOrDefault(name);
+
     /// <summary>The items of a list of HTTP dates, each of which holds one comma.</summary>
     public static string[] SplitDates(string text)
     {
@@ -125,9 +210,12 @@ internal static class Parameters
     public static T Check<T>(T value, string name, params ValidationAttribute[] constraints)
     {
         var broken = constraints
-            .Select(constraint => constraint is global::${rootNamespace}.Validation.ConstraintAttribute known
-                ? known.Broken(value, name, name)
-                : constraint.IsValid(value) ? null : constraint.FormatErrorMessage(name))
+            .Select(constraint => constraint switch
+            {
+                global::${rootNamespace}.Validation.ConstraintAttribute known => known.Broken(value, name, name),
+                global::${rootNamespace}.Validation.ModelsWithinAttribute models => models.Broken(value, name),
+                _ => constraint.IsValid(value) ? null : constraint.FormatErrorMessage(name),
+            })
             .OfType<string>()
             .ToArray();
         return broken.Length == 0 ? value : throw new RequestInvalidException(name, broken);

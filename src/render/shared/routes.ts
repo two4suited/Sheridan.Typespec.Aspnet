@@ -77,7 +77,7 @@ function serverPrefix(program: Program, service: ServiceModel): Segment[] {
 }
 
 /** Reads the URI template of an operation. Returns what is wrong when ASP.NET Core cannot map it. */
-export function parseRoute(operation: OperationModel): Route | string {
+export function parseRoute(operation: OperationModel, model: ApiModel): Route | string {
   const literal = (text: string) => text.replaceAll("{", "{{").replaceAll("}", "}}");
   const optional = new Set(
     operation.parameters.filter((p) => p.in === "path" && p.optional).map((p) => p.wireName),
@@ -99,22 +99,36 @@ export function parseRoute(operation: OperationModel): Route | string {
       if (/[{}/?*:=]/.test(name)) return `a path parameter named "${name}"`;
       if (names.has(name.toLowerCase())) problem = `the path parameter "${name}" used twice`;
       names.add(name.toLowerCase());
-      const rest = operator === "+";
+      const input = operation.parameters.find((p) => p.in === "path" && p.wireName === name);
+      let type = input?.type;
+      while (type?.kind === "nullable") type = type.type;
+      // A list, record or model that is exploded is written as several parts.
+      const parts =
+        !!input?.explode &&
+        (type?.kind === "array" ||
+          type?.kind === "record" ||
+          (type?.kind === "named" && model.types.get(type.id)?.kind === "model"));
+      // Each part of an exploded path-style value is a segment of its own.
+      const rest = operator === "+" || (operator === "/" && parts);
       const mayBeLeftOut = optional.has(name);
       // The value follows a label or a matrix name in its segment, which a later part cannot split.
       if (mayBeLeftOut && (operator === "." || operator === ";")) {
         return `an optional path parameter written as "{${operator}…}"`;
       }
       // The lead is decoded with the rest of the text, so a "%" in the name is written as "%25".
+      // The names of an exploded record or model are its own, so a matrix has none to write.
+      const named = parts && type?.kind !== "array";
       const lead =
-        operator === "." ? "." : operator === ";" ? `;${name.replaceAll("%", "%25")}=` : "";
+        operator === "."
+          ? "."
+          : operator === ";"
+            ? named && parts
+              ? ";"
+              : `;${name.replaceAll("%", "%25")}=`
+            : "";
       // An exploded list of a label or matrix is told apart from what comes before it only by
       // its name, and ASP.NET Core matches the parts of a segment from the right.
-      const input = operation.parameters.find((p) => p.in === "path" && p.wireName === name);
-      let type = input?.type;
-      while (type?.kind === "nullable") type = type.type;
-      const list =
-        (operator === "." || operator === ";") && !!input?.explode && type?.kind === "array";
+      const list = (operator === "." || operator === ";") && parts;
       const marker = `\u0000${parameters.length}\u0000`;
       parameters.push({
         text: `{${rest ? "**" : ""}${name}${mayBeLeftOut && !rest ? "?" : ""}}`,
@@ -278,7 +292,7 @@ export function planRoutes(program: Program, model: ApiModel): Routing {
     );
   });
   for (const { operation, prefix } of operations) {
-    const route = parseRoute(operation);
+    const route = parseRoute(operation, model);
     if (typeof route === "string") {
       reportDiagnostic(program, {
         code: "unsupported-route",
