@@ -352,10 +352,38 @@ export function renderModels(
     return found.map((attribute) => `    [${attribute}]`);
   }
 
-  function memberOfModel(
+  /**
+   * A literal that narrows an enum or open set of a base model, such as `kind: "cat"` over
+   * `kind: PetKind`, keeps the base's type, so that the override has the same C# type. The value
+   * is given for a required property, which the type then holds always.
+   */
+  function narrowed(
     declaration: ModelDeclaration,
     property: PropertyModel,
+  ): { property: PropertyModel; value?: unknown } {
+    if (property.type.kind !== "literal") return { property };
+    for (const base of ancestors(declaration)) {
+      const inherited = base.properties.find((p) => p.name === property.name);
+      if (!inherited) continue;
+      const type = inherited.type.kind === "named" ? model.types.get(inherited.type.id) : undefined;
+      const shape =
+        inherited.type.kind === "named" && type
+          ? shapeOf(type, names.types.get(inherited.type.id)!.name)
+          : undefined;
+      if (shape?.kind !== "enum" && shape?.kind !== "open") return { property };
+      return {
+        property: { ...property, type: inherited.type },
+        ...(!property.optional && { value: property.type.value }),
+      };
+    }
+    return { property };
+  }
+
+  function memberOfModel(
+    declaration: ModelDeclaration,
+    unnarrowed: PropertyModel,
   ): Member | undefined {
+    const { property, value: narrowedValue } = narrowed(declaration, unnarrowed);
     const type = typeOf(property.type, property, property.encoding);
     if (!type) return undefined;
     if (declaration.patch) return patchMember(declaration, property, type);
@@ -368,6 +396,9 @@ export function renderModels(
     };
     const held = property.type.kind === "nullable" ? property.type.type : property.type;
     let only: string | undefined;
+    if (narrowedValue !== undefined && property.type.kind === "named") {
+      only = memberOf(property.type.id, narrowedValue);
+    }
     if (property.type.kind === "enumMember") {
       const type = model.types.get(property.type.enum);
       const member = property.type.member;
@@ -384,7 +415,10 @@ export function renderModels(
       property.type.kind === "literal"
         ? literal(property.type.text ?? property.type.value, type.scalar)
         : undefined;
-    const constant = property.type.kind === "literal" || property.type.kind === "enumMember";
+    const constant =
+      property.type.kind === "literal" ||
+      property.type.kind === "enumMember" ||
+      (narrowedValue !== undefined && only !== undefined);
     // The model's serialized default loses large numbers, so numbers are read from their text.
     const source = (property.source as ModelProperty).defaultValue;
     const written =
@@ -555,7 +589,8 @@ export function renderModels(
         if (typeof ref.value === "string") return { type: "string", kind: "string" };
         if (typeof ref.value === "boolean") return { type: "bool", kind: "boolean" };
         if (!Number.isSafeInteger(ref.value)) return { type: "double", kind: "number" };
-        return { type: Math.abs(ref.value) < 2 ** 31 ? "int" : "long", kind: "number" };
+        // As the stubs write a whole literal, in a `long`.
+        return { type: "long", kind: "number" };
       }
       if (ref.kind === "scalar") {
         const mapped = mapScalar(ref.name);
@@ -594,8 +629,38 @@ export function renderModels(
     .filter((type) => type.kind === "enum" || type.kind === "union")
     .flatMap((type) => renderChoice(choiceContext, type) ?? []);
 
+  /** The models whose discriminators a model answers to, outermost first. */
+  const levelsOf = (declaration: ModelDeclaration) =>
+    [declaration, ...ancestors(declaration)].filter((type) => type.discriminator).reverse();
+  /**
+   * The discriminated models in a hierarchy with more than one discriminator. System.Text.Json
+   * cannot chain its own, so these read and write through a converter.
+   */
+  const nestedRoots = new Set(
+    models.filter(
+      (type) =>
+        type.discriminator &&
+        (levelsOf(type).length > 1 ||
+          models.some((other) => other.discriminator && ancestors(other).includes(type))),
+    ),
+  );
+  /** True when no model from this one up to a level's root gives the value of that level. */
+  const unvaluedIn = (declaration: ModelDeclaration) =>
+    levelsOf(declaration)
+      .filter((level) => nestedRoots.has(level) && level !== declaration)
+      .some((level) => {
+        const between = ancestors(declaration).slice(0, ancestors(declaration).indexOf(level));
+        return ![declaration, ...between].some(
+          (type) => ownValue(type, level.discriminator!) !== undefined,
+        );
+      });
+  /** The value a model gives a discriminator itself, not through a base. */
+  const ownValue = (declaration: ModelDeclaration, property: string) =>
+    discriminatorValue(model, declaration, property);
+
   /** For a model in a discriminated hierarchy: its discriminator and the models it may be. */
   function polymorphism(declaration: ModelDeclaration) {
+    if (levelsOf(declaration).some((level) => nestedRoots.has(level))) return undefined;
     const root = [declaration, ...ancestors(declaration)].find((type) => type.discriminator);
     if (!root) return undefined;
     const property = root.discriminator!;
@@ -617,10 +682,13 @@ export function renderModels(
   const built = new Map(
     models.map((declaration) => {
       const discriminator = polymorphism(declaration)?.property;
+      const nested = levelsOf(declaration)
+        .filter((level) => nestedRoots.has(level))
+        .map((level) => level.discriminator);
       const own = new Map<string, Member>();
       // The discriminator is written by the serializer, not as an ordinary property.
       for (const property of declaration.properties) {
-        if (property.name === discriminator) continue;
+        if (property.name === discriminator || nested.includes(property.name)) continue;
         const member = memberOfModel(declaration, property);
         if (member) own.set(property.name, member);
       }
@@ -687,6 +755,60 @@ export function renderModels(
     ];
   }
 
+  /** The nested converter that reads a discriminated model of a hierarchy by its discriminator. */
+  function discriminatorCases(root: ModelDeclaration) {
+    const property = root.discriminator!;
+    // The first model of each path that gives a value, which the models below it inherit.
+    const listed = models.flatMap((type) => {
+      const above = ancestors(type);
+      if (!above.includes(root)) return [];
+      const value = ownValue(type, property);
+      const first = above.slice(0, above.indexOf(root)).every((between) => {
+        return ownValue(between, property) === undefined;
+      });
+      return value === undefined || !first ? [] : [{ name: names.types.get(type.id)!, value }];
+    });
+    const duplicate = listed.find(
+      (one, index) => listed.findIndex((other) => other.value === one.value) !== index,
+    );
+    if (duplicate) {
+      refuse(`two models of one discriminator giving the value ${duplicate.value}`, root);
+    }
+    return listed;
+  }
+
+  function discriminatorConverter(root: ModelDeclaration, rootName: string): string[] {
+    const property = root.discriminator!;
+    const listed = discriminatorCases(root);
+    const quoted = stringLiteral(property);
+    return [
+      `    internal ${
+        ancestors(root).some((base) => nestedRoots.has(base)) ? "new " : ""
+      }sealed class DiscriminatorConverter : ${json}.Serialization.JsonConverter<${rootName}>`,
+      "    {",
+      `        public override ${rootName}? Read(ref ${json}.Utf8JsonReader reader, global::System.Type typeToConvert, ${json}.JsonSerializerOptions options)`,
+      "        {",
+      `            using var document = ${json}.JsonDocument.ParseValue(ref reader);`,
+      "            var element = document.RootElement;",
+      `            if (element.ValueKind != ${json}.JsonValueKind.Object || !element.TryGetProperty(${quoted}, out var tag) || tag.ValueKind != ${json}.JsonValueKind.String)`,
+      `                throw new ${json}.JsonException("The JSON payload for ${rootName} must specify a string type discriminator ${property.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}.");`,
+      "            global::System.Type type = tag.GetString() switch",
+      "            {",
+      ...listed.map(
+        ({ name, value }) =>
+          `                ${stringLiteral(value)} => typeof(global::${name.namespace}.${name.name}),`,
+      ),
+      `                var other => throw new ${json}.JsonException($"The type discriminator {other} is not known for ${rootName}."),`,
+      "            };",
+      `            return (${rootName}?)${json}.JsonSerializer.Deserialize(element, type, options);`,
+      "        }",
+      "",
+      `        public override void Write(${json}.Utf8JsonWriter writer, ${rootName} value, ${json}.JsonSerializerOptions options)`,
+      `            => ${json}.JsonSerializer.Serialize(writer, value, value.GetType(), options);`,
+      "    }",
+    ];
+  }
+
   const modelFiles = models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
     const bases_ = ancestors(declaration);
@@ -702,23 +824,27 @@ export function renderModels(
       members.push(...additionalProperties(declaration, name.name, extra));
     }
 
-    if (poly) {
-      // The root may leave the discriminator to its derived models; name it from the spec then.
-      const taken = names.members.get(poly.root.id)!;
-      let member = taken.get(poly.property);
+    /** The C# name of a discriminator, which the root may leave to its derived models. */
+    const discriminatorName = (root: ModelDeclaration, property: string) => {
+      const taken = names.members.get(root.id)!;
+      let member = taken.get(property);
       if (!member) {
-        member = pascalCase(poly.property);
+        member = pascalCase(property);
         const used = new Set(
           models
-            .filter((type) => type === poly.root || ancestors(type).includes(poly.root))
+            .filter((type) => type === root || ancestors(type).includes(root))
             .flatMap((type) =>
               [...names.members.get(type.id)!]
-                .filter(([from]) => from !== poly.property)
+                .filter(([from]) => from !== property)
                 .map(([, to]) => to),
             ),
         );
         while (used.has(member) || member === name.name) member += "Discriminator";
       }
+      return member;
+    };
+    if (poly) {
+      const member = discriminatorName(poly.root, poly.property);
       const ignore = `    [${json}.Serialization.JsonIgnore]`;
       if (poly.root === declaration) {
         members.unshift([ignore, `    public abstract string ${member} { get; }`]);
@@ -726,6 +852,47 @@ export function renderModels(
         members.unshift([
           ignore,
           `    public override string ${member} => ${stringLiteral(poly.value)};`,
+        ]);
+      }
+    }
+
+    // A hierarchy with several discriminators: each level writes its own, and its converter reads.
+    const levels = levelsOf(declaration).filter((level) => nestedRoots.has(level));
+    const unvalued = unvaluedIn(declaration);
+    for (const level of levels.reverse()) {
+      const property = level.discriminator!;
+      const member = discriminatorName(level, property);
+      const wire = `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property)})]`;
+      if (level === declaration) {
+        members.unshift([wire, `    public abstract string ${member} { get; }`]);
+        continue;
+      }
+      const value = ownValue(declaration, property);
+      // A level between this model and the discriminator's own model may give the value.
+      if (value === undefined) continue;
+      members.unshift([wire, `    public override string ${member} => ${stringLiteral(value)};`]);
+    }
+    if (unvalued && !bases.has(declaration.id)) {
+      refuse("a discriminated model without a discriminator value", declaration);
+    }
+    if (nestedRoots.has(declaration)) {
+      members.push(discriminatorConverter(declaration, name.name));
+      // ASP.NET Core's validation finds a derived model by a derived-type attribute, which the
+      // converter replaces and which would break the schemas of the document.
+      const described = lineage(model)
+        .descendants(declaration)
+        .filter((type) => !nestedRoots.has(type) && !unvaluedIn(type));
+      if (described.length > 0) {
+        members.push([
+          "    // Never called: it tells AddValidation() of the models the converter reads.",
+          `    internal static void Describe${name.name}ToValidation(`,
+          "        global::Microsoft.AspNetCore.Routing.IEndpointRouteBuilder routes)",
+          "    {",
+          ...described.map((type) => {
+            const found = names.types.get(type.id)!;
+            return `        global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapPost(routes, "", (global::${found.namespace}.${found.name} body) => { });`;
+          }),
+          "    }",
         ]);
       }
     }
@@ -740,6 +907,9 @@ export function renderModels(
       ...(declaration.deprecated
         ? [`[global::System.Obsolete(${stringLiteral(declaration.deprecated)})]`]
         : []),
+      ...(nestedRoots.has(declaration)
+        ? [`[${json}.Serialization.JsonConverter(typeof(${name.name}.DiscriminatorConverter))]`]
+        : []),
       ...(poly?.listed.length
         ? [
             `[${json}.Serialization.JsonPolymorphic(TypeDiscriminatorPropertyName = ${stringLiteral(poly.property)})]`,
@@ -753,6 +923,8 @@ export function renderModels(
       `public ${
         // A level with no value of its own cannot be created.
         poly?.root === declaration ||
+        nestedRoots.has(declaration) ||
+        unvalued ||
         (poly && poly.value === undefined && bases.has(declaration.id))
           ? "abstract "
           : bases.has(declaration.id) || poly
@@ -769,6 +941,19 @@ export function renderModels(
         name.namespace,
         [...lines.filter((line) => line !== ""), ...(checked?.lines ?? [])].join("\n"),
       ),
+      // What the OpenAPI document says of it, as it does of a union read by its discriminator.
+      ...(nestedRoots.has(declaration) && {
+        union: {
+          type: `global::${name.namespace}.${name.name}`,
+          name: name.name,
+          ...(declaration.version && { version: declaration.version.name }),
+          property: declaration.discriminator!,
+          cases: discriminatorCases(declaration).map(({ name: found, value }) => ({
+            tag: value,
+            type: `global::${found.namespace}.${found.name}`,
+          })),
+        },
+      }),
     };
   });
   return [...modelFiles, ...choiceFiles];

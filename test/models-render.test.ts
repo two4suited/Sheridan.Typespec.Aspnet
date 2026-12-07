@@ -39,13 +39,13 @@ describe("model files", () => {
     `);
 
     const union = getFile(outputs, "U.cs");
-    expect(union).toContain("public union U(string, int, double, bool);");
+    expect(union).toContain("public union U(string, long, double, bool);");
     // A whole number that fits is the whole case; any other number is the fractional one.
-    expect(union).toContain("reader.TryGetInt32(out _) ? typeof(int) : typeof(double)");
+    expect(union).toContain("reader.TryGetInt64(out _) ? typeof(long) : typeof(double)");
     expect(getFile(outputs, "Floats.cs")).toContain("public union Floats(double);");
   });
 
-  it("tries models that nothing tells apart in turn, the one with most properties first", async () => {
+  it("tells models that nothing marks apart by shape, the one with most properties first", async () => {
     const { outputs } = await Emitter.compile(`${service}
       model A { x?: string; }
       model B { x?: string; y?: string; }
@@ -56,9 +56,52 @@ describe("model files", () => {
 
     const union = getFile(outputs, "U.cs");
     expect(union).toContain(
-      "new global::System.Type[] { typeof(global::Demo.B), typeof(global::Demo.A) }",
+      'Fits(document.RootElement, new string[] {  }, new string[] { "x", "y" }, false)) return typeof(global::Demo.B)',
     );
-    expect(union).toContain("catch (global::System.Text.Json.JsonException)");
+    expect(union.indexOf("typeof(global::Demo.B)")).toBeLessThan(
+      union.indexOf("typeof(global::Demo.A)"),
+    );
+    // Reading each case to see whether it fits would take time that doubles with each level.
+    expect(union).not.toContain("JsonSerializer.Deserialize");
+  });
+
+  it("takes every property of a model with additional properties, and of a hierarchy", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model A { ...Record<string>; x?: string; }
+      @discriminator("k") model F { k: string; y?: string; }
+      model G extends F { k: "g"; }
+      union U { A, F }
+      model Widget { u: U; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain("true)) return typeof(global::Demo.A)");
+    expect(union).toContain("true)) return typeof(global::Demo.F)");
+  });
+
+  it("writes a whole-number literal before or after its own type as one case", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union Before { 2, int64, string }
+      union After { string, int64, 2 }
+      model Widget { b: Before; a: After; }
+      op read(): Widget;
+    `);
+
+    expect(getFile(outputs, "Before.cs")).toContain("public union Before(long, string);");
+    expect(getFile(outputs, "After.cs")).toContain("public union After(string, long);");
+  });
+
+  it("tells a whole number from a fractional one between scalars", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union U { string, float32, int32 }
+      model Widget { u: U; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain("reader.TryGetInt32(out _) ? typeof(int) : typeof(float)");
+    expect(union).toContain("JsonTokenType.String");
   });
 
   it("writes a union's subtype cases before their bases", async () => {
@@ -140,6 +183,74 @@ describe("model files", () => {
     expect(document.match(/"PetCat\d*"/g)).toEqual(['"PetCat"', '"PetCat"']);
   });
 
+  it("reads and writes a hierarchy of two discriminators through converters", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { age: int32; }
+      @discriminator("sharktype") model Shark extends Fish { kind: "shark"; sharktype: string; }
+      model Salmon extends Fish { kind: "salmon"; partner?: Fish; }
+      model SawShark extends Shark { sharktype: "saw"; }
+      model GoblinShark extends Shark { sharktype: "goblin"; }
+      op read(): Fish;
+    `);
+
+    const fish = getFile(outputs, "Fish.cs");
+    expect(fish).toContain("JsonConverter(typeof(Fish.DiscriminatorConverter))");
+    expect(fish).toContain("public abstract string Kind { get; }");
+    expect(fish).toContain('"shark" => typeof(global::Demo.Shark)');
+    expect(fish).not.toContain("JsonPolymorphic");
+    const shark = getFile(outputs, "Shark.cs");
+    expect(shark).toContain("public abstract record Shark");
+    expect(shark).toContain('public override string Kind => "shark";');
+    expect(shark).toContain("public abstract string Sharktype { get; }");
+    expect(shark).toContain('"saw" => typeof(global::Demo.SawShark)');
+    // A leaf names the value of each level once, and the one below its middle level.
+    const saw = getFile(outputs, "SawShark.cs");
+    expect(saw).toContain('public override string Sharktype => "saw";');
+    expect(saw).not.toContain("Kind");
+    expect(saw).not.toContain("DiscriminatorConverter");
+  });
+
+  it("lists a derived type once, and hides a converter of a base", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { age: int32; }
+      @discriminator("sharktype") model Shark extends Fish { kind: "shark"; sharktype: string; }
+      model SawShark extends Shark { kind: "shark"; sharktype: "saw"; }
+      op read(): Fish;
+    `);
+
+    const fish = getFile(outputs, "Fish.cs");
+    expect(fish.match(/"shark" =>/g)).toHaveLength(1);
+    // Validation is told of the models to check.
+    expect(fish).toContain("(global::Demo.SawShark body) =>");
+    expect(fish).not.toContain("(global::Demo.Shark body) =>");
+    expect(fish).not.toContain("JsonDerivedType");
+    expect(getFile(outputs, "Shark.cs")).toContain(
+      "internal new sealed class DiscriminatorConverter",
+    );
+  });
+
+  it("keeps an optional enum property optional when a literal narrows it", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union PetKind { cat: "cat", dog: "dog" }
+      model PetBase { kind?: PetKind; }
+      model Dog extends PetBase { kind?: "dog"; }
+      op read(): Dog;
+    `);
+
+    expect(getFile(outputs, "Dog.cs")).toContain("PetKind? Kind");
+  });
+
+  it("gives an override of an enum property the enum's type", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union PetKind { cat: "cat", dog: "dog" }
+      model PetBase { kind: PetKind; name: string; }
+      model Cat extends PetBase { kind: "cat"; meow: boolean; }
+      op read(): Cat;
+    `);
+
+    expect(getFile(outputs, "Cat.cs")).toContain("PetKind Kind");
+  });
+
   it("keeps one abstract where nothing declares the property", async () => {
     const { outputs } = await Emitter.compile(`${service}
       @discriminator("kind") model Fish { size: int32; } op read(): Fish;
@@ -216,6 +327,7 @@ describe("model files", () => {
     ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
     ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
     ["union U { int32, int64 } model Widget { u: U; }", "unsupported-type"],
+    ["enum E { a: 1, b: 2 } union U { E, int32 } model Widget { u: U; }", "unsupported-type"],
     ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
     ["model Base { a?: int32; } model Widget extends Base { a: int32; }", "unsupported-type"],
     [

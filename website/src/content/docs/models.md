@@ -52,12 +52,12 @@ Only models used by an operation are generated.
 | `"small" \| "large" \| string` | A record struct: `Size.Small`, or any other string |
 | A union holding unions or enums beside other values, all strings or all numbers, such as `union State { "moving", Done, string }` | One `enum` or record struct with every value |
 | `string \| int32` | `union Id(string, int)` |
-| A union mixing literals and types, such as `"a" \| 2 \| 3.3 \| true` | A C# union of the types the literals are values of, here `union(string, int, double, bool)`; the literal is not checked when read ([ADR 0158](/decisions/0158-read-unions-by-the-kind-of-value-and-by-trial/)) |
+| A union mixing literals and types, such as `"a" \| 2 \| 3.3 \| true` | A C# union of the types the literals are values of, here `union(string, long, double, bool)`; the literal is not checked when read ([ADR 0159](/decisions/0159-read-unions-by-the-kind-of-value-and-structure/)) |
 | A whole number and a fractional one, such as `int32 \| float64` | A C# union; a number that is whole and fits the whole type is read as it |
-| `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own, or else each is tried in turn, the one with the most properties first |
+| `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own, or else the first whose required properties are all there, and which has no other, is taken |
 | `@discriminated` union | A C# union read by its discriminator. In an envelope it is a JSON body, even with a string case, unless you [name a content type](/models/#bodies-that-are-unions) |
 | A union holding itself through a model | Refused while [`openapi`](/options/) is on, as [the document cannot describe it](/diagnostics/) |
-| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. In a versioned service this follows the models of each version |
+| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A hierarchy in which a model derives from another and declares a discriminator of its own is read through converters, one for each model that declares one ([ADR 0159](/decisions/0158-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
 
 ## Bodies that are unions
 

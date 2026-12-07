@@ -65,6 +65,31 @@ model Cat extends Pet {
   @maxValue(9) lives: int32;
 }
 
+@discriminator("kind")
+model Bird {
+  name?: string;
+}
+
+@discriminator("breed")
+model Parrot extends Bird {
+  kind: "parrot";
+  breed: string;
+}
+
+model Macaw extends Parrot {
+  breed: "macaw";
+  @minValue(1) wingspan: int32;
+}
+
+model Sparrow extends Bird {
+  kind: "sparrow";
+  friend?: Bird;
+}
+
+@route("/birds")
+@post
+op flock(@body bird: Bird): void;
+
 @route("/nested")
 op nest(@body nested: Nested): void;
 

@@ -9,10 +9,10 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 60 of 67 | 673 of 818 |
-| Controllers | 60 of 67 | 673 of 818 |
+| Minimal API | 62 of 67 | 695 of 818 |
+| Controllers | 62 of 67 | 695 of 818 |
 
-Both styles fail the same scenarios. 700 scenarios are in a spec that generates.
+Both styles fail the same scenarios. 724 scenarios are in a spec that generates.
 
 ## What the test shows
 
@@ -31,7 +31,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | Multipart bodies | `payload/multipart` |
 | Streams | `streaming/jsonl`, `streaming/sse` |
 | XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
-| Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |
 
 ## Failing scenarios
 
@@ -62,7 +61,7 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 | `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
 | `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
 | `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
-| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` | These test what a client accepts, as above |
+| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` and `nested-discriminator` | These test what a client accepts, as above |
 
 ## Run it
 

@@ -271,7 +271,9 @@ export function renderChoice(
       // A whole number and a fractional one differ in JSON, so one case of each can share it.
       const numbers = cases.filter((c) => c.kind === "number");
       const split =
-        numbers.length === 2 && numbers.filter((c) => integral[c.type] !== undefined).length === 1;
+        numbers.length === 2 &&
+        numbers.filter((c) => integral[c.type] !== undefined).length === 1 &&
+        numbers.filter((c) => /^(float|double|decimal)$/.test(c.type)).length === 1;
       const distinct = kinds.filter((kind) => kind !== "number" || !split);
       if (new Set(distinct).size !== distinct.length || (numbers.length > 1 && !split)) {
         return refuse("union whose cases look the same in JSON");
@@ -299,14 +301,21 @@ export function renderChoice(
               ),
           ),
         );
-        // A model that takes any property is not told apart by one, and with none that is, the
-        // objects are tried in turn, those with more properties first, as they may hold the rest.
+        // A model that takes any property is not told apart by one. Objects with no property of
+        // their own are told apart by their shape: the first, with more properties first, that
+        // has every property it requires and none it does not declare. Nothing is deserialized to
+        // decide, as a union that holds itself would read each level twice over.
         const loose = objects.some((c) => c.model?.additionalProperties);
         const marked = objects.map((c, i) => (loose ? undefined : marks[i]));
         const unmarked = objects
           .filter((_, i) => marked[i] === undefined)
           .sort((a, b) => properties(b).length - properties(a).length);
         const tryEach = objects.length > 1 && unmarked.length > 0;
+        const names = (c: UnionCase, required: boolean) =>
+          `new string[] { ${properties(c)
+            .filter((p) => !required || !p.optional)
+            .map((p) => stringLiteral(p.wireName))
+            .join(", ")} }`;
         const tokens: Record<string, string[]> = {
           string: ["String"],
           number: ["Number"],
@@ -326,7 +335,7 @@ export function renderChoice(
           `    public override ${attribute}.JsonTypeClassifier CreateJsonClassifier(`,
           `        ${attribute}.JsonTypeClassifierContext context,`,
           `        ${json}.JsonSerializerOptions options) =>`,
-          `        ${tryEach ? "" : "static "}(ref ${json}.Utf8JsonReader reader) =>`,
+          `        static (ref ${json}.Utf8JsonReader reader) =>`,
           "        {",
           ...cases
             .filter((c) => c.kind !== "object" && !(split && c.kind === "number"))
@@ -360,27 +369,38 @@ export function renderChoice(
                       ]
                     : [],
                 ),
-                ...(tryEach
-                  ? [
-                      `                foreach (var type in new global::System.Type[] { ${unmarked.map((c) => `typeof(${c.type})`).join(", ")} })`,
-                      "                {",
-                      "                    try",
-                      "                    {",
-                      `                        ${json}.JsonSerializer.Deserialize(document.RootElement, type, options);`,
-                      "                        return type;",
-                      "                    }",
-                      `                    catch (${json}.JsonException)`,
-                      "                    {",
-                      "                    }",
-                      "                }",
-                    ]
-                  : []),
+                ...unmarked.flatMap((c) =>
+                  tryEach
+                    ? [
+                        // A hierarchy takes the properties of the models derived from it.
+                        `                if (Fits(document.RootElement, ${names(c, true)}, ${names(c, false)}, ${c.model?.additionalProperties || c.model?.discriminator ? "true" : "false"})) return typeof(${c.type});`,
+                      ]
+                    : [],
+                ),
                 "            }",
                 "",
               ]
             : []),
           `            ${none}`,
           "        };",
+          ...(tryEach
+            ? [
+                "",
+                `    private static bool Fits(${json}.JsonElement root, string[] required, string[] known, bool open)`,
+                "    {",
+                "        foreach (var name in required)",
+                "        {",
+                "            if (!root.TryGetProperty(name, out _)) return false;",
+                "        }",
+                "        if (open) return true;",
+                "        foreach (var property in root.EnumerateObject())",
+                "        {",
+                "            if (global::System.Array.IndexOf(known, property.Name) < 0) return false;",
+                "        }",
+                "        return true;",
+                "    }",
+              ]
+            : []),
           "}",
         ];
       }
