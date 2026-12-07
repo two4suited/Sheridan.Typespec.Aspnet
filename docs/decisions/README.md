@@ -160,3 +160,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0154](0154-generate-delimited-array-encodings.md) | Generate delimited array encodings | accepted |
 | [0155](0155-bind-records-and-models-in-parameters.md) | Bind records and models in parameters | accepted |
 | [0156](0156-triage-the-issues-planned-for-no-version.md) | Triage the issues planned for no version | accepted |
+| [0157](0157-plan-v1-5-0-around-model-and-body-shapes.md) | Plan v1.5.0 around model and body shapes | accepted |
+| [0158](0158-read-nested-discriminators-with-a-converter.md) | Read nested discriminators with a converter | accepted |
