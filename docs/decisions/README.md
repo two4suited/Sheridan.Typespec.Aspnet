@@ -73,7 +73,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0067](0067-report-unimplemented-operations-by-throwing.md) | Report unimplemented operations by throwing | accepted |
 | [0068](0068-write-mock-data-as-csharp-code.md) | Write mock data as C# object code | accepted |
 | [0069](0069-publish-releases-to-npm.md) | Publish releases to npm from the release workflow | accepted |
-| [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted |
+| [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted (issue 109 part superseded by 0156) |
 | [0071](0071-dispatch-shared-routes-with-a-matcher-policy.md) | Dispatch shared routes by content type and fixed values | accepted |
 | [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |
 | [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
@@ -159,5 +159,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0153](0153-bind-label-and-matrix-path-parameters.md) | Bind label and matrix path parameters | accepted |
 | [0154](0154-generate-delimited-array-encodings.md) | Generate delimited array encodings | accepted |
 | [0155](0155-bind-records-and-models-in-parameters.md) | Bind records and models in parameters | accepted |
-| [0156](0156-plan-v1-5-0-around-model-and-body-shapes.md) | Plan v1.5.0 around model and body shapes | accepted |
-| [0157](0157-read-nested-discriminators-with-a-converter.md) | Read nested discriminators with a converter | accepted |
+| [0156](0156-triage-the-issues-planned-for-no-version.md) | Triage the issues planned for no version | accepted |
+| [0157](0157-plan-v1-5-0-around-model-and-body-shapes.md) | Plan v1.5.0 around model and body shapes | accepted |
+| [0158](0158-read-nested-discriminators-with-a-converter.md) | Read nested discriminators with a converter | accepted |

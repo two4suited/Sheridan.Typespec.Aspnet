@@ -139,6 +139,9 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/record-path-exploded/a=1/b=2", """{"rec":{"a":1,"b":2}}""")]
     [InlineData("/echo/path-list/1/2/3", """{"ids":[1,2,3]}""")]
     [InlineData("/echo/path-list/7", """{"ids":[7]}""")]
+    [InlineData("/echo/path-list-optional/7", """{"ids":[7]}""")]
+    // A route with no segments for the list matches its catch-all with nothing in it.
+    [InlineData("/echo/path-list-optional", """{"ids":null}""")]
     [InlineData("/echo/model-label-exploded.field=status.value=5", """{"pair":{"field":"status","value":5}}""")]
     [InlineData("/echo/model-label-exploded.field=status", """{"pair":{"field":"status"}}""")]
     [InlineData("/echo/model-simple/field,status,value,5", """{"pair":{"field":"status","value":5}}""")]
@@ -160,6 +163,8 @@ public class BindingTests(Server server) : IClassFixture<Server>
         Receives(Request("GET", path), expected);
 
     [Theory]
+    // A required list needs at least one segment.
+    [InlineData("/echo/path-list")]
     [InlineData("/echo/record-simple/a,1,b")]
     [InlineData("/echo/record-simple/a,x")]
     [InlineData("/echo/record-simple/a,1,a,2")]
