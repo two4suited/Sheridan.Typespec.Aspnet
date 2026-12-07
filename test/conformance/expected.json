@@ -81,34 +81,17 @@
         "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
       ]
     },
-    "type/property/additional-properties": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union of objects that cannot be told apart; add a discriminator."
-      ]
-    },
     "type/property/optionality": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/property/value-types": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
+      "failed": [
+        "Type_Property_Optional_BooleanLiteral_getDefault",
+        "Type_Property_Optional_FloatLiteral_getDefault",
+        "Type_Property_Optional_IntLiteral_getDefault",
+        "Type_Property_Optional_StringLiteral_getDefault"
       ]
     },
     "type/union/discriminated/extends": {
       "generate": [
         "unsupported-type: This type cannot be generated: a property redeclared with another C# type, encoding or JSON name than in a base model."
-      ]
-    },
-    "versioning/removed": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON."
       ]
     }
   },
@@ -194,34 +177,17 @@
         "Type_Model_Inheritance_SingleDiscriminator_getWrongDiscriminator"
       ]
     },
-    "type/property/additional-properties": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union of objects that cannot be told apart; add a discriminator."
-      ]
-    },
     "type/property/optionality": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/property/value-types": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union with this mix of values."
+      "failed": [
+        "Type_Property_Optional_BooleanLiteral_getDefault",
+        "Type_Property_Optional_FloatLiteral_getDefault",
+        "Type_Property_Optional_IntLiteral_getDefault",
+        "Type_Property_Optional_StringLiteral_getDefault"
       ]
     },
     "type/union/discriminated/extends": {
       "generate": [
         "unsupported-type: This type cannot be generated: a property redeclared with another C# type, encoding or JSON name than in a base model."
-      ]
-    },
-    "versioning/removed": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: union whose cases look the same in JSON."
       ]
     }
   }

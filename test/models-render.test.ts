@@ -30,6 +30,37 @@ describe("model files", () => {
     expect(model).not.toContain("JsonPolymorphic");
   });
 
+  it("writes a union of literals and types as one of the types of its values", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union U { "a", 2, 3.3, true }
+      union Floats { 1.25, 2.375 }
+      model Widget { u: U; f: Floats; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain("public union U(string, int, double, bool);");
+    // A whole number that fits is the whole case; any other number is the fractional one.
+    expect(union).toContain("reader.TryGetInt32(out _) ? typeof(int) : typeof(double)");
+    expect(getFile(outputs, "Floats.cs")).toContain("public union Floats(double);");
+  });
+
+  it("tries models that nothing tells apart in turn, the one with most properties first", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model A { x?: string; }
+      model B { x?: string; y?: string; }
+      union U { A, B }
+      model Widget { u: U; }
+      op read(): Widget;
+    `);
+
+    const union = getFile(outputs, "U.cs");
+    expect(union).toContain(
+      "new global::System.Type[] { typeof(global::Demo.B), typeof(global::Demo.A) }",
+    );
+    expect(union).toContain("catch (global::System.Text.Json.JsonException)");
+  });
+
   it("writes a union's subtype cases before their bases", async () => {
     const { outputs } = await Emitter.compile(`${service}
       model Base { id: string; }
@@ -184,12 +215,7 @@ describe("model files", () => {
     ],
     ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
     ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
-    ['union U { "a", int32 } model Widget { u: U; }', "unsupported-type"],
-    ["union U { int32, float64 } model Widget { u: U; }", "unsupported-type"],
-    [
-      "model A { x?: string; } model B { y?: string; } union U { A, B } model Widget { u: U; }",
-      "unsupported-type",
-    ],
+    ["union U { int32, int64 } model Widget { u: U; }", "unsupported-type"],
     ["union U { utcDateTime, boolean } model Widget { u: U; }", "unsupported-type"],
     ["model Base { a?: int32; } model Widget extends Base { a: int32; }", "unsupported-type"],
     [

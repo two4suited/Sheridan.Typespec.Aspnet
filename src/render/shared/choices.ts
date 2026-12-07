@@ -92,7 +92,8 @@ export function shapeOf(type: TypeDeclaration, typeName: string): Shape | undefi
   if (literals.length > 0 && text && open?.name === "string") {
     return { kind: "open", choices: choices(typeName, literals, openMembers) };
   }
-  return literals.length === 0 ? { kind: "union" } : undefined;
+  // Any other mix is a union of the types of its literals, as `"a" | 2 | true` is of text, a whole number and a boolean.
+  return { kind: "union" };
 }
 
 /** The member of an enum or open set holding a value. */
@@ -206,12 +207,24 @@ export function renderChoice(
   } else {
     const union = type as UnionDeclaration;
     const cases: UnionCase[] = [];
+    // A literal is a case of the type it is a value of, and several of one type are one case.
+    const ofLiteral = new Set<string>();
     for (const variant of union.variants) {
       const found = context.caseOf(variant.type);
       if (!found) {
         return refuse(
           `union whose case "${variant.name ?? variant.type.kind}" is a ${variant.type.kind} that cannot be a case`,
         );
+      }
+      if (variant.type.kind === "literal" && !union.discriminator) {
+        if (cases.some((c) => c.type === found.type)) continue;
+        ofLiteral.add(found.type);
+      } else if (ofLiteral.has(found.type) && !union.discriminator) {
+        cases.splice(
+          cases.findIndex((c) => c.type === found.type),
+          1,
+        );
+        ofLiteral.delete(found.type);
       }
       cases.push({ ...found, ...(union.discriminator && { tag: variant.name }) });
     }
@@ -255,11 +268,16 @@ export function renderChoice(
     } else {
       const objects = cases.filter((c) => c.kind === "object");
       const kinds = cases.filter((c) => c.kind !== "object").map((c) => c.kind);
-      if (new Set(kinds).size !== kinds.length) {
+      // A whole number and a fractional one differ in JSON, so one case of each can share it.
+      const numbers = cases.filter((c) => c.kind === "number");
+      const split =
+        numbers.length === 2 && numbers.filter((c) => integral[c.type] !== undefined).length === 1;
+      const distinct = kinds.filter((kind) => kind !== "number" || !split);
+      if (new Set(distinct).size !== distinct.length || (numbers.length > 1 && !split)) {
         return refuse("union whose cases look the same in JSON");
       }
       // With ASP.NET's usual options a number may be written as a string, so say which is which.
-      const scalarClash = kinds.includes("string") && kinds.includes("number");
+      const scalarClash = (kinds.includes("string") && kinds.includes("number")) || split;
       if (objects.length < 2 && !scalarClash) {
         lines = [...head, declaration];
       } else {
@@ -281,12 +299,14 @@ export function renderChoice(
               ),
           ),
         );
-        if (
-          objects.length > 1 &&
-          (marks.includes(undefined) || objects.some((c) => c.model?.additionalProperties))
-        ) {
-          return refuse("union of objects that cannot be told apart; add a discriminator");
-        }
+        // A model that takes any property is not told apart by one, and with none that is, the
+        // objects are tried in turn, those with more properties first, as they may hold the rest.
+        const loose = objects.some((c) => c.model?.additionalProperties);
+        const marked = objects.map((c, i) => (loose ? undefined : marks[i]));
+        const unmarked = objects
+          .filter((_, i) => marked[i] === undefined)
+          .sort((a, b) => properties(b).length - properties(a).length);
+        const tryEach = objects.length > 1 && unmarked.length > 0;
         const tokens: Record<string, string[]> = {
           string: ["String"],
           number: ["Number"],
@@ -306,16 +326,22 @@ export function renderChoice(
           `    public override ${attribute}.JsonTypeClassifier CreateJsonClassifier(`,
           `        ${attribute}.JsonTypeClassifierContext context,`,
           `        ${json}.JsonSerializerOptions options) =>`,
-          `        static (ref ${json}.Utf8JsonReader reader) =>`,
+          `        ${tryEach ? "" : "static "}(ref ${json}.Utf8JsonReader reader) =>`,
           "        {",
           ...cases
-            .filter((c) => c.kind !== "object")
+            .filter((c) => c.kind !== "object" && !(split && c.kind === "number"))
             .flatMap((c) =>
               tokens[c.kind].map(
                 (t) =>
                   `            if (reader.TokenType == ${token}.${t}) return typeof(${c.type});`,
               ),
             ),
+          ...(split
+            ? [
+                `            if (reader.TokenType == ${token}.Number)`,
+                `                return reader.${integral[numbers.find((c) => integral[c.type])!.type]}(out _) ? typeof(${numbers.find((c) => integral[c.type])!.type}) : typeof(${numbers.find((c) => !integral[c.type])!.type});`,
+              ]
+            : []),
           ...(objects.length === 1
             ? [
                 `            if (reader.TokenType == ${token}.StartObject) return typeof(${objects[0].type});`,
@@ -327,10 +353,28 @@ export function renderChoice(
                 "            {",
                 "                var copy = reader;",
                 `                using var document = ${json}.JsonDocument.ParseValue(ref copy);`,
-                ...objects.map(
-                  (c, i) =>
-                    `                if (document.RootElement.TryGetProperty(${stringLiteral(marks[i]!.wireName)}, out _)) return typeof(${c.type});`,
+                ...objects.flatMap((c, i) =>
+                  marked[i]
+                    ? [
+                        `                if (document.RootElement.TryGetProperty(${stringLiteral(marked[i]!.wireName)}, out _)) return typeof(${c.type});`,
+                      ]
+                    : [],
                 ),
+                ...(tryEach
+                  ? [
+                      `                foreach (var type in new global::System.Type[] { ${unmarked.map((c) => `typeof(${c.type})`).join(", ")} })`,
+                      "                {",
+                      "                    try",
+                      "                    {",
+                      `                        ${json}.JsonSerializer.Deserialize(document.RootElement, type, options);`,
+                      "                        return type;",
+                      "                    }",
+                      `                    catch (${json}.JsonException)`,
+                      "                    {",
+                      "                    }",
+                      "                }",
+                    ]
+                  : []),
                 "            }",
                 "",
               ]
@@ -370,6 +414,18 @@ function subtypesFirst(model: ApiModel, cases: UnionCase[]): UnionCase[] {
   cases.forEach(add);
   return [...ordered];
 }
+
+/** The reader method that tells whether a number is whole and fits, for each whole number type. */
+const integral: Record<string, string> = {
+  sbyte: "TryGetSByte",
+  byte: "TryGetByte",
+  short: "TryGetInt16",
+  ushort: "TryGetUInt16",
+  int: "TryGetInt32",
+  uint: "TryGetUInt32",
+  long: "TryGetInt64",
+  ulong: "TryGetUInt64",
+};
 
 function discriminatedConverter(
   converter: string,
