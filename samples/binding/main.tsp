@@ -243,6 +243,7 @@ interface Echo {
   @route("/record-path{/rec}") @get recordPath(@path rec: Record<int32>): void;
   @route("/record-path-exploded{/rec*}") @get recordPathExploded(@path rec: Record<int32>): void;
   @route("/path-list{/ids*}") @get pathList(@path ids: int32[]): void;
+  @route("/path-list-optional{/ids*}") @get pathListOptional(@path ids?: int32[]): void;
   @route("/model-label-exploded{.pair*}") @get modelLabelExploded(@path pair: Pair): void;
   @route("/model-simple/{pair}") @get modelSimple(@path pair: Pair): void;
   @route("/record-query{?rec}") @get recordQuery(@query rec?: Record<int32>): void;
