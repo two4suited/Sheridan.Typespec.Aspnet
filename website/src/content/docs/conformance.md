@@ -32,7 +32,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 | Streams | `streaming/jsonl`, `streaming/sse` |
 | XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
 | Unions that cannot be told apart, or mix kinds of value | `type/property/additional-properties`, `type/property/optionality`, `type/property/value-types`, `type/union`, `versioning/removed` |
-| Some inheritance | `type/model/inheritance/nested-discriminator`, `type/union/discriminated/extends` |
 
 ## Failing scenarios
 
@@ -62,7 +61,7 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 | `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
 | `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
 | `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
-| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` | These test what a client accepts, as above |
+| `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` and `nested-discriminator` | These test what a client accepts, as above |
 
 ## Run it
 

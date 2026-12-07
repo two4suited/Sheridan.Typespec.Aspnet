@@ -352,10 +352,27 @@ export function renderModels(
     return found.map((attribute) => `    [${attribute}]`);
   }
 
+  /**
+   * A literal that narrows an enum or open set of a base model, such as `kind: "cat"` over
+   * `kind: PetKind`, keeps the base's type, so that the override has the same C# type.
+   */
+  function narrowed(declaration: ModelDeclaration, property: PropertyModel): PropertyModel {
+    if (property.type.kind !== "literal") return property;
+    for (const base of ancestors(declaration)) {
+      const inherited = base.properties.find((p) => p.name === property.name);
+      if (!inherited) continue;
+      const type = inherited.type.kind === "named" ? model.types.get(inherited.type.id) : undefined;
+      if (type?.kind !== "enum" && type?.kind !== "union") return property;
+      return { ...property, type: inherited.type, default: property.type.value };
+    }
+    return property;
+  }
+
   function memberOfModel(
     declaration: ModelDeclaration,
-    property: PropertyModel,
+    unnarrowed: PropertyModel,
   ): Member | undefined {
+    const property = narrowed(declaration, unnarrowed);
     const type = typeOf(property.type, property, property.encoding);
     if (!type) return undefined;
     if (declaration.patch) return patchMember(declaration, property, type);
@@ -588,8 +605,28 @@ export function renderModels(
     .filter((type) => type.kind === "enum" || type.kind === "union")
     .flatMap((type) => renderChoice(choiceContext, type) ?? []);
 
+  /** The models whose discriminators a model answers to, outermost first. */
+  const levelsOf = (declaration: ModelDeclaration) =>
+    [declaration, ...ancestors(declaration)].filter((type) => type.discriminator).reverse();
+  /**
+   * The discriminated models in a hierarchy with more than one discriminator. System.Text.Json
+   * cannot chain its own, so these read and write through a converter.
+   */
+  const nestedRoots = new Set(
+    models.filter(
+      (type) =>
+        type.discriminator &&
+        (levelsOf(type).length > 1 ||
+          models.some((other) => other.discriminator && ancestors(other).includes(type))),
+    ),
+  );
+  /** The value a model gives a discriminator itself, not through a base. */
+  const ownValue = (declaration: ModelDeclaration, property: string) =>
+    discriminatorValue(model, declaration, property);
+
   /** For a model in a discriminated hierarchy: its discriminator and the models it may be. */
   function polymorphism(declaration: ModelDeclaration) {
+    if (levelsOf(declaration).some((level) => nestedRoots.has(level))) return undefined;
     const root = [declaration, ...ancestors(declaration)].find((type) => type.discriminator);
     if (!root) return undefined;
     const property = root.discriminator!;
@@ -611,10 +648,13 @@ export function renderModels(
   const built = new Map(
     models.map((declaration) => {
       const discriminator = polymorphism(declaration)?.property;
+      const nested = levelsOf(declaration)
+        .filter((level) => nestedRoots.has(level))
+        .map((level) => level.discriminator);
       const own = new Map<string, Member>();
       // The discriminator is written by the serializer, not as an ordinary property.
       for (const property of declaration.properties) {
-        if (property.name === discriminator) continue;
+        if (property.name === discriminator || nested.includes(property.name)) continue;
         const member = memberOfModel(declaration, property);
         if (member) own.set(property.name, member);
       }
@@ -681,6 +721,40 @@ export function renderModels(
     ];
   }
 
+  /** The nested converter that reads a discriminated model of a hierarchy by its discriminator. */
+  function discriminatorConverter(root: ModelDeclaration, rootName: string): string[] {
+    const property = root.discriminator!;
+    const listed = models.flatMap((type) => {
+      const value = ancestors(type).includes(root) ? ownValue(type, property) : undefined;
+      return value === undefined ? [] : [{ name: names.types.get(type.id)!, value }];
+    });
+    const quoted = stringLiteral(property);
+    return [
+      `    internal sealed class DiscriminatorConverter : ${json}.Serialization.JsonConverter<${rootName}>`,
+      "    {",
+      `        public override ${rootName}? Read(ref ${json}.Utf8JsonReader reader, global::System.Type typeToConvert, ${json}.JsonSerializerOptions options)`,
+      "        {",
+      `            using var document = ${json}.JsonDocument.ParseValue(ref reader);`,
+      "            var element = document.RootElement;",
+      `            if (element.ValueKind != ${json}.JsonValueKind.Object || !element.TryGetProperty(${quoted}, out var tag) || tag.ValueKind != ${json}.JsonValueKind.String)`,
+      `                throw new ${json}.JsonException("The JSON payload for ${rootName} must specify a string type discriminator ${property.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}.");`,
+      "            global::System.Type type = tag.GetString() switch",
+      "            {",
+      ...listed.map(
+        ({ name, value }) =>
+          `                ${stringLiteral(value)} => typeof(global::${name.namespace}.${name.name}),`,
+      ),
+      `                var other => throw new ${json}.JsonException($"The type discriminator {other} is not known for ${rootName}."),`,
+      "            };",
+      `            return (${rootName}?)${json}.JsonSerializer.Deserialize(element, type, options);`,
+      "        }",
+      "",
+      `        public override void Write(${json}.Utf8JsonWriter writer, ${rootName} value, ${json}.JsonSerializerOptions options)`,
+      `            => ${json}.JsonSerializer.Serialize(writer, value, value.GetType(), options);`,
+      "    }",
+    ];
+  }
+
   const modelFiles = models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
     const bases_ = ancestors(declaration);
@@ -696,23 +770,27 @@ export function renderModels(
       members.push(...additionalProperties(declaration, name.name, extra));
     }
 
-    if (poly) {
-      // The root may leave the discriminator to its derived models; name it from the spec then.
-      const taken = names.members.get(poly.root.id)!;
-      let member = taken.get(poly.property);
+    /** The C# name of a discriminator, which the root may leave to its derived models. */
+    const discriminatorName = (root: ModelDeclaration, property: string) => {
+      const taken = names.members.get(root.id)!;
+      let member = taken.get(property);
       if (!member) {
-        member = pascalCase(poly.property);
+        member = pascalCase(property);
         const used = new Set(
           models
-            .filter((type) => type === poly.root || ancestors(type).includes(poly.root))
+            .filter((type) => type === root || ancestors(type).includes(root))
             .flatMap((type) =>
               [...names.members.get(type.id)!]
-                .filter(([from]) => from !== poly.property)
+                .filter(([from]) => from !== property)
                 .map(([, to]) => to),
             ),
         );
         while (used.has(member) || member === name.name) member += "Discriminator";
       }
+      return member;
+    };
+    if (poly) {
+      const member = discriminatorName(poly.root, poly.property);
       const ignore = `    [${json}.Serialization.JsonIgnore]`;
       if (poly.root === declaration) {
         members.unshift([ignore, `    public abstract string ${member} { get; }`]);
@@ -722,6 +800,33 @@ export function renderModels(
           `    public override string ${member} => ${stringLiteral(poly.value)};`,
         ]);
       }
+    }
+
+    // A hierarchy with several discriminators: each level writes its own, and its converter reads.
+    const levels = levelsOf(declaration).filter((level) => nestedRoots.has(level));
+    let unvalued = false;
+    for (const level of levels.reverse()) {
+      const property = level.discriminator!;
+      const member = discriminatorName(level, property);
+      const wire = `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property)})]`;
+      if (level === declaration) {
+        members.unshift([wire, `    public abstract string ${member} { get; }`]);
+        continue;
+      }
+      const value = ownValue(declaration, property);
+      if (value === undefined) {
+        // A level between this model and the discriminator's own model gives the value.
+        const between = ancestors(declaration).slice(0, ancestors(declaration).indexOf(level));
+        if (!between.some((type) => ownValue(type, property) !== undefined)) unvalued = true;
+        continue;
+      }
+      members.unshift([wire, `    public override string ${member} => ${stringLiteral(value)};`]);
+    }
+    if (unvalued && !bases.has(declaration.id)) {
+      refuse("a discriminated model without a discriminator value", declaration);
+    }
+    if (nestedRoots.has(declaration)) {
+      members.push(discriminatorConverter(declaration, name.name));
     }
     const base = declaration.base ? names.types.get(declaration.base) : undefined;
     const checked = checkedInterfaces.get(declaration);
@@ -733,6 +838,9 @@ export function renderModels(
       ...docComment(declaration.doc),
       ...(declaration.deprecated
         ? [`[global::System.Obsolete(${stringLiteral(declaration.deprecated)})]`]
+        : []),
+      ...(nestedRoots.has(declaration)
+        ? [`[${json}.Serialization.JsonConverter(typeof(${name.name}.DiscriminatorConverter))]`]
         : []),
       ...(poly?.listed.length
         ? [
@@ -747,6 +855,8 @@ export function renderModels(
       `public ${
         // A level with no value of its own cannot be created.
         poly?.root === declaration ||
+        nestedRoots.has(declaration) ||
+        unvalued ||
         (poly && poly.value === undefined && bases.has(declaration.id))
           ? "abstract "
           : bases.has(declaration.id) || poly

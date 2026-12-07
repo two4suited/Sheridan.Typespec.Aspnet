@@ -109,6 +109,44 @@ describe("model files", () => {
     expect(document.match(/"PetCat\d*"/g)).toEqual(['"PetCat"', '"PetCat"']);
   });
 
+  it("reads and writes a hierarchy of two discriminators through converters", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      @discriminator("kind") model Fish { age: int32; }
+      @discriminator("sharktype") model Shark extends Fish { kind: "shark"; sharktype: string; }
+      model Salmon extends Fish { kind: "salmon"; partner?: Fish; }
+      model SawShark extends Shark { sharktype: "saw"; }
+      model GoblinShark extends Shark { sharktype: "goblin"; }
+      op read(): Fish;
+    `);
+
+    const fish = getFile(outputs, "Fish.cs");
+    expect(fish).toContain("JsonConverter(typeof(Fish.DiscriminatorConverter))");
+    expect(fish).toContain("public abstract string Kind { get; }");
+    expect(fish).toContain('"shark" => typeof(global::Demo.Shark)');
+    expect(fish).not.toContain("JsonPolymorphic");
+    const shark = getFile(outputs, "Shark.cs");
+    expect(shark).toContain("public abstract record Shark");
+    expect(shark).toContain('public override string Kind => "shark";');
+    expect(shark).toContain("public abstract string Sharktype { get; }");
+    expect(shark).toContain('"saw" => typeof(global::Demo.SawShark)');
+    // A leaf names the value of each level once, and the one below its middle level.
+    const saw = getFile(outputs, "SawShark.cs");
+    expect(saw).toContain('public override string Sharktype => "saw";');
+    expect(saw).not.toContain("Kind");
+    expect(saw).not.toContain("DiscriminatorConverter");
+  });
+
+  it("gives an override of an enum property the enum's type", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      union PetKind { cat: "cat", dog: "dog" }
+      model PetBase { kind: PetKind; name: string; }
+      model Cat extends PetBase { kind: "cat"; meow: boolean; }
+      op read(): Cat;
+    `);
+
+    expect(getFile(outputs, "Cat.cs")).toContain("PetKind Kind");
+  });
+
   it("keeps one abstract where nothing declares the property", async () => {
     const { outputs } = await Emitter.compile(`${service}
       @discriminator("kind") model Fish { size: int32; } op read(): Fish;

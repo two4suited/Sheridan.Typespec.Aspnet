@@ -71,8 +71,9 @@
       ]
     },
     "type/model/inheritance/nested-discriminator": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: a discriminated model without a discriminator value."
+      "failed": [
+        "Type_Model_Inheritance_NestedDiscriminator_getMissingDiscriminator",
+        "Type_Model_Inheritance_NestedDiscriminator_getWrongDiscriminator"
       ]
     },
     "type/model/inheritance/single-discriminator": {
@@ -99,11 +100,6 @@
     "type/union": {
       "generate": [
         "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union/discriminated/extends": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: a property redeclared with another C# type, encoding or JSON name than in a base model."
       ]
     },
     "versioning/removed": {
@@ -184,8 +180,9 @@
       ]
     },
     "type/model/inheritance/nested-discriminator": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: a discriminated model without a discriminator value."
+      "failed": [
+        "Type_Model_Inheritance_NestedDiscriminator_getMissingDiscriminator",
+        "Type_Model_Inheritance_NestedDiscriminator_getWrongDiscriminator"
       ]
     },
     "type/model/inheritance/single-discriminator": {
@@ -212,11 +209,6 @@
     "type/union": {
       "generate": [
         "unsupported-type: This type cannot be generated: union with this mix of values."
-      ]
-    },
-    "type/union/discriminated/extends": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: a property redeclared with another C# type, encoding or JSON name than in a base model."
       ]
     },
     "versioning/removed": {
