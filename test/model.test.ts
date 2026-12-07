@@ -869,6 +869,17 @@ describe("visibility", () => {
     ).toBe(true);
   });
 
+  it("leaves what is not visible on update out of the patch of a derived model", async () => {
+    const model = await collect(
+      '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; @visibility(Lifecycle.Read) id: string; @visibility(Lifecycle.Create) secret: string; size: "s" | "l"; lives?: int32; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+    );
+    const cat = [...model.types.values()].find(
+      (type) => type.kind === "model" && type.patch && type.name?.startsWith("CatMergePatch"),
+    ) as { properties: { name: string }[] };
+
+    expect(cat.properties.map((p) => p.name).sort()).toEqual(["lives", "size", "type"]);
+  });
+
   it.each([
     "model Inner { @visibility(Lifecycle.Read) id: string; } model W { c: Inner | string; } @post op make(@body w: W): void;",
     '@discriminator("type") model Pet { type: string; @visibility(Lifecycle.Read) id: string; } model Cat extends Pet { type: "cat"; } @post op make(@body p: Pet): void;',

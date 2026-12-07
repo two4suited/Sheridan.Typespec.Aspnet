@@ -46,6 +46,7 @@ import {
   type UnionVariant,
   type Value,
 } from "@typespec/compiler";
+import { isVisible, Visibility } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
 import { exampleOf } from "./examples.js";
 import type {
@@ -946,23 +947,28 @@ export class TypeCollector {
         name: `${original.name}${suffix}`,
         base: parent.id,
         patch: true,
-        properties: original.properties.map((property) => {
-          // The discriminator names the case, and is not patched.
-          if (property.type.kind === "literal" || property.type.kind === "enumMember") {
-            return property;
-          }
-          const held = this.#patchable(property);
-          if (!held) return property;
-          // A property that was optional can be cleared, as TypeSpec patches a model.
-          return {
-            ...property,
-            optional: true,
-            type:
-              property.optional && property.type.kind !== "nullable"
-                ? { kind: "nullable", type: property.type }
-                : property.type,
-          };
-        }),
+        // What TypeSpec leaves out of a patch, such as a read-only property, is left out here.
+        properties: original.properties
+          .filter((property) =>
+            isVisible(this.program, property.source as ModelProperty, Visibility.Update),
+          )
+          .map((property) => {
+            // The discriminator names the case, and is not patched.
+            if (property.type.kind === "literal" || property.type.kind === "enumMember") {
+              return property;
+            }
+            const held = this.#patchable(property);
+            if (!held) return property;
+            // A property that was optional can be cleared, as TypeSpec patches a model.
+            return {
+              ...property,
+              optional: true,
+              type:
+                property.optional && property.type.kind !== "nullable"
+                  ? { kind: "nullable", type: property.type }
+                  : property.type,
+            };
+          }),
       };
       this.types.set(id, declaration);
       for (const derived of derivedFrom(model)) copy(derived, declaration, usage);
@@ -979,10 +985,17 @@ export class TypeCollector {
     if (type.kind === "array" || type.kind === "record" || type.kind === "scalar") return true;
     if (type.kind !== "named") return true;
     const found = this.types.get(type.id);
-    if (found?.kind === "model" || found?.kind === "union") {
+    // Literals and scalars are replaced whole; a model would have to be patched in place.
+    const holdsModel = (declaration: TypeDeclaration | undefined): boolean =>
+      declaration?.kind === "model" ||
+      (declaration?.kind === "union" &&
+        declaration.variants.some(
+          (variant) => variant.type.kind === "named" && holdsModel(this.types.get(variant.type.id)),
+        ));
+    if (holdsModel(found)) {
       reportDiagnostic(this.program, {
         code: "unsupported-type",
-        format: { kind: "model property in a derived model of a merge-patch body" },
+        format: { kind: "property holding a model in a derived model of a merge-patch body" },
         target: property.source,
       });
       return false;

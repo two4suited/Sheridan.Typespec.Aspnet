@@ -22,14 +22,16 @@ The other half of the issue, a union of models without a discriminator, whose pr
 Chosen option: "Declare each model deriving from the patched base again, as a patch of its own", because the wire format of a patch of a hierarchy is clear and the other options leave a documented shape unusable.
 
 * The patch of the base keeps its place as the root. Each model deriving from it, at any depth, is copied as `DogMergePatchUpdate`, named after its own name and the root's patch suffix, with the patch of its base as its base.
+* A property that is not visible on update, such as a read-only one, is left out, as TypeSpec leaves it out of the base.
 * Its own properties are optional and each is `Optional<T>`, or `OptionalNullable<T>` where the property was optional, as TypeSpec patches a model. The discriminator property keeps its literal, which names the case.
-* A property of a derived model that holds a model or a union is refused, because the model it holds would have to be patched in place of the one used elsewhere. Lists and dictionaries are replaced whole, so they are not.
+* A property of a derived model that holds a model, or a union of models, is refused, because the model it holds would have to be patched in place of the one used elsewhere. Lists and dictionaries are replaced whole, so they are not.
 * A derived model that appears in a patch as a case of a `@discriminated` union, or by another way than through its base, is still refused as a derived model, as TypeSpec patches it with its base unpatched.
 
 ### Consequences
 
 * Good, because a body of `MergePatchUpdate<Pet>`, or a model holding a `Pet` in one, reads as the `DogMergePatchUpdate` or `CatMergePatchUpdate` its `kind` names.
 * Bad, because the models themselves are still generated for any other use, so a hierarchy has two sets of records.
+* Bad, because a list of the discriminated base inside a patch is replaced whole through a copy that has no derived models, which cannot be read. This was so before, and is tracked in [issue 297](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/297).
 * Bad, because a model-typed property of a derived model cannot be patched yet.
 
 ### Confirmation
