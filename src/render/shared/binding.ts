@@ -25,6 +25,16 @@ import {
 import type { TypeText } from "./services.js";
 import { stringLiteral } from "./writer.js";
 
+const charLiteral = (text: string) => (text === "\n" ? "'\\n'" : `'${text}'`);
+
+/** The text that joins the items of a list, for each encoding of an array. */
+const delimiters: Record<string, string> = {
+  "ArrayEncoding.commaDelimited": ",",
+  "ArrayEncoding.spaceDelimited": " ",
+  "ArrayEncoding.pipeDelimited": "|",
+  "ArrayEncoding.newlineDelimited": "\n",
+};
+
 export type Source =
   "route" | "query" | "header" | "body" | "checks" | "service" | "context" | "cancellation";
 
@@ -231,8 +241,12 @@ export function bindingWriter(
     element: TypeRef,
     name: string,
     context: string,
+    /** What joins the items, when the list is encoded as delimited. */
+    delimiter?: string,
   ): { parameter?: HandlerParameter; value: string } | undefined {
-    const item = reader(element, input.encoding, input.wireName, input.source);
+    // The encoding of a list says how it is joined, and not how its items are written.
+    const itemEncoding = delimiter === undefined ? input.encoding : undefined;
+    const item = reader(element, itemEncoding, input.wireName, input.source);
     if (!item) return undefined;
     // An exploded label list is split at each ".", which these items hold in their own text.
     const dotted = new Set([
@@ -248,7 +262,7 @@ export function bindingWriter(
       input.style === "label" &&
       input.explode &&
       dotted.has(item.type) &&
-      !/^u?int/.test(input.encoding?.wireType ?? "")
+      !/^u?int/.test(itemEncoding?.wireType ?? "")
     ) {
       return refuse(
         `exploded label list of ${item.type.replace("global::System.", "")}, which can hold a "."`,
@@ -262,7 +276,7 @@ export function bindingWriter(
         : `${parameters}.List<${itemType}>(${list}, item => ${item.read("item")})`;
     // The wire text of each item of the default.
     const items = Array.isArray(input.default)
-      ? input.default.map((value) => defaultText(value, input.encoding))
+      ? input.default.map((value) => defaultText(value, itemEncoding))
       : undefined;
     if (input.default !== undefined && (!items || items.includes(undefined))) notApplied(input);
     const fallback =
@@ -295,7 +309,9 @@ export function bindingWriter(
     // both are written with commas, as `;ids=a,b`.
     const joiner =
       input.in !== "path" || !input.explode
-        ? undefined
+        ? delimiter === ","
+          ? undefined
+          : delimiter
         : input.style === "label"
           ? "."
           : input.style === "matrix"
@@ -305,7 +321,7 @@ export function bindingWriter(
       input.encoding?.name === "rfc7231"
         ? `${parameters}.SplitDates(${text})`
         : joiner
-          ? `${parameters}.SplitBy(${text}, ${stringLiteral(joiner)})`
+          ? `${parameters}.SplitBy(${text}, ${stringLiteral(joiner)}${headers ? ", true" : ""})`
           : `${parameters}.Split(${text}, ${headers})`;
     if (input.in === "cookie") {
       const text = cookieText(context, input.wireName);
@@ -339,12 +355,16 @@ export function bindingWriter(
     held?: string,
   ): { parameter?: HandlerParameter; value: string } | undefined {
     const type = bare(input.type);
-    // Such as pipe delimited arrays, which are not read yet.
     if (type.kind === "array") {
-      if (input.encoding?.name?.startsWith("ArrayEncoding.")) {
+      const delimiter = input.encoding?.name ? delimiters[input.encoding.name] : undefined;
+      if (input.encoding?.name?.startsWith("ArrayEncoding.") && delimiter === undefined) {
         return refuse(`array parameter encoded as ${input.encoding.name}`, input.source);
       }
-      return bindList(input, type.element, name, context);
+      // A header cannot hold a line break.
+      if (delimiter === "\n" && input.in === "header") {
+        return refuse(`header list encoded as ${input.encoding!.name}`, input.source);
+      }
+      return bindList(input, type.element, name, context, delimiter);
     }
     const found = reader(input.type, input.encoding, input.wireName, input.source);
     if (!found) return undefined;
@@ -429,7 +449,11 @@ export function bindingWriter(
     if (!bound.parameter) return { value };
     // The handler declares the list as sent, so its items are found in that.
     const sent = heldChecks(list, namespace, { trimmed: input.in === "header" }).attributes;
-    const declared = [...own.map((attribute) => sentItems(input, attribute)), ...sent];
+    // An exploded label or matrix list is one route value, whose count is made of its items once
+    // they are read, which the check of the value does.
+    const exploded = input.in === "path" && input.explode;
+    const counted = exploded ? own.filter((attribute) => !attribute.includes(".ItemCount(")) : own;
+    const declared = [...counted.map((attribute) => sentItems(input, attribute)), ...sent];
     return { parameter: { ...bound.parameter, attributes: declared }, value };
   }
 
@@ -437,8 +461,12 @@ export function bindingWriter(
   function sentItems(input: ParameterModel, attribute: string): string {
     const exploded = input.in === "query" && input.explode;
     const omittable = input.optional || input.default !== undefined;
+    const separator = input.encoding?.name ? delimiters[input.encoding.name] : undefined;
     const properties = [
       ...(!exploded && input.encoding?.name === "rfc7231" ? ["Dates = true"] : []),
+      ...(!exploded && separator && separator !== ","
+        ? [`Separator = ${charLiteral(separator)}`]
+        : []),
       // An empty list cannot be written, so none sent is none given.
       ...(exploded && omittable ? ["OmittedWhenEmpty = true"] : []),
     ];

@@ -182,8 +182,8 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
                     }
                 }
 
-                // A label or matrix says how its value is joined, and its prefix is not in the path.
-                var style = location == "path" && parameter["style"]?.ToString() is "label" or "matrix"
+                // A label, matrix or delimited list says how its value is joined, and its prefix is not in the path.
+                var style = parameter["style"]?.ToString() is "label" or "matrix" or "spaceDelimited" or "pipeDelimited"
                     ? $" style={parameter["style"]} explode={parameter["explode"]?.ToString() ?? "false"}"
                     : "";
                 lines.Add($"{name} {location} {wire} required={parameter["required"]?.ToString() ?? "false"}{style}: "

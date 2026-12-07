@@ -631,13 +631,16 @@ public sealed class SentItemCountAttribute(int minimum, int maximum)
     /// <summary>True when no values mean that the list was not given.</summary>
     public bool OmittedWhenEmpty { get; set; }
 
+    /// <summary>The character that separates the items of one value, a comma unless set.</summary>
+    public char Separator { get; set; } = ',';
+
     protected override bool Satisfies(object value)
     {
         var count = value switch
         {
             string { Length: 0 } => 0,
             string text when Dates => (text.Count(character => character == ',') + 2) / 2,
-            string text => text.Count(character => character == ',') + 1,
+            string text => text.Count(character => character == Separator) + 1,
             Array items => items.Length,
             _ => -1,
         };

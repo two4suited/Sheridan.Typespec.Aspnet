@@ -117,6 +117,37 @@ describe("model files", () => {
     expect(getFile(outputs, "Fish.cs")).toContain("public abstract record Fish");
   });
 
+  it.each([
+    ["commaDelimited", "Comma"],
+    ["spaceDelimited", "Space"],
+    ["pipeDelimited", "Pipe"],
+    ["newlineDelimited", "Newline"],
+  ])("writes a list encoded as %s as one string", async (encoding, delimiter) => {
+    const { outputs } = await Emitter.compile(`${service}
+      enum Color { Red: "red" }
+      model Widget { @encode(ArrayEncoding.${encoding}) tags: string[]; @encode(ArrayEncoding.${encoding}) colors: Color[]; }
+      op read(): Widget;
+    `);
+
+    const model = getFile(outputs, "Widget.cs");
+    expect(model).toContain(`.DelimitedArrayConverter<string, `);
+    expect(model).toContain(`Serialization.${delimiter}Delimiter>`);
+    expect(model).toContain(`.DelimitedArrayConverter<global::Demo.Color, `);
+  });
+
+  it("writes a delimited list as an enumerable when asked", async () => {
+    const { outputs } = await Emitter.compile(
+      `${service} model Widget { @encode(ArrayEncoding.pipeDelimited) tags: string[]; } op read(): Widget;`,
+      {
+        compilerOptions: {
+          options: { "sheridan-typespec-aspnet": { "collection-type": "enumerable" } },
+        },
+      },
+    );
+
+    expect(getFile(outputs, "Widget.cs")).toContain("DelimitedEnumerableConverter<string,");
+  });
+
   it("uses enumerables when asked", async () => {
     const { outputs } = await Emitter.compile(
       `${service} model Widget { tags: string[]; } op read(): Widget;`,
@@ -138,6 +169,19 @@ describe("model files", () => {
       "unsupported-type",
     ],
     ['model Widget { @encode("hex", string) raw: bytes; }', "unsupported-encoding"],
+    ["model Widget { @encode(ArrayEncoding.pipeDelimited) ids: int32[]; }", "unsupported-encoding"],
+    [
+      "enum Level { a: 1, b: 2 } model Widget { @encode(ArrayEncoding.pipeDelimited) ids: Level[]; }",
+      "unsupported-encoding",
+    ],
+    [
+      "model A { x: string; } model B { y: string; } union U { a: A, b: B } model Widget { @encode(ArrayEncoding.pipeDelimited) ids: U[]; }",
+      "unsupported-encoding",
+    ],
+    [
+      "model Widget { @encode(ArrayEncoding.pipeDelimited) ids: (string | null)[]; }",
+      "unsupported-encoding",
+    ],
     ["enum Empty {} model Widget { e: Empty; }", "unsupported-type"],
     ['enum Mixed { a: 1, b: "b" } model Widget { e: Mixed; }', "unsupported-type"],
     ['union U { "a", int32 } model Widget { u: U; }', "unsupported-type"],

@@ -248,6 +248,87 @@ internal static class Rfc3339
     }
 }
 
+/// <summary>The text that separates the items of a list written as one string.</summary>
+public interface IDelimiter
+{
+    static abstract string Text { get; }
+}
+
+public sealed class CommaDelimiter : IDelimiter { public static string Text => ","; }
+
+public sealed class SpaceDelimiter : IDelimiter { public static string Text => " "; }
+
+public sealed class PipeDelimiter : IDelimiter { public static string Text => "|"; }
+
+public sealed class NewlineDelimiter : IDelimiter { public static string Text => "\n"; }
+
+/// <summary>An array of text or enum values, written as one string (ArrayEncoding).</summary>
+public sealed class DelimitedArrayConverter<TItem, TDelimiter> : JsonConverter<TItem[]>
+    where TDelimiter : IDelimiter
+{
+    public override TItem[] Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Delimited.Read<TItem, TDelimiter>(ref reader, options).ToArray();
+
+    public override void Write(
+        Utf8JsonWriter writer, TItem[] value, JsonSerializerOptions options) =>
+        Delimited.Write<TItem, TDelimiter>(writer, value, options);
+}
+
+/// <summary>A sequence of text or enum values, written as one string (ArrayEncoding).</summary>
+public sealed class DelimitedEnumerableConverter<TItem, TDelimiter> : JsonConverter<IEnumerable<TItem>>
+    where TDelimiter : IDelimiter
+{
+    public override IEnumerable<TItem> Read(
+        ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Delimited.Read<TItem, TDelimiter>(ref reader, options);
+
+    public override void Write(
+        Utf8JsonWriter writer, IEnumerable<TItem> value, JsonSerializerOptions options) =>
+        Delimited.Write<TItem, TDelimiter>(writer, value, options);
+}
+
+internal static class Delimited
+{
+    public static List<TItem> Read<TItem, TDelimiter>(
+        ref Utf8JsonReader reader, JsonSerializerOptions options)
+        where TDelimiter : IDelimiter
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException("Expected text that holds a list.");
+        }
+
+        var text = reader.GetString()!;
+        var items = new List<TItem>();
+        if (text.Length == 0)
+        {
+            return items;
+        }
+
+        foreach (var part in text.Split(TDelimiter.Text))
+        {
+            // Each item is read as the JSON text it would be written as.
+            items.Add(JsonSerializer.Deserialize<TItem>(JsonSerializer.Serialize(part), options)!);
+        }
+
+        return items;
+    }
+
+    public static void Write<TItem, TDelimiter>(
+        Utf8JsonWriter writer, IEnumerable<TItem> value, JsonSerializerOptions options)
+        where TDelimiter : IDelimiter =>
+        writer.WriteStringValue(string.Join(
+            TDelimiter.Text,
+            value.Select(item =>
+            {
+                var element = JsonSerializer.SerializeToElement(item, options);
+                return element.ValueKind == JsonValueKind.String
+                    ? element.GetString()
+                    : element.GetRawText();
+            })));
+}
+
 /// <summary>Applies a value converter to each item of an array.</summary>
 public sealed class ArrayItemsConverter<TItem, TConverter> : JsonConverter<TItem[]>
     where TConverter : JsonConverter<TItem>, new()

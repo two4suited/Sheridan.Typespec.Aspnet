@@ -9,25 +9,11 @@
     "authentication/oauth2": {
       "failed": ["Authentication_OAuth2_invalid"]
     },
-    "encode/array": {
-      "generate": [
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.commaDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.newlineDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.pipeDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.spaceDelimited string."
-      ]
-    },
     "encode/boolean": {
       "failed": ["Encode_Boolean_Property_falseMixed", "Encode_Boolean_Property_trueUpper"]
     },
     "encode/datetime": {
       "failed": ["Encode_Datetime_ResponseHeader_rfc3339"]
-    },
-    "parameters/collection-format": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: array parameter encoded as ArrayEncoding.pipeDelimited.",
-        "unsupported-type: This type cannot be generated: array parameter encoded as ArrayEncoding.spaceDelimited."
-      ]
     },
     "payload/content-negotiation": {
       "failed": ["Payload_ContentNegotiation_DifferentBody", "Payload_ContentNegotiation_SameBody"]
@@ -142,25 +128,11 @@
     "authentication/oauth2": {
       "failed": ["Authentication_OAuth2_invalid"]
     },
-    "encode/array": {
-      "generate": [
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.commaDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.newlineDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.pipeDelimited string.",
-        "unsupported-encoding: This encoding cannot be generated: string as ArrayEncoding.spaceDelimited string."
-      ]
-    },
     "encode/boolean": {
       "failed": ["Encode_Boolean_Property_falseMixed", "Encode_Boolean_Property_trueUpper"]
     },
     "encode/datetime": {
       "failed": ["Encode_Datetime_ResponseHeader_rfc3339"]
-    },
-    "parameters/collection-format": {
-      "generate": [
-        "unsupported-type: This type cannot be generated: array parameter encoded as ArrayEncoding.pipeDelimited.",
-        "unsupported-type: This type cannot be generated: array parameter encoded as ArrayEncoding.spaceDelimited."
-      ]
     },
     "payload/content-negotiation": {
       "failed": ["Payload_ContentNegotiation_DifferentBody", "Payload_ContentNegotiation_SameBody"]

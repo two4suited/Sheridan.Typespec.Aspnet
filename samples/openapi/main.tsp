@@ -162,6 +162,27 @@ interface Detail {
   @route("/matrix{;id}") @get matrix(@path id: int32): void;
   @route("/matrix-list{;ids}") @get matrixList(@path ids: string[]): void;
   @route("/matrix-exploded{;ids*}") @get matrixExploded(@path ids: int32[]): void;
+  // Lists written as one value, or as one string in a body.
+  @route("/delimited") @get delimited(
+    @query @encode(ArrayEncoding.pipeDelimited) pipes?: string[],
+    @query @encode(ArrayEncoding.spaceDelimited) spaces?: string[],
+    @query @encode(ArrayEncoding.commaDelimited) commas?: string[],
+  ): void;
+  @route("/tagged") @post tagged(@body body: Tagged): void;
+  @route("/pinned")
+  @patch(#{ implicitOptionality: false })
+  pinned(@body body: MergePatchUpdate<Pinned>): void;
+}
+
+model Tagged {
+  @encode(ArrayEncoding.pipeDelimited) tags: string[];
+  @encode(ArrayEncoding.spaceDelimited) colors?: Color[];
+}
+
+// A merge-patch of lists written as one string.
+model Pinned {
+  @encode(ArrayEncoding.pipeDelimited) marks?: string[];
+  @encode(ArrayEncoding.pipeDelimited) notes?: string[] | null;
 }
 
 model Cat {

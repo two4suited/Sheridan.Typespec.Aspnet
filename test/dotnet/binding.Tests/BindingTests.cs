@@ -121,6 +121,44 @@ public class BindingTests(Server server) : IClassFixture<Server>
         }
     }
 
+    [Theory]
+    [InlineData("/echo/delimited?pipes=a|b%7Cc&spaces=1%202", """{"pipes":["a","b","c"],"spaces":[1,2]}""")]
+    [InlineData("/echo/delimited?pipes=a&spaces=1+2&lines=x%0Ay", """{"pipes":["a"],"spaces":[1,2],"lines":["x","y"]}""")]
+    [InlineData("/echo/delimited?pipes=a%7Cb,c&spaces=", """{"pipes":["a","b,c"],"spaces":[]}""")]
+    public Task BindsDelimitedQueryLists(string path, string expected) =>
+        Receives(Request("GET", path), expected);
+
+    [Fact]
+    public async Task BindsADelimitedHeaderList()
+    {
+        await Receives(
+            Request("GET", "/echo/delimited?pipes=a&spaces=1", headers: ("x-pipes", "p|q")),
+            """{"piped":["p","q"]}""");
+        // Items are trimmed as those of a comma list are.
+        await Receives(
+            Request("GET", "/echo/delimited?pipes=a&spaces=1", headers: ("x-pipes", "p | q")),
+            """{"piped":["p","q"]}""");
+        await Refuses(Request("GET", "/echo/delimited?pipes=a&spaces=1%7C2"));
+    }
+
+    [Fact]
+    public async Task RoundTripsDelimitedProperties()
+    {
+        await Receives(
+            Request("POST", "/echo/delimited-body",
+                """{"tags":"a|b","colors":"red dark-blue","lines":"x\ny","sizes":"small,huge"}"""),
+            """{"body":{"tags":"a|b","colors":"red dark-blue","lines":"x\ny","sizes":"small,huge"}}""");
+        await Receives(
+            Request("POST", "/echo/delimited-body", """{"tags":"","colors":"","sizes":""}"""),
+            """{"body":{"tags":"","colors":"","sizes":""}}""");
+        // The text of one item is not a color.
+        await Refuses(Request(
+            "POST", "/echo/delimited-body", """{"tags":"a","colors":"red|blue","sizes":""}"""));
+        // A list is written as text.
+        await Refuses(Request(
+            "POST", "/echo/delimited-body", """{"tags":["a"],"colors":"","sizes":""}"""));
+    }
+
     [Fact]
     public async Task ReadsABodyOfBase64UrlBytes()
     {
@@ -156,6 +194,7 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/label.7", """{"id":7}""")]
     [InlineData("/echo/label-list.a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/label-exploded.1.2.3", """{"ids":[1,2,3]}""")]
+    [InlineData("/echo/label-piped.1.2.3", """{"ids":[1,2,3]}""")]
     [InlineData("/echo/matrix;id=7", """{"id":7}""")]
     [InlineData("/echo/matrix-list;ids=a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/matrix-list;IDS=a,b", """{"ids":["a","b"]}""")]

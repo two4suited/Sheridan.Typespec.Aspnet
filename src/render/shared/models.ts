@@ -46,6 +46,14 @@ interface CSharpType {
   scalar?: string;
 }
 
+/** The delimiter class of each encoding of an array. */
+const delimiters: Record<string, string> = {
+  "ArrayEncoding.commaDelimited": "Comma",
+  "ArrayEncoding.spaceDelimited": "Space",
+  "ArrayEncoding.pipeDelimited": "Pipe",
+  "ArrayEncoding.newlineDelimited": "Newline",
+};
+
 const json = "global::System.Text.Json";
 const collections = "global::System.Collections.Generic";
 
@@ -126,6 +134,8 @@ export function renderModels(
         return inner && { ...inner, text: nullable(inner.text) };
       }
       case "array": {
+        const delimiter = encoding?.name ? delimiters[encoding.name] : undefined;
+        if (delimiter) return delimited(ref.element, property, encoding!, delimiter);
         const item = typeOf(ref.element, property, encoding);
         if (!item) return undefined;
         const enumerable = options.collectionType === "enumerable";
@@ -154,6 +164,42 @@ export function renderModels(
       default:
         return unsupported(ref.kind);
     }
+  }
+
+  /**
+   * A list written as one string, whose items are joined by a delimiter. Items that read and write
+   * as JSON text can be: text, string enums and unions of strings.
+   */
+  function delimited(
+    element: TypeRef,
+    property: PropertyModel,
+    encoding: EncodingModel,
+    delimiter: string,
+  ): CSharpType | undefined {
+    // An item that may be null has no text to join.
+    if (element.kind === "nullable") {
+      return unsupportedEncoding(property, `nullable list items as ${encoding.name}`);
+    }
+    const item = typeOf(element, property, undefined);
+    if (!item) return undefined;
+    const target = element.kind === "named" ? model.types.get(element.id) : undefined;
+    // Only a string-valued enum, or a union of strings, is written as text.
+    const shape =
+      target?.kind === "enum" || target?.kind === "union"
+        ? shapeOf(target, names.types.get(target.id)!.name)
+        : undefined;
+    const choice = shape?.kind === "open" || (shape?.kind === "enum" && !shape.numeric);
+    const text = item.scalar === "string" || choice;
+    if (!text || item.attributes.length > 0) {
+      return unsupportedEncoding(property, `list items as ${encoding.name}`);
+    }
+    const enumerable = options.collectionType === "enumerable";
+    return {
+      text: enumerable ? `${collections}.IEnumerable<${item.text}>` : `${item.text}[]`,
+      attributes: [
+        `JsonConverter(typeof(${converters}.Delimited${enumerable ? "Enumerable" : "Array"}Converter<${item.text}, ${converters}.${delimiter}Delimiter>))`,
+      ],
+    };
   }
 
   /**
