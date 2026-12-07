@@ -190,7 +190,13 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
 
             if (described.Style is not null)
             {
-                parameter.Style = described.Style == "label" ? ParameterStyle.Label : ParameterStyle.Matrix;
+                parameter.Style = described.Style switch
+                {
+                    "label" => ParameterStyle.Label,
+                    "spaceDelimited" => ParameterStyle.SpaceDelimited,
+                    "pipeDelimited" => ParameterStyle.PipeDelimited,
+                    _ => ParameterStyle.Matrix,
+                };
                 parameter.Explode = described.Explode;
             }
 
@@ -514,6 +520,17 @@ ${
             .GetCustomAttributes(typeof(JsonConverterAttribute), true)
             .OfType<JsonConverterAttribute>()
             .FirstOrDefault()?.ConverterType;
+        // A list written as one string, which is how it is sent.
+        if (wrapper is { IsGenericType: true }
+            && wrapper.Name.StartsWith("Delimited", StringComparison.Ordinal))
+        {
+            schema.Type = JsonSchemaType.String;
+            schema.Items = null;
+            // As the spec's own document names the encoding, such as "ArrayEncoding.pipeDelimited".
+            var delimiter = wrapper.GetGenericArguments()[1].Name;
+            schema.Format = $"ArrayEncoding.{char.ToLowerInvariant(delimiter[0])}{delimiter[1..^"Delimiter".Length]}Delimited";
+        }
+
         if (wrapper is { IsGenericType: true }
             && wrapper.GetGenericArguments() is [_, var reads]
             && Encoded(reads.Name) is { } each)

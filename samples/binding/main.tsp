@@ -29,6 +29,14 @@ model Widget {
   name: string;
 }
 
+/** Lists written as one string, each with another delimiter. */
+model Tagged {
+  @encode(ArrayEncoding.pipeDelimited) tags: string[];
+  @encode(ArrayEncoding.spaceDelimited) colors: Color[];
+  @encode(ArrayEncoding.newlineDelimited) lines?: string[];
+  @encode(ArrayEncoding.commaDelimited) sizes: Size[];
+}
+
 model Part {
   id: int32;
   label?: string;
@@ -189,6 +197,14 @@ interface Echo {
   @route("/matrix{;id}") @get matrix(@path id: int32): void;
   @route("/matrix-list{;ids}") @get matrixList(@path ids: string[]): void;
   @route("/matrix-exploded{;ids*}") @get matrixExploded(@path ids: int32[]): void;
+  // Lists written as one value, with the delimiter of their encoding.
+  @route("/delimited") @get delimited(
+    @query @encode(ArrayEncoding.pipeDelimited) pipes: string[],
+    @query @encode(ArrayEncoding.spaceDelimited) spaces: int32[],
+    @query @encode(ArrayEncoding.newlineDelimited) lines?: string[],
+    @header("x-pipes") @encode(ArrayEncoding.pipeDelimited) piped?: string[],
+  ): void;
+  @route("/delimited-body") @post delimitedBody(@body body: Tagged): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 
   @route("/base64url")

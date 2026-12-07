@@ -167,7 +167,16 @@ export function documentationWriter(
       const written = encoded(input.encoding);
       const fallback = input.default;
       // OpenAPI writes the prefix of a label or matrix itself, and says how a list is joined.
-      const styled = input.in === "path" && (input.style === "label" || input.style === "matrix");
+      const delimited =
+        input.in === "query" && !input.explode
+          ? {
+              "ArrayEncoding.spaceDelimited": "spaceDelimited",
+              "ArrayEncoding.pipeDelimited": "pipeDelimited",
+            }[input.encoding?.name ?? ""]
+          : undefined;
+      const styled =
+        delimited !== undefined ||
+        (input.in === "path" && (input.style === "label" || input.style === "matrix"));
       const said = shown && !declared?.attributes?.length && !unsaid && !styled;
       if (said && !written && fallback === undefined) return [];
       const reference = isReference(model, input.type);
@@ -177,7 +186,9 @@ export function documentationWriter(
         ...(shown ? [] : [`Type: ${typeOf(plain, reference)}`]),
         ...(input.optional || input.default !== undefined ? [] : ["Required: true"]),
         ...(written ? [`Encoded: ${stringLiteral(written)}`] : []),
-        ...(styled ? [`Style: ${stringLiteral(input.style!)}`, `Explode: ${input.explode}`] : []),
+        ...(styled
+          ? [`Style: ${stringLiteral(delimited ?? input.style!)}`, `Explode: ${input.explode}`]
+          : []),
         ...(fallback === undefined
           ? []
           : [

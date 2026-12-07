@@ -195,7 +195,7 @@ describe("binding", () => {
     "op read(@query filter: { a: string }): void;",
     "op read(@query either: string | int32): void;",
     "op read(@query nested: string[][]): void;",
-    "op read(@query @encode(ArrayEncoding.pipeDelimited) ids: string[]): void;",
+    "op read(@header @encode(ArrayEncoding.newlineDelimited) ids: string[]): void;",
     '@post op send(@header contentType: "application/x-www-form-urlencoded", @body body: string[]): void;',
     '@post op send(@header contentType: "application/xml", @body body: Widget | { id: string }): void;',
     '@post op send(@header contentType: "application/xml", @body body: { @encodedName("application/xml", "N") name: string }): void;',
