@@ -22,7 +22,9 @@ Chosen option: "Plan the issues with a clear done-when for `v1.6.0` and keep the
 
 * `v1.6.0`: [249](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/249) (version warnings and unknown versions, which may supersede [0105](0105-send-versions-as-the-spec-declares-or-in-the-path.md)), [255](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/255) (host differences of controllers), [250](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/250) (response content types, which may supersede [0074](0074-answer-with-aspnet-result-types.md)).
 * Backlog, labelled `type:spike` and given a "done when": 54, 55, 56 and 57. Each needs a design or a check before it can be planned.
-* Backlog, unchanged: 47 and 48 (left out of 1.0, each depends on another issue), 109 (ongoing, stays open) and 194 (record which differences of the served OpenAPI document stay, then close it).
+* `v1.6.0`, as one decision task: 194 (record which differences of the served OpenAPI document stay, then close it).
+* Closed as not planned: 109 (ongoing pipeline warnings). Nothing left in it can be fixed here; reopen it if a new warning appears.
+* Backlog, unchanged: 47 and 48 (left out of 1.0, each depends on another issue).
 
 ### Consequences
 
