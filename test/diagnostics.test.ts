@@ -74,7 +74,11 @@ describe("unsupported constructs", () => {
     ["a tuple", `model M { pair: [string, int32]; } op read(): M;`, "pair"],
     ["a null property", `model M { gone: null; } op read(): M;`, "gone"],
     ["a scalar with no base", `scalar odd; model M { gone: odd; } op read(): M;`, "gone"],
-    ["a model in a query", `model M { x: string } op read(@query filter: M): void;`, "filter"],
+    [
+      "a model of lists in a query",
+      `model M { x: string[] } op read(@query filter: M): void;`,
+      "filter",
+    ],
   ])("refuses %s where it is written", async (_, code, at) => {
     await refused(code, at);
   });

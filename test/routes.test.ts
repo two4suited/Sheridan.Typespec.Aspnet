@@ -44,6 +44,15 @@ describe("endpoints", () => {
     ['@route("/a{.x,y}") op read(@path x: string, @path y: string[]): void;', '"/a.{x}.{y}"'],
     ['@route("/a{.x*}") op read(@path x: int32[]): void;', '"/a.{x}"'],
     ['@route("/a{.x}") op read(@path x: float64[]): void;', '"/a.{x}"'],
+    // An exploded record or model has no name of its own to write.
+    ['@route("/a{;m*}") op read(@path m: Record<int32>): void;', '"/a;{m}"'],
+    ['@route("/a{;m}") op read(@path m: Record<int32>): void;', '"/a;m={m}"'],
+    ['@route("/a{.m*}") op read(@path m: Record<int32>): void;', '"/a.{m}"'],
+    // Each part of an exploded path-style value is a segment of its own.
+    ['@route("/a{/p*}") op read(@path p: int32[]): void;', '"/{**p}"'],
+    ['@route("/a{/p*}") op read(@path p: Record<int32>): void;', '"/{**p}"'],
+    ['@route("/a{/p}") op read(@path p: Record<int32>): void;', '"/a/{p}"'],
+    ['@route("/a{/p*}") op read(@path p: string): void;', '"/a/{p}"'],
     // The name is decoded once: "%2541" is the name "m%41", not "mA".
     ['@route("/a{;m%2541}") op read(@path `m%41`: string): void;', ";m%41={m%41}"],
   ])("maps the route of %s", async (code, expected) => {
@@ -64,6 +73,8 @@ describe("endpoints", () => {
     '@route("/a{;x,y*}") op read(@path x: string, @path y: string[]): void;',
     '@route("/a{.x,y*}") op read(@path x: string, @path y: string[]): void;',
     '@route("/a/{x}-{.y*}") op read(@path x: string, @path y: string[]): void;',
+    '@route("/a{.x,y*}") op read(@path x: string, @path y: Record<int32>): void;',
+    '@route("/a{/p*}/b") op read(@path p: Record<int32>): void;',
     '@route("/a/{+rest}/b") op read(rest: string): void;',
     '@route("/a/v{+rest}") op read(rest: string): void;',
   ])("writes nothing for %s", async (code) => {
@@ -192,7 +203,14 @@ describe("endpoints", () => {
 
 describe("binding", () => {
   it.each([
-    "op read(@query filter: { a: string }): void;",
+    "op read(@query filter: Record<string[]>): void;",
+    "op read(@header filter: Record<int32>): void;",
+    "op read(@cookie filter: Record<int32>): void;",
+    "op read(@query filter: { a: string; b?: int32 = 2 }): void;",
+    "op read(@query filter: { a: string[] }): void;",
+    "op read(@query filter: { a: string; ...Record<string> }): void;",
+    "op read(@query filter: { a: { b: string } }): void;",
+    "op read(@query filter?: Record<int32> = #{ a: 1 }): void;",
     "op read(@query either: string | int32): void;",
     "op read(@query nested: string[][]): void;",
     "op read(@header @encode(ArrayEncoding.newlineDelimited) ids: string[]): void;",

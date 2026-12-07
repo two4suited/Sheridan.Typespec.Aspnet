@@ -168,10 +168,19 @@ interface Detail {
     @query @encode(ArrayEncoding.spaceDelimited) spaces?: string[],
     @query @encode(ArrayEncoding.commaDelimited) commas?: string[],
   ): void;
+  // Records and models in a parameter.
+  @route("/record-label{.rec}") @get recordLabel(@path rec: Record<int32>): void;
+  @route("/record-query{?rec*}") @get recordQuery(@query rec: Record<int32>): void;
+  @route("/model-query{?pair}") @get modelQuery(@query pair: Mark): void;
   @route("/tagged") @post tagged(@body body: Tagged): void;
   @route("/pinned")
   @patch(#{ implicitOptionality: false })
   pinned(@body body: MergePatchUpdate<Pinned>): void;
+}
+
+model Mark {
+  field: string;
+  value?: int32;
 }
 
 model Tagged {

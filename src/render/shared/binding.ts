@@ -9,6 +9,7 @@ import type {
   ParameterModel,
   TypeRef,
 } from "../../model/types.js";
+import type { Names } from "../../naming/names.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isJson, isXml, type BodyShapes } from "./body-formats.js";
 import { canEncode, encodedBody } from "./encoded-bodies.js";
@@ -96,6 +97,18 @@ const nativeTypes = new Set(
 /** The limits on what a parameter holds, which never include `null`, as it cannot carry one. */
 const sendable = (held: HeldConstraint[] = []) => held.filter((limit) => !limit.notNull);
 
+/** The names of the query that a URI template writes itself, as in "?fixed=true{&param*}". */
+function literalQuery(template: string): string[] {
+  const written = template.replace(/\{[^}]*\}/g, "&");
+  const at = written.indexOf("?");
+  if (at < 0) return [];
+  return written
+    .slice(at + 1)
+    .split("&")
+    .filter(Boolean)
+    .map((pair) => decodeURIComponent(pair.split("=")[0]));
+}
+
 const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
 
 const bare = (ref: TypeRef): TypeRef => (ref.kind === "nullable" ? bare(ref.type) : ref);
@@ -107,6 +120,7 @@ export function bindingWriter(
   program: Program,
   model: ApiModel,
   rootNamespace: string,
+  names: Names,
   typeOf: TypeText,
   shapes: BodyShapes,
   /** A controller holds its service and context, so its actions declare neither. */
@@ -316,7 +330,9 @@ export function bindingWriter(
           ? "."
           : input.style === "matrix"
             ? `;${input.wireName}=`
-            : undefined;
+            : input.style === "path"
+              ? "/"
+              : undefined;
     const split = (text: string) =>
       input.encoding?.name === "rfc7231"
         ? `${parameters}.SplitDates(${text})`
@@ -347,12 +363,109 @@ export function bindingWriter(
     return { parameter, value };
   }
 
+  function isModel(type: TypeRef): boolean {
+    return type.kind === "named" && model.types.get(type.id)?.kind === "model";
+  }
+
+  /**
+   * A record or model written as one value, as pairs of a name and a value: "a,1,b,2", or "a=1,b=2"
+   * when exploded. An exploded query holds the pairs as its own names. A model is made from the
+   * properties that it is sent.
+   */
+  function bindObject(
+    input: ParameterModel,
+    type: TypeRef,
+    name: string,
+    context: string,
+    except: string[],
+  ): { parameter?: HandlerParameter; value: string } | undefined {
+    const what = type.kind === "record" ? "record" : "model";
+    if (input.in === "header" || input.in === "cookie") {
+      return refuse(`${what} in a ${input.in} parameter`, input.source);
+    }
+    if (input.default !== undefined) {
+      return refuse(`default value of the ${what} parameter "${input.name}"`, input.source);
+    }
+    let build: ((pairs: string) => string) | undefined;
+    if (type.kind === "record") {
+      const item = reader(type.value, input.encoding, input.wireName, input.source);
+      if (!item) return undefined;
+      build = (pairs) => `${parameters}.Map(${pairs}, item => ${item.read("item")})`;
+    } else if (type.kind === "named") {
+      build = modelOf(type.id, input);
+      if (!build) return undefined;
+    } else return undefined;
+
+    const optional = input.optional;
+    const exploded = input.explode;
+    if (input.in === "query" && exploded) {
+      const pairs = `${parameters}.Query(${context}.Request${except.map((n) => `, ${stringLiteral(n)}`).join("")})`;
+      // Without a name that is sent, an optional value is not given.
+      const value = optional
+        ? `${parameters}.Query(${context}.Request${except.map((n) => `, ${stringLiteral(n)}`).join("")}) is { Count: > 0 } ${name} ? ${build(name)} : null`
+        : build(pairs);
+      return { value };
+    }
+    const separators: Record<string, string> = { path: "/", label: ".", matrix: ";" };
+    const separator = separators[input.in === "path" ? (input.style ?? "") : ""] ?? ",";
+    const split = (text: string) =>
+      exploded
+        ? `${parameters}.Entries(${text}, ${stringLiteral(separator)})`
+        : `${parameters}.Pairs(${text})`;
+    const parameter: HandlerParameter = {
+      source: input.in === "path" ? "route" : "query",
+      wireName: input.wireName,
+      type: optional ? "string?" : "string",
+      name,
+    };
+    const value = optional ? `${name} is null ? null : ${build(split(name))}` : build(split(name));
+    return { parameter, value };
+  }
+
+  /** Makes a model from the pairs of its properties, which are text, numbers and enums. */
+  function modelOf(id: string, input: ParameterModel): ((pairs: string) => string) | undefined {
+    const declared = model.types.get(id);
+    if (declared?.kind !== "model") return undefined;
+    if (declared.base || declared.discriminator || declared.additionalProperties) {
+      return refuse(
+        "model that extends another, or holds more properties, in a parameter",
+        input.source,
+      ) as undefined;
+    }
+    const assignments: string[] = [];
+    const members = names.members.get(id)!;
+    for (const [index, property] of declared.properties.entries()) {
+      const item = reader(property.type, property.encoding, property.wireName, input.source);
+      if (!item) return undefined;
+      if (property.default !== undefined) {
+        return refuse(
+          `default value of the property "${property.name}" in a parameter`,
+          input.source,
+        ) as undefined;
+      }
+      const wire = stringLiteral(property.wireName);
+      const text = `${parameters}.Field(fields, ${wire})`;
+      const member = members.get(property.name)!;
+      assignments.push(
+        property.optional
+          ? `${member} = ${text} is { } text${index} ? ${item.read(`text${index}`)} : null`
+          : `${member} = ${item.read(`${parameters}.Required(${text}, ${wire})`)}`,
+      );
+    }
+    const type = typeOf({ kind: "named", id }, input.source);
+    if (!type) return undefined;
+    return (pairs) =>
+      `${parameters}.Make(${pairs}, fields => new ${type} { ${assignments.join(", ")} })`;
+  }
+
   function bindParameter(
     input: ParameterModel,
     name: string,
     context: string,
     /** Where the text is read from, when the handler does not declare it. */
     held?: string,
+    /** The names of the query that other values of the operation read. */
+    except: string[] = [],
   ): { parameter?: HandlerParameter; value: string } | undefined {
     const type = bare(input.type);
     if (type.kind === "array") {
@@ -365,6 +478,9 @@ export function bindingWriter(
         return refuse(`header list encoded as ${input.encoding!.name}`, input.source);
       }
       return bindList(input, type.element, name, context, delimiter);
+    }
+    if (type.kind === "record" || isModel(type)) {
+      return bindObject(input, type, name, context, except);
     }
     const found = reader(input.type, input.encoding, input.wireName, input.source);
     if (!found) return undefined;
@@ -538,7 +654,12 @@ export function bindingWriter(
           ? `global::${rootNamespace}.Requests.BodyFormats.SentType(${context}.Request)`
           : undefined;
       // So a content type is kept from the request as it came.
-      const read = bindParameter(input, named.parameters[index], context, held);
+      const read = bindParameter(input, named.parameters[index], context, held, [
+        ...operation.parameters
+          .filter((other) => other.in === "query" && other !== input)
+          .map((other) => other.wireName),
+        ...literalQuery(operation.uriTemplate),
+      ]);
       if (!read) return;
       const bound = constrain(input, read, {
         name: named.parameters[index],

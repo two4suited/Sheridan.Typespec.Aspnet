@@ -128,6 +128,43 @@ public class BindingTests(Server server) : IClassFixture<Server>
     public Task BindsDelimitedQueryLists(string path, string expected) =>
         Receives(Request("GET", path), expected);
 
+    [Theory]
+    [InlineData("/echo/record-simple/a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-simple-exploded/a=1,b=2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-label.a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-label-exploded.a=1.b=2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-matrix;rec=a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-matrix-exploded;a=1;b=2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-path/a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-path-exploded/a=1/b=2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/path-list/1/2/3", """{"ids":[1,2,3]}""")]
+    [InlineData("/echo/path-list/7", """{"ids":[7]}""")]
+    [InlineData("/echo/model-label-exploded.field=status.value=5", """{"pair":{"field":"status","value":5}}""")]
+    [InlineData("/echo/model-label-exploded.field=status", """{"pair":{"field":"status"}}""")]
+    [InlineData("/echo/model-simple/field,status,value,5", """{"pair":{"field":"status","value":5}}""")]
+    [InlineData("/echo/record-query?rec=a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/record-query-exploded?a=1&b=2", """{"rec":{"a":1,"b":2}}""")]
+    [InlineData("/echo/model-query?pair=field,status,value,5", """{"pair":{"field":"status","value":5}}""")]
+    [InlineData("/echo/model-query-exploded?field=status&value=5&other=x", """{"pair":{"field":"status","value":5},"other":"x"}""")]
+    public Task BindsRecordsAndModels(string path, string expected) =>
+        Receives(Request("GET", path), expected);
+
+    [Theory]
+    [InlineData("/echo/record-simple/a,1,b")]
+    [InlineData("/echo/record-simple/a,x")]
+    [InlineData("/echo/record-simple/a,1,a,2")]
+    [InlineData("/echo/record-simple-exploded/a,1")]
+    [InlineData("/echo/record-label-exploded.a=1.a=2")]
+    [InlineData("/echo/model-simple/field,status,value,x")]
+    [InlineData("/echo/model-simple/value,5")]
+    [InlineData("/echo/model-query-exploded?value=5")]
+    [InlineData("/echo/record-query-exploded?a=1&a=2")]
+    public Task RefusesBadRecordsAndModels(string path) => Refuses(Request("GET", path));
+
+    [Fact]
+    public async Task LeavesAnOptionalRecordOutOfTheQuery() => await Receives(
+        Request("GET", "/echo/record-query"), """{"rec":null}""");
+
     [Fact]
     public async Task BindsADelimitedHeaderList()
     {
