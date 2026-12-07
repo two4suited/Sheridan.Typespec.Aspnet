@@ -9,10 +9,10 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 62 of 67 | 695 of 818 |
-| Controllers | 62 of 67 | 695 of 818 |
+| Minimal API | 64 of 67 | 726 of 818 |
+| Controllers | 64 of 67 | 726 of 818 |
 
-Both styles fail the same scenarios. 724 scenarios are in a spec that generates.
+Both styles fail the same scenarios. 789 scenarios are in a spec that generates.
 
 ## What the test shows
 
