@@ -35,6 +35,17 @@ model Pair {
   value?: int32;
 }
 
+/** A number with a limit, which each value of a record must meet. */
+@maxValue(10)
+scalar Small extends int32;
+
+/** A model whose properties have limits. */
+model Named {
+  @minLength(2) name: string;
+  @maxValue(9) size?: int32;
+  @encodedName("application/json", "wire-id") id?: int32;
+}
+
 /** Lists written as one string, each with another delimiter. */
 model Tagged {
   @encode(ArrayEncoding.pipeDelimited) tags: string[];
@@ -241,6 +252,15 @@ interface Echo {
     @query pair: Pair,
     @query other?: string,
   ): void;
+  @route("/record-text-matrix{;rec*}") @get recordTextMatrix(@path rec: Record<string>): void;
+  // The limits of what a record's values and a model's properties are, which are checked.
+  @route("/record-limited{?rec}") @get recordLimited(@query rec: Record<Small>): void;
+  @route("/record-limited-exploded{?rec*}") @get recordLimitedExploded(
+    @query rec: Record<Small>,
+  ): void;
+  @route("/model-limited{?named}") @get modelLimited(@query named: Named): void;
+  @route("/model-limited-exploded{?named*}") @get modelLimitedExploded(@query named: Named): void;
+  @route("/model-limited-simple/{named}") @get modelLimitedSimple(@path named: Named): void;
   @route("/optional{/page}") @get optional(@path page?: int32): void;
 
   @route("/base64url")

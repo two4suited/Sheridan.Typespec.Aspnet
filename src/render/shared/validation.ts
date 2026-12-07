@@ -385,7 +385,17 @@ public abstract class ConstraintAttribute : ValidationAttribute
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class ModelsWithinAttribute : ValidationAttribute
 {
+    /// <summary>True when the value is itself a model that nothing else checks, as one built from a parameter.</summary>
+    public bool Top { get; init; }
+
     public override bool IsValid(object? value) => Find(value, "").Count == 0;
+
+    /// <summary>What a value breaks, in one message, or null when it breaks nothing.</summary>
+    public string? Broken(object? value, string name)
+    {
+        var found = Find(value, name);
+        return found.Count == 0 ? null : Held.Listed(found, " ");
+    }
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
@@ -397,10 +407,10 @@ public sealed class ModelsWithinAttribute : ValidationAttribute
                 validationContext.MemberName is { } member ? new[] { member } : null);
     }
 
-    private static List<string> Find(object? value, string at)
+    private List<string> Find(object? value, string at)
     {
         var found = new List<string>();
-        Walk(value, at, beyond: false, inList: false, found);
+        Walk(value, at, beyond: Top, inList: false, found);
         return found;
     }
 

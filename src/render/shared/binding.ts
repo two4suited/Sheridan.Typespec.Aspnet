@@ -97,6 +97,15 @@ const nativeTypes = new Set(
 /** The limits on what a parameter holds, which never include `null`, as it cannot carry one. */
 const sendable = (held: HeldConstraint[] = []) => held.filter((limit) => !limit.notNull);
 
+/** The text decoded, or as it is when it holds a "%" that is not an escape. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** The names of the query that a URI template writes itself, as in "?fixed=true{&param*}". */
 function literalQuery(template: string): string[] {
   const written = template.replace(/\{[^}]*\}/g, "&");
@@ -106,8 +115,18 @@ function literalQuery(template: string): string[] {
     .slice(at + 1)
     .split("&")
     .filter(Boolean)
-    .map((pair) => decodeURIComponent(pair.split("=")[0]));
+    .map((pair) => decoded(pair.split("=")[0]));
 }
+
+/** Types whose text holds a ".", which an exploded label splits at. */
+const dotted = new Set([
+  "float",
+  "double",
+  "decimal",
+  "global::System.DateTimeOffset",
+  "global::System.TimeOnly",
+  "global::System.TimeSpan",
+]);
 
 const nullable = (type: string) => (type.endsWith("?") ? type : `${type}?`);
 
@@ -250,6 +269,17 @@ export function bindingWriter(
   const cookieText = (context: string, name: string) =>
     `${parameters}.Cookie(${context}.Request, ${stringLiteral(name)})`;
 
+  /** True for a value written as an exploded label, which is split at each ".". */
+  const splitsAtDots = (input: ParameterModel) =>
+    input.in === "path" && input.style === "label" && !!input.explode;
+
+  /** What a value can hold that an exploded label cannot tell from its separator, or undefined. */
+  function dottedValue(item: Reader, encoding: EncodingModel | undefined): string | undefined {
+    return dotted.has(item.type) && !/^u?int/.test(encoding?.wireType ?? "")
+      ? `${item.type.replace("global::System.", "")}, which can hold a "."`
+      : undefined;
+  }
+
   function bindList(
     input: ParameterModel,
     element: TypeRef,
@@ -263,25 +293,9 @@ export function bindingWriter(
     const item = reader(element, itemEncoding, input.wireName, input.source);
     if (!item) return undefined;
     // An exploded label list is split at each ".", which these items hold in their own text.
-    const dotted = new Set([
-      "float",
-      "double",
-      "decimal",
-      "global::System.DateTimeOffset",
-      "global::System.TimeOnly",
-      "global::System.TimeSpan",
-    ]);
-    if (
-      input.in === "path" &&
-      input.style === "label" &&
-      input.explode &&
-      dotted.has(item.type) &&
-      !/^u?int/.test(itemEncoding?.wireType ?? "")
-    ) {
-      return refuse(
-        `exploded label list of ${item.type.replace("global::System.", "")}, which can hold a "."`,
-        input.source,
-      );
+    if (splitsAtDots(input)) {
+      const problem = dottedValue(item, itemEncoding);
+      if (problem) return refuse(`exploded label list of ${problem}`, input.source);
     }
     const itemType = element.kind === "nullable" ? nullable(item.type) : item.type;
     const convert = (list: string) =>
@@ -390,6 +404,8 @@ export function bindingWriter(
     if (type.kind === "record") {
       const item = reader(type.value, input.encoding, input.wireName, input.source);
       if (!item) return undefined;
+      const problem = splitsAtDots(input) && dottedValue(item, input.encoding);
+      if (problem) return refuse(`exploded label record of ${problem}`, input.source);
       build = (pairs) => `${parameters}.Map(${pairs}, item => ${item.read("item")})`;
     } else if (type.kind === "named") {
       build = modelOf(type.id, input);
@@ -437,6 +453,13 @@ export function bindingWriter(
     for (const [index, property] of declared.properties.entries()) {
       const item = reader(property.type, property.encoding, property.wireName, input.source);
       if (!item) return undefined;
+      const problem = splitsAtDots(input) && dottedValue(item, property.encoding);
+      if (problem) {
+        return refuse(
+          `exploded label model with the property "${property.name}" of ${problem}`,
+          input.source,
+        ) as undefined;
+      }
       if (property.default !== undefined) {
         return refuse(
           `default value of the property "${property.name}" in a parameter`,
@@ -556,8 +579,17 @@ export function bindingWriter(
       });
     }
     const own = validationAttributes(input.constraints ?? {}, kind, namespace);
-    const attributes = [...own, ...held.attributes];
+    const type = bare(input.type);
+    // A record or model is built here, so what its values and properties must meet is checked on
+    // what is built, as a list's items are, and not on the text that the handler declares.
+    const object = type.kind === "record" || isModel(type);
+    const attributes = [
+      ...own,
+      ...held.attributes,
+      ...(isModel(type) ? [`${namespace}.ModelsWithin(Top = true)`] : []),
+    ];
     if (attributes.length === 0) return bound;
+    if (object) return { ...bound, value: check(bound.value, given, attributes) };
     if (bound.parameter && kind !== "array") {
       return { ...bound, parameter: { ...bound.parameter, attributes } };
     }
@@ -648,7 +680,17 @@ export function bindingWriter(
       operation.body?.kind === "single" &&
       operation.body.contentTypes.some((t) => isForm(t) || isXml(t));
 
+    // Each of these would read every name of the query, so no two can tell theirs apart.
+    const spread = operation.parameters.filter((input) => {
+      const type = bare(input.type);
+      return input.in === "query" && input.explode && (type.kind === "record" || isModel(type));
+    });
+
     operation.parameters.forEach((input, index) => {
+      if (spread.length > 1 && spread.includes(input)) {
+        refuse("more than one exploded query record or model in an operation", input.source);
+        return;
+      }
       const held =
         converts && input.in === "header" && input.wireName.toLowerCase() === "content-type"
           ? `global::${rootNamespace}.Requests.BodyFormats.SentType(${context}.Request)`

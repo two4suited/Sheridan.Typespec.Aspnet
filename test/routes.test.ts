@@ -135,10 +135,34 @@ describe("endpoints", () => {
       '@route("/{x}.json") @get a(x: string): void; @route("/{y}.{z}") @get b(y: string, z: string): void;',
     ],
     ["letter case", '@route("/B") @get a(): void; @route("/b") @get b(): void;'],
+    [
+      "a catch-all that takes the other's segments",
+      '@route("/a{/p*}") @get a(@path p: int32[]): void; @route("/a/{id}") @get b(@path id: string): void;',
+    ],
+    [
+      "a catch-all that takes a longer route",
+      '@route("/a{/p*}") @get a(@path p: Record<int32>): void; @route("/a/{x}/{y}") @get b(@path x: string, @path y: string): void;',
+    ],
+    [
+      "a catch-all of each",
+      '@route("/a{/p*}") @get a(@path p: int32[]): void; @route("/a/b{/q*}") @get b(@path q: int32[]): void;',
+    ],
   ])("reports operations differing only in %s", async (_, code) => {
     const { found } = await emit(`@route("/s") interface Shared { ${code} }`);
 
     expect(found).toContain("ambiguous-route");
+  });
+
+  it("accepts a catch-all beside routes it cannot take", async () => {
+    const { found } = await emit(`
+      interface Parts {
+        @route("/a{/p*}") @get a(@path p: int32[]): void;
+        @route("/b/{id}") @get b(@path id: string): void;
+        @route("/c") @get c(): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
   });
 
   it("accepts segments whose literal text differs", async () => {
@@ -211,6 +235,11 @@ describe("binding", () => {
     "op read(@query filter: { a: string; ...Record<string> }): void;",
     "op read(@query filter: { a: { b: string } }): void;",
     "op read(@query filter?: Record<int32> = #{ a: 1 }): void;",
+    // Exploded, each would read every name of the query.
+    '@route("/a{?x*,y*}") op read(@query x: { a: string }, @query y: Record<int32>): void;',
+    '@route("/a{.x*}") op read(@path x: Record<float64>): void;',
+    '@route("/a{.x*}") op read(@path x: Record<utcDateTime>): void;',
+    '@route("/a{.x*}") op read(@path x: { a: string; b: decimal }): void;',
     "op read(@query either: string | int32): void;",
     "op read(@query nested: string[][]): void;",
     "op read(@header @encode(ArrayEncoding.newlineDelimited) ids: string[]): void;",
@@ -223,6 +252,51 @@ describe("binding", () => {
 
     expect(found).toContain("unsupported-type");
     expect(outputs).toEqual({});
+  });
+
+  it("accepts an exploded label record of values that hold no dot", async () => {
+    const { found } = await emit(`
+      interface Parts {
+        @route("/a{.x*}") @get a(@path x: Record<int32>): void;
+        @route("/b{.x*}") @get b(@path x: { @encode("unixTimestamp", int32) at: utcDateTime }): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+  });
+
+  it("checks the values of a record and the properties of a model where they are built", async () => {
+    const { outputs, found } = await emit(`
+      @maxValue(10) scalar small extends int32;
+      model Named { @minLength(2) name: string; }
+      interface Parts {
+        @route("/a") @get a(@query rec: Record<small>): void;
+        @route("/b") @get b(@query named: Named): void;
+      }
+    `);
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    // Not left on the text, where no handler's attribute can judge a built value.
+    expect(written).toContain("Parameters.Check<");
+    expect(written).toContain("ModelsWithinAttribute() { Top = true }");
+    expect(written).toContain("NumberRangeAttribute");
+  });
+
+  it("reads the query names of a record as the rest of the query is, ignoring case", async () => {
+    const { outputs } = await emit('@route("/a{?x*}") op read(@query x: Record<int32>): void;');
+
+    expect(getFile(outputs, "Requests/Parameters.cs")).toContain(
+      "new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)",
+    );
+  });
+
+  it("reads a literal query name with an escape that is not one", async () => {
+    const { found } = await emit(
+      '@route("/a?%zz=1{&x*}") op read(@query x: Record<string>): void;',
+    );
+
+    expect(found).toEqual([]);
   });
 
   it("turns form and XML bodies into JSON before binding them", async () => {

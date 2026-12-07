@@ -109,6 +109,13 @@ internal static class Parameters
             var at = entry.IndexOf('=');
             if (at < 0)
             {
+                // A matrix writes a name with an empty value without the "=", as in ";a;b=2".
+                if (separator == ";" && entry.Length > 0)
+                {
+                    Add(pairs, entry, "");
+                    continue;
+                }
+
                 throw new BadHttpRequestException("A record or model must be written as names and values.");
             }
 
@@ -118,10 +125,13 @@ internal static class Parameters
         return pairs;
     }
 
-    /// <summary>The pairs of an exploded query: each name that is sent, but those the operation declares.</summary>
+    /// <summary>
+    /// The pairs of an exploded query: each name that is sent, but those the operation declares. Names of
+    /// the query are matched ignoring case, as ASP.NET Core matches those it binds.
+    /// </summary>
     public static Dictionary<string, string> Query(HttpRequest request, params string[] except)
     {
-        var pairs = new Dictionary<string, string>();
+        var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, values) in request.Query)
         {
             if (except.Contains(name, StringComparer.OrdinalIgnoreCase))
@@ -200,9 +210,12 @@ internal static class Parameters
     public static T Check<T>(T value, string name, params ValidationAttribute[] constraints)
     {
         var broken = constraints
-            .Select(constraint => constraint is global::${rootNamespace}.Validation.ConstraintAttribute known
-                ? known.Broken(value, name, name)
-                : constraint.IsValid(value) ? null : constraint.FormatErrorMessage(name))
+            .Select(constraint => constraint switch
+            {
+                global::${rootNamespace}.Validation.ConstraintAttribute known => known.Broken(value, name, name),
+                global::${rootNamespace}.Validation.ModelsWithinAttribute models => models.Broken(value, name),
+                _ => constraint.IsValid(value) ? null : constraint.FormatErrorMessage(name),
+            })
             .OfType<string>()
             .ToArray();
         return broken.Length == 0 ? value : throw new RequestInvalidException(name, broken);

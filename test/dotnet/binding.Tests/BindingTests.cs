@@ -146,6 +146,16 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/record-query-exploded?a=1&b=2", """{"rec":{"a":1,"b":2}}""")]
     [InlineData("/echo/model-query?pair=field,status,value,5", """{"pair":{"field":"status","value":5}}""")]
     [InlineData("/echo/model-query-exploded?field=status&value=5&other=x", """{"pair":{"field":"status","value":5},"other":"x"}""")]
+    // The names of the query are matched ignoring case, as those ASP.NET Core binds are.
+    [InlineData("/echo/model-query-exploded?Field=status&VALUE=5&Other=x", """{"pair":{"field":"status","value":5},"other":"x"}""")]
+    // A matrix writes an empty value without the "=".
+    [InlineData("/echo/record-text-matrix;a;b=2", """{"rec":{"a":"","b":"2"}}""")]
+    [InlineData("/echo/record-text-matrix;a=;b", """{"rec":{"a":"","b":""}}""")]
+    // A model's property is read by its wire name, which is the JSON name after @encodedName.
+    [InlineData("/echo/model-limited-exploded?name=ab&wire-id=5", """{"named":{"name":"ab","wire-id":5}}""")]
+    [InlineData("/echo/record-limited?rec=a,10", """{"rec":{"a":10}}""")]
+    [InlineData("/echo/record-limited-exploded?a=1&b=10", """{"rec":{"a":1,"b":10}}""")]
+    [InlineData("/echo/model-limited-simple/name,ab,size,9", """{"named":{"name":"ab","size":9}}""")]
     public Task BindsRecordsAndModels(string path, string expected) =>
         Receives(Request("GET", path), expected);
 
@@ -159,6 +169,18 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/model-simple/value,5")]
     [InlineData("/echo/model-query-exploded?value=5")]
     [InlineData("/echo/record-query-exploded?a=1&a=2")]
+    [InlineData("/echo/record-query-exploded?a=1&A=2")]
+    [InlineData("/echo/record-text-matrix;a;a=1")]
+    [InlineData("/echo/record-simple-exploded/a")]
+    // The limits of the values of a record, and of the properties of a model, are checked.
+    [InlineData("/echo/record-limited?rec=a,99")]
+    [InlineData("/echo/record-limited?rec=a,1,b,11")]
+    [InlineData("/echo/record-limited-exploded?a=99")]
+    [InlineData("/echo/model-limited?named=name,a")]
+    [InlineData("/echo/model-limited?named=name,ab,size,10")]
+    [InlineData("/echo/model-limited-exploded?name=a")]
+    [InlineData("/echo/model-limited-exploded?name=ab&size=10")]
+    [InlineData("/echo/model-limited-simple/name,a")]
     public Task RefusesBadRecordsAndModels(string path) => Refuses(Request("GET", path));
 
     [Fact]
