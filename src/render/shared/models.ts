@@ -168,7 +168,7 @@ export function renderModels(
 
   /**
    * A list written as one string, whose items are joined by a delimiter. Items that read and write
-   * as JSON text can be: text, and enums.
+   * as JSON text can be: text, string enums and unions of strings.
    */
   function delimited(
     element: TypeRef,
@@ -176,10 +176,20 @@ export function renderModels(
     encoding: EncodingModel,
     delimiter: string,
   ): CSharpType | undefined {
+    // An item that may be null has no text to join.
+    if (element.kind === "nullable") {
+      return unsupportedEncoding(property, `nullable list items as ${encoding.name}`);
+    }
     const item = typeOf(element, property, undefined);
     if (!item) return undefined;
     const target = element.kind === "named" ? model.types.get(element.id) : undefined;
-    const text = item.scalar === "string" || target?.kind === "enum" || target?.kind === "union";
+    // Only a string-valued enum, or a union of strings, is written as text.
+    const shape =
+      target?.kind === "enum" || target?.kind === "union"
+        ? shapeOf(target, names.types.get(target.id)!.name)
+        : undefined;
+    const choice = shape?.kind === "open" || (shape?.kind === "enum" && !shape.numeric);
+    const text = item.scalar === "string" || choice;
     if (!text || item.attributes.length > 0) {
       return unsupportedEncoding(property, `list items as ${encoding.name}`);
     }

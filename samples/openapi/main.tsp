@@ -169,11 +169,20 @@ interface Detail {
     @query @encode(ArrayEncoding.commaDelimited) commas?: string[],
   ): void;
   @route("/tagged") @post tagged(@body body: Tagged): void;
+  @route("/pinned")
+  @patch(#{ implicitOptionality: false })
+  pinned(@body body: MergePatchUpdate<Pinned>): void;
 }
 
 model Tagged {
   @encode(ArrayEncoding.pipeDelimited) tags: string[];
   @encode(ArrayEncoding.spaceDelimited) colors?: Color[];
+}
+
+// A merge-patch of lists written as one string.
+model Pinned {
+  @encode(ArrayEncoding.pipeDelimited) marks?: string[];
+  @encode(ArrayEncoding.pipeDelimited) notes?: string[] | null;
 }
 
 model Cat {

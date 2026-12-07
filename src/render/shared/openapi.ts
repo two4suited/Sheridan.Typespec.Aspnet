@@ -520,14 +520,23 @@ ${
             .GetCustomAttributes(typeof(JsonConverterAttribute), true)
             .OfType<JsonConverterAttribute>()
             .FirstOrDefault()?.ConverterType;
-        // A list written as one string, which is how it is sent.
-        if (wrapper is { IsGenericType: true }
-            && wrapper.Name.StartsWith("Delimited", StringComparison.Ordinal))
+        // A list written as one string, which is how it is sent. A property of a merge-patch holds
+        // the converter inside the one of Optional or OptionalNullable.
+        var delimited = wrapper is { IsGenericType: true }
+            && wrapper.Name.StartsWith("Delimited", StringComparison.Ordinal) ? wrapper
+            : wrapper is { IsGenericType: true }
+                && wrapper.Name.StartsWith("Optional", StringComparison.Ordinal)
+                && wrapper.GetGenericArguments() is [_, { IsGenericType: true } inside]
+                && inside.Name.StartsWith("Delimited", StringComparison.Ordinal) ? inside
+            : null;
+        if (delimited is not null)
         {
-            schema.Type = JsonSchemaType.String;
+            var nullable = schema.Type is { } flags && flags.HasFlag(JsonSchemaType.Null)
+                || wrapper!.Name.StartsWith("OptionalNullable", StringComparison.Ordinal);
+            schema.Type = nullable ? JsonSchemaType.String | JsonSchemaType.Null : JsonSchemaType.String;
             schema.Items = null;
             // As the spec's own document names the encoding, such as "ArrayEncoding.pipeDelimited".
-            var delimiter = wrapper.GetGenericArguments()[1].Name;
+            var delimiter = delimited.GetGenericArguments()[1].Name;
             schema.Format = $"ArrayEncoding.{char.ToLowerInvariant(delimiter[0])}{delimiter[1..^"Delimiter".Length]}Delimited";
         }
 

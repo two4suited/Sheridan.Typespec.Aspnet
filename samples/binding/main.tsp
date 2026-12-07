@@ -194,6 +194,13 @@ interface Echo {
   @route("/label{.id}") @get label(@path id: int32): void;
   @route("/label-list{.ids}") @get labelList(@path ids: string[]): void;
   @route("/label-exploded{.ids*}") @get labelExploded(@path ids: int32[]): void;
+  // An exploded list keeps the separator of its style, whatever its encoding says.
+  @route("/label-piped{.ids*}") @get labelPiped(
+    @path
+    @encode(ArrayEncoding.pipeDelimited)
+    @minItems(2)
+    ids: int32[],
+  ): void;
   @route("/matrix{;id}") @get matrix(@path id: int32): void;
   @route("/matrix-list{;ids}") @get matrixList(@path ids: string[]): void;
   @route("/matrix-exploded{;ids*}") @get matrixExploded(@path ids: int32[]): void;

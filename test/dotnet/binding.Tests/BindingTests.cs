@@ -134,6 +134,10 @@ public class BindingTests(Server server) : IClassFixture<Server>
         await Receives(
             Request("GET", "/echo/delimited?pipes=a&spaces=1", headers: ("x-pipes", "p|q")),
             """{"piped":["p","q"]}""");
+        // Items are trimmed as those of a comma list are.
+        await Receives(
+            Request("GET", "/echo/delimited?pipes=a&spaces=1", headers: ("x-pipes", "p | q")),
+            """{"piped":["p","q"]}""");
         await Refuses(Request("GET", "/echo/delimited?pipes=a&spaces=1%7C2"));
     }
 
@@ -190,6 +194,7 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/label.7", """{"id":7}""")]
     [InlineData("/echo/label-list.a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/label-exploded.1.2.3", """{"ids":[1,2,3]}""")]
+    [InlineData("/echo/label-piped.1.2.3", """{"ids":[1,2,3]}""")]
     [InlineData("/echo/matrix;id=7", """{"id":7}""")]
     [InlineData("/echo/matrix-list;ids=a,b", """{"ids":["a","b"]}""")]
     [InlineData("/echo/matrix-list;IDS=a,b", """{"ids":["a","b"]}""")]

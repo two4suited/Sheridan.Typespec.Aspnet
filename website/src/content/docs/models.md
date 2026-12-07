@@ -104,7 +104,7 @@ if (patch.Name.IsSet)
 | `extends` | Record inheritance |
 | A property redeclared by a derived model | An `override`, when the C# type, encoding and JSON name stay the same; otherwise an error |
 | `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
-| A list with `@encode(ArrayEncoding.…)` | One JSON string whose items are joined by a comma, space, pipe or newline, for items of text, enums and unions of strings ([ADR 0154](/decisions/0154-generate-delimited-array-encodings/)) |
+| A list with `@encode(ArrayEncoding.…)` | One JSON string whose items are joined by a comma, space, pipe or newline, for items of text, string enums and unions of strings, and not for nullable items or numeric enums ([ADR 0154](/decisions/0154-generate-delimited-array-encodings/)) |
 | `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
 | Dates and durations | `DateTimeOffset` and `TimeSpan`, read and written as the spec says, also in a [body that is not a model](/minimal-api/#bodies-that-are-not-models). The generated JSON settings read and write the usual formats in your own types too |
 

@@ -321,7 +321,7 @@ export function bindingWriter(
       input.encoding?.name === "rfc7231"
         ? `${parameters}.SplitDates(${text})`
         : joiner
-          ? `${parameters}.SplitBy(${text}, ${stringLiteral(joiner)})`
+          ? `${parameters}.SplitBy(${text}, ${stringLiteral(joiner)}${headers ? ", true" : ""})`
           : `${parameters}.Split(${text}, ${headers})`;
     if (input.in === "cookie") {
       const text = cookieText(context, input.wireName);
@@ -449,7 +449,11 @@ export function bindingWriter(
     if (!bound.parameter) return { value };
     // The handler declares the list as sent, so its items are found in that.
     const sent = heldChecks(list, namespace, { trimmed: input.in === "header" }).attributes;
-    const declared = [...own.map((attribute) => sentItems(input, attribute)), ...sent];
+    // An exploded label or matrix list is one route value, whose count is made of its items once
+    // they are read, which the check of the value does.
+    const exploded = input.in === "path" && input.explode;
+    const counted = exploded ? own.filter((attribute) => !attribute.includes(".ItemCount(")) : own;
+    const declared = [...counted.map((attribute) => sentItems(input, attribute)), ...sent];
     return { parameter: { ...bound.parameter, attributes: declared }, value };
   }
 

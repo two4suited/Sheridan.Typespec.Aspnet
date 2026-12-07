@@ -60,7 +60,7 @@ internal static class Parameters
     /// The items of a list written as one value, with another separator. The separator is matched
     /// ignoring case, as ASP.NET Core matches the text of a route.
     /// </summary>
-    public static string[] SplitBy(string text, string separator)
+    public static string[] SplitBy(string text, string separator, bool trim = false)
     {
         if (text.Length == 0)
         {
@@ -78,7 +78,8 @@ internal static class Parameters
         }
 
         items.Add(text[from..]);
-        return [.. items];
+        // Only the items are trimmed, so a separator of white space still splits.
+        return trim ? [.. items.Select(item => item.Trim())] : [.. items];
     }
 
     /// <summary>The items of a list of HTTP dates, each of which holds one comma.</summary>
