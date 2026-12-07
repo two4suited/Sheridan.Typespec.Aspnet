@@ -163,3 +163,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0157](0157-plan-v1-5-0-around-model-and-body-shapes.md) | Plan v1.5.0 around model and body shapes | accepted |
 | [0158](0158-read-nested-discriminators-with-a-converter.md) | Read nested discriminators with a converter | accepted |
 | [0159](0159-read-unions-by-the-kind-of-value-and-structure.md) | Read unions by the kind of value and structure | accepted |
+| [0160](0160-build-the-derived-patches-of-a-discriminated-model.md) | Build the derived patches of a discriminated model | accepted |

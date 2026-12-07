@@ -84,7 +84,7 @@ Constraints such as `@maxLength(4)` or `@minValue(1)` become attributes on the p
 
 ## Requests and responses
 
-Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. Where that leaves a body with no property, such as in a `GET` with `@bodyRoot`, the body may be left out. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. A union or `@discriminator` model that hides properties is copied whole: `PetCreate`, with `DogCreate` and `CatCreate`. A derived model cannot hide a property its base shows. In a merge patch, `@discriminator` models, derived models and undiscriminated unions of models are reported as errors.
+Properties hidden from a request by `@visibility` are not on the request record, so a client cannot set them. Where that leaves a body with no property, such as in a `GET` with `@bodyRoot`, the body may be left out. You get `Widget` for responses and `WidgetCreate`, `WidgetUpdate` or, for `PUT`, `WidgetCreateOrUpdate` for requests that differ. A union or `@discriminator` model that hides properties is copied whole: `PetCreate`, with `DogCreate` and `CatCreate`. A derived model cannot hide a property its base shows. In a merge patch, each model deriving from a `@discriminator` model is patched too, as `DogMergePatchUpdate`, so a body is read as the one its discriminator names. A list of the discriminated base inside a patch cannot be read yet. A property of such a derived model that holds a model or a union of models, and a derived model that is a case of a `@discriminated` union, are reported as errors.
 
 For `MergePatchUpdate<Widget>`, check whether a property was sent before using it:
 

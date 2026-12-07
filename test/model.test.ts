@@ -830,7 +830,7 @@ describe("visibility", () => {
   });
 
   it.each([
-    '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+    '@discriminator("type") model Pet { type: string; } model Toy { id: string; } model Cat extends Pet { type: "cat"; toy: Toy; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
   ])("refuses a body shape it cannot protect: %s", async (code) => {
     const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
     collectModel(program);
@@ -838,6 +838,46 @@ describe("visibility", () => {
     expect(program.diagnostics.map((d) => d.code)).toContain(
       "sheridan-typespec-aspnet/unsupported-type",
     );
+  });
+
+  it("patches the models deriving from a discriminated model", async () => {
+    const model = await collect(
+      '@discriminator("type") model Pet { type: string; name: string; } model Cat extends Pet { type: "cat"; lives?: int32; } model Lion extends Cat { mane?: boolean; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+    );
+    const patched = [...model.types.values()].filter(
+      (type) => type.kind === "model" && type.patch,
+    ) as { name: string; base?: string; properties: { name: string; optional: boolean }[] }[];
+    const byName = new Map(patched.map((type) => [type.name, type]));
+
+    expect([...byName.keys()].sort()).toEqual(
+      expect.arrayContaining([
+        "CatMergePatchUpdateOrCreate",
+        "LionMergePatchUpdateOrCreate",
+        "PetMergePatchUpdateOrCreate",
+      ]),
+    );
+    // Each is the base of the next, and holds its own properties as optional.
+    expect(model.types.get(byName.get("CatMergePatchUpdateOrCreate")!.base!)).toBe(
+      byName.get("PetMergePatchUpdateOrCreate"),
+    );
+    expect(model.types.get(byName.get("LionMergePatchUpdateOrCreate")!.base!)).toBe(
+      byName.get("CatMergePatchUpdateOrCreate"),
+    );
+    expect(
+      byName.get("CatMergePatchUpdateOrCreate")!.properties.find((p) => p.name === "lives")!
+        .optional,
+    ).toBe(true);
+  });
+
+  it("leaves what is not visible on update out of the patch of a derived model", async () => {
+    const model = await collect(
+      '@discriminator("type") model Pet { type: string; } model Cat extends Pet { type: "cat"; @visibility(Lifecycle.Read) id: string; @visibility(Lifecycle.Create) secret: string; size: "s" | "l"; lives?: int32; } model W { pet?: Pet; } @patch op change(@body w: MergePatchUpdate<W>): void;',
+    );
+    const cat = [...model.types.values()].find(
+      (type) => type.kind === "model" && type.patch && type.name?.startsWith("CatMergePatch"),
+    ) as { properties: { name: string }[] };
+
+    expect(cat.properties.map((p) => p.name).sort()).toEqual(["lives", "size", "type"]);
   });
 
   it.each([

@@ -107,6 +107,35 @@ public class ModelTests
     }
 
     [Fact]
+    public void MergePatchOfADiscriminatedModelReadsEachDerivedModel()
+    {
+        T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
+
+        var dog = Assert.IsType<DogMergePatchUpdate>(
+            Read<PetMergePatchUpdate>("""{"kind":"dog","name":"rex","bark":null}"""));
+        var cat = Assert.IsType<CatMergePatchUpdate>(Read<PetMergePatchUpdate>("""{"kind":"cat"}"""));
+
+        Assert.Equal("rex", dog.Name.Value);
+        Assert.True(dog.Bark.IsSet);
+        Assert.Null(dog.Bark.Value);
+        Assert.False(dog.Age.IsSet);
+        Assert.False(cat.Lives.IsSet);
+        Assert.False(cat.Name.IsSet);
+        Assert.Equal("""{"kind":"dog","bark":null,"name":"rex"}""", JsonSerializer.Serialize(dog, Options));
+        Assert.Throws<JsonException>(() => Read<PetMergePatchUpdate>("""{"kind":"dog","age":null}"""));
+        Assert.ThrowsAny<NotSupportedException>(() => Read<PetMergePatchUpdate>("""{"name":"x"}"""));
+    }
+
+    [Fact]
+    public void MergePatchOfAModelHoldingADiscriminatedModelReadsItsCase()
+    {
+        var owner = JsonSerializer.Deserialize<OwnerMergePatchUpdate>(
+            """{"pet":{"kind":"cat","lives":9}}""", Options)!;
+
+        Assert.Equal(9, Assert.IsType<CatMergePatchUpdate>(owner.Pet.Value).Lives.Value);
+    }
+
+    [Fact]
     public void MergePatchTellsAbsentSetAndCleared()
     {
         T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
