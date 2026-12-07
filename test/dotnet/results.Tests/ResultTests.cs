@@ -112,6 +112,37 @@ public sealed class OutService : IOutService
         Task.FromResult<OutBrokenResult>(default);
 }
 
+/// <summary>Answers each XML operation with a fixed value.</summary>
+public sealed class XmlOutService : IXmlOutService
+{
+    public Task<XmlOutTaggedResult> TaggedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<XmlOutTaggedResult>(
+            new XmlOutTaggedResult.Ok(new Tagged { Id = 7, Title = "Dune", Note = null }));
+
+    public Task<XmlOutListsResult> ListsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<XmlOutListsResult>(new XmlOutListsResult.Ok(new Lists
+        {
+            Colors = ["red", "green"],
+            Tags = ["a", "b"],
+            Books = [new Book { Title = "Emma" }],
+            Empty = [],
+        }));
+
+    public Task<XmlOutTextResult> TextAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<XmlOutTextResult>(
+            new XmlOutTextResult.Ok(new WithText { Language = "en", Content = "hello" }));
+
+    public Task<XmlOutSpacedResult> SpacedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<XmlOutSpacedResult>(
+            new XmlOutSpacedResult.Ok(new Spaced { Id = 1, Title = "Dune" }));
+
+    public Task<XmlOutDictionaryResult> DictionaryAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<XmlOutDictionaryResult>(new XmlOutDictionaryResult.Ok(new Labels
+        {
+            Metadata = new Dictionary<string, string> { ["Color"] = "blue", ["Count"] = "2" },
+        }));
+}
+
 public class Server : IAsyncLifetime
 {
     private WebApplication? app;
@@ -134,6 +165,7 @@ public class Server : IAsyncLifetime
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddResultsApi();
         builder.Services.AddScoped<IOutService, OutService>();
+        builder.Services.AddScoped<IXmlOutService, XmlOutService>();
         Configure(builder.Services);
         app = builder.Build();
         app.UseResultsApi();
@@ -313,6 +345,36 @@ public class ResultTests(Server server) : IClassFixture<Server>
 }
 
 /// <summary>A host with JSON settings of its own.</summary>
+public class XmlResponseTests(Server server) : IClassFixture<Server>
+{
+    private async Task<(string? Type, string Body)> Read(string path)
+    {
+        using var response = await server.Client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/xml/tagged", """<Tagged id="7"><renamed>Dune</renamed></Tagged>""")]
+    [InlineData(
+        "/xml/lists",
+        "<Lists><colors><string>red</string><string>green</string></colors>"
+        + "<tags>a</tags><tags>b</tags><AllBooks><XmlBook><title>Emma</title></XmlBook></AllBooks>"
+        + "<empty /></Lists>")]
+    [InlineData("/xml/text", """<WithText language="en">hello</WithText>""")]
+    [InlineData(
+        "/xml/spaced",
+        """<smp:Spaced xmlns:smp="http://example.com/schema"><id>1</id><smp:title>Dune</smp:title></smp:Spaced>""")]
+    [InlineData("/xml/dictionary", "<Labels><metadata><Color>blue</Color><Count>2</Count></metadata></Labels>")]
+    public async Task WritesTheXmlTheDecoratorsDescribe(string path, string expected)
+    {
+        var (type, body) = await Read(path);
+
+        Assert.Equal("application/xml", type);
+        Assert.Equal(expected, body);
+    }
+}
+
 public sealed class OwnJsonServer : Server
 {
     protected override void Configure(IServiceCollection services) =>

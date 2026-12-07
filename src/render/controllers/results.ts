@@ -2,6 +2,7 @@
 import type { Program } from "@typespec/compiler";
 import type { ApiModel } from "../../model/types.js";
 import type { HeaderWriter } from "../shared/headers.js";
+import type { BodyShapes } from "../shared/body-formats.js";
 import { arm, documentedCases, responseWriter, type ResultMaker } from "../shared/responses.js";
 import type { ServiceContract } from "../shared/services.js";
 import { stringLiteral } from "../shared/writer.js";
@@ -29,6 +30,7 @@ export function actionResultWriter(
   model: ApiModel,
   rootNamespace: string,
   headers: HeaderWriter,
+  shapes: BodyShapes,
 ) {
   const type = `${mvc}.IActionResult`;
   const bodiless = (code: string) =>
@@ -78,7 +80,7 @@ export function actionResultWriter(
       expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${stringLiteral(contentType)})`,
     }),
   };
-  const respond = responseWriter(program, model, rootNamespace, headers, maker);
+  const respond = responseWriter(program, model, rootNamespace, headers, maker, shapes);
 
   /** The arms of the switch over an operation's result. `value` is a free name in the action. */
   return (

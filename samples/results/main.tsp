@@ -1,7 +1,9 @@
 // Compiled so that the .NET tests in test/dotnet/results.Tests can see every response produced.
 import "@typespec/http";
+import "@typespec/xml";
 
 using Http;
+using TypeSpec.Xml;
 
 @service
 @useAuth(NoAuth)
@@ -188,4 +190,69 @@ interface Out {
   @route("/double") @post double(@query value: int32): void;
 
   @route("/broken") @get broken(): Widget;
+}
+
+// XML responses, written as the decorators of `@typespec/xml` say.
+@nsDeclarations
+enum Spaces {
+  smp: "http://example.com/schema",
+}
+
+@name("XmlBook")
+model Book {
+  title: string;
+}
+
+model Tagged {
+  @attribute id: int32;
+
+  @name("renamed")
+  title: string;
+
+  note?: string;
+}
+
+model Lists {
+  colors: string[];
+
+  @unwrapped
+  tags: string[];
+
+  @name("AllBooks")
+  books: Book[];
+
+  empty: Book[];
+}
+
+model WithText {
+  @attribute language: string;
+
+  @unwrapped
+  content: string;
+}
+
+@ns(Spaces.smp)
+model Spaced {
+  id: int32;
+
+  @ns(Spaces.smp)
+  title: string;
+}
+
+model Labels {
+  metadata: Record<string>;
+}
+
+alias XmlBody<T> = {
+  @header("content-type") contentType: "application/xml";
+  @body body: T;
+};
+
+@route("/xml")
+interface XmlOut {
+  @route("/tagged") @get tagged(): XmlBody<Tagged>;
+  @route("/lists") @get lists(): XmlBody<Lists>;
+  @route("/text") @get text(): XmlBody<WithText>;
+  @route("/spaced") @get spaced(): XmlBody<Spaced>;
+  @route("/dictionary") @get dictionary(): XmlBody<Labels>;
 }

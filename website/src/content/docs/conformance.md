@@ -30,7 +30,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 |---|---|
 | Multipart bodies | `payload/multipart` |
 | Streams | `streaming/jsonl`, `streaming/sse` |
-| XML responses and `@typespec/xml` decorators | `payload/pageable`, `payload/xml` |
 
 ## Failing scenarios
 
@@ -61,6 +60,7 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 | `payload/media-type`: `sendAsText` | Spector's server test sends `application/json` in place of `text/plain` |
 | `payload/head`: a response header | The stand-in service matches headers to values by name, and cannot for this one |
 | `encode/boolean`: `"TRUE"` or `"fAlSe"` | These test what a client accepts. A service cannot return such a value |
+| `payload/xml`: every `get`, and `payload/pageable`: `XmlPagination`, `link`, `linkString`, `nestedLink`, `AlternateInitialVerb`, and the `ContinuationToken` scenarios with a response header | The stand-in service builds each response from the JSON of a scenario, so it cannot from XML. The `link` scenarios and `AlternateInitialVerb` follow a link to a route no operation declares, and the two `ContinuationToken` scenarios expect a `foo` response header that the spec does not declare. The XML written is checked by the tests of the `results` sample |
 | `type/model/inheritance/enum-discriminator`, and `getMissingDiscriminator` and `getWrongDiscriminator` of `single-discriminator` and `nested-discriminator` | These test what a client accepts, as above |
 
 ## Run it

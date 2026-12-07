@@ -1,5 +1,5 @@
 // What each case of a result sends, whatever the style. A style supplies the result types.
-import { isJson } from "./body-formats.js";
+import { isJson, isXml, type BodyShapes } from "./body-formats.js";
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
@@ -51,6 +51,7 @@ export function responseWriter(
   rootNamespace: string,
   headers: HeaderWriter,
   maker: ResultMaker,
+  shapes: BodyShapes,
 ) {
   const responses = `global::${rootNamespace}.Responses`;
 
@@ -131,6 +132,19 @@ export function responseWriter(
               );
         if (text === undefined) return undefined;
         result = maker.text(status, text, contentType ?? "text/plain");
+      } else if (sentBody.kind === "single" && sent.every(isXml)) {
+        // The value is written as JSON and then as the XML its shape describes.
+        const shape = shapes.of(sentBody.type, sent);
+        if ("problem" in shape) {
+          reportDiagnostic(program, {
+            code: "unsupported-type",
+            format: { kind: shape.problem },
+            target: operation.operation.operation.source,
+          });
+          return undefined;
+        }
+        const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held.replace(/\?$/, "")}), ${shape.shape})`;
+        result = maker.text(status, written, contentType ?? "application/xml");
       } else if (bare === "byte[]" && !sent.some(isJson)) {
         result = maker.bytes(status, read, contentType ?? "application/octet-stream");
       } else {

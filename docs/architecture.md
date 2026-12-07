@@ -352,7 +352,7 @@ In the `controllers` style each group gets a class `<Group>Controller`, named in
 
 A file body is not bound: the handler or action gives the service the request body, and answers a file with a generated result that copies its stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). `@maxRequestBodySize` becomes request size limit metadata.
 
-Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
+A body sent only as XML is written by `BodyFormats.WriteXml` from the JSON of the value and its shape, named and laid out as the decorators of `@typespec/xml` say ([ADR 0161](decisions/0161-name-and-lay-out-xml-by-the-xml-decorators.md)). Bodies that may be form data or XML are still bound as JSON: `render/shared/body-formats.ts` writes `Requests/BodyFormats.cs`, which holds the shape of each such body, and wraps the endpoint, or filters the action, to turn the request into JSON first ([ADR 0085](decisions/0085-read-form-and-xml-bodies-as-json.md)).
 
 A body that is a `@discriminated` union in an envelope is JSON unless the spec names its content type: the model replaces the content types TypeSpec infers from the cases ([ADR 0123](decisions/0123-send-enveloped-unions-as-json.md)).
 

@@ -611,6 +611,25 @@ public class BindingTests(Server server) : IClassFixture<Server>
         Request("POST", "/echo/node", $"<node>{Nested("next", levels)}</node>", Xml));
 
     [Fact]
+    public Task ReadsXmlNamedAndLaidOutByItsDecorators() => Receives(
+        Request(
+            "POST",
+            "/echo/shelf",
+            """
+            <XmlShelf shelf-id="4">
+              <Label>fiction</Label>
+              free text
+              <AllBooks><XmlBook><title>Emma</title></XmlBook><XmlBook><title>Dune</title></XmlBook></AllBooks>
+              <tags>a</tags><tags>b</tags>
+              <empty />
+            </XmlShelf>
+            """,
+            Xml),
+        """
+        {"shelf":{"id":4,"label":"fiction","note":"free text","books":[{"title":"Emma"},{"title":"Dune"}],"tags":["a","b"],"empty":[]}}
+        """);
+
+    [Fact]
     public async Task ReadsXmlNestedAsDeeplyAsAllowed()
     {
         var (status, _) = await Send(
