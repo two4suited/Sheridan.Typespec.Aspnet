@@ -76,7 +76,7 @@ Dependabot opens a pull request each week for the npm packages, the .NET SDK, th
 
 - A NuGet update changes only `test/dotnet/Directory.Packages.props`, which holds the version of every package the test projects use ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). Make the same change in `src/scaffold/projects.ts`, which Dependabot does not read, in that pull request, so that what is tested is what a new project gets.
 - A .NET SDK update raises `global.json`, so contributors then need that SDK.
-- `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are left at the lowest versions the [compatibility policy](website/src/content/docs/compatibility.md) supports, so that those are tested. Raising one is a breaking change.
+- `@typespec/compiler`, `@typespec/http`, `@typespec/versioning` and `@typespec/xml` are left at the lowest versions the [compatibility policy](website/src/content/docs/compatibility.md) supports, so that those are tested. Raising one is a breaking change.
 - Update the Spector and HTTP specs packages by hand, recording the new outcome with `npm run conformance:serve -- --update` and in the [conformance page](website/src/content/docs/conformance.md).
 
 ## Tests

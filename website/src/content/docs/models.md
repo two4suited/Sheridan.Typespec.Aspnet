@@ -57,7 +57,7 @@ Only models used by an operation are generated.
 | `union Pet { Dog, Cat }` | A C# union; each model needs a required property of its own, or else the first whose required properties are all there, and which has no other, is taken |
 | `@discriminated` union | A C# union read by its discriminator. In an envelope it is a JSON body, even with a string case, unless you [name a content type](/models/#bodies-that-are-unions) |
 | A union holding itself through a model | Refused while [`openapi`](/options/) is on, as [the document cannot describe it](/diagnostics/) |
-| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A hierarchy in which a model derives from another and declares a discriminator of its own is read through converters, one for each model that declares one ([ADR 0159](/decisions/0158-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
+| `@discriminator` model | An abstract record with a derived record per value. One that no model derives from, and that declares or inherits the property, is an ordinary record holding it. A hierarchy in which a model derives from another and declares a discriminator of its own is read through converters, one for each model that declares one ([ADR 0158](/decisions/0158-read-nested-discriminators-with-a-converter/)). In a versioned service this follows the models of each version |
 
 ## Bodies that are unions
 
@@ -104,7 +104,7 @@ if (patch.Name.IsSet)
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |
-| A property redeclared by a derived model | An `override`, when the C# type, encoding and JSON name stay the same; otherwise an error |
+| A property redeclared by a derived model | An `override`, when the C# type, encoding and JSON name stay the same, or when a literal narrows an enum or open-set property of the base, as `kind: "cat"` over `kind: PetKind`, which keeps the enum; otherwise an error |
 | `Record<T>` | A dictionary, with dates and other encoded values read as the spec says |
 | A list with `@encode(ArrayEncoding.…)` | One JSON string whose items are joined by a comma, space, pipe or newline, for items of text, string enums and unions of strings, and not for nullable items or numeric enums ([ADR 0154](/decisions/0154-generate-delimited-array-encodings/)) |
 | `...Record<T>` in a model | An `AdditionalProperties` dictionary of `T`, or of `JsonElement` for `unknown` |
