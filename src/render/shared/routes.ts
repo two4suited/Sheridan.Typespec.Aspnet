@@ -185,39 +185,25 @@ export function parseRoute(operation: OperationModel, model: ApiModel): Route | 
   return { segments, query };
 }
 
-/** True when a route ends in a catch-all, which takes every segment from there on. */
-const endsOpen = (route: Route) =>
-  route.segments.length > 0 && shape(route.segments.at(-1)!).kind === "catch-all";
-
 /**
- * True when some path matches both routes, ignoring case. A route that ends in a catch-all
- * matches any route with at least as many segments, as far as the part before it agrees.
+ * True when ASP.NET Core ranks two routes the same and some path matches both, ignoring case.
  */
 function overlap(a: Route, b: Route): boolean {
-  const open = endsOpen(a) || endsOpen(b);
-  // The shorter of two open routes holds the other's.
-  const [wide, other] =
-    endsOpen(a) && (!endsOpen(b) || a.segments.length <= b.segments.length) ? [a, b] : [b, a];
-  if (
-    open ? other.segments.length < wide.segments.length : a.segments.length !== b.segments.length
-  ) {
-    return false;
-  }
-  const limit = open ? wide.segments.length - 1 : a.segments.length;
-  return wide.segments.slice(0, limit).every((segment, index) => {
-    const first = shape(segment);
-    const second = shape(other.segments[index]);
-    // A catch-all of the other route takes this segment and the rest.
-    if (second.kind === "catch-all") return true;
-    if (first.kind !== second.kind) return false;
-    // Parameters match any text; literal text must agree at both ends.
-    const agree = (x: string, y: string, ends: "startsWith" | "endsWith") =>
-      x[ends](y) || y[ends](x);
-    if (first.kind === "literal") return first.start === second.start;
-    return (
-      agree(first.start, second.start, "startsWith") && agree(first.end, second.end, "endsWith")
-    );
-  });
+  return (
+    a.segments.length === b.segments.length &&
+    a.segments.every((segment, index) => {
+      const first = shape(segment);
+      const second = shape(b.segments[index]);
+      if (first.kind !== second.kind) return false;
+      // Parameters match any text; literal text must agree at both ends.
+      const agree = (x: string, y: string, ends: "startsWith" | "endsWith") =>
+        x[ends](y) || y[ends](x);
+      if (first.kind === "literal") return first.start === second.start;
+      return (
+        agree(first.start, second.start, "startsWith") && agree(first.end, second.end, "endsWith")
+      );
+    })
+  );
 }
 
 /** What a segment is, and the literal text it starts and ends with. */

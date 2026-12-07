@@ -135,29 +135,19 @@ describe("endpoints", () => {
       '@route("/{x}.json") @get a(x: string): void; @route("/{y}.{z}") @get b(y: string, z: string): void;',
     ],
     ["letter case", '@route("/B") @get a(): void; @route("/b") @get b(): void;'],
-    [
-      "a catch-all that takes the other's segments",
-      '@route("/a{/p*}") @get a(@path p: int32[]): void; @route("/a/{id}") @get b(@path id: string): void;',
-    ],
-    [
-      "a catch-all that takes a longer route",
-      '@route("/a{/p*}") @get a(@path p: Record<int32>): void; @route("/a/{x}/{y}") @get b(@path x: string, @path y: string): void;',
-    ],
-    [
-      "a catch-all of each",
-      '@route("/a{/p*}") @get a(@path p: int32[]): void; @route("/a/b{/q*}") @get b(@path q: int32[]): void;',
-    ],
   ])("reports operations differing only in %s", async (_, code) => {
     const { found } = await emit(`@route("/s") interface Shared { ${code} }`);
 
     expect(found).toContain("ambiguous-route");
   });
 
-  it("accepts a catch-all beside routes it cannot take", async () => {
+  // ASP.NET Core ranks a catch-all below a route of single segments, so it never clashes (ADR 0151).
+  it("accepts a catch-all beside routes it ranks below", async () => {
     const { found } = await emit(`
       interface Parts {
         @route("/a{/p*}") @get a(@path p: int32[]): void;
         @route("/b/{id}") @get b(@path id: string): void;
+        @route("/a/{id}") @get d(@path id: string): void;
         @route("/c") @get c(): void;
       }
     `);
