@@ -139,7 +139,7 @@ public sealed class XmlOutService : IXmlOutService
     public Task<XmlOutDictionaryResult> DictionaryAsync(CancellationToken cancellationToken) =>
         Task.FromResult<XmlOutDictionaryResult>(new XmlOutDictionaryResult.Ok(new Labels
         {
-            Metadata = new Dictionary<string, string> { ["Color"] = "blue", ["Count"] = "2" },
+            Metadata = new Dictionary<string, string> { ["Color"] = "blue", ["Count"] = "2", ["bad key"] = "a\u0001b" },
         }));
 }
 
@@ -365,7 +365,7 @@ public class XmlResponseTests(Server server) : IClassFixture<Server>
     [InlineData(
         "/xml/spaced",
         """<smp:Spaced xmlns:smp="http://example.com/schema"><id>1</id><smp:title>Dune</smp:title></smp:Spaced>""")]
-    [InlineData("/xml/dictionary", "<Labels><metadata><Color>blue</Color><Count>2</Count></metadata></Labels>")]
+    [InlineData("/xml/dictionary", "<Labels><metadata><Color>blue</Color><Count>2</Count><bad_x0020_key>a\uFFFDb</bad_x0020_key></metadata></Labels>")]
     public async Task WritesTheXmlTheDecoratorsDescribe(string path, string expected)
     {
         var (type, body) = await Read(path);

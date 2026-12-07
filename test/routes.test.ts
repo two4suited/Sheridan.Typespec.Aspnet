@@ -396,10 +396,20 @@ describe("results", () => {
     expect(written.match(/ResponseHeaders\.With/g)).toHaveLength(2);
   });
 
+  it("writes a model sent as text/xml as XML", async () => {
+    const { outputs, found } = await emit(
+      'interface Parts { op read(): { @header contentType: "text/xml"; @body body: Widget | null }; }',
+    );
+
+    expect(found).not.toContain("unsupported-type");
+    expect(Object.values(outputs).join("")).toContain("BodyFormats.WriteXml");
+  });
+
   it.each([
     '@post op send(@header contentType: "text/plain", @body body: Widget): void;',
     '@post op send(@header contentType: "text/plain", @body ids: int32[]): void;',
     'op read(): { @header contentType: "application/xml"; @body body: Widget | { id: string } };',
+    'op read(): { @header contentType: "application/xml"; @body body: { @encodedName("application/xml", "has space") name: string } };',
     "op read(): { @header made: Widget };",
   ])("writes nothing for %s", async (code) => {
     const { outputs, found } = await emit(`interface Parts { ${code} }`);

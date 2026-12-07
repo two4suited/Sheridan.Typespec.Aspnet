@@ -51,6 +51,14 @@ type Shape =
       xmlNs?: { uri: string; prefix: string };
     };
 
+/** What XML allows as the name of an element, attribute or prefix. */
+const xmlName = /^[\p{L}_][\p{L}\p{N}_.-]*$/u;
+
+function checkedName(name: string, what = "name"): string {
+  if (!xmlName.test(name)) throw new Refused(`XML ${what} "${name}" that XML cannot hold`);
+  return name;
+}
+
 /** Why a body has no form or XML reading. */
 class Refused extends Error {}
 
@@ -211,9 +219,11 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
       discriminator = type.discriminator;
     }
     if (xml) {
-      found.xmlName = resolveEncodedName(program, type.source as Model, "application/xml");
+      found.xmlName = checkedName(
+        resolveEncodedName(program, type.source as Model, "application/xml"),
+      );
       const ns = xmlLibrary?.getNs(program, type.source);
-      if (ns) found.xmlNs = { uri: ns.namespace, prefix: ns.prefix };
+      if (ns) found.xmlNs = { uri: ns.namespace, prefix: checkedPrefix(ns.prefix) };
     }
     for (const member of family) {
       for (const property of member.properties) {
@@ -246,17 +256,28 @@ export function bodyShapes(program: Program, model: ApiModel, rootNamespace: str
   function xmlMember(property: ModelProperty): XmlMember {
     const ns = xmlLibrary?.getNs(program, property);
     return {
-      name: resolveEncodedName(program, property, "application/xml"),
+      name: checkedName(resolveEncodedName(program, property, "application/xml")),
       attribute: xmlLibrary?.isAttribute(program, property) ?? false,
       unwrapped: xmlLibrary?.isUnwrapped(program, property) ?? false,
-      ...(ns && { ns: { uri: ns.namespace, prefix: ns.prefix } }),
+      ...(ns && { ns: { uri: ns.namespace, prefix: checkedPrefix(ns.prefix) } }),
     };
+  }
+
+  function checkedPrefix(prefix: string): string {
+    checkedName(prefix, "prefix");
+    if (/^xml/i.test(prefix)) throw new Refused(`XML prefix "${prefix}" that XML reserves`);
+    return prefix;
   }
 
   /** The name of the element of an item of a list, as TypeSpec names it. */
   function nameOf(ref: TypeRef): string | undefined {
+    const name = itemName(ref);
+    return name === undefined ? undefined : checkedName(name);
+  }
+
+  function itemName(ref: TypeRef): string | undefined {
     if (ref.kind === "scalar") return ref.name;
-    if (ref.kind === "nullable") return nameOf(ref.type);
+    if (ref.kind === "nullable") return itemName(ref.type);
     if (ref.kind !== "named") return undefined;
     const type = model.types.get(ref.id)!;
     const source = type.source;
@@ -678,12 +699,12 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
             foreach (var group in children.Where(child => !claimed.Contains(child))
                 .GroupBy(child => child.Name.LocalName, StringComparer.Ordinal))
             {
-                if (found.ContainsKey(group.Key))
+                if (found.ContainsKey(XmlConvert.DecodeName(group.Key)))
                 {
                     continue;
                 }
 
-                found[group.Key] = group.Count() > 1 || extra.Kind == BodyKind.Array
+                found[XmlConvert.DecodeName(group.Key)] = group.Count() > 1 || extra.Kind == BodyKind.Array
                     ? new JsonArray(group.Select(child => Element(child, extra.Item ?? extra)).ToArray())
                     : Element(group.First(), extra);
             }
@@ -763,7 +784,8 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
             case JsonValueKind.Array:
                 foreach (var item in value.EnumerateArray())
                 {
-                    element.Add(Make(shape.ItemName ?? "item", null, item, shape.Item ?? shape));
+                    element.Add(Make(
+                        shape.ItemName ?? "item", shape.Item?.XmlNs, item, shape.Item ?? shape));
                 }
 
                 break;
@@ -790,7 +812,8 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
             {
                 if (shape.Extra is not null || shape.Kind == BodyKind.Any)
                 {
-                    element.Add(Make(member.Name, null, member.Value, shape.Extra ?? shape));
+                    element.Add(Make(
+                        XmlConvert.EncodeLocalName(member.Name), null, member.Value, shape.Extra ?? shape));
                 }
 
                 continue;
@@ -800,7 +823,8 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
             var xml = shape.Xml.TryGetValue(member.Name, out var named)
                 ? named
                 : new XmlMember(member.Name, false, false, null);
-            if (xml.Ns is not null)
+            // Declared here when the prefix is free, and always on the element that uses it.
+            if (xml.Ns is not null && element.Attribute(XNamespace.Xmlns + xml.Ns.Value.Prefix) is null)
             {
                 element.SetAttributeValue(XNamespace.Xmlns + xml.Ns.Value.Prefix, xml.Ns.Value.Uri);
             }
@@ -820,7 +844,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
                 foreach (var item in member.Value.EnumerateArray())
                 {
                     var name = xml.Unwrapped ? xml.Name : held.ItemName ?? "item";
-                    into.Add(Make(name, xml.Unwrapped ? xml.Ns : null, item, held.Item!));
+                    into.Add(Make(name, xml.Unwrapped ? xml.Ns : held.Item!.XmlNs, item, held.Item!));
                 }
 
                 if (!xml.Unwrapped)
@@ -835,9 +859,37 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
         }
     }
 
+    // Characters XML cannot carry are written as the replacement character.
+    private static string Clean(string text)
+    {
+        try
+        {
+            XmlConvert.VerifyXmlChars(text);
+            return text;
+        }
+        catch (XmlException)
+        {
+            var clean = new StringBuilder(text.Length);
+            for (var index = 0; index < text.Length; index++)
+            {
+                if (index + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[index + 1], text[index]))
+                {
+                    clean.Append(text[index]).Append(text[index + 1]);
+                    index++;
+                }
+                else
+                {
+                    clean.Append(XmlConvert.IsXmlChar(text[index]) ? text[index] : '\uFFFD');
+                }
+            }
+
+            return clean.ToString();
+        }
+    }
+
     private static string Text(JsonElement value) => value.ValueKind switch
     {
-        JsonValueKind.String => value.GetString() ?? "",
+        JsonValueKind.String => Clean(value.GetString() ?? ""),
         JsonValueKind.True => "true",
         JsonValueKind.False => "false",
         JsonValueKind.Number => value.GetRawText(),

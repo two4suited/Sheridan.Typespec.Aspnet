@@ -25,13 +25,17 @@ Chosen option: "Give each shape the XML layout of its model, read it with that, 
 * An unwrapped property that is not a list or model is the text of the element.
 * A response body sent only as XML is written from the JSON the generated converters make, laid out by its shape, and sent as text. A namespace gets its prefix declared on the element that uses it.
 * `@typespec/xml` is read when the spec loads it; it is an optional peer dependency.
-* A union whose cases are not written alike, a `@discriminated` union, a tuple, a merge patch and a form body that is not a model or dictionary are still reported as errors in a form or XML body. Neither format says which case a value is, an XML element or form field has no place for a discriminator that is not a property, a tuple has no names, and a merge patch needs `null`, which neither can send. A response that offers both JSON and XML is sent as JSON, as before.
+* A union whose cases are not written alike, a `@discriminated` union, a tuple, a merge patch and a form body that is not a model or dictionary are still reported as errors in a form or XML body. Neither format says which case a value is, an XML element or form field has no place for a discriminator that is not a property, a tuple has no names, and a merge patch needs `null`, which neither can send. A response of one body that offers both JSON and XML as its content types is still reported as an error; the petstore form, a JSON response and an XML one apart, is unchanged.
 
 ### Consequences
 
 * Good, because `payload/xml` and `payload/pageable` generate, and requests of the former round trip with the decorators.
 * Good, because the XML written is the XML read.
 * Bad, because the stand-in service of the conformance run builds each response from the JSON of a scenario, so its XML response scenarios, and the pageable scenarios that follow a link or need a header, are listed as limits of the test. The written XML is checked by `test/dotnet/results.Tests`.
+* Bad, because an element is now read by its XML name, not its JSON name: a property with `@encodedName("application/json", "a")` is read from `<name>`, where it was read from `<a>`. This follows TypeSpec, and is listed as breaking in the release notes.
+* Bad, because an empty element for a list of text is read as an empty list, where it was a list of one empty string.
+* Neutral, because a name, prefix or item name that XML cannot hold, such as one with a space, is reported when the body is built. A dictionary key becomes an element name with `XmlConvert.EncodeLocalName` (`bad key` is `bad_x0020_key`) and is decoded when read, and a character XML cannot carry is written as U+FFFD.
+* Neutral, because XML is written with the settings of the generated JSON setup, not with changes a host makes to the HTTP JSON options. The root of a body that is a list or a scalar is named after its item, or `root`.
 * Bad, because reading tolerates a list the spec would write wrapped as repeated elements.
 * Neutral, because XML declarations and indentation are not written.
 

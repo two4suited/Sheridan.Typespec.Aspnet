@@ -112,6 +112,24 @@ export function responseWriter(
           result = maker.json(status, wrapper, sentAs, contentType, nullable);
         }
       } else if (
+        sentBody.kind === "single" &&
+        sent.every(isXml) &&
+        bare !== "string" &&
+        bare !== "byte[]"
+      ) {
+        // The value is written as JSON and then as the XML its shape describes.
+        const shape = shapes.of(sentBody.type, sent);
+        if ("problem" in shape) {
+          reportDiagnostic(program, {
+            code: "unsupported-type",
+            format: { kind: shape.problem },
+            target: operation.operation.operation.source,
+          });
+          return undefined;
+        }
+        const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held}), ${shape.shape})`;
+        result = maker.text(status, written, contentType ?? "application/xml");
+      } else if (
         !sent.some(isJson) &&
         // Encoded bytes are text, where other bytes are sent as they are.
         (bare === "string" || ((bare !== "byte[]" || encoding) && sent.every(isText)))
@@ -132,19 +150,6 @@ export function responseWriter(
               );
         if (text === undefined) return undefined;
         result = maker.text(status, text, contentType ?? "text/plain");
-      } else if (sentBody.kind === "single" && sent.every(isXml)) {
-        // The value is written as JSON and then as the XML its shape describes.
-        const shape = shapes.of(sentBody.type, sent);
-        if ("problem" in shape) {
-          reportDiagnostic(program, {
-            code: "unsupported-type",
-            format: { kind: shape.problem },
-            target: operation.operation.operation.source,
-          });
-          return undefined;
-        }
-        const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held.replace(/\?$/, "")}), ${shape.shape})`;
-        result = maker.text(status, written, contentType ?? "application/xml");
       } else if (bare === "byte[]" && !sent.some(isJson)) {
         result = maker.bytes(status, read, contentType ?? "application/octet-stream");
       } else {
