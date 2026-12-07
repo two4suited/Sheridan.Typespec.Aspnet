@@ -24,7 +24,7 @@ Chosen option: "Plan the issues with a clear "done when" for `v1.6.0` and keep t
 * Backlog, labelled `type:spike` and given a "done when": [issue 54](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/54), [issue 55](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/55), [issue 56](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/56) and [issue 57](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/57). Each needs a design or a check before it can be planned.
 * `v1.6.0`, as one decision task: [issue 194](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/194) (record which differences of the served OpenAPI document stay, then close it).
 * Closed as not planned: [issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109) (ongoing pipeline warnings). Nothing left in it can be fixed here. This supersedes the part of [0070](0070-keep-pipelines-free-of-warnings.md) that keeps one issue open for warnings: a new warning that cannot be fixed at once gets a new issue, or the old one is reopened.
-* Backlog, unchanged: [47](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/47) and [48](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/48) (left out of 1.0, each depends on another issue).
+* Backlog, unchanged: [issue 47](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/47) and [issue 48](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/48) (left out of 1.0, each depends on another issue).
 
 ### Consequences
 
