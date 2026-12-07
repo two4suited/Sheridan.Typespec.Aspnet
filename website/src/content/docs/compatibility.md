@@ -39,6 +39,7 @@ For the same spec and options, a new minor or patch version keeps:
 | `@typespec/compiler` and `@typespec/http` | 1.18 or later 1.x |
 | `@typespec/openapi`, optional | 1.18 or later 1.x |
 | `@typespec/versioning`, optional | 0.88 or later, below 1.0 |
+| `@typespec/xml`, optional | 0.88 or later, below 1.0 |
 
 Dropping any of these is a breaking change. TypeSpec libraries below 1.0 may change what they do between releases; a version of the emitter is tested with the versions in its lockfile.
 
