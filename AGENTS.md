@@ -37,7 +37,7 @@ Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every chan
 3. Fix the findings with Claude Sonnet, not Opus (a Sonnet subagent if your session runs another model). **Always post the Opus feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging.
 4. Merge once GitHub reports the pull request able to merge with no failed check, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch, and check the CI run on `main`: fix a failure before merging or releasing anything else.
 
-Ask the owner before anything that needs their decision.
+Do the whole workflow without asking: commit, push, open the pull request, review it, post the findings, fix them and merge. Do not stop to offer or confirm any of these steps. Ask the owner only a question that needs their decision, such as a choice between approaches or a release.
 
 ## Releases
 
