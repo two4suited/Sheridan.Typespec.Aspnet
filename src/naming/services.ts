@@ -235,7 +235,11 @@ export function nameServices(
     const controllers = style === "controllers";
     const suffix = controllers ? "Controller" : "Endpoints";
     const own = single ? pascalCase(service.operations[0].operation.name) : "";
-    const claimed = claim(relative, `${groupName}${own}${suffix}`, service.group.source);
+    const claimed = claim(
+      relative,
+      `${groupName}${own}${suffix}`,
+      single ? service.operations[0].operation.source : service.group.source,
+    );
     const map = `Map${claimed.name}`;
     // A controller's actions must not take the name of a method of its base class.
     const handler = chooser(program, [

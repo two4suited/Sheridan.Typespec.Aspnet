@@ -56,11 +56,29 @@ describe.each(["minimal", "controllers"] as const)("service-style: handlers with
   });
 
   it("keeps the interface for a group by default", async () => {
-    const { outputs } = await emit({ "service-style": "service" });
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", { style });
+    const [{ outputs }] = await tester.compileAndDiagnose(spec);
 
     expect(getFile(outputs, "IWidgetsService.cs")).toContain("ReadAsync(");
     expect(Object.keys(outputs).some((path) => path.endsWith("IWidgetsReadHandler.cs"))).toBe(
       false,
+    );
+  });
+
+  it("numbers the name of a handler that another group takes, at the operation", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", {
+      style,
+      "service-style": "handlers",
+    });
+    const [{ outputs }, diagnostics] = await tester.compileAndDiagnose(`@service namespace Demo;
+      @route("/a") interface Widgets { @get readAll(): string; }
+      @route("/b") interface WidgetsRead { @get all(): string; }
+    `);
+
+    const clashes = diagnostics.filter((d) => d.code === "sheridan-typespec-aspnet/name-collision");
+    expect(clashes.length).toBeGreaterThan(0);
+    expect(Object.keys(outputs).some((path) => path.endsWith("IWidgetsReadAllHandler2.cs"))).toBe(
+      true,
     );
   });
 });

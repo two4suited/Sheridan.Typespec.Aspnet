@@ -321,6 +321,8 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
 - A file body is a generated `FileContent`, which holds a stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). Multipart bodies and streams are not generated yet, and are reported as errors.
 
+With `service-style: handlers`, each operation is named as a service of its own: an interface `I<Group><Operation>Handler` with the one method `HandleAsync`, the same result union, and a route class or controller for it ([ADR 0173](decisions/0173-generate-a-handler-interface-for-each-operation.md)).
+
 ### Stubs
 
 Each interface gets a class in the host project, such as `Services/WidgetsService.cs`, in a folder for each namespace below the root. It is written only when that file is missing, and never with `scaffold-host` off. If you move or rename it, the next compile writes it again, and the build fails if both then declare the class.
@@ -339,8 +341,6 @@ The scaffolded `Program.cs` registers each stub, and each validator stub, for ea
 `Map<Name>Api()` asks `IServiceProviderIsService` about every interface and throws, listing a registration line for each missing one. The line names the stub or, with `scaffold-host` off, a `Your<Group>Service` placeholder that includes any namespace below the root. A stub whose full name a generated type has gets the suffix `Stub`. A line naming a deprecated interface warns unless warnings are turned off around it. It does not build the services: .NET's scope and build validation, on by default in Development, check their dependencies. A container without `IServiceProviderIsService` is not checked.
 
 ### Request context
-
-With `service-style: handlers`, each operation is named as a service of its own: an interface `I<Group><Operation>Handler` with the one method `HandleAsync`, the same result union, and a route class or controller for it ([ADR 0173](decisions/0173-generate-a-handler-interface-for-each-operation.md)).
 
 A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path, path and query, and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations. `IResourceAuthorizer`, in `IRequestContext.cs` and registered beside it, evaluates a policy of the host against a resource the service has loaded, through `IAuthorizationService` ([ADR 0172](decisions/0172-authorize-against-a-loaded-object-with-an-injected-authorizer.md)).
 

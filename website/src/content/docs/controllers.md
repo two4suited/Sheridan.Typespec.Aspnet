@@ -3,7 +3,7 @@ title: Controllers
 description: The controllers the generated server holds.
 ---
 
-With `style: controllers`, each [service interface](/service-layer/) gets a controller, named after the group: `IWidgetsService` is served by `WidgetsController`. `Add<Name>Api()` registers the controllers and `Map<Name>Api()` maps them, so the scaffolded host is the same in both styles. Switching style changes no service interface or model.
+With `style: controllers`, each [service interface](/service-layer/) gets a controller, named after the group: `IWidgetsService` is served by `WidgetsController`. With [`service-style: handlers`](/service-layer/#one-handler-for-each-operation), each operation gets a controller of its own, such as `WidgetsReadController`. `Add<Name>Api()` registers the controllers and `Map<Name>Api()` maps them, so the scaffolded host is the same in both styles. Switching style changes no service interface or model.
 
 ```typespec
 @route("/widgets")
