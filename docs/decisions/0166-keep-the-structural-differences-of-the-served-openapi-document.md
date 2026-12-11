@@ -8,16 +8,17 @@ decision-makers: Brian Sheridan
 
 ## Context and Problem Statement
 
-The OpenAPI document the server serves is ASP.NET Core's own, completed by a transformer with what handlers do not show ([ADR 0119](0119-read-operation-ids-from-the-openapi-library.md), [ADR 0121](0121-refuse-a-union-that-holds-itself-when-documented.md)). It differs from the one `@typespec/openapi3` writes from the same spec in eleven ways, listed on the [Minimal API page](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/website/src/content/docs/minimal-api.md#openapi) ([issue 194](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/194), what is left of issue 117). Should each be removed, or kept and recorded?
+The OpenAPI document the server serves is ASP.NET Core's own, completed by a transformer with what handlers do not show ([ADR 0077](0077-describe-operations-with-metadata-and-a-transformer.md)). It differs from the one `@typespec/openapi3` writes from the same spec in eleven ways, listed on the [Minimal API page](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/website/src/content/docs/minimal-api.md#openapi) ([issue 194](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/194), what is left of [issue 117](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/117)). Should each be removed, or kept and recorded?
 
 ## Considered Options
 
 * Keep all eleven, record them, and take any one as an issue of its own when someone needs it
+* Remove the cheap ones now and keep the rest
 * Remove all eleven by rebuilding the document from the model, as `@typespec/openapi3` does
 
 ## Decision Outcome
 
-Chosen option: "Keep all eleven, record them, and take any one as an issue of its own when someone needs it", because none changes how the server behaves, and removing them all means a second document generator that must follow `@typespec/openapi3` as it changes, which ADR 0119 and the use of ASP.NET Core's document were chosen to avoid.
+Chosen option: "Keep all eleven, record them, and take any one as an issue of its own when someone needs it", because none changes how the server behaves, and removing them all means a second document generator that must follow `@typespec/openapi3` as it changes, which [ADR 0077](0077-describe-operations-with-metadata-and-a-transformer.md) rejected when it chose ASP.NET Core's document. Removing one later is not a breaking change, as the [compatibility policy](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/website/src/content/docs/compatibility.md) lets the document move closer to `@typespec/openapi3`.
 
 The differences stay:
 
@@ -35,10 +36,15 @@ The differences stay:
 
 ### Consequences
 
-* Good, because the document stays ASP.NET Core's, with a transformer small enough to follow its versions.
+* Good, because the document stays ASP.NET Core's, and the transformer only adds what handlers do not show.
 * Bad, because a client generated from the served document can differ in these details from one generated from the document of `@typespec/openapi3`.
 
 ## Pros and Cons of the Options
+
+### Remove the cheap ones now and keep the rest
+
+* Good, because the two documents would match a little more.
+* Bad, because each needs the transformer to override ASP.NET Core's output for a detail no one has asked for. Deferred, not rejected: take one as an issue of its own.
 
 ### Remove all eleven by rebuilding the document from the model
 
