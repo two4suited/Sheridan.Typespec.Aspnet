@@ -220,6 +220,25 @@ public class ServiceTests
     }
 
     [Fact]
+    public async Task RefusesAPolicyThatNamesAuthenticationSchemes()
+    {
+        using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddAuthorization(options => options.AddPolicy(
+                "Other", policy => policy.AddAuthenticationSchemes("Other").RequireAssertion(_ => true)))
+            .AddRequestContext()
+            .BuildServiceProvider();
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext =
+            new DefaultHttpContext { RequestServices = provider };
+
+        using var scope = provider.CreateScope();
+        var authorizer = scope.ServiceProvider.GetRequiredService<IResourceAuthorizer>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => authorizer.AuthorizeAsync(new Document("ann"), "Other"));
+    }
+
+    [Fact]
     public async Task RefusesToAuthorizeOutsideARequest()
     {
         using var provider = Authorizing();

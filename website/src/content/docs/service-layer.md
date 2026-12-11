@@ -161,7 +161,7 @@ public class WidgetsService(IWidgetStore store, IResourceAuthorizer authorizer) 
 }
 ```
 
-`AuthorizeAsync(resource, policy)` evaluates a policy your host declares against the caller and the object, through ASP.NET Core's `IAuthorizationService`. Write the policy with an `AuthorizationHandler<TRequirement, TResource>` for the type of the object, and register it as `IAuthorizationHandler`. It returns `true` when the policy succeeds. A policy that is not declared throws, as in ASP.NET Core. Return the failure as a case of your result, such as `403` or `404`, as the spec declares it. It works in both service styles, and `Add<Name>Api()` registers it. In a test, pass your own implementation of the interface.
+`AuthorizeAsync(resource, policy)` evaluates a policy your host declares against the caller and the object, through ASP.NET Core's `IAuthorizationService`. Write the policy with an `AuthorizationHandler<TRequirement, TResource>` for the type of the object, and register it as `IAuthorizationHandler`. It returns `true` when the policy succeeds. The policy is asked about the caller the operation signed in, so it cannot choose authentication schemes of its own: a policy that names some throws. A policy that is not declared throws, as in ASP.NET Core, and so does a host that never registered authorization: call `AddAuthorization` to declare the policy. The cancellation token is checked before the policy is asked. Return the failure as a case of your result, such as `403` or `404`, as the spec declares it. It works in both service styles, and `Add<Name>Api()` registers it. In a test, pass your own implementation of the interface.
 
 ## Planned
 

@@ -53,7 +53,9 @@ public interface IResourceAuthorizer
     /// Evaluates a policy of the host against the caller and a resource. The policy is one the
     /// host declares, whose handlers are written for the type of the resource, as an
     /// <c>AuthorizationHandler&lt;TRequirement, TResource&gt;</c>. Returns true when it succeeds.
-    /// A policy that is not declared throws, as ASP.NET Core does.
+    /// The policy is asked about the caller the operation signed in, so a policy that names
+    /// authentication schemes throws. A policy that is not declared throws, as ASP.NET Core does,
+    /// and so does a host that has not called <c>AddAuthorization</c>.
     /// </summary>
     global::System.Threading.Tasks.Task<bool> AuthorizeAsync(
         object resource,
@@ -155,10 +157,21 @@ internal sealed class HttpResourceAuthorizer(IHttpContextAccessor accessor) : gl
         object resource, string policy, global::System.Threading.CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(resource);
+        cancellationToken.ThrowIfCancellationRequested();
         var http = accessor.HttpContext ?? throw new InvalidOperationException("No request is being served.");
         // Asked for here, as a host that declares no policy need not register authorization.
         var authorization = http.RequestServices.GetRequiredService<
             global::Microsoft.AspNetCore.Authorization.IAuthorizationService>();
+        // The caller is the one the operation signed in; schemes named by a policy are not run here.
+        var found = await http.RequestServices
+            .GetRequiredService<global::Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider>()
+            .GetPolicyAsync(policy);
+        if (found is { AuthenticationSchemes.Count: > 0 })
+        {
+            throw new InvalidOperationException(
+                $"The policy '{policy}' names authentication schemes, which a check against a resource does not run.");
+        }
+
         return (await authorization.AuthorizeAsync(http.User, resource, policy)).Succeeded;
     }
 }

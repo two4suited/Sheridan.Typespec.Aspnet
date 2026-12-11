@@ -204,4 +204,4 @@ The same applies to single operations that nothing around declares authenticatio
 
 Earlier versions required nobody to sign in. A spec without `@useAuth` now closes every operation: add `@useAuth(NoAuth)` where anyone may call, or register a scheme in your host.
 
-Resource-based checks are [planned](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/54).
+Resource-based checks are asked from the service with [`IResourceAuthorizer`](/service-layer/#authorizing-against-a-loaded-object).
