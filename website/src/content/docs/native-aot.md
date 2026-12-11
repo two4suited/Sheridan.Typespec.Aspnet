@@ -27,14 +27,13 @@ Where reflection is on, which is everywhere but a native binary, a type the cont
 
 ## What works
 
-[`samples/aot`](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/samples/aot/main.tsp) is published as a native binary by `npm run compile:samples`, which starts it and checks 19 answers: a list, a read and a create; a body or a query that breaks a constraint, refused with `400` and a problem naming the fields; a body of the wrong type and an enum value that is not declared; a merge patch that sets and clears, and one that clears what cannot be cleared; a list in the query and a header; a model held in a dictionary, which the checks reach; a model of a hierarchy told apart by its discriminator, and an unknown one; a union of models, and an unknown case; a body encoded as seconds, and one that is text; and the OpenAPI document, with the constraints in its schemas.
+[`samples/aot`](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/samples/aot/main.tsp) is published as a native binary by `npm run compile:samples`, which starts it and checks 26 answers: a list, a read and a create; a body or a query that breaks a constraint, refused with `400` and a problem naming the fields; a body of the wrong type and an enum value that is not declared; a merge patch that sets and clears, and one that clears what cannot be cleared; merge patches of two models of one name in two namespaces, and a constraint checked in one; a list in the query and a header; a model held in a dictionary, which the checks reach; a model of a hierarchy told apart by its discriminator, and an unknown one; a union of models, and an unknown case; a body encoded as seconds, and one that is text; and the OpenAPI document, with the constraints in its schemas.
 
 The samples of authentication, binding, files, models, unions and versioning are also published as native binaries, which are started: each answers a request, or the one that needs a way to sign in from its host stops with the message that says so. Every sample is published without a trimming or AOT warning, and was built, started and tested with `aot: true` on the normal runtime.
 
 ## Limits
 
-- Native AOT is checked on macOS arm64 only.
-- A spec with a merge patch of types of one name in several namespaces or versions can lack the metadata of one, which the compiler reports as `SYSLIB1031`: the generic types of the properties of a merge patch are not named in the context, and the compiler names them by the type alone. [Issue 325](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/325) tracks it, and Linux.
+- Native AOT is checked on macOS arm64 by the author, on Linux by the release workflow, and on Ubuntu, Windows and macOS by a workflow run on request (`.github/workflows/native.yml`). Windows has not been run yet ([ADR 0178](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/docs/decisions/0178-name-merge-patch-wrappers-and-check-native-aot-by-system.md)).
 - Types of your own, such as the models of a `@useAuth` scheme or a validator, need a `JsonSerializable` entry of your own if they are written as JSON.
 - Controllers are not supported, as above.
 

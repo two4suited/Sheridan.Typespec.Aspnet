@@ -67,6 +67,28 @@ describe("aot", () => {
     expect(setup).toContain("JsonSerializer.IsReflectionEnabledByDefault");
   });
 
+  it("names the wrappers of a merge patch, apart for types of one name", async () => {
+    const { outputs } = await compile(
+      { aot: true },
+      `@service @useAuth(NoAuth) namespace Demo;
+      namespace Other { model Part { label?: string; count: int32; } }
+      model Part { code: string; }
+      model Holder { part: Part; other: Other.Part; note: string | null; }
+      @route("/holders") interface Holders {
+        @patch(#{ implicitOptionality: false }) change(@body patch: MergePatchUpdate<Holder>): void;
+      }`,
+    );
+
+    const context = getFile(outputs, "Serialization/GeneratedJsonContext.cs");
+    const wrappers = context.split("\n").filter((line) => line.includes("Serialization.Optional"));
+    expect(wrappers.some((line) => line.includes("OptionalNullable<string>"))).toBe(true);
+    const names = wrappers.map((line) => /TypeInfoPropertyName = "(\w+)"/.exec(line)?.[1]);
+    expect(names.every(Boolean)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+    // Two types of one name are each held in a wrapper of their own.
+    expect(wrappers.filter((line) => /Part\w*>/.test(line)).length).toBeGreaterThanOrEqual(2);
+  });
+
   it("builds routes with the generator, and publishes a new host with Native AOT", async () => {
     const { outputs, host } = await compile({ aot: true });
 
