@@ -1,7 +1,7 @@
 import { expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
 import { stringLiteral } from "../dist/src/render/shared/writer.js";
-import { HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester } from "./tester.js";
 import { emit, getFile } from "./utils.js";
 
 const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
@@ -409,6 +409,21 @@ describe("model files", () => {
     expect(widget).toContain("= 9007199254740993;");
     expect(widget).toContain("= 18446744073709551615UL;");
     expect(widget).toContain("JsonIgnoreCondition.WhenWritingNull");
+  });
+
+  it("warns once about a default it cannot write, however many versions copy it", async () => {
+    const [, diagnostics] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2 }
+      model Widget { tags?: string[] = #["a"]; }
+      @route("/{version}") op read(@path version: Versions): Widget;
+    `);
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
   });
 
   it("warns about a default it cannot write", async () => {

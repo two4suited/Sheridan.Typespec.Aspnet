@@ -165,3 +165,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0159](0159-read-unions-by-the-kind-of-value-and-structure.md) | Read unions by the kind of value and structure | accepted |
 | [0160](0160-build-the-derived-patches-of-a-discriminated-model.md) | Build the derived patches of a discriminated model | accepted |
 | [0161](0161-name-and-lay-out-xml-by-the-xml-decorators.md) | Name and lay out XML as the XML decorators say, in requests and responses | accepted |
+| [0162](0162-keep-the-plain-404-for-an-unknown-version.md) | Report a version warning once, and keep the plain 404 for an unknown version | accepted |
