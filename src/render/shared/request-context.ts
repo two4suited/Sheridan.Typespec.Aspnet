@@ -42,6 +42,24 @@ public interface IRequestContext
     /// </summary>
     void AddResponseHeader(string name, string value);
 }
+
+/// <summary>
+/// Judges whether the caller may act on an object the service has loaded, such as "only the
+/// owner may edit". Ask for it in the constructor of a service, load the object, and ask here.
+/// </summary>
+public interface IResourceAuthorizer
+{
+    /// <summary>
+    /// Evaluates a policy of the host against the caller and a resource. The policy is one the
+    /// host declares, whose handlers are written for the type of the resource, as an
+    /// <c>AuthorizationHandler&lt;TRequirement, TResource&gt;</c>. Returns true when it succeeds.
+    /// A policy that is not declared throws, as ASP.NET Core does.
+    /// </summary>
+    global::System.Threading.Tasks.Task<bool> AuthorizeAsync(
+        object resource,
+        string policy,
+        global::System.Threading.CancellationToken cancellationToken = default);
+}
 `;
 }
 
@@ -131,6 +149,20 @@ internal sealed class HttpRequestContext(IHttpContextAccessor accessor) : global
         Current.Response.Headers.Append(name, value);
 }
 
+internal sealed class HttpResourceAuthorizer(IHttpContextAccessor accessor) : global::${rootNamespace}.IResourceAuthorizer
+{
+    public async global::System.Threading.Tasks.Task<bool> AuthorizeAsync(
+        object resource, string policy, global::System.Threading.CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        var http = accessor.HttpContext ?? throw new InvalidOperationException("No request is being served.");
+        // Asked for here, as a host that declares no policy need not register authorization.
+        var authorization = http.RequestServices.GetRequiredService<
+            global::Microsoft.AspNetCore.Authorization.IAuthorizationService>();
+        return (await authorization.AuthorizeAsync(http.User, resource, policy)).Succeeded;
+    }
+}
+
 public static class RequestContextSetup
 {
     /// <summary>Registers the request context, for each request.</summary>
@@ -138,6 +170,7 @@ public static class RequestContextSetup
     {
         services.AddHttpContextAccessor();
         services.TryAddScoped<global::${rootNamespace}.IRequestContext, HttpRequestContext>();
+        services.TryAddScoped<global::${rootNamespace}.IResourceAuthorizer, HttpResourceAuthorizer>();
         return services;
     }
 }

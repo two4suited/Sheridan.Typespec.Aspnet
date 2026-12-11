@@ -174,3 +174,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted |
 | [0169](0169-add-skills-from-sheridan-skills.md) | Add skills from Sheridan.Skills | accepted |
 | [0170](0170-read-lists-and-describe-patches-of-a-discriminated-model.md) | Read lists and describe patches of a discriminated model | accepted |
+| [0171](0171-authorize-against-a-loaded-object-with-an-injected-authorizer.md) | Authorize against a loaded object with an injected authorizer | accepted |

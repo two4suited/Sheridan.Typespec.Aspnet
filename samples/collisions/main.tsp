@@ -40,6 +40,11 @@ model IRequestContext {
   i: string;
 }
 
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
+model IResourceAuthorizer {
+  r: string;
+}
+
 model HttpContext {
   j: string;
 }
@@ -94,6 +99,7 @@ interface All {
   @route("/gadget") @get getGadget(): System.Gadget;
   @route("/gizmo") @get getGizmo(): Microsoft.Gizmo;
   @route("/irequestcontext") @get getIRequestContext(): IRequestContext;
+  @route("/iresourceauthorizer") @get getIResourceAuthorizer(): IResourceAuthorizer;
   @route("/httpcontext") @get getHttpContext(): HttpContext;
   @route("/claimsprincipal") @get getClaimsPrincipal(): ClaimsPrincipal;
   @route("/webapplication") @get getWebApplication(): WebApplication;

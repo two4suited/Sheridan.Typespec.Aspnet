@@ -4,6 +4,7 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Services.Requests;
@@ -169,5 +170,63 @@ public class ServiceTests
         Assert.Equal("ann", held.Headers["x-user"][0]);
         http.Request.Headers["x-user"] = "bob";
         Assert.Equal("bob", held.Headers["x-user"][0]);
+    }
+
+    private sealed record Document(string Owner);
+
+    private sealed class OwnerRequirement : IAuthorizationRequirement;
+
+    // What a developer writes: a handler for the type of the object a service loads.
+    private sealed class OwnerHandler : AuthorizationHandler<OwnerRequirement, Document>
+    {
+        protected override Task HandleRequirementAsync(
+            AuthorizationHandlerContext context, OwnerRequirement requirement, Document resource)
+        {
+            if (context.User.FindFirst("sub")?.Value == resource.Owner)
+            {
+                context.Succeed(requirement);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private static ServiceProvider Authorizing() =>
+        new ServiceCollection()
+            .AddLogging()
+            .AddAuthorization(options =>
+                options.AddPolicy("Owner", policy => policy.AddRequirements(new OwnerRequirement())))
+            .AddSingleton<IAuthorizationHandler, OwnerHandler>()
+            .AddRequestContext()
+            .BuildServiceProvider();
+
+    [Fact]
+    public async Task EvaluatesAPolicyAgainstALoadedObject()
+    {
+        using var provider = Authorizing();
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        {
+            RequestServices = provider,
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "ann")], "test")),
+        };
+
+        using var scope = provider.CreateScope();
+        var authorizer = scope.ServiceProvider.GetRequiredService<IResourceAuthorizer>();
+
+        Assert.True(await authorizer.AuthorizeAsync(new Document("ann"), "Owner"));
+        Assert.False(await authorizer.AuthorizeAsync(new Document("bob"), "Owner"));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => authorizer.AuthorizeAsync(new Document("ann"), "Missing"));
+    }
+
+    [Fact]
+    public async Task RefusesToAuthorizeOutsideARequest()
+    {
+        using var provider = Authorizing();
+        using var scope = provider.CreateScope();
+        var authorizer = scope.ServiceProvider.GetRequiredService<IResourceAuthorizer>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => authorizer.AuthorizeAsync(new Document("ann"), "Owner"));
     }
 }

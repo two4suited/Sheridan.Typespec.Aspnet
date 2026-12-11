@@ -142,6 +142,27 @@ The generated `Add<Name>Api()`, which the scaffolded `Program.cs` calls, registe
 
 In a test, implement the interface yourself and pass it to the service. Headers declared in the spec arrive as parameters, and are returned in the result.
 
+## Authorizing against a loaded object
+
+A decorator such as `@requiresPolicy` runs before your service, so it knows the caller and the route, not the object. A rule such as "only the owner may edit" needs the object, which only your service loads. Ask for `IResourceAuthorizer` in the constructor, load the object, and ask it:
+
+```csharp
+public class WidgetsService(IWidgetStore store, IResourceAuthorizer authorizer) : IWidgetsService
+{
+    public async Task<WidgetsUpdateResult> UpdateAsync(
+        string id, WidgetUpdate widget, CancellationToken cancellationToken)
+    {
+        var found = await store.FindAsync(id, cancellationToken);
+        if (found is null) return new WidgetsUpdateResult.NotFound(/* ... */);
+        if (!await authorizer.AuthorizeAsync(found, "Owner", cancellationToken))
+            return new WidgetsUpdateResult.Forbidden(/* ... */);
+        // ...
+    }
+}
+```
+
+`AuthorizeAsync(resource, policy)` evaluates a policy your host declares against the caller and the object, through ASP.NET Core's `IAuthorizationService`. Write the policy with an `AuthorizationHandler<TRequirement, TResource>` for the type of the object, and register it as `IAuthorizationHandler`. It returns `true` when the policy succeeds. A policy that is not declared throws, as in ASP.NET Core. Return the failure as a case of your result, such as `403` or `404`, as the spec declares it. It works in both service styles, and `Add<Name>Api()` registers it. In a test, pass your own implementation of the interface.
+
 ## Planned
 
 Streams are planned: a streaming success case will hold an `IAsyncEnumerable<T>`.

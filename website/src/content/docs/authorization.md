@@ -177,6 +177,8 @@ builder.Services.AddAuthorizationBuilder()
 - Roles and claim types are those your scheme gives the user. JWT bearer renames some claims, such as `sub`, unless `MapInboundClaims` is off.
 - A caller who sends two credentials has the roles and claims of both.
 
+A policy named by `@requiresPolicy` is asked before your service runs, with the request as its resource. A rule that needs an object your service loads, such as "only the owner may edit", is asked from the service with [`IResourceAuthorizer`](/service-layer/#authorizing-against-a-loaded-object).
+
 ## In your host
 
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
