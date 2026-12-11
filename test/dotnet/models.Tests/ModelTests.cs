@@ -136,6 +136,22 @@ public class ModelTests
     }
 
     [Fact]
+    public void MergePatchOfAModelHoldingAListOfADiscriminatedModelReadsEachCaseWhole()
+    {
+        T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;
+
+        var kennel = Read<KennelMergePatchUpdate>(
+            """{"pets":[{"kind":"dog","name":"rex","age":3},{"kind":"cat","name":"tom","lives":9}]}""");
+
+        var pets = kennel.Pets.Value!;
+        Assert.Equal(3, Assert.IsType<DogMergePatchUpdateReplaceOnly>(pets[0]).Age);
+        Assert.Equal(9, Assert.IsType<CatMergePatchUpdateReplaceOnly>(pets[1]).Lives);
+        // The list is replaced whole, so a case needs what a create needs.
+        Assert.Throws<JsonException>(() => Read<KennelMergePatchUpdate>("""{"pets":[{"kind":"dog","name":"rex"}]}"""));
+        Assert.Null(Read<KennelMergePatchUpdate>("""{"pets":null}""").Pets.Value);
+    }
+
+    [Fact]
     public void MergePatchTellsAbsentSetAndCleared()
     {
         T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options)!;

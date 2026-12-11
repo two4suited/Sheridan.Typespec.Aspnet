@@ -238,6 +238,7 @@ Some details differ from `@typespec/openapi3`. They were kept on purpose, and no
 - A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
 - A union response is a component of its own.
 - The cases of request and merge-patch copies of a discriminated union are named differently ([ADR 0122](/decisions/0122-describe-discriminated-unions-with-the-transformer/)).
+- The spec's document describes the body of a merge patch of a `@discriminator` model by its base, where the served one lists each case with its discriminator ([ADR 0170](/decisions/0170-read-lists-and-describe-patches-of-a-discriminated-model/)).
 - The sign-in of operations sharing a route is that of one of them.
 - An optional property of a body other than a merge patch allows `null`, whatever its type.
 - A parameter or header typed `| null` does not allow `null`, as it cannot carry one.

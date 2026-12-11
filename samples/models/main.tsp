@@ -219,10 +219,16 @@ model Owner {
   pet: Pet;
 }
 
+/** Holds a list of models told apart by kind, which a patch replaces whole. */
+model Kennel {
+  pets?: Pet[];
+}
+
 @route("/widgets")
 interface Widgets {
   @route("/pets") @patch patchPet(@body patch: MergePatchUpdate<Pet>): void;
   @route("/owners") @patch patchOwner(@body patch: MergePatchUpdate<Owner>): void;
+  @route("/kennels") @patch patchKennel(@body patch: MergePatchUpdate<Kennel>): void;
   @route("/fish") @get fish(): Fish;
   @route("/encoded") @get encoded(): Encoded;
   @route("/totals") @get totals(): MoreTotals;

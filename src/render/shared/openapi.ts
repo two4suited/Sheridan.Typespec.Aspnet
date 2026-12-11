@@ -126,13 +126,33 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
         typeof(global::${rootNamespace}.Serialization.EncodedBody<,,>);
 
     // The type holding an encoded body is not one of the spec, so it has no component of its own.
+    // Nor has a merge-patch property that holds a plain value, as what it says of the value, such as
+    // its length, belongs to the property and not to every property holding the same type.
     private static void Inline(OpenApiOptions options)
     {
         var named = options.CreateSchemaReferenceId;
         options.CreateSchemaReferenceId = type =>
             type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == EncodedType
+                || IsPlainPatchProperty(type.Type)
                 ? null
                 : named(type);
+    }
+
+    private static bool IsPlainPatchProperty(Type type)
+    {
+        if (!type.IsGenericType
+            || type.Namespace != typeof(global::${rootNamespace}.Serialization.JsonSetup).Namespace
+            || type.Name is not ("Optional\`1" or "OptionalNullable\`1"))
+        {
+            return false;
+        }
+
+        var held = type.GetGenericArguments()[0];
+        held = Nullable.GetUnderlyingType(held) ?? held;
+        // A model, an enum or a union has a component, which a property refers to.
+        return held.IsArray
+            || !held.IsEnum
+                && held.Namespace?.StartsWith(${stringLiteral(rootNamespace)}, StringComparison.Ordinal) != true;
     }
 
     private static async Task Describe(
@@ -446,6 +466,8 @@ ${
             schema.Enum = cleared ? [.. inner.Enum!, null!] : inner.Enum;
             schema.AnyOf = inner.AnyOf;
             schema.OneOf = inner.OneOf;
+            // A hierarchy of models says which property tells its cases apart.
+            schema.Discriminator = inner.Discriminator;
 ${
   unions.length
     ? `            NameUnion(context, held);

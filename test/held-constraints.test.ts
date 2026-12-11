@@ -125,6 +125,29 @@ describe("constraints on what a property holds", () => {
     expect(depths(getFile(outputs, "Widget.cs"), "Named")).toEqual(["1"]);
   });
 
+  it("reads a list of a discriminated model in a merge patch by its discriminator", async () => {
+    const { outputs, found } = await emit(`
+      @discriminator("kind") model Pet { kind: string; @visibility(Lifecycle.Read) id?: string; name?: string; }
+      model Cat extends Pet { kind: "cat"; lives?: int32; }
+      model Dog extends Pet { kind: "dog"; good?: boolean; }
+      model Kennel { pets?: Pet[]; byName?: Record<Pet[]> }
+      @patch op change(@body patch: MergePatchUpdate<Kennel>): void;
+    `);
+
+    expect(found).toEqual([]);
+    const base = getFile(outputs, "PetMergePatchUpdateReplaceOnly.cs");
+    expect(base).toContain('JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")');
+    expect(base).toContain('typeof(global::Demo.CatMergePatchUpdateReplaceOnly), "cat"');
+    expect(base).toContain('typeof(global::Demo.DogMergePatchUpdateReplaceOnly), "dog"');
+    // The list is replaced whole, so a case is not a patch and hides what a create hides.
+    const cat = getFile(outputs, "CatMergePatchUpdateReplaceOnly.cs");
+    expect(cat).toContain(
+      "record CatMergePatchUpdateReplaceOnly : global::Demo.PetMergePatchUpdateReplaceOnly",
+    );
+    expect(cat).toContain("public int? Lives");
+    expect(cat).not.toContain("OptionalNullable");
+  });
+
   it("leaves a null that a model does not name to the JSON reader", async () => {
     const { outputs } = await emit(`
       model Widget { id: string; ...Record<string> }
