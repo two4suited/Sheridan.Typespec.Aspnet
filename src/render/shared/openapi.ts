@@ -80,7 +80,20 @@ internal sealed record DocumentedResponse(
     string? ContentType = null,
     DocumentedHeader[]? Headers = null,
     Type[]? OtherBodies = null,
-    string[]? ContentTypes = null);
+    string[]? ContentTypes = null,
+    DocumentedEvent[]? Events = null);
+
+/// <summary>
+/// An event of server-sent events: its name, the record that holds it, how its data is written,
+/// and the text that a terminal event sends where it has no name.
+/// </summary>
+internal sealed record DocumentedEvent(
+    string? Name,
+    [property: global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)]
+    [param: global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)]
+    Type Record,
+    string ContentType,
+    string? Text);
 
 /// <summary>A scheme a way to sign in needs, with the scopes it asks of the scheme.</summary>
 internal sealed record DocumentedScheme(string Name, string[] Scopes);
@@ -183,6 +196,50 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
 
         async Task<OpenApiSchema> Schema(Type type) =>
             await context.GetOrCreateSchemaAsync(type, cancellationToken: cancellationToken);
+
+        async Task<OpenApiSchema> Items(DocumentedEvent[] events)
+        {
+            var variants = new List<IOpenApiSchema>();
+            foreach (var item in events)
+            {
+                var data = new OpenApiSchema { ContentMediaType = item.ContentType };
+                var variant = new OpenApiSchema
+                {
+                    Properties = new Dictionary<string, IOpenApiSchema> { ["data"] = data },
+                };
+                if (item.Text is not null)
+                {
+                    // An unnamed terminal text is known by what it sends.
+                    data.Const = item.Text;
+                }
+                else
+                {
+                    if (item.Name is not null)
+                    {
+                        variant.Properties["event"] = new OpenApiSchema { Const = item.Name };
+                    }
+
+                    if (item.Record.GetProperty("Data")?.PropertyType is { } sent)
+                    {
+                        data.ContentSchema = await Schema(sent);
+                    }
+                }
+
+                variants.Add(variant);
+            }
+
+            return new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["event"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                    ["data"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                },
+                Required = new HashSet<string> { "event" },
+                OneOf = variants,
+            };
+        }
 
         foreach (var described in found.Parameters ?? [])
         {
@@ -337,6 +394,15 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                         shared.Schema = any;
                     }
                 }
+            }
+
+            // As @typespec/openapi3 does for server-sent events: a schema of each message.
+            if (described.Events is { } events
+                && response.Content is { } sentAs
+                && sentAs.TryGetValue("text/event-stream", out var stream)
+                && stream is OpenApiMediaType eventStream)
+            {
+                eventStream.ItemSchema = await Items(events);
             }
 
             foreach (var header in described.Headers ?? [])

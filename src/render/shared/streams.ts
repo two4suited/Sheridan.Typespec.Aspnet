@@ -62,16 +62,26 @@ export function renderEvents(
   const sse = `global::${rootNamespace}.Streams.ServerSentEvents`;
   let valid = true;
   const cases: string[] = [];
+  // What an event may carry besides its data (ADR 0178): `id:` and `retry:` lines.
+  const envelope = [
+    "    {",
+    "        /// <summary>The <c>id</c> of the event, which a client sends back as <c>Last-Event-ID</c> when it reconnects.</summary>",
+    "        public string? Id { get; init; }",
+    "",
+    "        /// <summary>How long a client waits before it reconnects, sent as <c>retry</c>.</summary>",
+    "        public global::System.TimeSpan? Retry { get; init; }",
+    "    }",
+  ];
   const arms: string[] = [];
   stream.events.forEach((event, index) => {
     const member = names.members[index];
     const doc = docComment(event.doc, "    ");
     if (event.text !== undefined) {
-      cases.push([...doc, `    public sealed record ${member};`].join("\n"));
+      cases.push([...doc, `    public sealed record ${member}`, ...envelope].join("\n"));
       arms.push(
         [
-          `                case ${type}.${member}:`,
-          `                    await ${sse}.WriteAsync(response, ${event.name ? stringLiteral(event.name) : "null"}, ${stringLiteral(event.text)}, cancellationToken);`,
+          `                case ${type}.${member} foundCase:`,
+          `                    await ${sse}.WriteAsync(response, ${event.name ? stringLiteral(event.name) : "null"}, ${stringLiteral(event.text)}, foundCase.Id, foundCase.Retry, cancellationToken);`,
           ...(event.terminal ? ["                    return;"] : ["                    break;"]),
         ].join("\n"),
       );
@@ -82,7 +92,9 @@ export function renderEvents(
       valid = false;
       return;
     }
-    cases.push([...doc, `    public sealed record ${member}(${data} Data);`].join("\n"));
+    cases.push(
+      [...doc, `    public sealed record ${member}(${data} Data)`, ...envelope].join("\n"),
+    );
     const text = event.contentType.toLowerCase().startsWith("application/json")
       ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${json}.AdditionalJson.Options)`
       : data === "string"
@@ -91,7 +103,7 @@ export function renderEvents(
     arms.push(
       [
         `                case ${type}.${member} foundCase:`,
-        `                    await ${sse}.WriteAsync(response, ${event.name ? stringLiteral(event.name) : "null"}, ${text}, cancellationToken);`,
+        `                    await ${sse}.WriteAsync(response, ${event.name ? stringLiteral(event.name) : "null"}, ${text}, foundCase.Id, foundCase.Retry, cancellationToken);`,
         ...(event.terminal ? ["                    return;"] : ["                    break;"]),
       ].join("\n"),
     );
@@ -249,11 +261,41 @@ public static class ServerSentEvents
         await response.Body.FlushAsync(cancellationToken);
     }
 
-    /// <summary>One event: its name, when it has one, and its data, a line for each of its lines.</summary>
+    /// <summary>
+    /// One event: its id and retry, when it has them, its name, when it has one, and its data, a
+    /// line for each of its lines.
+    /// </summary>
     public static async Task WriteAsync(
-        HttpResponse response, string? name, string data, CancellationToken cancellationToken)
+        HttpResponse response,
+        string? name,
+        string data,
+        string? id,
+        TimeSpan? retry,
+        CancellationToken cancellationToken)
     {
         var text = new StringBuilder();
+        if (id is not null)
+        {
+            // A line break would end the field and begin another.
+            if (id.AsSpan().IndexOfAny('\\r', '\\n') >= 0)
+            {
+                throw new InvalidOperationException("The id of an event has a line break.");
+            }
+
+            text.Append("id: ").Append(id).Append('\\n');
+        }
+
+        if (retry is { } wait)
+        {
+            // The client reads whole milliseconds.
+            if (wait < TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("The retry of an event is negative.");
+            }
+
+            text.Append("retry: ").Append((long)wait.TotalMilliseconds).Append('\\n');
+        }
+
         if (name is not null)
         {
             text.Append("event: ").Append(name).Append('\\n');

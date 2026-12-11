@@ -131,8 +131,19 @@ export function documentationWriter(
           const more = written ? `, Encoded: ${stringLiteral(written)}` : "";
           return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${always}${more})`;
         });
+      // The events of server-sent events, which the document describes in an `itemSchema` (ADR 0178).
+      const sent = found.found.content.body;
+      const names = contract.operation.events;
+      const events =
+        sent?.kind === "stream" && sent.events && names
+          ? sent.events.map(
+              (event, index) =>
+                `new ${documentation}.DocumentedEvent(${event.name ? stringLiteral(event.name) : "null"}, typeof(global::${names.namespace}.${names.type.name}.${names.members[index]}), ${stringLiteral(event.contentType)}, ${event.terminal && !event.name && event.text !== undefined ? stringLiteral(event.text) : "null"})`,
+            )
+          : [];
       const parts = [
         stringLiteral(key),
+        ...(events.length ? [`Events: ${array("DocumentedEvent", events)}`] : []),
         ...(body
           ? [
               `Body: typeof(${body.type})`,

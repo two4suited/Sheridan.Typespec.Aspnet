@@ -103,6 +103,26 @@ public sealed class Feeds(Seen seen) : IFeedsService
         await Task.Yield();
     }
 
+    public Task<FeedsResumeResult> ResumeAsync(string? lastEventId, CancellationToken cancellationToken) =>
+        Task.FromResult<FeedsResumeResult>(new FeedsResumeResult.Ok(Resume(lastEventId)));
+
+    private static async IAsyncEnumerable<FeedsResumeEvent> Resume(string? lastEventId)
+    {
+        var from = lastEventId is null ? 1 : int.Parse(lastEventId["event-".Length..]) + 1;
+        for (var number = from; number < from + 2; number++)
+        {
+            yield return new FeedsResumeEvent.Message(new Info { Desc = $"n{number}" })
+            {
+                Id = $"event-{number}",
+                Retry = number == from ? TimeSpan.FromSeconds(1.5) : null,
+            };
+            await Task.Yield();
+        }
+
+        // An id with a line break cannot be sent.
+        yield return new FeedsResumeEvent.Message(new Info { Desc = "bad" }) { Id = "a\nb" };
+    }
+
     public Task<FeedsEndlessResult> EndlessAsync(CancellationToken cancellationToken) =>
         Task.FromResult<FeedsEndlessResult>(new FeedsEndlessResult.Ok(Forever(seen)));
 
@@ -134,7 +154,8 @@ public class StreamTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        // The document is served in development.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddLiveApi();
         builder.Services.AddSingleton(seen);
@@ -190,6 +211,62 @@ public class StreamTests : IAsyncLifetime
         var response = await client.PostAsync("/lines/send", body);
 
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task WritesTheIdAndRetryOfAnEventAndTakesLastEventIdFromTheClient()
+    {
+        using var first = new HttpRequestMessage(HttpMethod.Get, "/events/resume");
+        using var again = new HttpRequestMessage(HttpMethod.Get, "/events/resume");
+        again.Headers.Add("Last-Event-ID", "event-2");
+
+        // The event with a bad id is not sent, and the response is cut short.
+        var one = await ReadUntilEnd(first);
+        var two = await ReadUntilEnd(again);
+
+        Assert.StartsWith(
+            "id: event-1\nretry: 1500\ndata: {\"desc\":\"n1\"}\n\nid: event-2\ndata: {\"desc\":\"n2\"}\n\n", one);
+        Assert.StartsWith("id: event-3\nretry: 1500\ndata: {\"desc\":\"n3\"}\n\nid: event-4\n", two);
+        Assert.DoesNotContain("bad", one);
+    }
+
+    private async Task<string> ReadUntilEnd(HttpRequestMessage request)
+    {
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        var text = new StringBuilder();
+        var buffer = new byte[256];
+        try
+        {
+            int read;
+            while ((read = await stream.ReadAsync(buffer)) > 0)
+            {
+                text.Append(Encoding.UTF8.GetString(buffer, 0, read));
+            }
+        }
+        catch (IOException)
+        {
+            // The response was cut short, as it is when an event cannot be written.
+        }
+
+        return text.ToString();
+    }
+
+    [Fact]
+    public async Task DescribesTheMessagesOfEventsInTheDocument()
+    {
+        var text = await client.GetStringAsync("/openapi/v1.json");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        var media = document["paths"]!["/events/named"]!["get"]!["responses"]!["200"]!["content"]!["text/event-stream"]!;
+
+        var item = media["itemSchema"];
+        Assert.NotNull(item);
+        var variants = item["oneOf"]!.AsArray();
+        Assert.Equal(3, variants.Count);
+        Assert.Equal("created", (string?)variants[0]!["properties"]!["event"]!["const"]);
+        Assert.Equal("application/json", (string?)variants[0]!["properties"]!["data"]!["contentMediaType"]);
+        Assert.NotNull(variants[0]!["properties"]!["data"]!["contentSchema"]);
+        Assert.Equal("[DONE]", (string?)variants[2]!["properties"]!["data"]!["const"]);
     }
 
     [Fact]
