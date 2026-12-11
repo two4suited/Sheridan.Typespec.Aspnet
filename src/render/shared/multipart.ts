@@ -1,0 +1,337 @@
+// Multipart requests (ADR 0176): the parts of a body are a record of their own, and a reader makes
+// it from the form of the request.
+import type { Program, Type } from "@typespec/compiler";
+import { reportDiagnostic } from "../../lib.js";
+import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
+import type { OperationName, ServiceName } from "../../naming/services.js";
+import type { TypeText } from "./services.js";
+import { csharpFile, docComment, stringLiteral } from "./writer.js";
+
+const numeric = /^(u?int\d+|safeint|integer|numeric|float\d*|decimal\d*)$/;
+
+/** How the text of a part is made into the type of its property. */
+type Reading =
+  | { kind: "file" }
+  | { kind: "bytes" }
+  /** Text read as a parameter is: `number` says whether the value is a JSON number or boolean. */
+  | { kind: "text"; number: boolean }
+  /** A JSON document. */
+  | { kind: "json" };
+
+/** The multipart bodies of a spec, for the file holding what they all use. */
+export function holdsMultipart(model: ApiModel): boolean {
+  return model.services.some(({ groups }) =>
+    groups.some((group) => group.operations.some(({ body }) => body?.kind === "multipart")),
+  );
+}
+
+/** True when a part of a multipart body is a file, which makes a `FileContent` to give. */
+export function holdsPartFiles(model: ApiModel): boolean {
+  return model.services.some(({ groups }) =>
+    groups.some((group) =>
+      group.operations.some(
+        ({ body }) =>
+          body?.kind === "multipart" && body.parts.some((part) => part.body.kind === "file"),
+      ),
+    ),
+  );
+}
+
+/**
+ * The record of the parts of a body and the reader that makes it, or undefined after reporting
+ * what cannot be generated.
+ */
+export function renderParts(
+  program: Program,
+  model: ApiModel,
+  rootNamespace: string,
+  service: ServiceName,
+  operation: OperationName,
+  typeOf: TypeText,
+): { path: string; content: string } | undefined {
+  const { body } = operation.operation;
+  if (body?.kind !== "multipart" || !operation.parts) return undefined;
+  const target: Type = operation.operation.source;
+  let valid = true;
+  const refuse = (what: string) => {
+    valid = false;
+    reportDiagnostic(program, { code: "unsupported-type", format: { kind: what }, target });
+  };
+  if (!body.contentTypes.every((type) => type.toLowerCase().startsWith("multipart/form-data"))) {
+    refuse(`multipart body sent as ${body.contentTypes.join(", ")}`);
+  }
+
+  const file = `global::${rootNamespace}.FileContent`;
+  const helpers = `global::${rootNamespace}.Requests.MultipartParts`;
+  const parameters = `global::${rootNamespace}.Requests.Parameters`;
+  const properties: string[] = [];
+  const reads: string[] = [];
+  const assignments: string[] = [];
+
+  /** What a part of a built-in scalar, or one that derives from it, is read as. */
+  function reading(ref: TypeRef): Reading | undefined {
+    switch (ref.kind) {
+      case "scalar":
+        if (ref.name === "bytes") return { kind: "bytes" };
+        return { kind: "text", number: numeric.test(ref.name) || ref.name === "boolean" };
+      case "named": {
+        const type = model.types.get(ref.id)!;
+        if (type.kind === "scalar") {
+          return type.builtin ? reading({ kind: "scalar", name: type.builtin }) : undefined;
+        }
+        if (type.kind === "enum") {
+          return {
+            kind: "text",
+            number: type.members.some((member) => typeof member.value === "number"),
+          };
+        }
+        return type.kind === "model" ? { kind: "json" } : undefined;
+      }
+      case "enumMember":
+        return { kind: "text", number: false };
+      case "array":
+      case "record":
+      case "unknown":
+        return { kind: "json" };
+      default:
+        return undefined;
+    }
+  }
+
+  body.parts.forEach((part: PartModel, index) => {
+    const property = operation.parts!.members[index];
+    const wire = part.name;
+    if (wire === undefined) return refuse("unnamed part in a multipart body");
+    if (part.headers.length > 0) return refuse(`headers of the part "${wire}"`);
+    if (part.body.kind === "multipart") return refuse(`multipart body inside the part "${wire}"`);
+    const required = !part.optional;
+    const name = stringLiteral(wire);
+    const at = `${index}`;
+    let item: string;
+    let how: Reading | undefined;
+    if (part.body.kind === "file") {
+      item = file;
+      how = { kind: "file" };
+    } else {
+      how = reading(part.body.type);
+      if (!how) return refuse(`part "${wire}" of a kind that is not read as text`);
+      const text = typeOf(part.body.type, target, true);
+      if (!text) {
+        valid = false;
+        return;
+      }
+      item = text.replace(/\?$/, "");
+    }
+
+    const many = part.multi;
+    const type = many ? `${item}[]` : required ? item : `${item}?`;
+    properties.push(
+      [
+        ...docComment(undefined, "    "),
+        `    [global::System.Text.Json.Serialization.JsonPropertyName(${name})]`,
+        `    public ${required ? "required " : ""}${type} ${property} { get; init; }${many && !required ? " = [];" : ""}`,
+      ].join("\n"),
+    );
+
+    if (how.kind === "file" || how.kind === "bytes") {
+      const types =
+        part.body.kind === "file"
+          ? `new string[] { ${part.body.contentTypes.map((t) => stringLiteral(t)).join(", ")} }`
+          : "global::System.Array.Empty<string>()";
+      reads.push(
+        `        var part${at} = ${helpers}.Files(form, ${name}, ${required}, ${many}, ${types});`,
+      );
+      const make = how.kind === "file" ? `${helpers}.File` : `${helpers}.Bytes`;
+      assignments.push(
+        many
+          ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, ${make})),`
+          : required
+            ? `            ${property} = ${make}(part${at}[0]),`
+            : `            ${property} = part${at}.Count == 0 ? null : ${make}(part${at}[0]),`,
+      );
+      return;
+    }
+
+    reads.push(
+      `        var part${at} = await ${helpers}.TextsAsync(form, ${name}, ${required}, ${many}, cancellationToken);`,
+    );
+    const read = (text: string) =>
+      how.kind === "json"
+        ? `${helpers}.Json<${item}>(${text}, ${name})`
+        : `${parameters}.Value<${item}>(${text}, ${(how as { number: boolean }).number}, ${name})`;
+    assignments.push(
+      many
+        ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${read("text")})),`
+        : required
+          ? `            ${property} = ${read(`part${at}[0]`)},`
+          : `            ${property} = part${at}.Length == 0 ? null : ${read(`part${at}[0]`)},`,
+    );
+  });
+  if (!valid) return undefined;
+
+  const type = operation.parts.type.name;
+  const lines = [
+    `/// <summary>The parts of the body of <c>${service.name}.${operation.method.replace(/^@/, "")}</c>.</summary>`,
+    `public sealed record ${type}`,
+    "{",
+    properties.join("\n\n"),
+    "}",
+    "",
+    `internal static class ${type}Reader`,
+    "{",
+    `    public static async global::System.Threading.Tasks.Task<${type}> ReadAsync(`,
+    "        global::Microsoft.AspNetCore.Http.HttpRequest request,",
+    "        global::System.Threading.CancellationToken cancellationToken)",
+    "    {",
+    `        var form = await ${helpers}.ReadAsync(request, cancellationToken);`,
+    ...reads,
+    `        return new ${type}`,
+    "        {",
+    ...assignments,
+    "        };",
+    "    }",
+    "}",
+  ];
+  return {
+    path: operation.parts.type.file,
+    content: csharpFile(service.namespace, lines.join("\n")),
+  };
+}
+
+/** What every reader of a multipart body uses. */
+export function renderMultipartParts(rootNamespace: string, files: boolean): string {
+  return csharpFile(
+    `${rootNamespace}.Requests`,
+    `// Inside the namespace, so that a type of the spec named alike does not hide these.
+using global::System;
+using global::System.Collections.Generic;
+using global::System.IO;
+using global::System.Linq;
+using global::System.Text;
+using global::System.Text.Json;
+using global::System.Threading;
+using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Http;
+
+/// <summary>Reads the parts of a multipart body. What cannot be read is answered with 400.</summary>
+internal static class MultipartParts
+{
+    /// <summary>
+    /// Reads the form of the request, whose files ASP.NET Core holds in memory up to a limit and then
+    /// in a file, which it removes with the request.
+    /// </summary>
+    public static async Task<IFormCollection> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        if (request.ContentType is null
+            || !request.ContentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new BadHttpRequestException("The request must be multipart/form-data.", 415);
+        }
+
+        try
+        {
+            return await request.ReadFormAsync(cancellationToken);
+        }
+        catch (InvalidDataException error)
+        {
+            throw new BadHttpRequestException("The multipart body is not valid.", error);
+        }
+    }
+
+    /// <summary>The text of each part of the name: those sent as fields, and those sent as files.</summary>
+    public static async Task<string[]> TextsAsync(
+        IFormCollection form, string name, bool required, bool many, CancellationToken cancellationToken)
+    {
+        var found = new List<string>();
+        if (form.TryGetValue(name, out var fields))
+        {
+            found.AddRange(fields.OfType<string>());
+        }
+
+        foreach (var file in form.Files.GetFiles(name))
+        {
+            using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8);
+            found.Add(await reader.ReadToEndAsync(cancellationToken));
+        }
+
+        Count(found.Count, name, required, many);
+        return [.. found];
+    }
+
+    /// <summary>The files of the name, whose content types are those the spec names.</summary>
+    public static IReadOnlyList<IFormFile> Files(
+        IFormCollection form, string name, bool required, bool many, string[] types)
+    {
+        var files = form.Files.GetFiles(name);
+        Count(files.Count, name, required, many);
+        foreach (var file in files)
+        {
+            if (!Accepts(types, file.ContentType))
+            {
+                throw new BadHttpRequestException($"The part \\"{name}\\" has a content type that is not accepted.", 415);
+            }
+        }
+
+        return files;
+    }
+
+    private static bool Accepts(string[] types, string? sent)
+    {
+        if (types.Length == 0 || types.Contains("*/*"))
+        {
+            return true;
+        }
+
+        var media = sent?.Split(';')[0].Trim();
+        return media is not null && types.Any(type =>
+            string.Equals(type, media, StringComparison.OrdinalIgnoreCase)
+            || (type.EndsWith("/*", StringComparison.Ordinal)
+                && media.StartsWith(type[..^1], StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static void Count(int count, string name, bool required, bool many)
+    {
+        if (required && count == 0)
+        {
+            throw new BadHttpRequestException($"The part \\"{name}\\" is required.");
+        }
+
+        if (!many && count > 1)
+        {
+            throw new BadHttpRequestException($"The part \\"{name}\\" is sent more than once.");
+        }
+    }
+
+    /// <summary>The value of a part sent as JSON.</summary>
+    public static T Json<T>(string text, string name)
+    {
+        try
+        {
+            return global::${rootNamespace}.Serialization.JsonValues.FromText<T>(
+                text, global::${rootNamespace}.Serialization.AdditionalJson.Options)
+                ?? throw new BadHttpRequestException($"The part \\"{name}\\" is not valid.");
+        }
+        catch (JsonException error)
+        {
+            throw new BadHttpRequestException($"The part \\"{name}\\" is not valid.", error);
+        }
+    }
+
+${
+  files
+    ? `    /// <summary>A file of a part, whose contents are read from its stream.</summary>
+    public static global::${rootNamespace}.FileContent File(IFormFile file) =>
+        new(file.OpenReadStream()) { ContentType = file.ContentType, FileName = file.FileName };
+
+`
+    : ""
+}    public static byte[] Bytes(IFormFile file)
+    {
+        using var stream = file.OpenReadStream();
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+}`,
+  );
+}

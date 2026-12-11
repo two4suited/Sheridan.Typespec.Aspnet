@@ -1,0 +1,104 @@
+import { expectDiagnostics } from "@typespec/compiler/testing";
+import { describe, expect, it } from "vitest";
+import { HttpTester } from "./tester.js";
+import { getFile } from "./utils.js";
+
+const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
+const service = "@service @useAuth(NoAuth) namespace Demo;";
+const spec = `${service}
+  enum Kind { photo, scan }
+  model Meta { title: string; }
+  model Png extends File<"image/png"> {}
+  @route("/uploads") interface Uploads {
+    @post create(
+      @header contentType: "multipart/form-data",
+      @multipartBody parts: {
+        name: HttpPart<string>;
+        count: HttpPart<int32>;
+        kind?: HttpPart<Kind>;
+        meta: HttpPart<Meta>;
+        picture: HttpPart<Png>;
+        tags?: HttpPart<string>[];
+        notes: HttpPart<File>[];
+      }
+    ): void;
+  }`;
+
+describe("multipart bodies", () => {
+  it("gives a service a record of the parts", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(spec);
+
+    expect(diagnostics).toEqual([]);
+    const service = getFile(outputs, "IUploadsService.cs");
+    expect(service).toContain("global::Demo.UploadsCreateParts parts");
+    const parts = getFile(outputs, "UploadsCreateParts.cs");
+    for (const property of [
+      'JsonPropertyName("name")]\n    public required string Name { get; init; }',
+      "public required int Count { get; init; }",
+      "public global::Demo.Kind? Kind { get; init; }",
+      "public required global::Demo.Meta Meta { get; init; }",
+      "public required global::Demo.FileContent Picture { get; init; }",
+      "public string[] Tags { get; init; } = [];",
+      "public required global::Demo.FileContent[] Notes { get; init; }",
+    ]) {
+      expect(parts).toContain(property);
+    }
+  });
+
+  it("reads the parts from the form, by name, cardinality and content type", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(spec);
+
+    const parts = getFile(outputs, "UploadsCreateParts.cs");
+    expect(parts).toContain("internal static class UploadsCreatePartsReader");
+    // A part sent as text is read as a parameter is, a model as JSON, a file by its content type.
+    expect(parts).toContain('TextsAsync(form, "name", true, false, cancellationToken)');
+    expect(parts).toContain('Parameters.Value<int>(part1[0], true, "count")');
+    expect(parts).toContain('Json<global::Demo.Meta>(part3[0], "meta")');
+    expect(parts).toContain('Files(form, "picture", true, false, new string[] { "image/png" })');
+    expect(parts).toContain('Files(form, "notes", true, true,');
+    expect(parts).toContain("part2.Length == 0 ? null");
+    const helpers = getFile(outputs, "Requests/MultipartParts.cs");
+    expect(helpers).toContain("ReadFormAsync");
+    expect(helpers).toContain("public static global::Demo.FileContent File(IFormFile file)");
+    // The handler reads them, and declares the content type the request must have.
+    const routes = getFile(outputs, "UploadsEndpoints.cs");
+    expect(routes).toContain("UploadsCreatePartsReader.ReadAsync(");
+    expect(routes).toContain("multipart/form-data");
+  });
+
+  it("writes no file helper where no part is a file", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { name: HttpPart<string>; }
+      ): void;`);
+
+    expect(getFile(outputs, "Requests/MultipartParts.cs")).not.toContain("FileContent");
+    expect(Object.keys(outputs).some((path) => path.endsWith("FileContent.cs"))).toBe(false);
+  });
+
+  it("writes nothing for multipart without multipart bodies", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service} op read(): string;`);
+
+    expect(Object.keys(outputs).some((path) => path.endsWith("MultipartParts.cs"))).toBe(false);
+  });
+
+  it.each([
+    [
+      "headers of a part",
+      `@multipartBody parts: { name: HttpPart<{ @header("x-id") id: string; @body body: string }>; }`,
+      "multipart/form-data",
+    ],
+    [
+      "multipart body sent as multipart/mixed",
+      `@multipartBody parts: { name: HttpPart<string>; }`,
+      "multipart/mixed",
+    ],
+  ])("refuses %s", async (_, body, type) => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      @post op make(@header contentType: "${type}", ${body}): void;`);
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/unsupported-type" });
+    expect(outputs).toEqual({});
+  });
+});

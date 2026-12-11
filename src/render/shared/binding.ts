@@ -732,6 +732,15 @@ export function bindingWriter(
       const typed = !body.contentTypes.includes("*/*");
       found.values.push(readFile(rootNamespace, `${context}.Request`, body.optional, typed));
       if (typed) found.accepts = body.contentTypes;
+    } else if (body?.kind === "multipart" && named.parts) {
+      // The parts are read from the form of the request, by a reader written with their record.
+      usesContext = true;
+      const parts = `${service.replace(/\.[^.]+$/, "")}.${named.parts.type.name}`;
+      found.bodyType = `typeof(${parts})`;
+      found.values.push(
+        `await ${parts}Reader.ReadAsync(${context}.Request, ${named.cancellation})`,
+      );
+      found.accepts = body.contentTypes;
     } else if (body) {
       const name = named.body!;
       const type = signature[operation.parameters.length].type;

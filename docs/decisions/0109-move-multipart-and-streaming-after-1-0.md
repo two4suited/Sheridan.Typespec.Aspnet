@@ -22,6 +22,7 @@ Chosen option: "Move multipart requests and streaming after 1.0", because the ow
 * 1.0 requires versioning, pagination, and file upload and download.
 * [Issue 47](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/47), multipart requests, and [issue 48](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/48), streaming and server-sent events, are in the Backlog milestone.
 * Both stay reported as errors until they are built.
+  * Multipart requests are built by [ADR 0176](0176-read-multipart-bodies-from-the-form-into-a-record.md), which settles that part.
 
 File upload and download ([issue 46](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/46)) stays in M6, as it was already built.
 

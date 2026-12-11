@@ -6,6 +6,7 @@ import type { CaseName, OperationName, ServiceName } from "../../naming/services
 import type { ResolvedOptions } from "../../options.js";
 import { canEncode } from "./encoded-bodies.js";
 import type { RenderedFile } from "./models.js";
+import { renderParts } from "./multipart.js";
 import { mapScalar, systemTypes } from "./scalars.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -94,8 +95,16 @@ export function renderServices(
     }
   }
 
-  function bodyType(body: BodyModel, target: Type): string | undefined {
+  function bodyType(
+    body: BodyModel,
+    target: Type,
+    held?: { service: ServiceName; operation: OperationName },
+  ): string | undefined {
     if (body.kind === "file") return `global::${options.rootNamespace}.FileContent`;
+    // The parts of a request are a record of their own (ADR 0176).
+    if (body.kind === "multipart" && held?.operation.parts) {
+      return `global::${held.service.namespace}.${held.operation.parts.type.name}`;
+    }
     if (body.contentTypes.some((type) => streaming.includes(type))) {
       return refuse("streaming body", target);
     }
@@ -171,7 +180,7 @@ export function renderServices(
     };
   }
 
-  function signature(operation: OperationName) {
+  function signature(operation: OperationName, service: ServiceName) {
     const source = operation.operation;
     const parameters = source.parameters.map((input, index) => {
       const type = typeOf(input.type, input.source) ?? "object";
@@ -184,7 +193,7 @@ export function renderServices(
       };
     });
     if (source.body) {
-      const type = bodyType(source.body, source.source) ?? "object";
+      const type = bodyType(source.body, source.source, { service, operation }) ?? "object";
       parameters.push({
         type: source.body.optional ? nullable(type) : type,
         name: operation.body!,
@@ -216,7 +225,7 @@ export function renderServices(
     service,
     operations: service.operations.map((operation) => ({
       operation,
-      parameters: signature(operation),
+      parameters: signature(operation, service),
       cases: resultCases(operation),
     })),
   }));
@@ -235,6 +244,17 @@ export function renderServices(
     return [
       { path: service.file, content: csharpFile(service.namespace, lines.join("\n")) },
       ...operations.map((o) => resultFile(service, o.operation, o.cases)),
+      ...operations.flatMap((o) => {
+        const parts = renderParts(
+          program,
+          model,
+          options.rootNamespace,
+          service,
+          o.operation,
+          typeOf,
+        );
+        return parts ? [parts] : [];
+      }),
     ];
   });
   return { files, contracts, typeOf };

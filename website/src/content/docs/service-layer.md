@@ -55,7 +55,7 @@ Each response in the spec is one case, so a `switch` that leaves one out gets a 
 | A status range or default response | A case with a `StatusCode` for you to set |
 | Response headers | Properties of the case; optional ones come last |
 
-A [file body](/files/) is a `FileContent`, which holds a stream. Multipart bodies and streams are reported as errors for now.
+A [file body](/files/) is a `FileContent`, which holds a stream, and a [multipart body](/files/#multipart-bodies) is a record with a property for each part. Streams are reported as errors for now.
 
 ## Stubs
 

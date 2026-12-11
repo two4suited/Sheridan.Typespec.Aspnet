@@ -52,10 +52,10 @@ describe("diagnostics", () => {
 describe("unsupported constructs", () => {
   it.each([
     [
-      "a multipart body",
+      "a multipart body that is not a form",
       `model Form { name: HttpPart<string>; }
-       @post op send(@header contentType: "multipart/form-data", @multipartBody form: Form): void;`,
-      "form",
+       @post op send(@header contentType: "multipart/mixed", @multipartBody form: Form): void;`,
+      "send",
     ],
     [
       "a streamed body",

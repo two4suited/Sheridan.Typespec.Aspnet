@@ -132,7 +132,9 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
     {
         var named = options.CreateSchemaReferenceId;
         options.CreateSchemaReferenceId = type =>
-            type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == EncodedType
+            // A file is a string of bytes in the document, where it is in a body.
+            type.Type.FullName == ${stringLiteral(`${rootNamespace}.FileContent`)}
+                || type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == EncodedType
                 || IsPlainPatchProperty(type.Type)
                 ? null
                 : named(type);
@@ -414,6 +416,16 @@ ${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions)
         OpenApiSchemaTransformerContext context,
         CancellationToken cancellationToken)
     {
+        // A file of a multipart body is bytes.
+        if (context.JsonTypeInfo.Type.FullName == ${stringLiteral(`${rootNamespace}.FileContent`)})
+        {
+            schema.Type = JsonSchemaType.String;
+            schema.Format = "binary";
+            schema.Properties = null;
+            schema.Required = null;
+            return;
+        }
+
         // ASP.NET Core builds the cases of a union without this transformer, and the first use of
         // a type makes its component. So each case is built here, which applies it.
         var either = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is { } optional
