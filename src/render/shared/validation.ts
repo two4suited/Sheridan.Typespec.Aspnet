@@ -40,7 +40,7 @@ function scalarHolds(builtin: string | undefined): Holds {
 export type Holds = "string" | "number" | "array" | "other";
 
 /** True when a value is, or holds, a model. */
-function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
+export function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
   if (ref.kind === "nullable") return holdsModel(model, ref.type, seen);
   if (ref.kind === "array") return holdsModel(model, ref.element, seen);
   if (ref.kind === "record") return holdsModel(model, ref.value, seen);

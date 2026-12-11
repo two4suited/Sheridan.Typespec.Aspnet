@@ -10,6 +10,7 @@ import {
   construct,
   heldChecks,
   holds,
+  holdsModel,
   uncheckedConstraints,
   validationAttributes,
 } from "./validation.js";
@@ -133,8 +134,8 @@ export function renderParts(
     for (const name of [...uncheckedConstraints(part.constraints ?? {}, kind), ...held.unchecked]) {
       reportDiagnostic(program, { code: "constraint-not-checked", format: { name }, target });
     }
-    const ref = type.kind === "nullable" ? type.type : type;
-    const object = ref.kind === "named" && model.types.get(ref.id)?.kind === "model";
+    // Nothing else reaches the models a part holds, as the reader is not a bound parameter.
+    const object = holdsModel(model, type);
     return [
       ...validationAttributes(part.constraints ?? {}, kind, validation),
       ...held.attributes,
@@ -232,7 +233,7 @@ export function renderParts(
         ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${checked(read("text"))})),`
         : required
           ? `            ${property} = ${checked(read(`part${at}[0]`))},`
-          : `            ${property} = part${at}.Length == 0 ? null : ${checked(read(`part${at}[0]`))},`,
+          : `            ${property} = part${at}.Length == 0 ? default : ${checked(read(`part${at}[0]`))},`,
     );
   });
   if (!valid) return undefined;

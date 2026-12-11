@@ -179,6 +179,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0173](0173-generate-a-handler-interface-for-each-operation.md) | Generate a handler interface for each operation | accepted |
 | [0174](0174-stay-on-net-11-and-csharp-15-only.md) | Stay on .NET 11 and C# 15 only | accepted |
 | [0175](0175-support-native-aot-for-minimal-api-output.md) | Support Native AOT for Minimal API output | accepted |
-| [0176](0176-read-multipart-bodies-from-the-form-into-a-record.md) | Read multipart bodies from the form into a record | accepted |
+| [0176](0176-read-multipart-bodies-from-the-form-into-a-record.md) | Read multipart bodies from the form into a record | accepted, partly superseded by 0178 |
 | [0177](0177-stream-json-lines-and-server-sent-events-as-sequences.md) | Stream JSON Lines and server-sent events as sequences | accepted |
 | [0178](0178-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted |

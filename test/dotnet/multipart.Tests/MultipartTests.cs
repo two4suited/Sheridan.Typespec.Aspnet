@@ -42,7 +42,7 @@ public sealed class Uploads : IUploadsService
             Tags = parts.Tags is null ? [] : [.. parts.Tags],
             Notes = [.. notes],
             Optional = parts.Extra ?? "none",
-            Checked = $"{parts.Code}/{parts.Level}/{parts.Mode}",
+            Checked = $"{parts.Code}/{parts.Level}/{parts.Mode}/{parts.Size}/{parts.Figure}/{parts.Labels?.Length}",
             Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
         });
     }
@@ -237,7 +237,36 @@ public class MultipartTests : IAsyncLifetime
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal("abcd/5/fast", (await response.Content.ReadFromJsonAsync<Summary>())!.Checked);
+        Assert.StartsWith("abcd/5/fast/", (await response.Content.ReadFromJsonAsync<Summary>())!.Checked);
+    }
+
+    [Theory]
+    [InlineData("figure", """{"shape":"circle","label":"toolong"}""")]
+    [InlineData("figure", """{"shape":"square","label":"toolong"}""")]
+    [InlineData("labels", """[{"name":"ok"},{"name":"toolong"}]""")]
+    public async Task RefusesAModelInAUnionOrListThatBreaksAConstraint(string part, string json)
+    {
+        var response = await client.PostAsync("/uploads", Form(form =>
+            form.Add(new StringContent(json, Encoding.UTF8, "application/json"), part)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(part, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ReadsAUnionAListAndANumberLiteral()
+    {
+        var response = await client.PostAsync("/uploads", Form(form =>
+        {
+            form.Add(new StringContent("""{"shape":"square","label":"ab"}""", Encoding.UTF8, "application/json"), "figure");
+            form.Add(new StringContent("""[{"name":"a"},{"name":"b"}]""", Encoding.UTF8, "application/json"), "labels");
+            form.Add(new StringContent("42"), "size");
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var text = (await response.Content.ReadFromJsonAsync<Summary>())!.Checked;
+        Assert.Contains("/42/", text);
+        Assert.EndsWith("/2", text);
     }
 
     [Fact]

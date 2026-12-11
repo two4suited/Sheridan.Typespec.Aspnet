@@ -56,7 +56,7 @@ describe("multipart bodies", () => {
     expect(parts).toContain('Json<global::Demo.Meta>(part3[0], "meta")');
     expect(parts).toContain('Files(form, "picture", true, false, new string[] { "image/png" })');
     expect(parts).toContain('Files(form, "notes", true, true,');
-    expect(parts).toContain("part2.Length == 0 ? null");
+    expect(parts).toContain("part2.Length == 0 ? default");
     const helpers = getFile(outputs, "Requests/MultipartParts.cs");
     expect(helpers).toContain("ReadFormAsync");
     expect(helpers).toContain("public static global::Demo.FileContent File(IFormFile file)");

@@ -29,6 +29,25 @@ scalar Code extends string;
 @maxValue(5)
 scalar Level extends int32;
 
+model Circle {
+  shape: "circle";
+
+  @maxLength(3)
+  label: string;
+}
+
+model Square {
+  shape: "square";
+
+  @maxLength(3)
+  label: string;
+}
+
+model Tag {
+  @maxLength(3)
+  name: string;
+}
+
 model Png extends File<"image/png"> {}
 
 @encode("seconds", int32)
@@ -75,6 +94,9 @@ interface Uploads {
       code?: HttpPart<Code>;
       level?: HttpPart<Level>;
       mode?: HttpPart<"fast">;
+      size?: HttpPart<42>;
+      figure?: HttpPart<Circle | Square>;
+      labels?: HttpPart<Tag[]>;
     },
   ): {
     @statusCode _: 201;
