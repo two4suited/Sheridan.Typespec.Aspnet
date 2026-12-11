@@ -40,7 +40,7 @@ function scalarHolds(builtin: string | undefined): Holds {
 export type Holds = "string" | "number" | "array" | "other";
 
 /** True when a value is, or holds, a model. */
-function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
+export function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
   if (ref.kind === "nullable") return holdsModel(model, ref.type, seen);
   if (ref.kind === "array") return holdsModel(model, ref.element, seen);
   if (ref.kind === "record") return holdsModel(model, ref.value, seen);
@@ -203,6 +203,19 @@ export function validationAttributes(
     if (limits.length > 0) found.push(attribute("NumberRange", limits));
   }
   return found;
+}
+
+/** The expression making an attribute written as `Name(arguments, Property = value)`. */
+export function construct(attribute: string): string {
+  const open = attribute.indexOf("(");
+  const type = `${attribute.slice(0, open)}Attribute`;
+  const list = attribute.slice(open + 1, -1);
+  // Text in a string is not an argument.
+  const outside = list.replace(/"(?:\\.|[^"\\])*"/g, (text) => "_".repeat(text.length));
+  const named = outside.search(/(?:^|, )[A-Z]\w* = /);
+  if (named < 0) return `new ${type}(${list})`;
+  const properties = list.slice(named).replace(/^, /, "");
+  return `new ${type}(${list.slice(0, named)}) { ${properties} }`;
 }
 
 /** The attributes the generated models use. */

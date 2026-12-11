@@ -6,6 +6,14 @@ import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
 import { canEncode, converterOf } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
+import {
+  construct,
+  heldChecks,
+  holds,
+  holdsModel,
+  uncheckedConstraints,
+  validationAttributes,
+} from "./validation.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
 const numeric = /^(u?int\d+|safeint|integer|numeric|float\d*|decimal\d*)$/;
@@ -86,10 +94,18 @@ export function renderParts(
             number: type.members.some((member) => typeof member.value === "number"),
           };
         }
+        if (type.kind === "union") {
+          // Only cases that are JSON documents tell their parts apart; text of a scalar does not.
+          return type.variants.every((variant) => isDocument(variant.type))
+            ? { kind: "json" }
+            : undefined;
+        }
         return type.kind === "model" ? { kind: "json" } : undefined;
       }
       case "enumMember":
         return { kind: "text", number: false };
+      case "literal":
+        return { kind: "text", number: typeof ref.value !== "string" };
       case "array":
       case "record":
       case "unknown":
@@ -97,6 +113,34 @@ export function renderParts(
       default:
         return undefined;
     }
+  }
+
+  /** True for a value written as a JSON document: a model, list or dictionary. */
+  function isDocument(ref: TypeRef): boolean {
+    if (ref.kind === "array" || ref.kind === "record") return true;
+    return ref.kind === "named" && model.types.get(ref.id)?.kind === "model";
+  }
+
+  const validation = `global::${rootNamespace}.Validation`;
+  /** The checks of a part's value, as for other values, and the constraints no check can make. */
+  function checksOf(part: PartModel): string[] {
+    if (part.body.kind !== "single") return [];
+    const type = part.body.type;
+    const kind = holds(model, type);
+    const held = heldChecks(
+      (part.heldConstraints ?? []).filter((limit) => !limit.notNull),
+      validation,
+    );
+    for (const name of [...uncheckedConstraints(part.constraints ?? {}, kind), ...held.unchecked]) {
+      reportDiagnostic(program, { code: "constraint-not-checked", format: { name }, target });
+    }
+    // Nothing else reaches the models a part holds, as the reader is not a bound parameter.
+    const object = holdsModel(model, type);
+    return [
+      ...validationAttributes(part.constraints ?? {}, kind, validation),
+      ...held.attributes,
+      ...(object ? [`${validation}.ModelsWithin(Top = true)`] : []),
+    ];
   }
 
   const wireNames = body.parts.map((part) => part.name);
@@ -153,6 +197,7 @@ export function renderParts(
     );
 
     if (how.kind === "file" || how.kind === "bytes") {
+      checksOf(part);
       const types =
         part.body.kind === "file"
           ? `new string[] { ${part.body.contentTypes.map((t) => stringLiteral(t)).join(", ")} }`
@@ -171,6 +216,11 @@ export function renderParts(
       return;
     }
 
+    const attributes = checksOf(part);
+    const checked = (value: string) =>
+      attributes.length === 0
+        ? value
+        : `${parameters}.Check<${item}>(${value}, ${name}, ${attributes.map(construct).join(", ")})`;
     reads.push(
       `        var part${at} = await ${helpers}.TextsAsync(form, ${name}, ${required}, ${many}, cancellationToken);`,
     );
@@ -180,10 +230,10 @@ export function renderParts(
         : `${parameters}.Value<${item}${(how as { converter?: string }).converter ? `, ${(how as { converter?: string }).converter}` : ""}>(${text}, ${(how as { number: boolean }).number}, ${name})`;
     assignments.push(
       many
-        ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${read("text")})),`
+        ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${checked(read("text"))})),`
         : required
-          ? `            ${property} = ${read(`part${at}[0]`)},`
-          : `            ${property} = part${at}.Length == 0 ? null : ${read(`part${at}[0]`)},`,
+          ? `            ${property} = ${checked(read(`part${at}[0]`))},`
+          : `            ${property} = part${at}.Length == 0 ? default : ${checked(read(`part${at}[0]`))},`,
     );
   });
   if (!valid) return undefined;

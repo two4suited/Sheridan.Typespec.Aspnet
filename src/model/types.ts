@@ -210,6 +210,9 @@ export interface PartModel {
   /** True when the part may repeat. */
   multi: boolean;
   headers: ParameterModel[];
+  /** What the value of the part must meet, where the part holds a value. */
+  constraints?: Constraints;
+  heldConstraints?: HeldConstraint[];
 }
 
 /**

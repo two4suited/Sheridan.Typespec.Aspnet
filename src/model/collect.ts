@@ -39,6 +39,7 @@ import { authorizationResolver, checkAuthorization } from "./authorization.js";
 import {
   constraintsOf,
   defaultOf,
+  constraintsOfType,
   documentation,
   encodingOf,
   heldConstraints,
@@ -597,9 +598,18 @@ function collectBody(
         parts: body.parts.map((part: HttpOperationPart, index) => {
           const partUsage = [...usage, part.name ?? `part${index + 1}`];
           const inside = { outside: new Set<ModelProperty>(), visibility: context.visibility };
+          const value = part.body.bodyKind === "single" ? part.body : undefined;
+          const constraints = value
+            ? value.property
+              ? constraintsOf(program, value.property)
+              : constraintsOfType(program, value.type)
+            : undefined;
+          const held = value ? heldConstraints(program, value.type) : [];
           return {
             name: part.name,
             body: collectBody(program, collector, part.body, partUsage, inside),
+            ...(constraints && { constraints }),
+            ...(held.length && { heldConstraints: held }),
             optional: part.optional,
             multi: part.multi,
             headers: part.headers.map((header) =>

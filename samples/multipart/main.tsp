@@ -16,8 +16,36 @@ enum Kind {
 }
 
 model Meta {
+  @maxLength(10)
   title: string;
+
   pages: int32;
+}
+
+@maxLength(4)
+scalar Code extends string;
+
+@minValue(1)
+@maxValue(5)
+scalar Level extends int32;
+
+model Circle {
+  shape: "circle";
+
+  @maxLength(3)
+  label: string;
+}
+
+model Square {
+  shape: "square";
+
+  @maxLength(3)
+  label: string;
+}
+
+model Tag {
+  @maxLength(3)
+  name: string;
 }
 
 model Png extends File<"image/png"> {}
@@ -40,6 +68,9 @@ model Summary {
   /** What the optional parts held, in a word. */
   optional: string;
 
+  /** The code, level and mode of the optional parts, in a word. */
+  checked: string;
+
   /** The seconds of a part encoded as such, or -1. */
   waited: int32;
 }
@@ -60,6 +91,12 @@ interface Uploads {
       notes?: HttpPart<File>[];
       extra?: HttpPart<string>;
       wait?: HttpPart<Seconds>;
+      code?: HttpPart<Code>;
+      level?: HttpPart<Level>;
+      mode?: HttpPart<"fast">;
+      size?: HttpPart<42>;
+      figure?: HttpPart<Circle | Square>;
+      labels?: HttpPart<Tag[]>;
     },
   ): {
     @statusCode _: 201;

@@ -26,7 +26,7 @@ Chosen option: "A record for each body, read from `IFormCollection`", because it
 * The document describes the body from the record, with a file as `type: string, format: binary`.
 * Antiforgery: the operation is a form, so the server already refuses cross-site requests to it ([ADR 0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md)), which is what the token would add. Nothing reads a token.
 * A file or `bytes` part must be sent with a filename, as ASP.NET Core takes a part for a file only then, and answers `400` otherwise, never ignoring it. A part sent as a file is read in the character set its content type names.
-* Reported as errors: parts with headers of their own, parts that are not named, two parts of one name, parts of a union, a literal or a nullable type, a part that holds a multipart body, and `multipart/mixed`. A constraint on the value of a part is not checked yet.
+* Partly superseded by [ADR 0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md): constraints on part values are now checked, and literal parts and unions of models are read. The rest of this list stands. Reported as errors: parts with headers of their own, parts that are not named, two parts of one name, parts of a union, a literal or a nullable type, a part that holds a multipart body, and `multipart/mixed`. A constraint on the value of a part is not checked yet.
 
 ### Consequences
 

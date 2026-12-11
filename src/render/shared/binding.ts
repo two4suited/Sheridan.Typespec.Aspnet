@@ -17,6 +17,7 @@ import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import {
+  construct,
   heldChecks,
   holds,
   modelsWithin,
@@ -629,19 +630,6 @@ export function bindingWriter(
     // The type is written, as a value that may be left out has none of its own.
     const list = attributes.map(construct).join(", ");
     return `${parameters}.Check<${given.type}>(${value}, ${name}, ${list})`;
-  }
-
-  /** The expression making an attribute written as `Name(arguments, Property = value)`. */
-  function construct(attribute: string): string {
-    const open = attribute.indexOf("(");
-    const type = `${attribute.slice(0, open)}Attribute`;
-    const list = attribute.slice(open + 1, -1);
-    // Text in a string is not an argument.
-    const outside = list.replace(/"(?:\\.|[^"\\])*"/g, (text) => "_".repeat(text.length));
-    const named = outside.search(/(?:^|, )[A-Z]\w* = /);
-    if (named < 0) return `new ${type}(${list})`;
-    const properties = list.slice(named).replace(/^, /, "");
-    return `new ${type}(${list.slice(0, named)}) { ${properties} }`;
   }
 
   /** Reads every input of an operation, naming the handler's own parameters apart from them. */

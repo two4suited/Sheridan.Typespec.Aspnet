@@ -56,7 +56,7 @@ describe("multipart bodies", () => {
     expect(parts).toContain('Json<global::Demo.Meta>(part3[0], "meta")');
     expect(parts).toContain('Files(form, "picture", true, false, new string[] { "image/png" })');
     expect(parts).toContain('Files(form, "notes", true, true,');
-    expect(parts).toContain("part2.Length == 0 ? null");
+    expect(parts).toContain("part2.Length == 0 ? default");
     const helpers = getFile(outputs, "Requests/MultipartParts.cs");
     expect(helpers).toContain("ReadFormAsync");
     expect(helpers).toContain("public static global::Demo.FileContent File(IFormFile file)");
@@ -144,5 +144,53 @@ describe("multipart bodies", () => {
 
     expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
     expect(outputs).toEqual({});
+  });
+
+  it("checks the constraints on the value of a part, naming the part", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      @maxLength(4) scalar Code extends string;
+      model Meta { @minValue(1) pages: int32; }
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { code: HttpPart<Code>; meta: HttpPart<Meta>; codes?: HttpPart<Code>[]; }
+      ): void;`);
+
+    expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const parts = getFile(outputs, "DemoMakeParts.cs");
+    expect(parts).toContain(
+      'Parameters.Check<string>(global::Demo.Requests.Parameters.Value<string>(part0[0], false, "code"), "code", new global::Demo.Validation.TextLengthAttribute(0, 4))',
+    );
+    expect(parts).toContain("ModelsWithin");
+    expect(parts).toContain('"codes"');
+  });
+
+  it("refuses a union with a scalar case", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model A { a: string; }
+      model B { b: string; }
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { mode: HttpPart<"fast">; shape: HttpPart<A | B>; }
+      ): void;
+      @route("/x") @post op other(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { shape: HttpPart<A | string>; }
+      ): void;`);
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/unsupported-type" });
+    expect(outputs).toEqual({});
+  });
+
+  it("generates a literal and a union of models", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model A { a: string; }
+      model B { b: string; }
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { mode: HttpPart<"fast">; shape: HttpPart<A | B>; }
+      ): void;`);
+
+    expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect(getFile(outputs, "DemoMakeParts.cs")).toContain("MultipartParts.Json<");
   });
 });
