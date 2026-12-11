@@ -13,6 +13,7 @@ import {
   type Operation,
   type Program,
   type Type,
+  type UnionVariant,
 } from "@typespec/compiler";
 import {
   getPatchOptions,
@@ -56,6 +57,7 @@ import type {
   ApiModel,
   AuthSchemeModel,
   BodyEncodingModel,
+  EventModel,
   BodyModel,
   GroupModel,
   OperationModel,
@@ -66,6 +68,9 @@ import type {
 } from "./types.js";
 
 // A spec that names operations imports the library, so it is installed whenever it is needed.
+const streams = await import("@typespec/streams").catch(() => undefined);
+const eventsLibrary = await import("@typespec/events").catch(() => undefined);
+const sseLibrary = await import("@typespec/sse").catch(() => undefined);
 const openapi = await import("@typespec/openapi").catch(() => undefined);
 
 /** Reads a compiled program into the style-neutral model. Problems are reported as diagnostics. */
@@ -604,6 +609,12 @@ function collectBody(
         }),
       };
     case "single": {
+      // The body of a stream is the string or bytes that it is sent as, so the type it streams is
+      // found on the model that holds the body.
+      const stream = streamOf(program, body);
+      if (stream && contentTypes.every(isStreamType)) {
+        return collectStream(program, collector, stream, contentTypes, usage, context);
+      }
       const explicit = body.property !== undefined && isBody(program, body.property);
       const read = () => collector.body(body.type, usage, bodyRule(program, context, explicit));
       const encoded = bodyEncoding(program, { ...body, contentTypes });
@@ -615,4 +626,85 @@ function collectBody(
       };
     }
   }
+}
+
+const streamTypes = ["application/jsonl", "application/x-ndjson", "text/event-stream"];
+
+function isStreamType(contentType: string): boolean {
+  return streamTypes.includes(contentType.split(";")[0].trim().toLowerCase());
+}
+
+/** The type that a stream streams, or undefined where the body is not one. */
+function streamOf(program: Program, body: SingleBody): Type | undefined {
+  const holder = body.property?.model;
+  if (!holder || !streams?.isStream(program, holder)) return undefined;
+  return streams.getStreamOf(program, holder);
+}
+
+/** A stream of JSON Lines or of server-sent events (ADR 0177). */
+function collectStream(
+  program: Program,
+  collector: TypeCollector,
+  streamed: Type,
+  contentTypes: string[],
+  usage: string[],
+  context: BodyContext,
+): BodyModel {
+  const rule = bodyRule(program, context, false);
+  if (!contentTypes.some((type) => type.toLowerCase().startsWith("text/event-stream"))) {
+    return {
+      kind: "stream",
+      protocol: "jsonl",
+      contentTypes,
+      element: collector.body(streamed, usage, rule),
+      source: streamed,
+    };
+  }
+
+  // The cases of the events: a union with a case for each, named for the `event:` it sends.
+  const events: EventModel[] = [];
+  const cases =
+    streamed.kind === "Union"
+      ? [...streamed.variants.values()]
+      : [{ name: undefined, type: streamed }];
+  for (const found of cases) {
+    const name = typeof found.name === "string" ? found.name : undefined;
+    const variant = found as UnionVariant;
+    const kind = found.type;
+    const described = "kind" in found && found.kind === "UnionVariant" ? variant : undefined;
+    const contentType =
+      (described && eventsLibrary?.getContentType(program, described)) ??
+      (kind.kind === "String" ? "text/plain" : "application/json");
+    const terminal = Boolean(described && sseLibrary?.isTerminalEvent(program, described));
+    const doc = described ? documentation(program, described).doc : undefined;
+    const base = { name, contentType, terminal, ...(doc && { doc }) };
+    if (kind.kind === "String") {
+      events.push({ ...base, text: kind.value });
+      continue;
+    }
+
+    // A case whose model has a property marked `@data` sends only that.
+    const dataProperty =
+      kind.kind === "Model"
+        ? [...kind.properties.values()].find((property) =>
+            eventsLibrary?.isEventData(program, property),
+          )
+        : undefined;
+    const sentType = dataProperty ? dataProperty.type : kind;
+    const dataType = dataProperty && eventsLibrary?.getContentType(program, dataProperty);
+    events.push({
+      ...base,
+      ...(dataType && { contentType: dataType }),
+      type: collector.body(sentType, [...usage, name ?? "message"], rule),
+      ...(dataProperty && { dataProperty: dataProperty.name }),
+    });
+  }
+  return {
+    kind: "stream",
+    protocol: "sse",
+    contentTypes,
+    events,
+    ...(streamed.kind === "Union" && streamed.name && { eventsName: streamed.name }),
+    source: streamed,
+  };
 }

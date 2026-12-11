@@ -32,6 +32,7 @@ const ownNamespaces = [
   "Responses",
   "Routing",
   "Documentation",
+  "Streams",
 ];
 
 // Names a record already has, which a property cannot take.

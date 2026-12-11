@@ -732,6 +732,23 @@ export function bindingWriter(
       const typed = !body.contentTypes.includes("*/*");
       found.values.push(readFile(rootNamespace, `${context}.Request`, body.optional, typed));
       if (typed) found.accepts = body.contentTypes;
+    } else if (body?.kind === "stream") {
+      if (body.protocol !== "jsonl") {
+        refuse("stream of events sent by a client", operation.source);
+      } else {
+        // The lines are read as the service asks for them, and not before.
+        usesContext = true;
+        const sequence = signature[operation.parameters.length].type;
+        const item = sequence.replace(
+          /^global::System\.Collections\.Generic\.IAsyncEnumerable<(.*)>$/,
+          "$1",
+        );
+        found.bodyType = "typeof(string)";
+        found.values.push(
+          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${named.cancellation})`,
+        );
+        found.accepts = body.contentTypes;
+      }
     } else if (body?.kind === "multipart" && named.parts) {
       // The parts are read from the form of the request, by a reader written with their record.
       usesContext = true;

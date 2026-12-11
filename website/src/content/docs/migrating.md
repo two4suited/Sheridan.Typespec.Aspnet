@@ -8,7 +8,6 @@ description: Moving from Microsoft's alpha emitter, @typespec/http-server-csharp
 ## Before you start
 
 - This emitter targets **.NET 11** only.
-- Streaming is [not generated yet](/conformance/).
 - Minimal API is the default. For controllers, set [`style: controllers`](/options/).
 
 ## Steps

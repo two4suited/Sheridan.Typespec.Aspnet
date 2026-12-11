@@ -41,6 +41,8 @@ export interface ResultMaker {
   text(status: Status, text: string, contentType: string, chosen?: string): Result;
   bytes(status: Status, body: string, contentType: string, chosen?: string): Result;
   file(status: Status, file: string, contentType: string, chosen?: string): Result;
+  /** A stream, which `write` is a lambda of the response and the cancellation token writing. */
+  stream(status: Status, write: string, contentType: string): Result;
 }
 
 type Operation = ServiceContract["operations"][number];
@@ -97,7 +99,19 @@ export function responseWriter(
       const encoded = sentBody.kind === "single" ? sentBody.encoded : undefined;
       // One that cannot be generated was reported when the result was named.
       const encoding = encoded && canEncode(encoded) ? encoded.encoding : undefined;
-      if (sentBody.kind === "file") {
+      if (sentBody.kind === "stream") {
+        const events = operation.operation.events;
+        const write =
+          sentBody.protocol === "sse"
+            ? events && `global::${events.namespace}.${events.writer}.WriteAsync`
+            : `global::${rootNamespace}.Streams.JsonLines.WriteAsync`;
+        if (!write) return undefined;
+        result = maker.stream(
+          status,
+          `(response, token) => ${write}(response, ${read}, token)`,
+          contentType ?? (sentBody.protocol === "sse" ? "text/event-stream" : "application/jsonl"),
+        );
+      } else if (sentBody.kind === "file") {
         const fallback = sentBody.isText ? "text/plain" : "application/octet-stream";
         // Contents that share a case may name types of their own.
         const types = response.contents.flatMap((c) =>
@@ -232,6 +246,7 @@ function bodyType(model: ApiModel, rootNamespace: string, chosen: ResultCase): s
   if (!body) return undefined;
   // A document describes the bytes of a file, not the type holding them.
   if (content.body!.kind === "file") return "global::System.IO.Stream";
+  if (content.body!.kind === "stream") return "global::System.String";
   // The values of an encoded body are described by the type that holds them.
   const wrapper = encodedBody(model, rootNamespace, content.body!, body.type);
   if (wrapper) return wrapper;

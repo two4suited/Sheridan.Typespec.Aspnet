@@ -119,6 +119,12 @@ public class StubTests
                 var content = body.PropertyType.GetProperty("Content")!.GetValue(body.GetValue(found));
                 Assert.NotEqual(0, ((global::System.IO.Stream)content!).Length);
             }
+            // A stream is written as it is given, and not as one JSON value.
+            else if (body is not null && body.PropertyType.IsGenericType
+                && body.PropertyType.GetGenericTypeDefinition() == typeof(global::System.Collections.Generic.IAsyncEnumerable<>))
+            {
+                Assert.NotNull(body.GetValue(found));
+            }
             else if (body is not null)
             {
                 var json = JsonSerializer.Serialize(body.GetValue(found), body.PropertyType, options);

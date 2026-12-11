@@ -81,10 +81,20 @@
       ]
     },
     "streaming/jsonl": {
-      "generate": ["unsupported-type: This type cannot be generated: streaming body."]
+      "failed": ["Streaming_Jsonl_Basic_receive"]
     },
     "streaming/sse": {
-      "generate": ["unsupported-type: This type cannot be generated: streaming body."]
+      "failed": [
+        "Streaming_Sse_Named_receive",
+        "Streaming_Sse_Protocol_Data_withoutEnvelope",
+        "Streaming_Sse_Protocol_id",
+        "Streaming_Sse_Protocol_invalidId",
+        "Streaming_Sse_Protocol_invalidRetry",
+        "Streaming_Sse_Protocol_reconnect",
+        "Streaming_Sse_Protocol_retry",
+        "Streaming_Sse_Retrieve_stream",
+        "Streaming_Sse_Unnamed_receive"
+      ]
     },
     "type/enum/fixed": {
       "failed": ["Type_Enum_Fixed_String_putUnknownValue"]
@@ -200,10 +210,20 @@
       ]
     },
     "streaming/jsonl": {
-      "generate": ["unsupported-type: This type cannot be generated: streaming body."]
+      "failed": ["Streaming_Jsonl_Basic_receive"]
     },
     "streaming/sse": {
-      "generate": ["unsupported-type: This type cannot be generated: streaming body."]
+      "failed": [
+        "Streaming_Sse_Named_receive",
+        "Streaming_Sse_Protocol_Data_withoutEnvelope",
+        "Streaming_Sse_Protocol_id",
+        "Streaming_Sse_Protocol_invalidId",
+        "Streaming_Sse_Protocol_invalidRetry",
+        "Streaming_Sse_Protocol_reconnect",
+        "Streaming_Sse_Protocol_retry",
+        "Streaming_Sse_Retrieve_stream",
+        "Streaming_Sse_Unnamed_receive"
+      ]
     },
     "type/enum/fixed": {
       "failed": ["Type_Enum_Fixed_String_putUnknownValue"]

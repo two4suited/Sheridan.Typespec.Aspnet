@@ -179,6 +179,12 @@ public class Fake : DispatchProxy
             }
 
             var text = System.Text.Encoding.UTF8.GetString(bytes);
+            // A stream is given the values or events of the bytes the scenario expects.
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IAsyncEnumerable<>))
+            {
+                return Stream(type.GetGenericArguments()[0], text, expected.ContentType);
+            }
+
             if (type == typeof(byte[]))
             {
                 try
@@ -219,4 +225,60 @@ public class Fake : DispatchProxy
     }
 
     private static string Plain(string name) => name.Replace("-", "").ToLowerInvariant();
+
+    /// <summary>The values of JSON Lines, or the events of server-sent events, as a sequence.</summary>
+    private object Stream(Type item, string text, string? contentType)
+    {
+        var values = contentType?.Contains("event-stream") == true
+            ? Events(item, text)
+            : text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => JsonSerializer.Deserialize(line, item, json)!)
+                .ToList();
+        return typeof(Fake).GetMethod(nameof(Give), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(item)
+            .Invoke(null, [values])!;
+    }
+
+    private static async IAsyncEnumerable<T> Give<T>(List<object> values)
+    {
+        foreach (var value in values)
+        {
+            yield return (T)value;
+            await Task.Yield();
+        }
+    }
+
+    /// <summary>Each event, as the case of the union that its name says.</summary>
+    private List<object> Events(Type union, string text)
+    {
+        var made = new List<object>();
+        foreach (var block in text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
+        {
+            string? name = null;
+            var data = new List<string>();
+            foreach (var line in block.Split('\n'))
+            {
+                if (line.StartsWith("event:")) name = line["event:".Length..].Trim();
+                else if (line.StartsWith("data:")) data.Add(line["data:".Length..].TrimStart());
+            }
+
+            var sent = string.Join('\n', data);
+            var cases = union.GetNestedTypes();
+            // An event with no name is a message, or else the case that holds no data.
+            var found = name is not null
+                ? cases.First(type => type.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                : cases.FirstOrDefault(type => type.Name == "Message")
+                    ?? cases.First(type => type.GetConstructors().Single().GetParameters().Length == 0);
+            var parameters = found.GetConstructors().Single().GetParameters();
+            object? value = parameters.Length == 0
+                ? null
+                : parameters[0].ParameterType == typeof(string)
+                    ? sent
+                    : JsonSerializer.Deserialize(sent, parameters[0].ParameterType, json);
+            var instance = found.GetConstructors().Single().Invoke(parameters.Length == 0 ? [] : [value]);
+            made.Add(union.GetConstructor([found])!.Invoke([instance]));
+        }
+
+        return made;
+    }
 }

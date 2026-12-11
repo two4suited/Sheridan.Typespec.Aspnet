@@ -7,6 +7,7 @@ import type { ResolvedOptions } from "../../options.js";
 import { canEncode } from "./encoded-bodies.js";
 import type { RenderedFile } from "./models.js";
 import { renderParts } from "./multipart.js";
+import { renderEvents } from "./streams.js";
 import { mapScalar, systemTypes } from "./scalars.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -105,8 +106,19 @@ export function renderServices(
     if (body.kind === "multipart" && held?.operation.parts) {
       return `global::${held.service.namespace}.${held.operation.parts.type.name}`;
     }
-    if (body.contentTypes.some((type) => streaming.includes(type))) {
+    if (body.kind === "single" && body.contentTypes.some((type) => streaming.includes(type))) {
       return refuse("streaming body", target);
+    }
+    if (body.kind === "stream") {
+      // A stream is a sequence the service gives or is given, one value after another (ADR 0177).
+      const sequence = "global::System.Collections.Generic.IAsyncEnumerable";
+      if (body.protocol === "sse") {
+        return held?.operation.events
+          ? `${sequence}<global::${held.service.namespace}.${held.operation.events.type.name}>`
+          : refuse("stream of events", target);
+      }
+      const item = body.element ? typeOf(body.element, target) : undefined;
+      return item && `${sequence}<${item}>`;
     }
     if (body.kind !== "single") return refuse(`${body.kind} body`, target);
     const { encoded } = body;
@@ -122,7 +134,7 @@ export function renderServices(
     return typeOf(body.type, target);
   }
 
-  function resultCases(operation: OperationName): ResultCase[] {
+  function resultCases(operation: OperationName, service: ServiceName): ResultCase[] {
     return operation.cases.map((found) => {
       const target = operation.operation.source;
       const { status } = found.response;
@@ -130,7 +142,7 @@ export function renderServices(
       // A range or default response leaves the status to the service.
       if (typeof status !== "number") members.push({ type: "int", name: "StatusCode" });
       if (found.content.body) {
-        const type = bodyType(found.content.body, target);
+        const type = bodyType(found.content.body, target, { service, operation });
         const { bodyOptional: optional, bodyDoc: doc } = found.content;
         if (type)
           members.push({ type: optional ? nullable(type) : type, name: "Body", optional, doc });
@@ -226,7 +238,7 @@ export function renderServices(
     operations: service.operations.map((operation) => ({
       operation,
       parameters: signature(operation, service),
-      cases: resultCases(operation),
+      cases: resultCases(operation, service),
     })),
   }));
   const files = contracts.flatMap(({ service, operations }) => {
@@ -244,6 +256,10 @@ export function renderServices(
     return [
       { path: service.file, content: csharpFile(service.namespace, lines.join("\n")) },
       ...operations.map((o) => resultFile(service, o.operation, o.cases)),
+      ...operations.flatMap((o) => {
+        const events = renderEvents(program, options.rootNamespace, service, o.operation, typeOf);
+        return events ? [events] : [];
+      }),
       ...operations.flatMap((o) => {
         const parts = renderParts(
           program,

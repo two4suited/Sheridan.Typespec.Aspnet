@@ -44,6 +44,7 @@ import { documentUnions } from "./render/shared/document-unions.js";
 import { renderPageLinks } from "./render/shared/paging.js";
 import { recursiveUnions } from "./render/shared/recursion.js";
 import { holdsMultipart, holdsPartFiles, renderMultipartParts } from "./render/shared/multipart.js";
+import { holdsStreams, renderStreams } from "./render/shared/streams.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
@@ -138,6 +139,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     files.push({
       path: "Requests/MultipartParts.cs",
       content: renderMultipartParts(options.rootNamespace, holdsFiles),
+    });
+  }
+  if (holdsStreams(model)) {
+    files.push({
+      path: "Streams/Streams.cs",
+      content: renderStreams(options.rootNamespace, options.style === "controllers"),
     });
   }
   if (paged) {

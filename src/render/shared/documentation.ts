@@ -226,7 +226,9 @@ export function documentationWriter(
       const declared = contract.parameters[operation.parameters.length].type;
       // A file, and an encoded value, are described by the type that holds them.
       const held =
-        body.kind === "file" || encodedBody(model, rootNamespace, body, declared)
+        body.kind === "file" ||
+        body.kind === "stream" ||
+        encodedBody(model, rootNamespace, body, declared)
           ? binding.bodyType
           : typeOf(declared.replace(/\?$/, ""), true);
       byHand = `new ${documentation}.DocumentedResponse("body", ${held}, ${stringLiteral(body.contentTypes[0])})`;

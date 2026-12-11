@@ -1,9 +1,15 @@
 // A Minimal API server for Native AOT, with `aot: true`. `compile:samples` publishes it with
 // PublishAot, runs the native binary and checks what it answers.
 import "@typespec/http";
+import "@typespec/http/streams";
+import "@typespec/events";
+import "@typespec/sse";
 import "sheridan-typespec-aspnet";
 
 using Http;
+using Http.Streams;
+using Events;
+using SSE;
 using AspNet;
 
 @service
@@ -71,6 +77,16 @@ union Entry {
 @encode("seconds", int32)
 scalar Seconds extends duration;
 
+@events
+union Feed {
+  @Events.contentType("application/json")
+  changed: Part,
+
+  @Events.contentType("text/plain")
+  @terminalEvent
+  "[DONE]",
+}
+
 @route("/widgets")
 interface Widgets {
   @get list(@query @minValue(1) limit?: int32 = 10): Widget[];
@@ -114,6 +130,16 @@ interface Others {
   @route("/entries")
   @post
   entry(@body entry: Entry): Entry;
+
+  /** Lines of JSON, given as the service has them. */
+  @route("/lines")
+  @get
+  lines(): JsonlStream<Part>;
+
+  /** Server-sent events. */
+  @route("/feed")
+  @get
+  feed(): SSEStream<Feed>;
 
   /** A form of parts: a value, a model, a file and a part that repeats. */
   @route("/forms")

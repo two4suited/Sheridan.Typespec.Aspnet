@@ -32,6 +32,13 @@ export interface OperationName {
   cases: CaseName[];
   /** The type holding the parts of a multipart body, and the property for each part in order. */
   parts?: { type: { name: string; file: string }; reader: string; members: string[] };
+  /** The type of the events of a stream of them, its writer, and the case of each event. */
+  events?: {
+    type: { name: string; file: string };
+    writer: string;
+    namespace: string;
+    members: string[];
+  };
 }
 
 export interface ServiceName {
@@ -132,7 +139,12 @@ function caseNames(
     const different = new Map<string, ResponseContentModel>();
     for (const content of response.contents) {
       const key = JSON.stringify([
-        content.body?.kind === "single" ? content.body.type : content.body?.kind,
+        content.body?.kind === "single"
+          ? content.body.type
+          : content.body?.kind === "stream"
+            ? // Two streams of one status are two cases, as a protocol and what it holds tell them apart.
+              ["stream", content.body.protocol, content.body.element, content.body.events]
+            : content.body?.kind,
         content.bodyOptional ?? false,
         content.headers.map((h) => [h.name, h.wireName, h.type, h.optional]),
       ]);
@@ -215,6 +227,46 @@ export function nameServices(
                 partMember(pascalCase(part.name ?? `part${index + 1}`), operation.source),
               ),
             };
+          // The events of a stream are a union of their own, with a writer of them.
+          const stream = operation.responses
+            .flatMap((response) => response.contents)
+            .map((content) => content.body)
+            .find((body) => body?.kind === "stream" && body.protocol === "sse");
+          const eventsType =
+            stream?.kind === "stream" && stream.events
+              ? claim(relative, `${groupName}${pascalCase(operation.name)}Event`, operation.source)
+              : undefined;
+          const eventsWriter =
+            eventsType && claim(relative, `${eventsType.name}Writer`, operation.source).name;
+          const eventMember = chooser(program, [
+            ...recordMembers,
+            // What a union has, and what a case with a value has.
+            "Value",
+            "HasValue",
+            "Data",
+            ...(eventsType ? [eventsType.name] : []),
+          ]);
+          const events =
+            eventsType && eventsWriter && stream?.kind === "stream" && stream.events
+              ? {
+                  type: eventsType,
+                  writer: eventsWriter,
+                  namespace,
+                  members: stream.events.map((event, index) =>
+                    eventMember(
+                      pascalCase(
+                        event.name ??
+                          (event.text
+                            ?.replace(/[^A-Za-z0-9]+/g, " ")
+                            .trim()
+                            .toLowerCase() ||
+                            "message"),
+                      ) || `Event${index + 1}`,
+                      operation.source,
+                    ),
+                  ),
+                }
+              : undefined;
           const parameter = chooser(program);
           // The token keeps its usual name; an input of the same name is renamed.
           const cancellation = parameter("cancellationToken", operation.source);
@@ -233,6 +285,7 @@ export function nameServices(
             cancellation,
             cases: caseNames(program, operation, result.name, describe),
             ...(parts && { parts }),
+            ...(events && { events }),
           };
         });
       if (handlers) {

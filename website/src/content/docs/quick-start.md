@@ -3,10 +3,6 @@ title: Quick start
 description: From an empty folder to a running ASP.NET Core server.
 ---
 
-:::note
-Streaming is not generated yet. See [conformance](/conformance/) for what is.
-:::
-
 This takes an empty folder to a server you can call. You need:
 
 - Node.js 22 or later, with npm

@@ -60,6 +60,7 @@ export default defineConfig({
             { slug: "versioning" },
             { slug: "pagination" },
             { slug: "files" },
+            { slug: "streaming" },
             { slug: "native-aot" },
           ],
         },
