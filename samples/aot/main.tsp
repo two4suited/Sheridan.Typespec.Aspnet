@@ -87,6 +87,19 @@ union Feed {
   "[DONE]",
 }
 
+/** A second model named Part, in another namespace, patched like the first. */
+namespace Other {
+  model Part {
+    @maxLength(3) label?: string;
+    count: int32;
+  }
+}
+
+model Holder {
+  part: Part;
+  other: Other.Part;
+}
+
 @route("/widgets")
 interface Widgets {
   @get list(@query @minValue(1) limit?: int32 = 10): Widget[];
@@ -107,6 +120,16 @@ interface Widgets {
   @patch(#{ implicitOptionality: false })
   @route("/{id}")
   change(@path id: string, @body patch: MergePatchUpdate<Widget>): void;
+
+  /** Merge patches of two models of one name, whose wrappers must each be named. */
+  @patch(#{ implicitOptionality: false })
+  @route("/{id}/holder")
+  changeHolder(@path id: string, @body patch: MergePatchUpdate<Holder>): void;
+
+  /** A merge patch of the model in the other namespace. */
+  @patch(#{ implicitOptionality: false })
+  @route("/{id}/other")
+  changeOther(@path id: string, @body patch: MergePatchUpdate<Other.Part>): void;
 
   /** A list in the query, a header, and a value that is read from the path. */
   @route("/find")

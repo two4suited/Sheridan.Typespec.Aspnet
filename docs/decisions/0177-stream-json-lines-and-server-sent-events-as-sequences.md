@@ -24,7 +24,7 @@ Chosen option: "`IAsyncEnumerable<T>` for JSON Lines, and a generated union of t
 * **Server-sent events.** The union the spec lists with `@events` becomes `<Group><Operation>Event`, a C# union of records named for its cases (an unnamed case is `Message`, a text such as `"[DONE]"` is a record with no value, named for the text). A case with a value holds it as `Data`. A writer matches each event to its case and sends `event: <name>` and `data: <JSON, or the text of a text/plain case>`, a `data:` line for each line of the data. A `@terminalEvent` ends the stream after it is sent, and a `@data` property is all that its case sends.
 * **Ending.** A response is not buffered. When the client disconnects, the request's cancellation token is cancelled, the writing stops, and the service's enumeration is disposed, as it is given that token, so its `finally` runs. A result that ends so is not an error.
 * Only JSON Lines is read from a client. A stream of events sent by a client, and an operation with two streams of events, are reported as errors.
-* Not generated: the `id` and `retry` of an event, and `Last-Event-ID`, which a typed event does not carry ([ADR 0178](0178-carry-event-id-and-retry-and-describe-events-in-the-document.md) adds them). Mocks give a stream with nothing in it.
+* Not generated: the `id` and `retry` of an event, and `Last-Event-ID`, which a typed event does not carry ([ADR 0179](0179-carry-event-id-and-retry-and-describe-events-in-the-document.md) adds them). Mocks give a stream with nothing in it.
 * Both styles use one `StreamHttpResult`, which MVC wraps as an action result.
 
 ### Consequences

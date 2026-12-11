@@ -19,7 +19,7 @@ Task<LinesSendResult> SendAsync(
 return new LinesReceiveResult.Ok(Lines());
 ```
 
-A request's lines are read as you ask for them, one JSON value on each line, with blank lines skipped. A line that is not an `Info`, or is `null`, ends the sequence with a `400`: constraints on the values of a line, such as `@minLength`, are not checked, because the checks that would do so are not safe to trim and ASP.NET Core's validation does not find a type that only a stream holds ([ADR 0178](/decisions/0178-carry-event-id-and-retry-and-describe-events-in-the-document/)): check them in your service. A response is written a line at a time, as your sequence gives them, with a newline after each, as `application/jsonl`.
+A request's lines are read as you ask for them, one JSON value on each line, with blank lines skipped. A line that is not an `Info`, or is `null`, ends the sequence with a `400`: constraints on the values of a line, such as `@minLength`, are not checked, because the checks that would do so are not safe to trim and ASP.NET Core's validation does not find a type that only a stream holds ([ADR 0179](/decisions/0179-carry-event-id-and-retry-and-describe-events-in-the-document/)): check them in your service. A response is written a line at a time, as your sequence gives them, with a newline after each, as `application/jsonl`.
 
 ## Server-sent events
 

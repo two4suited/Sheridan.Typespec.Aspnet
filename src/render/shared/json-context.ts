@@ -146,7 +146,19 @@ export function renderJsonContext(
   };
   for (const type of model.types.values()) {
     if (type.kind === "model") {
-      for (const property of type.properties) maybe(property.type, property.optional);
+      for (const property of type.properties) {
+        maybe(property.type, property.optional);
+        if (type.patch) {
+          // A merge-patch property is held as `Optional<T>`, or `OptionalNullable<T>` when it can
+          // be cleared. The generator reaches that type and names it after the simple names of its
+          // arguments, so two patches of types of one name would clash unless it is listed here.
+          const held = visit(property.type);
+          if (held) {
+            const wrapper = property.type.kind === "nullable" ? "OptionalNullable" : "Optional";
+            found.add(`global::${options.rootNamespace}.Serialization.${wrapper}<${held}>`);
+          }
+        }
+      }
       if (type.additionalProperties) visit(type.additionalProperties);
       // A model is written even when nothing names it, as a case of a hierarchy.
       visit({ kind: "named", id: type.id });

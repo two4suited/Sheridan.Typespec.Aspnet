@@ -131,7 +131,7 @@ export function documentationWriter(
           const more = written ? `, Encoded: ${stringLiteral(written)}` : "";
           return `new ${documentation}.DocumentedHeader(${stringLiteral(header.wireName)}, ${typeOf(member.type.replace(/\?$/, ""), held)}, ${always}${more})`;
         });
-      // The events of server-sent events, which the document describes in an `itemSchema` (ADR 0178).
+      // The events of server-sent events, which the document describes in an `itemSchema` (ADR 0179).
       const sent = found.found.content.body;
       const names = contract.operation.events;
       const events =
