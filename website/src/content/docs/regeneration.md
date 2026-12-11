@@ -71,6 +71,7 @@ The two options also work alone. `generated-folder: false` by itself writes `<Na
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 </Project>
 ```
@@ -80,6 +81,7 @@ The two options also work alone. `generated-folder: false` by itself writes `<Na
 | `Microsoft.AspNetCore.App` framework reference | Always. A project with `Sdk="Microsoft.NET.Sdk.Web"` has it already |
 | `Microsoft.AspNetCore.OpenApi` | Unless the `openapi` option is `false` |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` | When `@useAuth` names `BearerAuth`, an OAuth2 flow or OpenID Connect. [API keys, Basic and other HTTP schemes](/authorization/#api-keys-basic-and-other-http-schemes) need no package |
+| `Microsoft.Bcl.Cryptography` 11.0.1 | With `Microsoft.AspNetCore.Authentication.JwtBearer`. The JWT bearer package restores 10.0.2, which has a known vulnerability, until `Microsoft.IdentityModel.Tokens` needs a patched version ([ADR 0171](/decisions/0171-pin-the-cryptography-package-of-the-jwt-bearer-reference/)) |
 
 Leave out the packages you do not need. A spec or option change can add a need, and the compile does not edit your project: the build then fails until you add the reference.
 

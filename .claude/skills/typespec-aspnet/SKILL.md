@@ -151,7 +151,7 @@ options:
     scaffold-host: false
 ```
 
-Your csproj needs `net11.0`, `Nullable` enabled, `ImplicitUsings` **disabled**, a `Microsoft.AspNetCore.App` framework reference, `Microsoft.AspNetCore.OpenApi` (unless `openapi: false`), `Microsoft.AspNetCore.Authentication.JwtBearer` (for bearer/OAuth2/OIDC), and `GenerateDocumentationFile` with `CS1591;CS0612;CS0618` in `NoWarn`. Write the host yourself: call `Add<Name>Api()`, register services/validators/policies, then `Use<Name>Api()` and `Map<Name>Api()`. One compile per output folder (they share a manifest); commit the manifest if you commit generated files.
+Your csproj needs `net11.0`, `Nullable` enabled, `ImplicitUsings` **disabled**, a `Microsoft.AspNetCore.App` framework reference, `Microsoft.AspNetCore.OpenApi` (unless `openapi: false`), `Microsoft.AspNetCore.Authentication.JwtBearer` and `Microsoft.Bcl.Cryptography` 11.0.1 (for bearer/OAuth2/OIDC), and `GenerateDocumentationFile` with `CS1591;CS0612;CS0618` in `NoWarn`. Write the host yourself: call `Add<Name>Api()`, register services/validators/policies, then `Use<Name>Api()` and `Map<Name>Api()`. One compile per output folder (they share a manifest); commit the manifest if you commit generated files.
 
 ## Other behaviour worth knowing
 

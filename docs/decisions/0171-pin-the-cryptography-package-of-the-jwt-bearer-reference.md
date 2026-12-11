@@ -8,7 +8,7 @@ decision-makers: Brian Sheridan
 
 ## Context and Problem Statement
 
-The `v1.6.0` release workflow failed building the `auth` and `auth-mocks` samples with `NU1903`. A new advisory, [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), marks `Microsoft.Bcl.Cryptography` 10.0.0 to 10.0.15, and 11.0.0, as vulnerable. `Microsoft.AspNetCore.Authentication.JwtBearer` 11.0.0 reaches it through `Microsoft.IdentityModel.Tokens` at 10.0.2, and the samples build with warnings as errors. CI does not build the samples ([ADR 0111](0111-run-the-samples-locally-not-in-pull-request-ci.md)), so only the release workflow found it. The generated project is the user's too, so a server that uses a bearer scheme would fail the same way. How is it fixed?
+The `v1.6.0` release workflow failed building the `auth` and `auth-mocks` samples with `NU1903`. A new advisory, [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg), marks `Microsoft.Bcl.Cryptography` 10.0.0 to 10.0.15, and 11.0.0, as vulnerable. `Microsoft.AspNetCore.Authentication.JwtBearer` 11.0.0 reaches it through `Microsoft.IdentityModel.Tokens` 8.19.2, which depends on `Microsoft.Bcl.Cryptography` 10.0.2. The samples build with warnings as errors, which makes `NU1903` an error. CI does not build the samples ([ADR 0111](0111-run-the-samples-locally-not-in-pull-request-ci.md)), so only the release workflow found it. The generated project is the user's too, so a server that uses a bearer scheme gets the same warning, and fails the same way where its build treats warnings as errors. How is it fixed?
 
 ## Considered Options
 
@@ -24,6 +24,7 @@ Chosen option: "Reference `Microsoft.Bcl.Cryptography` 11.0.1", because it remov
 
 * Good, because the samples build again, and so does a user's project generated from a spec with bearer authentication.
 * Good, because the audit still reports other advisories.
+* Bad, because the package is only part of the advisory: the runtime and `System.Text.Json` of 11.0.0 are listed too, so a server should also run on .NET 11.0.1 or later.
 * Bad, because the version is ours to raise until `Microsoft.IdentityModel.Tokens` asks for a patched one. A project that references the package itself at a lower version gets the error `NU1605`, and must raise it.
 
 ### Confirmation
