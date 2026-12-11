@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-11
 decision-makers: Brian Sheridan
 ---
@@ -29,21 +29,17 @@ The widgets sample, generated as it is, was copied and built with `<TargetFramew
 
 ## Decision Outcome
 
-Not decided: the owner chooses, as it widens the supported targets set in the plan. The recommendation is the second option, in steps that can be released one at a time, each leaving the default as it is:
+Chosen option: "Stay on .NET 11 only", because the owner decided not to support .NET 10. The spike shows what supporting it would cost: results and unions of models as class hierarchies, with no compiler check that a `switch` names every case, a second version of the OpenAPI transformer and of the validation code, packages found for each target, and every sample built twice. The emitter keeps C# 15 unions, and `net11.0` is the only target.
 
-1. Result hierarchies, selected by the target, with `_ => throw` arms in the generated switches.
-2. A hierarchy with a converter for a union of models, replacing the `IUnion` checks and the `UnionCases` use.
-3. The OpenAPI transformer and the package versions for each target, found with the matching advisories.
-4. A sample run on a .NET 10 runtime in CI, which is not installed here.
+The recommended path, were it taken up later, was a `target-framework` option in steps released one at a time: result hierarchies with `_ => throw` arms in the generated switches; a hierarchy with a converter for a union of models; the transformer and the package versions for each target; and a sample run on a .NET 10 runtime in CI. A new record would supersede this one.
 
-The third option is rejected: it keeps a C# 15 compiler as a requirement, so it does not serve a developer who builds with the .NET 10 SDK.
+The third option is rejected as well: it keeps a C# 15 compiler as a requirement, so it does not serve a developer who builds with the .NET 10 SDK.
 
 ### Consequences
 
-* Good, because .NET 10 users could use the emitter, with the result shape of C# 14.
-* Bad, because the compiler no longer checks that every case of a result is handled, in the generated code or in the developer's.
-* Bad, because the transformer and the validation code need a version for each target, and every sample would be built twice.
+* Good, because the generated code, its tests and its documentation have one target, and results keep the compiler's check that every case is handled.
+* Bad, because a project on the .NET 10 SDK cannot use the emitter, and must wait for a .NET 11 release or choose another one.
 
 ## More Information
 
-The spike ran the widgets sample only. A decision to go on starts with step 1 and runs every sample for each target.
+The spike ran the widgets sample only. The owner decided not to support .NET 10 after reading it.
