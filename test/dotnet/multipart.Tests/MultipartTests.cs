@@ -42,6 +42,7 @@ public sealed class Uploads : IUploadsService
             Tags = parts.Tags is null ? [] : [.. parts.Tags],
             Notes = [.. notes],
             Optional = parts.Extra ?? "none",
+            Checked = $"{parts.Code}/{parts.Level}/{parts.Mode}",
             Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
         });
     }
@@ -84,7 +85,7 @@ public class MultipartTests : IAsyncLifetime
     }
 
     private static MultipartFormDataContent Form(Action<MultipartFormDataContent>? change = null,
-        bool name = true, bool picture = true)
+        bool name = true, bool picture = true, string meta = """{"title":"t","pages":7}""")
     {
         var form = new MultipartFormDataContent();
         if (name)
@@ -94,7 +95,7 @@ public class MultipartTests : IAsyncLifetime
 
         form.Add(new StringContent("3"), "count");
         form.Add(new StringContent("scan"), "kind");
-        form.Add(new StringContent("""{"title":"t","pages":7}""", Encoding.UTF8, "application/json"), "meta");
+        form.Add(new StringContent(meta, Encoding.UTF8, "application/json"), "meta");
         if (picture)
         {
             form.Add(Png(), "picture", "p.png");
@@ -201,6 +202,42 @@ public class MultipartTests : IAsyncLifetime
         form.Add(Png(), "picture", "p.png");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("code", "toolong")]
+    [InlineData("level", "9")]
+    [InlineData("level", "0")]
+    public async Task RefusesAValueThatBreaksAConstraintOfThePart(string part, string text)
+    {
+        var response = await client.PostAsync("/uploads", Form(form => form.Add(new StringContent(text), part)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(part, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task RefusesAPropertyOfAPartThatBreaksAConstraint()
+    {
+        var response = await client.PostAsync(
+            "/uploads", Form(meta: """{"title":"far too long a title","pages":7}"""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("title", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ReadsValuesThatMeetTheirConstraints()
+    {
+        var response = await client.PostAsync("/uploads", Form(form =>
+        {
+            form.Add(new StringContent("abcd"), "code");
+            form.Add(new StringContent("5"), "level");
+            form.Add(new StringContent("fast"), "mode");
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("abcd/5/fast", (await response.Content.ReadFromJsonAsync<Summary>())!.Checked);
     }
 
     [Fact]

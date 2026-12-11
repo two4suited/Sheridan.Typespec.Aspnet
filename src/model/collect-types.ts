@@ -174,6 +174,11 @@ export function constraintsOf(program: Program, property: ModelProperty): Constr
   return constraintsOn(program, [property], withoutNull(property.type));
 }
 
+/** The constraints on a type, and on the scalars it derives from, where no property holds it. */
+export function constraintsOfType(program: Program, type: Type): Constraints | undefined {
+  return constraintsOn(program, [], withoutNull(type));
+}
+
 /**
  * The constraints on what an array, dictionary or union holds, at any depth. With `held`, the type
  * is itself held by a dictionary, as additional properties are.
