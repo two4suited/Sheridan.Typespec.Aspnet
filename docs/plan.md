@@ -701,7 +701,7 @@ Labels: type:spike, area:minimal-api
 ### B3: .NET 10 LTS target
 Labels: type:spike, area:core
 
-Needs a result shape without C# 15 unions.
+Needs a result shape without C# 15 unions. Decided not to support .NET 10: see [ADR 0174](decisions/0174-stay-on-net-11-and-csharp-15-only.md).
 
 ### B4: Handler-per-operation service style
 Labels: type:spike, area:service
