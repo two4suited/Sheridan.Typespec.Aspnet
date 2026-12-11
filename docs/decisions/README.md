@@ -171,3 +171,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0165](0165-keep-the-differences-the-mvc-host-brings-to-controllers.md) | Keep the differences the MVC host brings to controllers | accepted |
 | [0166](0166-keep-the-structural-differences-of-the-served-openapi-document.md) | Keep the structural differences of the served OpenAPI document | accepted |
 | [0167](0167-protect-main-with-a-ruleset.md) | Protect main with a ruleset | accepted |
+| [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted |
