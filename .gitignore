@@ -435,3 +435,6 @@ tsp-output/
 # The same template rules (logs, out, publish and so on) must not hide documentation site sources.
 !website/src/**/
 !website/public/**/
+
+# The release skill lives in a folder named release
+!.claude/skills/release/

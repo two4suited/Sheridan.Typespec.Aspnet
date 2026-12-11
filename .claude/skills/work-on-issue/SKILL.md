@@ -1,0 +1,62 @@
+---
+name: work-on-issue
+description: End-to-end workflow for resolving a GitHub issue: branch off main, implement with tests, update READMEs and docs, build and test, open a PR that closes the issue, run a read-only Opus review loop until clean, then squash-merge. Use when asked to work on, fix, implement, or resolve a GitHub issue (e.g. "work on issue 42", "fix #42", an issue URL).
+---
+
+# Work on a GitHub issue
+
+Follow these steps in order. Do not skip the review loop or the merge steps.
+
+## 0. Read project conventions first
+
+Check the repo's `CLAUDE.md`, root `README.md`, and any `CONTRIBUTING.md` for the build/test commands, package layout, and doc locations. The steps below name the usual places; where the repo says otherwise, the repo wins. Read the issue with `gh issue view <n> --comments`.
+
+## 1. Branch and implement
+
+- Branch off the default branch (`main`). Never commit to `main` directly.
+- Implement the change, and add or update tests wherever the affected project has a test suite (e.g. `tests/`).
+
+## 2. Update package READMEs
+
+For every package/project you touched (e.g. `src/<Package>/README.md`), update its README in the same change:
+
+- Document new or changed public APIs (e.g. `AddX` / `WithX` extension methods), options, outputs, behavior changes and breaking changes.
+- Include a usage snippet that matches the real signatures. Check the code, don't guess.
+- For a brand-new package, create its README using the existing package READMEs as the template.
+- If the change affects the overall model or the package list, update the root `README.md` too.
+
+## 3. Update hand-written docs
+
+If the repo has a docs site (e.g. `docs/src/content/docs/`), update the hand-written pages whenever the change alters behavior they describe: concepts, get-started, reference pages, prerequisites, backends/state, run mode, naming. Generated pages (e.g. Integrations pages built from package READMEs) don't cover this. Apply this to bug fixes as well as features. Verify the docs build (e.g. `npm run build` in `docs/`).
+
+## 4. Build and test
+
+Run the repo's build and test commands for the affected projects (e.g. `dotnet build`, `dotnet test`) and fix failures before opening the PR. If something can't be run, say so in the PR.
+
+## 5. Open the PR
+
+Commit, push the branch, and run `gh pr create`:
+
+- Body includes `Closes #<n>`, a summary of what changed, and a note on which READMEs/docs were updated.
+- Follow any commit/PR attribution instructions from the environment.
+
+## 6. Opus review loop (local, read-only)
+
+Review the PR with a subagent: `Agent` with `model: "opus"`, instructed to be **read-only** (no edits, no commits, no pushes). Give it the PR number/diff (`gh pr diff`), the issue text, and ask it to check correctness, missing tests, README/docs gaps, and consistency with repo conventions, reporting findings ranked by severity.
+
+Then loop:
+
+1. Fix every real finding (push to the PR branch). Push back on, and note, any finding you judge wrong.
+2. Re-run build and tests.
+3. Start a fresh Opus review of the updated diff.
+4. Repeat until Opus reports no important findings. Cap at 5 rounds. If still not clean, stop and report the remaining findings instead of merging.
+
+## 7. Merge
+
+Once the review is clean and build/tests pass:
+
+```bash
+gh pr merge <n> --squash --delete-branch
+```
+
+Do not merge if CI is failing or required checks are pending; wait for them or report. After merging, confirm the issue closed and report: PR link, what changed, README/docs updated, review rounds and notable findings.
