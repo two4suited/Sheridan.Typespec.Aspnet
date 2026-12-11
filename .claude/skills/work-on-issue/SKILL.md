@@ -3,6 +3,8 @@ name: work-on-issue
 description: End-to-end workflow for resolving a GitHub issue: branch off main, implement with tests, update READMEs and docs, build and test, open a PR that closes the issue, run a read-only Opus review loop until clean, then squash-merge. Use when asked to work on, fix, implement, or resolve a GitHub issue (e.g. "work on issue 42", "fix #42", an issue URL).
 ---
 
+> **In this repository:** read [AGENTS.md](../../../AGENTS.md) and [CONTRIBUTING.md](../../../CONTRIBUTING.md) first; they override the steps below. Run `npm run check` (and `npm run compile:samples` when the samples could be affected), update documentation in `website/src/content/docs/`, and write an ADR for any discussion. Review with the `reviewer` agent, fix the findings with Sonnet, post the findings with their solutions on the pull request, and merge with a merge commit (not squash) as soon as GitHub allows, without waiting for checks ([ADR 0084](../../../docs/decisions/0084-merge-without-waiting-for-checks.md)). Do not stop to ask for the pull request steps ([ADR 0168](../../../docs/decisions/0168-do-the-pull-request-workflow-without-asking.md)).
+
 # Work on a GitHub issue
 
 Follow these steps in order. Do not skip the review loop or the merge steps.

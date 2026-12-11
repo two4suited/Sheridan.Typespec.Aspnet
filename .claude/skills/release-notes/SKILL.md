@@ -3,6 +3,8 @@ name: release-notes
 description: Publish and troubleshoot release notes in the docs site. After a release tag is published, a workflow copies the GitHub Release body into the docs release-notes page and opens a release-notes/<tag> PR. Use when asked about release notes, the release-notes PR, backfilling notes for an older tag, or when the release-notes workflow fails or no PR appears.
 ---
 
+> **In this repository:** release notes are written by hand in `docs/releases/<tag>.md` in the release pull request, and CI checks them. The workflow, paths and scripts named below do not exist here. Follow [AGENTS.md](../../../AGENTS.md) and [docs/releases/README.md](../../../docs/releases/README.md) instead.
+
 # Release notes
 
 Release notes are automated. This skill checks the automation ran, helps merge its PR, backfills older tags, and diagnoses failures. It does not write release notes by hand.

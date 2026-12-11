@@ -3,6 +3,8 @@ name: release
 description: Cut a release by pushing a version tag that triggers the repo's release workflow. Packages (NuGet, npm, PyPI, etc.) use semantic versioning (vMAJOR.MINOR.PATCH); apps/deployables use calendar versioning (vYYYY.MM.DD). Use when asked to release, ship, publish, cut a release, tag a version, or bump the version.
 ---
 
+> **In this repository:** follow [docs/releases/README.md](../../../docs/releases/README.md) and [AGENTS.md](../../../AGENTS.md), which override the steps below. A release goes through a release pull request that sets the version and adds `docs/releases/<tag>.md` before the tag is pushed. Versions are planned with labels ([ADR 0147](../../../docs/decisions/0147-plan-releases-with-version-labels.md)). Make an alpha only when the owner asks ([ADR 0102](../../../docs/decisions/0102-release-alphas-only-when-asked.md)), never publish an alpha or other pre-release to npm, and never publish to NuGet. Ask before any other release. Ignore the NuGet, PyPI and calendar-versioning parts.
+
 # Release
 
 Releasing means **pushing a tag**. A tag-triggered GitHub Actions workflow does the rest: deploy / publish (NuGet, npm, etc.) and then create the GitHub Release. This skill picks the version, pushes the tag, and watches the run. It does not publish anything itself and does not create the GitHub Release.
