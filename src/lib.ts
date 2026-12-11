@@ -20,6 +20,7 @@ export interface AspNetEmitterOptions {
   openapi?: boolean;
   "collection-type"?: "array" | "enumerable";
   "service-style"?: "service" | "handlers";
+  aot?: boolean;
   /** @deprecated Has no effect. To be removed in 2.0. */
   "skip-format"?: boolean;
 }
@@ -89,6 +90,12 @@ const optionsSchema: JSONSchemaType<AspNetEmitterOptions> = {
       nullable: true,
       description: "C# type used for collections. Default: array.",
     },
+    aot: {
+      type: "boolean",
+      nullable: true,
+      description:
+        "Generate what Native AOT needs for Minimal API output: a JSON serializer context and the request delegate generator. Default: false.",
+    },
     "service-style": {
       type: "string",
       enum: ["service", "handlers"],
@@ -132,6 +139,13 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default:
           "The emitter output folder cannot be inside the host or test project, which would compile the generated files twice. Set emitter-output-dir or host-output-dir to another folder.",
+      },
+    },
+    "aot-needs-minimal-api": {
+      severity: "error",
+      messages: {
+        default:
+          "Native AOT does not support controllers, which MVC finds by reflection. Set style to minimal, or aot to false.",
       },
     },
     "host-needs-project": {

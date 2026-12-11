@@ -60,6 +60,7 @@ export default defineConfig({
             { slug: "versioning" },
             { slug: "pagination" },
             { slug: "files" },
+            { slug: "native-aot" },
           ],
         },
         { label: "Examples", items: [{ slug: "samples" }, { slug: "petstore" }] },

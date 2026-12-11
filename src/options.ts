@@ -24,6 +24,7 @@ export interface ResolvedOptions {
   openapi: boolean;
   collectionType: "array" | "enumerable";
   serviceStyle: "service" | "handlers";
+  aot: boolean;
 }
 
 /** The service namespace, such as "Acme.Widgets", when the spec declares exactly one. */
@@ -106,7 +107,13 @@ export function resolveOptions(
     openapi: options.openapi ?? true,
     collectionType: options["collection-type"] ?? "array",
     serviceStyle: options["service-style"] ?? "service",
+    aot: options.aot ?? false,
   };
+
+  if (resolved.aot && resolved.style === "controllers") {
+    valid = false;
+    reportDiagnostic(program, { code: "aot-needs-minimal-api", target: NoTarget });
+  }
 
   if (scaffoldHost) {
     if (!resolved.generatedProject) {
