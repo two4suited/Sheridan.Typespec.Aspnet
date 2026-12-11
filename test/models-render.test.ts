@@ -1,7 +1,7 @@
 import { expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
 import { stringLiteral } from "../dist/src/render/shared/writer.js";
-import { HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester } from "./tester.js";
 import { emit, getFile } from "./utils.js";
 
 const Emitter = HttpTester.emit("sheridan-typespec-aspnet");
@@ -409,6 +409,46 @@ describe("model files", () => {
     expect(widget).toContain("= 9007199254740993;");
     expect(widget).toContain("= 18446744073709551615UL;");
     expect(widget).toContain("JsonIgnoreCondition.WhenWritingNull");
+  });
+
+  it("warns once about a default it cannot write, however many versions copy it", async () => {
+    const [, diagnostics] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2 }
+      model Widget { tags?: string[] = #["a"]; }
+      @route("/{version}") op read(@path version: Versions): Widget;
+    `);
+
+    expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
+  });
+
+  it.each([
+    [
+      "an unchecked query constraint",
+      '@route("/{version}") op read(@path version: Versions, @query @pattern("[^]") q: string): void;',
+      "constraint-not-checked",
+    ],
+    [
+      "an unsupported query type",
+      '@route("/{version}") op read(@path version: Versions, @query q: unknown): void;',
+      "unsupported-type",
+    ],
+  ])("warns once about %s, however many versions copy it", async (_, operation, code) => {
+    const [, diagnostics] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2, v3 }
+      ${operation}
+    `);
+
+    expectDiagnostics(diagnostics, { code: `sheridan-typespec-aspnet/${code}` });
   });
 
   it("warns about a default it cannot write", async () => {
