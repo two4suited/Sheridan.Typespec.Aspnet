@@ -42,7 +42,7 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 | `encode/datetime`: a date and time in a response header | `2022-08-26T18:38:00Z` | `2022-08-26T18:38:00.000Z` |
 | `server/versions/versioned`: a version that no parameter typed as the version enum sends | Routes [start with the version](/versioning/) | Routes without it |
 | `streaming/jsonl` and `streaming/sse`: `receive`, `named`, `retrieve` and `without-envelope` | Compact JSON, and a newline after the last line of JSON Lines | The bytes of the scenario's own mock, as `{"desc": "one"}`, with a space, and no last newline. Spector compares them as they are |
-| `streaming/sse`: `id`, `invalid-id`, `retry`, `invalid-retry` and `reconnect` | Events with no `id:` or `retry:`, which a typed event does not carry | Events with them |
+| `streaming/sse`: `id`, `invalid-id`, `retry`, `invalid-retry` and `reconnect` | Compact JSON in the data, as in the row above, and for `invalid-retry` no retry, as a `retry` is a `TimeSpan` that cannot hold `not-a-number` ([ADR 0179](/decisions/0179-carry-event-id-and-retry-and-describe-events-in-the-document/)) | The bytes of the scenario's mock |
 | `type/property/optionality`: `getDefault` of an optional literal property | The literal, as a literal is preset | `{}` |
 | `payload/json-merge-patch`: `null` for a property of a hand-written patch model that does not allow it | `400` | `null` accepted. Write the body as `MergePatchUpdate<T>`, or add `\| null` |
 

@@ -244,6 +244,9 @@ export function nameServices(
             "Value",
             "HasValue",
             "Data",
+            // What every case has besides its data (ADR 0179).
+            "Id",
+            "Retry",
             ...(eventsType ? [eventsType.name] : []),
           ]);
           const events =

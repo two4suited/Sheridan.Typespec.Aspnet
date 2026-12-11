@@ -41,14 +41,16 @@ describe("streams", () => {
     const events = getFile(outputs, "DemoFeedEvent.cs");
     expect(events).toContain("public union DemoFeedEvent(");
     // A named case, an unnamed one that is a message, and a text that is a case without a value.
-    expect(events).toContain("public sealed record Created(global::Demo.Info Data);");
-    expect(events).toContain("public sealed record Message(global::Demo.Info Data);");
-    expect(events).toContain("public sealed record Done;");
+    expect(events).toContain("public sealed record Created(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Message(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Done");
     expect(events).toContain('WriteAsync(response, "created",');
     expect(events).toContain("WriteAsync(response, null,");
     expect(events).toContain('"[DONE]"');
     // The stream ends after the terminal event.
-    expect(events).toMatch(/"\[DONE\]", cancellationToken\);\s+return;/);
+    expect(events).toMatch(
+      /"\[DONE\]", foundCase\.Id, foundCase\.Retry, cancellationToken\);\s+return;/,
+    );
     expect(getFile(outputs, "DemoFeedResult.cs")).toContain(
       "IAsyncEnumerable<global::Demo.DemoFeedEvent> Body",
     );
@@ -91,13 +93,17 @@ describe("streams", () => {
       @events union E {
         @Events.contentType("application/json") value: Info,
         @Events.contentType("application/json") data: Info,
+        @Events.contentType("application/json") id: Info,
+        @Events.contentType("application/json") retry: Info,
       }
       @get op feed(): SSEStream<E>;`);
 
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     const events = getFile(outputs, "DemoFeedEvent.cs");
-    expect(events).toContain("public sealed record Value2(global::Demo.Info Data);");
-    expect(events).toContain("public sealed record Data2(global::Demo.Info Data);");
+    expect(events).toContain("public sealed record Value2(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Data2(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Id2(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Retry2(global::Demo.Info Data)");
   });
 
   it("makes a case of each protocol of a status", async () => {
@@ -120,5 +126,23 @@ describe("streams", () => {
 
     expect(Object.keys(outputs).some((path) => path.endsWith("Streams/Streams.cs"))).toBe(true);
     expect(Object.keys(outputs).some((path) => /\/Streams2?\.cs$/.test(path))).toBe(true);
+  });
+  it("lets an event carry an id and a retry, which the writer sends", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(spec);
+
+    const events = getFile(outputs, "DemoFeedEvent.cs");
+    expect(events).toContain("public string? Id { get; init; }");
+    expect(events).toContain("public global::System.TimeSpan? Retry { get; init; }");
+    expect(events).toContain("foundCase.Id, foundCase.Retry, cancellationToken");
+    expect(getFile(outputs, "Streams/Streams.cs")).toContain('text.Append("retry: ")');
+  });
+
+  it("describes the events of a stream in the document with an itemSchema", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(spec);
+
+    const documentation = getFile(outputs, "DemoEndpoints.cs");
+    expect(documentation).toContain('DocumentedEvent("created"');
+    expect(documentation).toContain("DocumentedEvent(null, typeof(");
+    expect(documentation).toContain('"[DONE]")');
   });
 });
