@@ -88,6 +88,7 @@ Requests that break the spec (validation attributes, binding) are refused with a
 | `openapi` | bool | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
 | `service-style` | `service`, `handlers` | `service` |
+| `aot` | `true`, `false`; `true` needs `style: minimal` | `false` |
 | `skip-format` | deprecated, no effect, warns; removed in 2.0 | |
 
 Turning on `scaffold-tests`, `mocks` or `host-output-dir` with `scaffold-host: false` warns (`requires-host`).

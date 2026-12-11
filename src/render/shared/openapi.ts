@@ -477,7 +477,7 @@ ${
 }        }
 
         // OpenAPI cannot see the names an enum's converter reads, so they are listed here.
-        ListNames(schema, held);
+        ListNames(schema, held, context.JsonTypeInfo.Options);
 
         // Nor dates and durations there, which the converters of the settings read.
         if (context.JsonTypeInfo is
@@ -677,7 +677,7 @@ ${
         && converter.GetGenericTypeDefinition() == typeof(global::${rootNamespace}.Serialization.StringEnumConverter<>);
 
     // An enum has one schema, which all its uses share, so it never lists null.
-    private static void ListNames(OpenApiSchema schema, Type held)
+    private static void ListNames(OpenApiSchema schema, Type held, global::System.Text.Json.JsonSerializerOptions options)
     {
         var type = Nullable.GetUnderlyingType(held) ?? held;
         // A choice between null and the enum's schema is given the names by that schema: listed
@@ -687,11 +687,13 @@ ${
             return;
         }
 
-        var converter = type.GetCustomAttribute<JsonConverterAttribute>()!.ConverterType!;
-        var names = (IEnumerable<string>)converter
-            .GetProperty("Names", BindingFlags.Static | BindingFlags.NonPublic)!
-            .GetValue(null)!;
-        schema.Enum = names.Select(name => (JsonNode)name).ToList();
+        // Asked of the converter the options use, as reflection cannot find it under Native AOT.
+        if (options.GetTypeInfo(type).Converter is not global::${rootNamespace}.Serialization.IEnumNames listed)
+        {
+            return;
+        }
+
+        schema.Enum = listed.DeclaredNames.Select(name => (JsonNode)name).ToList();
     }
 
     private static (JsonSchemaType Type, string Format)? Encoded(string converter) => converter switch

@@ -20,6 +20,7 @@ export function generatedProject(
   names: ProjectNames,
   openapi = false,
   jwtBearer = false,
+  aot = false,
 ): ProjectFile {
   return {
     path: `${names.generated}.csproj`,
@@ -33,7 +34,7 @@ export function generatedProject(
     <!-- Not everything in a spec has a description. -->
     <!-- Code written by the .NET SDK for these types names deprecated ones. -->
     <NoWarn>$(NoWarn);CS1591;CS0612;CS0618</NoWarn>
-  </PropertyGroup>
+${aot ? "    <!-- Routes are built when the project is, not by reflection when the server starts. -->\n    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>\n" : ""}  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
 ${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />\n' : ""}  </ItemGroup>
@@ -72,6 +73,7 @@ function hostFiles(
   services: Registration[],
   deprecated: boolean,
   schemes: string[],
+  aot = false,
 ): ProjectFile[] {
   const register = services.length
     ? [
@@ -90,7 +92,7 @@ function hostFiles(
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-  </PropertyGroup>
+${aot ? "    <PublishAot>true</PublishAot>\n" : ""}  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="${reference}" />
   </ItemGroup>
@@ -206,10 +208,19 @@ export function scaffoldFiles(
   services: Registration[],
   deprecated: boolean,
   schemes: string[] = [],
+  aot = false,
 ): ProjectFile[] {
   return [
     solution(names, reference, tests),
-    ...hostFiles(names, rootNamespace, projectReference(reference), services, deprecated, schemes),
+    ...hostFiles(
+      names,
+      rootNamespace,
+      projectReference(reference),
+      services,
+      deprecated,
+      schemes,
+      aot,
+    ),
     ...(tests ? testFiles(names, rootNamespace) : []),
   ];
 }

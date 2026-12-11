@@ -559,11 +559,17 @@ public sealed class AdditionalValues<T>(
     global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
+/// <summary>The names an enum is written with, asked of its converter without reflection.</summary>
+internal interface IEnumNames
+{
+    IEnumerable<string> DeclaredNames { get; }
+}
+
 /// <summary>
 /// Enums written as their names. Only a declared name is read, exactly as written: numbers, lists
 /// such as "a,b" and padded names are refused.
 /// </summary>
-public sealed class StringEnumConverter<TEnum> : JsonConverter<TEnum>
+public sealed class StringEnumConverter<TEnum> : JsonConverter<TEnum>, IEnumNames
     where TEnum : struct, Enum
 {
     private static readonly (string Name, TEnum Value)[] Members =
@@ -577,6 +583,8 @@ public sealed class StringEnumConverter<TEnum> : JsonConverter<TEnum>
 
     /// <summary>The declared names.</summary>
     internal static IEnumerable<string> Names => Array.ConvertAll(Members, member => member.Name);
+
+    IEnumerable<string> IEnumNames.DeclaredNames => Names;
 
     public override TEnum Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>

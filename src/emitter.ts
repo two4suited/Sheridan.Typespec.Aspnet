@@ -35,6 +35,7 @@ import { crossSiteProtected, renderCrossSite } from "./render/shared/cross-site.
 import { documentSchemes } from "./render/shared/document-schemes.js";
 import { renderFileContent, renderFiles } from "./render/shared/files.js";
 import { headerWriter } from "./render/shared/headers.js";
+import { renderJsonContext } from "./render/shared/json-context.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
@@ -95,16 +96,23 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   );
   const services = renderServices(context.program, model, names, options);
   const declared = renderModels(context.program, model, names, options);
+  const jsonContext = options.aot ? renderJsonContext(model, names, options) : undefined;
   const files = [
     {
       path: "Serialization/Converters.cs",
       content: renderConverters(options.rootNamespace),
     },
-    { path: "Serialization/JsonSetup.cs", content: renderJsonSetup(options.rootNamespace) },
+    {
+      path: "Serialization/JsonSetup.cs",
+      content: renderJsonSetup(options.rootNamespace, jsonContext !== undefined),
+    },
     { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
     ...declared,
     ...services.files,
   ];
+  if (jsonContext) {
+    files.push({ path: "Serialization/GeneratedJsonContext.cs", content: jsonContext });
+  }
   if (names.services.length > 0) {
     files.push(
       { path: "IRequestContext.cs", content: renderRequestContext(options.rootNamespace) },
@@ -418,7 +426,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.hasError()) {
     return;
   }
-  const project = generatedProject(projects, openapi, schemes.bearer.length > 0);
+  const project = generatedProject(projects, openapi, schemes.bearer.length > 0, options.aot);
   const folder = generatedDir(context.emitterOutputDir, projects, options.generatedFolder);
   const generated = options.generatedProject ? [project, ...files] : [...files];
   const paths = generated.map((file) => file.path);
@@ -462,6 +470,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       required(true),
       hasDeprecations(model),
       schemes.bearer,
+      options.aot,
     ),
     ...stubs,
     ...renderValidatorStubs(schemes.validated, options.rootNamespace, projects.host),

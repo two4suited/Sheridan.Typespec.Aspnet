@@ -4,6 +4,7 @@
 // Give sample names to run only those: `npm run compile:samples -- binding petstore`.
 // Samples run side by side; SAMPLE_JOBS sets how many at once.
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, join } from "node:path";
@@ -133,6 +134,139 @@ function warn(log, message) {
   log.push(`Warning: ${message}\n`);
 }
 
+/** A free port on this machine. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/** What a request to the running binary answers, as status and parsed body. */
+async function ask(port, path, init) {
+  const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    ...init,
+    signal: AbortSignal.timeout(10_000),
+  });
+  const text = await response.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = text;
+  }
+  return { status: response.status, body };
+}
+
+/**
+ * Publishes the host with Native AOT, starts the native binary, and checks what it answers: the
+ * routes, the constraints and the errors, as the server of a spec with `aot: true` must.
+ */
+async function publishAndServe(log, host) {
+  const [api] = readdirSync(host).filter((name) => name.endsWith(".Api"));
+  const out = join(host, "published");
+  rmSync(out, { recursive: true, force: true });
+  await run(log, "dotnet", [
+    "publish",
+    join(host, api, `${api}.csproj`),
+    "-c",
+    "Release",
+    "-o",
+    out,
+  ]);
+  const port = await freePort();
+  const server = spawn(join(out, api), ["--urls", `http://127.0.0.1:${port}`], {
+    cwd: out,
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: "Development" },
+  });
+  const output = [];
+  // A binary that cannot be started, as a path that is wrong, is a failure of the sample.
+  let spawnError;
+  server.on("error", (error) => (spawnError = error));
+  for (const stream of [server.stdout, server.stderr])
+    stream.on("data", (data) => output.push(data));
+  try {
+    // The binary starts at once, but a slow machine may take a moment.
+    let started = false;
+    for (let attempt = 0; attempt < 50 && !started; attempt++) {
+      try {
+        await ask(port, "/widgets");
+        started = true;
+      } catch {
+        if (spawnError) break;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
+    if (!started) {
+      log.push(Buffer.concat(output).toString());
+      throw spawnError ?? new Error("The native binary did not answer.");
+    }
+    const json = { "content-type": "application/json" };
+    const post = (value) => ({ method: "POST", headers: json, body: JSON.stringify(value) });
+    const checks = [
+      ["list", await ask(port, "/widgets"), (r) => r.status === 200 && Array.isArray(r.body)],
+      [
+        "read",
+        await ask(port, "/widgets/a"),
+        (r) => r.status === 200 && typeof r.body.name === "string",
+      ],
+      [
+        "create",
+        await ask(
+          port,
+          "/widgets",
+          post({ id: "n", name: "new", weight: 3, kind: "small", tags: ["a"], labels: { x: "y" } }),
+        ),
+        (r) => r.status === 201 && typeof r.body.name === "string",
+      ],
+      [
+        "refuses a body that breaks a constraint",
+        await ask(port, "/widgets", post({ id: "n", name: "", weight: -1, kind: "small" })),
+        (r) => r.status === 400 && r.body.errors?.Name && r.body.errors?.Weight,
+      ],
+      [
+        "refuses a query that breaks a constraint",
+        await ask(port, "/widgets?limit=0"),
+        (r) => r.status === 400 && r.body.errors?.limit,
+      ],
+      [
+        "refuses a body of the wrong type",
+        await ask(port, "/widgets", post({ id: "n", name: 5, weight: 1, kind: "small" })),
+        (r) => r.status === 400,
+      ],
+      [
+        "refuses a value outside an enum",
+        await ask(port, "/widgets", post({ id: "n", name: "x", weight: 1, kind: "huge" })),
+        (r) => r.status === 400,
+      ],
+      [
+        "serves the document",
+        await ask(port, "/openapi/v1.json"),
+        (r) =>
+          r.status === 200 &&
+          r.body.components?.schemas?.Widget?.properties?.name?.maxLength === 20,
+      ],
+    ];
+    const failed = checks.filter(([, answer, ok]) => !ok(answer));
+    for (const [name, answer] of failed) {
+      log.push(
+        `The native binary failed "${name}": ${answer.status} ${JSON.stringify(answer.body)}\n`,
+      );
+    }
+    if (failed.length > 0) {
+      log.push(Buffer.concat(output).toString());
+      throw new Error(`The native binary failed: ${failed.map(([name]) => name).join(", ")}.`);
+    }
+    log.push(`The native binary answered ${checks.length} checks.\n`);
+  } finally {
+    server.kill();
+  }
+}
+
 const openApiEmitter = [
   "--emit",
   "@typespec/openapi3",
@@ -141,6 +275,11 @@ const openApiEmitter = [
 ];
 
 async function check(sample, { mocks = false, controllers = false }, log) {
+  // MVC finds controllers by reflection, so the emitter refuses them with `aot`.
+  if (sample === "aot" && controllers) {
+    log.push("Controllers are not supported with aot, which the emitter refuses.\n");
+    return;
+  }
   const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
@@ -167,6 +306,8 @@ async function check(sample, { mocks = false, controllers = false }, log) {
       "--option",
       `sheridan-typespec-aspnet.mocks=${mocks}`,
       ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
+      // One sample is served as a native binary.
+      ...(sample === "aot" ? ["--option", "sheridan-typespec-aspnet.aot=true"] : []),
       // One sample has a handler interface for each operation.
       ...(sample === "handlers"
         ? ["--option", "sheridan-typespec-aspnet.service-style=handlers"]
@@ -217,6 +358,8 @@ async function check(sample, { mocks = false, controllers = false }, log) {
     await build();
   }
   restore(log, projectFiles);
+  // The stubs of a host return no data unless they are mocks, which the checks need.
+  if (sample === "aot" && mocks) await publishAndServe(log, host);
   if (sample === "services") {
     await run(log, "dotnet", ["test", join(host, solution), "--no-build"]);
   }
