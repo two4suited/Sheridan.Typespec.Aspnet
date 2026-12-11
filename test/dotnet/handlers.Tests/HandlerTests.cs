@@ -93,6 +93,7 @@ public class HandlerTests
         using var app = Build(all: false);
 
         var failure = Assert.Throws<InvalidOperationException>(() => app.MapHandlersApi());
+        Assert.Contains("each handler", failure.Message);
         Assert.Contains("IWidgetsCreateHandler", failure.Message);
         Assert.DoesNotContain("IWidgetsReadHandler", failure.Message);
     }

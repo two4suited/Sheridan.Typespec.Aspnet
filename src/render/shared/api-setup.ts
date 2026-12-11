@@ -98,6 +98,8 @@ export function renderApiSetup(
     openapi?: boolean;
     /** True when the spec has schemes the generated code sets up. */
     authentication?: boolean;
+    /** True with `service-style: handlers`, where an interface is a handler. */
+    handlers?: boolean;
     /** True when a scheme must be configured before the host can start. */
     configuration?: boolean;
     /** True when operations have policies. */
@@ -301,7 +303,7 @@ ${required
         if (missing.Count > 0)
         {
             throw new global::System.InvalidOperationException(
-                "Register an implementation of each service before building the app:\\n"
+                "Register an implementation of each ${endpoints.handlers ? "handler" : "service"} before building the app:\\n"
                 + string.Join("\\n", missing));
         }
     }`

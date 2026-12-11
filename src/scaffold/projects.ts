@@ -74,16 +74,19 @@ function hostFiles(
   deprecated: boolean,
   schemes: string[],
   aot = false,
+  handlers = false,
 ): ProjectFile[] {
   const register = services.length
     ? [
-        "// Replace each stub with your implementation, and add a line for each new service.",
+        `// Replace each stub with your implementation, and add a line for each new ${handlers ? "handler" : "service"}.`,
         // A deprecated interface or stub is named here.
         ...(deprecated ? ["#pragma warning disable CS0612, CS0618"] : []),
         ...services.map(registrationLine),
         ...(deprecated ? ["#pragma warning restore CS0612, CS0618"] : []),
       ]
-    : ["// Register your implementation of each service interface here."];
+    : [
+        `// Register your implementation of each ${handlers ? "handler" : "service"} interface here.`,
+      ];
   return [
     {
       path: `${names.host}/${names.host}.csproj`,
@@ -209,6 +212,7 @@ export function scaffoldFiles(
   deprecated: boolean,
   schemes: string[] = [],
   aot = false,
+  handlers = false,
 ): ProjectFile[] {
   return [
     solution(names, reference, tests),
@@ -220,6 +224,7 @@ export function scaffoldFiles(
       deprecated,
       schemes,
       aot,
+      handlers,
     ),
     ...(tests ? testFiles(names, rootNamespace) : []),
   ];

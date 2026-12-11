@@ -1,3 +1,4 @@
+import { resolvePath } from "@typespec/compiler";
 import { describe, expect, it } from "vitest";
 import { HttpTester } from "./tester.js";
 import { getFile } from "./utils.js";
@@ -80,5 +81,36 @@ describe.each(["minimal", "controllers"] as const)("service-style: handlers with
     expect(Object.keys(outputs).some((path) => path.endsWith("IWidgetsReadAllHandler2.cs"))).toBe(
       true,
     );
+  });
+
+  it("says handler where the host registers one", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", {
+      style,
+      "service-style": "handlers",
+    });
+    const [{ outputs }] = await tester.compileAndDiagnose(spec);
+
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
+      "Register an implementation of each handler before",
+    );
+    const service = HttpTester.emit("sheridan-typespec-aspnet", { style });
+    const [{ outputs: grouped }] = await service.compileAndDiagnose(spec);
+    expect(getFile(grouped, "DemoApiExtensions.cs")).toContain(
+      "Register an implementation of each service before",
+    );
+  });
+
+  it("says handler in the comment of the scaffolded host", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", {
+      style,
+      "service-style": "handlers",
+    });
+    const [result] = await tester.compileAndDiagnose(spec);
+    const { program } = result;
+    const program_ = (
+      await program.host.readFile(resolvePath(program.projectRoot, "server", "Demo.Api/Program.cs"))
+    ).text;
+
+    expect(program_).toContain("add a line for each new handler.");
   });
 });
