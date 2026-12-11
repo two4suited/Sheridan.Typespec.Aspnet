@@ -12,7 +12,7 @@ export const canEncode = ({ scalar, encoding }: BodyEncodingModel) =>
   mapScalar(scalar, encoding) !== undefined;
 
 /** The converter of an encoded value, or undefined where .NET's own format is the one declared. */
-function converterOf(rootNamespace: string, { scalar, encoding }: BodyEncodingModel) {
+export function converterOf(rootNamespace: string, { scalar, encoding }: BodyEncodingModel) {
   const mapped = mapScalar(scalar, encoding);
   if (!mapped) return undefined;
   const serialization = `global::${rootNamespace}.Serialization`;

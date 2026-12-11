@@ -42,6 +42,7 @@ public sealed class Uploads : IUploadsService
             Tags = parts.Tags is null ? [] : [.. parts.Tags],
             Notes = [.. notes],
             Optional = parts.Extra ?? "none",
+            Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
         });
     }
 }
@@ -112,6 +113,7 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("b"), "tags");
             form.Add(new StringContent("hello"), "notes", "n.txt");
             form.Add(new StringContent("x"), "extra");
+            form.Add(new StringContent("30"), "wait");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -124,6 +126,7 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal(["a", "b"], summary.Tags);
         Assert.Equal(["n.txt:hello"], summary.Notes);
         Assert.Equal("x", summary.Optional);
+        Assert.Equal(30, summary.Waited);
     }
 
     [Fact]
@@ -198,6 +201,35 @@ public class MultipartTests : IAsyncLifetime
         form.Add(Png(), "picture", "p.png");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesAFileSentWithNoFilename()
+    {
+        // ASP.NET Core takes it for a field, and its text is not the bytes of a file.
+        var form = Form(picture: false);
+        var content = Png();
+        form.Add(content, "picture");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadsJsonSentAsAFileInItsCharacterSet()
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StringContent("rex"), "name");
+        form.Add(new StringContent("3"), "count");
+        form.Add(new StringContent("scan"), "kind");
+        form.Add(Png(), "picture", "p.png");
+        var meta = new ByteArrayContent(Encoding.Unicode.GetBytes("""{"title":"é","pages":2}"""));
+        meta.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json; charset=utf-16");
+        form.Add(meta, "meta", "meta.json");
+
+        var response = await client.PostAsync("/uploads", form);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("é/2", (await response.Content.ReadFromJsonAsync<Summary>())!.Title);
     }
 
     [Fact]

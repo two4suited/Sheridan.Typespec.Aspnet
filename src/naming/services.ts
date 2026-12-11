@@ -31,7 +31,7 @@ export interface OperationName {
   cancellation: string;
   cases: CaseName[];
   /** The type holding the parts of a multipart body, and the property for each part in order. */
-  parts?: { type: { name: string; file: string }; members: string[] };
+  parts?: { type: { name: string; file: string }; reader: string; members: string[] };
 }
 
 export interface ServiceName {
@@ -194,18 +194,27 @@ export function nameServices(
             operation.source,
           );
           const partsOf = operation.body?.kind === "multipart" ? operation.body.parts : undefined;
-          // The properties of the parts of one body, which a record does not give names it has.
-          const partMember = chooser(program, recordMembers);
-          const parts = partsOf && {
-            type: claim(
-              relative,
-              `${groupName}${pascalCase(operation.name)}Parts`,
-              operation.source,
-            ),
-            members: partsOf.map((part, index) =>
-              partMember(pascalCase(part.name ?? `part${index + 1}`), operation.source),
-            ),
-          };
+          const partsType =
+            partsOf &&
+            claim(relative, `${groupName}${pascalCase(operation.name)}Parts`, operation.source);
+          // Taken like a type, so that nothing of the spec has the name of the reader.
+          const reader =
+            partsType && claim(relative, `${partsType.name}Reader`, operation.source).name;
+          // The properties of the parts of one body, which a record does not give the names it has,
+          // nor its own.
+          const partMember = chooser(program, [
+            ...recordMembers,
+            ...(partsType ? [partsType.name] : []),
+          ]);
+          const parts = partsOf &&
+            partsType &&
+            reader && {
+              type: partsType,
+              reader,
+              members: partsOf.map((part, index) =>
+                partMember(pascalCase(part.name ?? `part${index + 1}`), operation.source),
+              ),
+            };
           const parameter = chooser(program);
           // The token keeps its usual name; an input of the same name is renamed.
           const cancellation = parameter("cancellationToken", operation.source);

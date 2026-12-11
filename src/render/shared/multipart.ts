@@ -4,6 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
+import { canEncode, converterOf } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -14,7 +15,7 @@ type Reading =
   | { kind: "file" }
   | { kind: "bytes" }
   /** Text read as a parameter is: `number` says whether the value is a JSON number or boolean. */
-  | { kind: "text"; number: boolean }
+  | { kind: "text"; number: boolean; converter?: string }
   /** A JSON document. */
   | { kind: "json" };
 
@@ -98,9 +99,13 @@ export function renderParts(
     }
   }
 
+  const wireNames = body.parts.map((part) => part.name);
   body.parts.forEach((part: PartModel, index) => {
     const property = operation.parts!.members[index];
     const wire = part.name;
+    if (wire !== undefined && wireNames.indexOf(wire) !== index) {
+      return refuse(`two parts named "${wire}"`);
+    }
     if (wire === undefined) return refuse("unnamed part in a multipart body");
     if (part.headers.length > 0) return refuse(`headers of the part "${wire}"`);
     if (part.body.kind === "multipart") return refuse(`multipart body inside the part "${wire}"`);
@@ -115,6 +120,19 @@ export function renderParts(
     } else {
       how = reading(part.body.type);
       if (!how) return refuse(`part "${wire}" of a kind that is not read as text`);
+      // A scalar with an `@encode` is read as its encoding says, as a parameter is.
+      const encoded = part.body.encoded;
+      const converter =
+        encoded && canEncode(encoded) ? converterOf(rootNamespace, encoded) : undefined;
+      if (how.kind === "text" && encoded && converter) {
+        how = {
+          kind: "text",
+          number: /^(u?int\d+|safeint|integer|numeric|float\d*|decimal\d*)$/.test(
+            encoded.encoding.wireType,
+          ),
+          converter,
+        };
+      }
       const text = typeOf(part.body.type, target, true);
       if (!text) {
         valid = false;
@@ -158,7 +176,7 @@ export function renderParts(
     const read = (text: string) =>
       how.kind === "json"
         ? `${helpers}.Json<${item}>(${text}, ${name})`
-        : `${parameters}.Value<${item}>(${text}, ${(how as { number: boolean }).number}, ${name})`;
+        : `${parameters}.Value<${item}${(how as { converter?: string }).converter ? `, ${(how as { converter?: string }).converter}` : ""}>(${text}, ${(how as { number: boolean }).number}, ${name})`;
     assignments.push(
       many
         ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${read("text")})),`
@@ -177,7 +195,7 @@ export function renderParts(
     properties.join("\n\n"),
     "}",
     "",
-    `internal static class ${type}Reader`,
+    `internal static class ${operation.parts.reader}`,
     "{",
     `    public static async global::System.Threading.Tasks.Task<${type}> ReadAsync(`,
     "        global::Microsoft.AspNetCore.Http.HttpRequest request,",
@@ -250,7 +268,11 @@ internal static class MultipartParts
 
         foreach (var file in form.Files.GetFiles(name))
         {
-            using var reader = new StreamReader(file.OpenReadStream(), Encoding.UTF8);
+            // Its text is in the character set that its content type names.
+        var charset = Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(file.ContentType, out var type)
+            ? type.Encoding
+            : null;
+        using var reader = new StreamReader(file.OpenReadStream(), charset ?? Encoding.UTF8);
             found.Add(await reader.ReadToEndAsync(cancellationToken));
         }
 
@@ -262,6 +284,12 @@ internal static class MultipartParts
     public static IReadOnlyList<IFormFile> Files(
         IFormCollection form, string name, bool required, bool many, string[] types)
     {
+        // A part sent with no filename is a field to ASP.NET Core, whose text is not its bytes.
+        if (form.TryGetValue(name, out var fields) && fields.Count > 0)
+        {
+            throw new BadHttpRequestException($"The part \\"{name}\\" must be sent as a file, with a filename.");
+        }
+
         var files = form.Files.GetFiles(name);
         Count(files.Count, name, required, many);
         foreach (var file in files)

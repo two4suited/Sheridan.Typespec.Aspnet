@@ -738,7 +738,7 @@ export function bindingWriter(
       const parts = `${service.replace(/\.[^.]+$/, "")}.${named.parts.type.name}`;
       found.bodyType = `typeof(${parts})`;
       found.values.push(
-        `await ${parts}Reader.ReadAsync(${context}.Request, ${named.cancellation})`,
+        `await ${parts.replace(/[^.]+$/, named.parts.reader)}.ReadAsync(${context}.Request, ${named.cancellation})`,
       );
       found.accepts = body.contentTypes;
     } else if (body) {

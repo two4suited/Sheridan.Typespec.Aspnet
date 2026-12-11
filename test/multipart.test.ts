@@ -101,4 +101,48 @@ describe("multipart bodies", () => {
     expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/unsupported-type" });
     expect(outputs).toEqual({});
   });
+
+  it("names the record, its reader and its properties apart from the types and parts of the spec", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model AOnePartsReader { x: string; }
+      @route("/b") @get op other(): AOnePartsReader;
+      @route("/a") interface A {
+        @post one(
+          @header contentType: "multipart/form-data",
+          @multipartBody parts: { AOneParts: HttpPart<string>; }
+        ): void;
+      }`);
+
+    expect(diagnostics.some((d) => d.code === "sheridan-typespec-aspnet/name-collision")).toBe(
+      true,
+    );
+    const parts = getFile(outputs, "AOneParts.cs");
+    // No property takes the name of the record, and the reader is not the model of the spec.
+    expect(parts).toContain("public required string AOneParts2 { get; init; }");
+    expect(parts).toContain("internal static class AOnePartsReader2");
+  });
+
+  it("reads a scalar with an encoding as a parameter of it is", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      @encode("seconds", int32) scalar Secs extends duration;
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { wait: HttpPart<Secs>; }
+      ): void;`);
+
+    expect(getFile(outputs, "DemoMakeParts.cs")).toContain(
+      "Parameters.Value<global::System.TimeSpan, global::Demo.Serialization.WholeSecondsDurationConverter>(part0[0], true",
+    );
+  });
+
+  it("refuses two parts of one name", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { a: HttpPart<string, #{ name: "x" }>; b: HttpPart<int32, #{ name: "x" }>; }
+      ): void;`);
+
+    expect(diagnostics.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
+    expect(outputs).toEqual({});
+  });
 });

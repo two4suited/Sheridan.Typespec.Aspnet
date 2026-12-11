@@ -22,6 +22,9 @@ model Meta {
 
 model Png extends File<"image/png"> {}
 
+@encode("seconds", int32)
+scalar Seconds extends duration;
+
 model Summary {
   name: string;
   count: int32;
@@ -36,6 +39,9 @@ model Summary {
 
   /** What the optional parts held, in a word. */
   optional: string;
+
+  /** The seconds of a part encoded as such, or -1. */
+  waited: int32;
 }
 
 @route("/uploads")
@@ -53,6 +59,7 @@ interface Uploads {
       tags?: HttpPart<string>[];
       notes?: HttpPart<File>[];
       extra?: HttpPart<string>;
+      wait?: HttpPart<Seconds>;
     },
   ): {
     @statusCode _: 201;
