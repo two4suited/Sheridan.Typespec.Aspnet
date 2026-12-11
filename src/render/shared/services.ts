@@ -222,7 +222,8 @@ export function renderServices(
   }));
   const files = contracts.flatMap(({ service, operations }) => {
     const lines = [
-      ...docComment(service.group.doc),
+      // A handler has the documentation of its operation, on its method.
+      ...(service.handler ? [] : docComment(service.group.doc)),
       ...(service.group.deprecated
         ? [`[global::System.Obsolete(${stringLiteral(service.group.deprecated)})]`]
         : []),

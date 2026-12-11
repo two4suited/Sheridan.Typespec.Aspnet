@@ -23,6 +23,7 @@ export interface ResolvedOptions {
   mocks: boolean;
   openapi: boolean;
   collectionType: "array" | "enumerable";
+  serviceStyle: "service" | "handlers";
 }
 
 /** The service namespace, such as "Acme.Widgets", when the spec declares exactly one. */
@@ -104,6 +105,7 @@ export function resolveOptions(
     mocks: options.mocks ?? false,
     openapi: options.openapi ?? true,
     collectionType: options["collection-type"] ?? "array",
+    serviceStyle: options["service-style"] ?? "service",
   };
 
   if (scaffoldHost) {

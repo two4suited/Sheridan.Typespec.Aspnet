@@ -19,6 +19,7 @@ export interface AspNetEmitterOptions {
   mocks?: boolean;
   openapi?: boolean;
   "collection-type"?: "array" | "enumerable";
+  "service-style"?: "service" | "handlers";
   /** @deprecated Has no effect. To be removed in 2.0. */
   "skip-format"?: boolean;
 }
@@ -87,6 +88,13 @@ const optionsSchema: JSONSchemaType<AspNetEmitterOptions> = {
       enum: ["array", "enumerable"],
       nullable: true,
       description: "C# type used for collections. Default: array.",
+    },
+    "service-style": {
+      type: "string",
+      enum: ["service", "handlers"],
+      nullable: true,
+      description:
+        "One interface for each group of operations, or one handler interface for each operation. Default: service.",
     },
     "skip-format": {
       type: "boolean",

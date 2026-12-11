@@ -78,6 +78,7 @@ describe("option validation", () => {
   it.each([
     ["style", "mvc", "invalid-schema"],
     ["collection-type", "list", "invalid-schema"],
+    ["service-style", "group", "invalid-schema"],
     ["mocks", "yes", "invalid-schema"],
     ["host-output-dir", "relative/folder", "config-path-absolute"],
   ])("rejects %s = %s", async (option, value, code) => {

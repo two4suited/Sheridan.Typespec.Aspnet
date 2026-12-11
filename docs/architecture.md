@@ -340,6 +340,8 @@ The scaffolded `Program.cs` registers each stub, and each validator stub, for ea
 
 ### Request context
 
+With `service-style: handlers`, each operation is named as a service of its own: an interface `I<Group><Operation>Handler` with the one method `HandleAsync`, the same result union, and a route class or controller for it ([ADR 0173](decisions/0173-generate-a-handler-interface-for-each-operation.md)).
+
 A service reaches its request through `IRequestContext`, asked for in its constructor ([ADR 0064](decisions/0064-reach-the-request-through-an-injected-context.md)). It gives the user, the headers, the trace identifier, method, path, path and query, and client address, and adds response headers. The interface uses no ASP.NET Core type, so a test can fake it. `Requests/HttpRequestContext.cs` implements it, and `AddRequestContext()` registers it for each request. Both files are written when the spec has operations. `IResourceAuthorizer`, in `IRequestContext.cs` and registered beside it, evaluates a policy of the host against a resource the service has loaded, through `IAuthorizationService` ([ADR 0172](decisions/0172-authorize-against-a-loaded-object-with-an-injected-authorizer.md)).
 
 ## Routes

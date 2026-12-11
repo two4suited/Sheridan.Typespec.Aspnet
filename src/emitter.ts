@@ -91,6 +91,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       ...(holdsFiles ? ["FileContent"] : []),
     ],
     options.style,
+    options.serviceStyle,
   );
   const services = renderServices(context.program, model, names, options);
   const declared = renderModels(context.program, model, names, options);

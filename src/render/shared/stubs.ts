@@ -218,7 +218,7 @@ export function renderStubs(
       "",
       `namespace ${namespace};`,
       "",
-      ...docComment(service.group.doc),
+      ...(service.handler ? [] : docComment(service.group.doc)),
       `public class ${name} : ${contract}`,
       "{",
       [...methods, ...writer.methods()].join("\n\n"),

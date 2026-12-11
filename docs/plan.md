@@ -706,7 +706,7 @@ Needs a result shape without C# 15 unions.
 ### B4: Handler-per-operation service style
 Labels: type:spike, area:service
 
-An option generating one handler interface per operation.
+An option generating one handler interface per operation. Done: see [ADR 0173](decisions/0173-generate-a-handler-interface-for-each-operation.md).
 
 <!-- issues:end -->
 

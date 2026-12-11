@@ -176,3 +176,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0170](0170-read-lists-and-describe-patches-of-a-discriminated-model.md) | Read lists and describe patches of a discriminated model | accepted |
 | [0171](0171-pin-the-cryptography-package-of-the-jwt-bearer-reference.md) | Pin the cryptography package of the JWT bearer reference | accepted |
 | [0172](0172-authorize-against-a-loaded-object-with-an-injected-authorizer.md) | Authorize against a loaded object with an injected authorizer | accepted |
+| [0173](0173-generate-a-handler-interface-for-each-operation.md) | Generate a handler interface for each operation | accepted |
