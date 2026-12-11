@@ -43,6 +43,7 @@ import { renderOpenApi } from "./render/shared/openapi.js";
 import { documentUnions } from "./render/shared/document-unions.js";
 import { renderPageLinks } from "./render/shared/paging.js";
 import { recursiveUnions } from "./render/shared/recursion.js";
+import { holdsMultipart, holdsPartFiles, renderMultipartParts } from "./render/shared/multipart.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
@@ -73,15 +74,17 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const paged = model.services.some(({ groups }) =>
     groups.some((group) => group.operations.some((operation) => operation.paged)),
   );
-  const holdsFiles = model.services.some(({ groups }) =>
-    groups.some((group) =>
-      group.operations.some(
-        ({ body, responses }) =>
-          body?.kind === "file" ||
-          responses.some(({ contents }) => contents.some((c) => c.body?.kind === "file")),
+  const holdsFiles =
+    holdsPartFiles(model) ||
+    model.services.some(({ groups }) =>
+      groups.some((group) =>
+        group.operations.some(
+          ({ body, responses }) =>
+            body?.kind === "file" ||
+            responses.some(({ contents }) => contents.some((c) => c.body?.kind === "file")),
+        ),
       ),
-    ),
-  );
+    );
   const names = assignNames(
     context.program,
     model,
@@ -130,6 +133,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         content: renderHttpRequestContext(options.rootNamespace),
       },
     );
+  }
+  if (holdsMultipart(model)) {
+    files.push({
+      path: "Requests/MultipartParts.cs",
+      content: renderMultipartParts(options.rootNamespace, holdsFiles),
+    });
   }
   if (paged) {
     files.push({ path: "PageLinks.cs", content: renderPageLinks(options.rootNamespace) });

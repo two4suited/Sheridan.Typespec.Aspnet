@@ -72,7 +72,7 @@ describe("service interfaces", () => {
   });
 
   it.each([
-    'op send(@header contentType: "multipart/form-data", @multipartBody body: { a: HttpPart<string> }): void;',
+    'op send(@header contentType: "multipart/mixed", @multipartBody body: { a: HttpPart<string> }): void;',
     'op read(): { @header contentType: "text/event-stream"; @body events: string };',
   ])("writes nothing for %s", async (code) => {
     const [result, diagnostics] = await Emitter.compileAndDiagnose(`${service} ${code}`);

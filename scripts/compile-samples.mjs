@@ -265,6 +265,16 @@ async function publishAndServe(log, host) {
       throw spawnError ?? new Error("The native binary did not answer.");
     }
     const json = { "content-type": "application/json" };
+    // A form with a value, a model, a file and a part that repeats.
+    const form = ({ title = true } = {}) => {
+      const parts = new FormData();
+      if (title) parts.append("title", "t");
+      parts.append("part", new Blob(['{"code":"ab"}'], { type: "application/json" }));
+      parts.append("picture", new Blob(["abc"], { type: "image/png" }), "p.png");
+      parts.append("tags", "a");
+      parts.append("tags", "b");
+      return parts;
+    };
     const send = (method, value) => ({ method, headers: json, body: JSON.stringify(value) });
     const post = (value) => send("POST", value);
     const checks = [
@@ -350,6 +360,16 @@ async function publishAndServe(log, host) {
       [
         "refuses an unknown case of a union",
         await ask(port, "/others/entries", post({ kind: "other", value: {} })),
+        (r) => r.status === 400,
+      ],
+      [
+        "reads the parts of a multipart body",
+        await ask(port, "/others/forms", { method: "POST", body: form() }),
+        (r) => r.status === 204,
+      ],
+      [
+        "refuses a multipart body that lacks a part",
+        await ask(port, "/others/forms", { method: "POST", body: form({ title: false }) }),
         (r) => r.status === 400,
       ],
       [

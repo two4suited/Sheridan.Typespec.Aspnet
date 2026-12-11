@@ -496,3 +496,17 @@ interface Signed {
   @get
   both(): void;
 }
+
+// A form of parts, with a file and a part that repeats.
+@route("/forms")
+interface Forms {
+  @post
+  upload(
+    @header contentType: "multipart/form-data",
+    @multipartBody parts: {
+      title: HttpPart<string>;
+      picture: HttpPart<File>;
+      tags?: HttpPart<string>[];
+    },
+  ): void;
+}

@@ -115,6 +115,19 @@ interface Others {
   @post
   entry(@body entry: Entry): Entry;
 
+  /** A form of parts: a value, a model, a file and a part that repeats. */
+  @route("/forms")
+  @post
+  form(
+    @header contentType: "multipart/form-data",
+    @multipartBody parts: {
+      title: HttpPart<string>;
+      part: HttpPart<Part>;
+      picture: HttpPart<File>;
+      tags?: HttpPart<string>[];
+    },
+  ): void;
+
   /** A body whose values are written as seconds. */
   @route("/timeouts")
   @put

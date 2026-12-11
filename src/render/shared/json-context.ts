@@ -167,6 +167,12 @@ export function renderJsonContext(
   }
 
   // A context that names no type is not built, and nothing is read or written as JSON.
+  // The parts of a multipart body are described in the document, from their properties.
+  for (const service of names.services) {
+    for (const { parts } of service.operations) {
+      if (parts) found.add(`global::${service.namespace}.${parts.type.name}`);
+    }
+  }
   if (found.size === 0) return undefined;
   const sorted = [...found].sort();
   // Names the context has itself, which a type of the spec must not take.

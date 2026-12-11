@@ -1,0 +1,68 @@
+// A form of several parts: a value of each kind, files, and parts that repeat. Compiled so that the
+// .NET tests in test/dotnet/multipart.Tests can post to it.
+import "@typespec/http";
+import "sheridan-typespec-aspnet";
+
+using Http;
+using AspNet;
+
+@service
+@useAuth(NoAuth)
+namespace Multipart;
+
+enum Kind {
+  photo,
+  scan,
+}
+
+model Meta {
+  title: string;
+  pages: int32;
+}
+
+model Png extends File<"image/png"> {}
+
+@encode("seconds", int32)
+scalar Seconds extends duration;
+
+model Summary {
+  name: string;
+  count: int32;
+  kind: Kind;
+  title: string;
+
+  /** The size of the picture, which is read from its stream. */
+  pictureSize: int64;
+
+  tags: string[];
+  notes: string[];
+
+  /** What the optional parts held, in a word. */
+  optional: string;
+
+  /** The seconds of a part encoded as such, or -1. */
+  waited: int32;
+}
+
+@route("/uploads")
+interface Uploads {
+  /** Takes a form of parts. */
+  @post
+  create(
+    @header contentType: "multipart/form-data",
+    @multipartBody parts: {
+      name: HttpPart<string>;
+      count: HttpPart<int32>;
+      kind: HttpPart<Kind>;
+      meta: HttpPart<Meta>;
+      picture: HttpPart<Png>;
+      tags?: HttpPart<string>[];
+      notes?: HttpPart<File>[];
+      extra?: HttpPart<string>;
+      wait?: HttpPart<Seconds>;
+    },
+  ): {
+    @statusCode _: 201;
+    @body body: Summary;
+  };
+}

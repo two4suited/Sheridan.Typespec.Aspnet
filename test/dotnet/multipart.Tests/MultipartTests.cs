@@ -1,0 +1,242 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Multipart.Tests;
+
+// What a developer writes: a service that is given the parts of the form.
+public sealed class Uploads : IUploadsService
+{
+    public async Task<UploadsCreateResult> CreateAsync(
+        string contentType, UploadsCreateParts parts, CancellationToken cancellationToken)
+    {
+        using var copy = new MemoryStream();
+        await parts.Picture.Content.CopyToAsync(copy, cancellationToken);
+        var notes = new System.Collections.Generic.List<string>();
+        foreach (var note in parts.Notes ?? [])
+        {
+            using var reader = new StreamReader(note.Content);
+            notes.Add($"{note.FileName}:{await reader.ReadToEndAsync(cancellationToken)}");
+        }
+
+        return new UploadsCreateResult.Created(new Summary
+        {
+            Name = parts.Name,
+            Count = parts.Count,
+            Kind = parts.Kind,
+            Title = $"{parts.Meta.Title}/{parts.Meta.Pages}",
+            PictureSize = copy.Length,
+            Tags = parts.Tags is null ? [] : [.. parts.Tags],
+            Notes = [.. notes],
+            Optional = parts.Extra ?? "none",
+            Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
+        });
+    }
+}
+
+/// <summary>A body of parts. Both styles are tested with these.</summary>
+public class MultipartTests : IAsyncLifetime
+{
+    private WebApplication app = null!;
+    private HttpClient client = null!;
+
+    public async Task InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddMultipartApi();
+        builder.Services.AddScoped<IUploadsService, Uploads>();
+        app = builder.Build();
+        app.UseMultipartApi();
+        app.MapMultipartApi();
+        await app.StartAsync();
+        client = new HttpClient
+        {
+            BaseAddress = new Uri(app.Services.GetRequiredService<IServer>()
+                .Features.Get<IServerAddressesFeature>()!.Addresses.First()),
+        };
+    }
+
+    public async Task DisposeAsync()
+    {
+        client.Dispose();
+        await app.DisposeAsync();
+    }
+
+    private static ByteArrayContent Png(string bytes = "abc")
+    {
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(bytes));
+        content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        return content;
+    }
+
+    private static MultipartFormDataContent Form(Action<MultipartFormDataContent>? change = null,
+        bool name = true, bool picture = true)
+    {
+        var form = new MultipartFormDataContent();
+        if (name)
+        {
+            form.Add(new StringContent("rex"), "name");
+        }
+
+        form.Add(new StringContent("3"), "count");
+        form.Add(new StringContent("scan"), "kind");
+        form.Add(new StringContent("""{"title":"t","pages":7}""", Encoding.UTF8, "application/json"), "meta");
+        if (picture)
+        {
+            form.Add(Png(), "picture", "p.png");
+        }
+
+        change?.Invoke(form);
+        return form;
+    }
+
+    [Fact]
+    public async Task ReadsEachKindOfPart()
+    {
+        var response = await client.PostAsync("/uploads", Form(form =>
+        {
+            form.Add(new StringContent("a"), "tags");
+            form.Add(new StringContent("b"), "tags");
+            form.Add(new StringContent("hello"), "notes", "n.txt");
+            form.Add(new StringContent("x"), "extra");
+            form.Add(new StringContent("30"), "wait");
+        }));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var summary = (await response.Content.ReadFromJsonAsync<Summary>())!;
+        Assert.Equal("rex", summary.Name);
+        Assert.Equal(3, summary.Count);
+        Assert.Equal(Kind.Scan, summary.Kind);
+        Assert.Equal("t/7", summary.Title);
+        Assert.Equal(3, summary.PictureSize);
+        Assert.Equal(["a", "b"], summary.Tags);
+        Assert.Equal(["n.txt:hello"], summary.Notes);
+        Assert.Equal("x", summary.Optional);
+        Assert.Equal(30, summary.Waited);
+    }
+
+    [Fact]
+    public async Task LeavesOutTheOptionalParts()
+    {
+        var response = await client.PostAsync("/uploads", Form());
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var summary = (await response.Content.ReadFromJsonAsync<Summary>())!;
+        Assert.Empty(summary.Tags);
+        Assert.Empty(summary.Notes);
+        Assert.Equal("none", summary.Optional);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task RefusesAPartThatIsMissing(bool name, bool picture)
+    {
+        var response = await client.PostAsync("/uploads", Form(name: name, picture: picture));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesAPartSentTwiceThatIsSentOnce()
+    {
+        var response = await client.PostAsync("/uploads", Form(form =>
+        {
+            form.Add(new StringContent("x"), "extra");
+            form.Add(new StringContent("y"), "extra");
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesAFileOfAnotherContentType()
+    {
+        var form = Form(picture: false);
+        var content = new ByteArrayContent([1, 2]);
+        content.Headers.ContentType = new MediaTypeHeaderValue("image/gif");
+        form.Add(content, "picture", "p.gif");
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType,
+            (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("count", "many")]
+    [InlineData("kind", "other")]
+    public async Task RefusesAValueOfTheWrongType(string part, string text)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StringContent("rex"), "name");
+        form.Add(new StringContent(part == "count" ? text : "3"), "count");
+        form.Add(new StringContent(part == "kind" ? text : "scan"), "kind");
+        form.Add(new StringContent("""{"title":"t","pages":7}""", Encoding.UTF8, "application/json"), "meta");
+        form.Add(Png(), "picture", "p.png");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesJsonThatIsNotTheModel()
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StringContent("rex"), "name");
+        form.Add(new StringContent("3"), "count");
+        form.Add(new StringContent("scan"), "kind");
+        form.Add(new StringContent("""{"title":5}""", Encoding.UTF8, "application/json"), "meta");
+        form.Add(Png(), "picture", "p.png");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefusesAFileSentWithNoFilename()
+    {
+        // ASP.NET Core takes it for a field, and its text is not the bytes of a file.
+        var form = Form(picture: false);
+        var content = Png();
+        form.Add(content, "picture");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/uploads", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadsJsonSentAsAFileInItsCharacterSet()
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StringContent("rex"), "name");
+        form.Add(new StringContent("3"), "count");
+        form.Add(new StringContent("scan"), "kind");
+        form.Add(Png(), "picture", "p.png");
+        var meta = new ByteArrayContent(Encoding.Unicode.GetBytes("""{"title":"é","pages":2}"""));
+        meta.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json; charset=utf-16");
+        form.Add(meta, "meta", "meta.json");
+
+        var response = await client.PostAsync("/uploads", form);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("é/2", (await response.Content.ReadFromJsonAsync<Summary>())!.Title);
+    }
+
+    [Fact]
+    public async Task RefusesABodyThatIsNotMultipart()
+    {
+        var response = await client.PostAsJsonAsync("/uploads", new { name = "rex" });
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+    }
+}

@@ -6,7 +6,7 @@ template: splash
 hero: {}
 ---
 
-The emitter generates Minimal API or controller servers: models, routes, binding, validation, responses, errors, OpenAPI, authentication and authorization, API versions, pagination, file upload and download, service interfaces and a host with stubs. It targets .NET 11. Multipart bodies and streaming are not generated yet.
+The emitter generates Minimal API or controller servers: models, routes, binding, validation, responses, errors, OpenAPI, authentication and authorization, API versions, pagination, file upload and download, service interfaces and a host with stubs. It targets .NET 11. Streaming is not generated yet.
 
 - [Quick start](/quick-start/)
 - [Options](/options/)

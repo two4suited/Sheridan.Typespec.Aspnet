@@ -30,9 +30,6 @@
     "payload/media-type": {
       "failed": ["Payload_MediaType_StringBody_sendAsText"]
     },
-    "payload/multipart": {
-      "generate": ["unsupported-type: This type cannot be generated: multipart body."]
-    },
     "payload/pageable": {
       "failed": [
         "Payload_Pageable_ServerDrivenPagination_AlternateInitialVerb_post",
@@ -151,9 +148,6 @@
     },
     "payload/media-type": {
       "failed": ["Payload_MediaType_StringBody_sendAsText"]
-    },
-    "payload/multipart": {
-      "generate": ["unsupported-type: This type cannot be generated: multipart body."]
     },
     "payload/pageable": {
       "failed": [

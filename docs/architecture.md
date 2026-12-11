@@ -1,6 +1,6 @@
 # Architecture and generated-code conventions
 
-How the emitter is built, and the rules its output follows. Multipart bodies and streaming are [not generated yet](decisions/0109-move-multipart-and-streaming-after-1-0.md); other gaps are in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
+How the emitter is built, and the rules its output follows. Streaming is [not generated yet](decisions/0109-move-multipart-and-streaming-after-1-0.md); other gaps are in the release notes' known issues. Decisions are recorded in [docs/decisions](decisions/README.md).
 
 ## Pipeline
 
@@ -319,7 +319,7 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - Streams are not generated yet. A streaming success case is planned to hold `IAsyncEnumerable<T>` ([ADR 0021](decisions/0021-carry-streams-in-a-result-case.md)).
 - Interfaces and results do not depend on HTTP result types.
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
-- A file body is a generated `FileContent`, which holds a stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). Multipart bodies and streams are not generated yet, and are reported as errors.
+- A file body is a generated `FileContent`, which holds a stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). The parts of a multipart body are a generated record, read from the form of the request ([ADR 0176](decisions/0176-read-multipart-bodies-from-the-form-into-a-record.md)). Streams are not generated yet, and are reported as errors.
 
 With `aot: true`, the generated project also holds `Serialization/GeneratedJsonContext.cs`, a `JsonSerializerContext` that names every type read or written as JSON, and sets `EnableRequestDelegateGenerator`; a new host sets `PublishAot`; and `style: controllers` is refused ([ADR 0175](decisions/0175-support-native-aot-for-minimal-api-output.md)). The context names types with the same name apart. The generated code reads and writes JSON through `JsonValues`, which asks the options for type information, and the problem writer, the typed results (`Responses.JsonBodyHttpResult<T>`), the union and discriminator converters, `Optional<T>`, `EncodedBody<…>` and the readers of parameters all use it, so that none uses reflection; `Validation/ModelsKept.cs` keeps the properties of the models for the checks of what lists, dictionaries and unions hold; and the generated project sets `IsAotCompatible`, so a use of reflection that Native AOT cannot follow fails a build with `-warnaserror`.
 

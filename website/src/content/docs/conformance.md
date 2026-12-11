@@ -9,10 +9,10 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 64 of 67 | 726 of 818 |
-| Controllers | 64 of 67 | 726 of 818 |
+| Minimal API | 65 of 67 | 743 of 818 |
+| Controllers | 65 of 67 | 743 of 818 |
 
-Both styles fail the same scenarios. 789 scenarios are in a spec that generates.
+Both styles fail the same scenarios. 806 scenarios are in a spec that generates.
 
 ## What the test shows
 
@@ -28,7 +28,6 @@ The emitter reports an [error](/diagnostics/) for these specs, so none of their 
 
 | Reason | Specs |
 |---|---|
-| Multipart bodies | `payload/multipart` |
 | Streams | `streaming/jsonl`, `streaming/sse` |
 
 ## Failing scenarios
