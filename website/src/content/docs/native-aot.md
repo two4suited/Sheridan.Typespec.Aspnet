@@ -22,7 +22,7 @@ options:
 | Sets `PublishAot` on the host it scaffolds | `dotnet publish -c Release` writes the binary |
 | Refuses `style: controllers`, with `aot-needs-minimal-api` | MVC finds controllers by reflection, and does not support Native AOT |
 
-Without `aot`, nothing changes. With it, `dotnet publish -c Release` in the host writes a native binary. The host is scaffolded once, so a host you already have needs `<PublishAot>true</PublishAot>` in its project file. With `generated-project: false`, add `<EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>` to your own project too.
+Without `aot`, what is generated is the same, except that the names of an enum in the OpenAPI document are asked of its converter and not found by reflection. With it, `dotnet publish -c Release` in the host writes a native binary. The host is scaffolded once, so a host you already have needs `<PublishAot>true</PublishAot>` in its project file. With `generated-project: false`, add `<EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>` to your own project too.
 
 Where reflection is on, which is everywhere but a native binary, a type the context lacks, such as one of your own, is written as before.
 
@@ -37,5 +37,7 @@ Publishing reports warnings, and what they name may fail in a native binary. The
 - the writer of problem details, and bodies whose values are encoded (`@encode`), which use reflection to build their converters
 - the converters of unions of models, of the properties of a merge patch, and of lists and dictionaries of types that need one, which call `JsonSerializer` by reflection, as far as the source shows. The `aot` sample has none of them, and a native binary of a spec that does has not been run
 - the checks of `ModelsWithin`, which read properties by reflection
+- reading and writing the values of parameters and headers, delimited lists, additional properties, and the options of cross-site requests, which use `JsonSerializer` or configuration binding by reflection
+- the properties of a merge patch hold their value in a generic type that the context does not name, so a spec with merge patches of types of one name in several namespaces or versions may lack the metadata of one of them, which the compiler reports as `SYSLIB1031`
 
 [ADR 0175](/decisions/0175-support-native-aot-for-minimal-api-output/) lists the steps left: these warnings rewritten without reflection, then `IsAotCompatible`, which makes a warning an error, and samples of authentication, files, binding and versioning published and run.

@@ -92,13 +92,15 @@ export function renderJsonContext(
       case "array": {
         const item = visit(ref.element);
         if (!item) return undefined;
-        const text = `${item}[]`;
-        found.add(text);
+        const array = `${item}[]`;
+        found.add(array);
         if (options.collectionType === "enumerable") {
+          // As the models and signatures write a list, so a dictionary or a list in a list agrees.
           const enumerable = `global::System.Collections.Generic.IEnumerable<${item}>`;
           found.add(enumerable);
+          return enumerable;
         }
-        return text;
+        return array;
       }
       case "record": {
         const value = visit(ref.value);
@@ -160,12 +162,12 @@ export function renderJsonContext(
 
   // A context that names no type is not built, and nothing is read or written as JSON.
   if (found.size === 0) return undefined;
-  const used = new Set<string>();
   const sorted = [...found].sort();
-  /** The text of a type without the namespaces, which is how the generator names it. */
-  const plain = (text: string) => text.replace(/(?:[A-Za-z0-9_]+\.)+/g, "");
-  const alone = new Map<string, number>();
-  for (const text of sorted) alone.set(plain(text), (alone.get(plain(text)) ?? 0) + 1);
+  // Names the context has itself, which a type of the spec must not take.
+  const used = new Set(["Default", "Options", "GetTypeInfo", "GeneratedSerializerOptions"]);
+  /** A built-in type or one of System, which the generator names itself and is sure of. */
+  const builtIn = (text: string) =>
+    !/[<>[\]?,]/.test(text) && (!text.includes("::") || text.startsWith("global::System."));
   const attribute = "global::System.Text.Json.Serialization.JsonSerializable";
   const lines = [
     "/// <summary>",
@@ -174,16 +176,18 @@ export function renderJsonContext(
     "/// </summary>",
     ...sorted.map((text) => {
       // The generator names a type by its name alone, so two with one name, as two versions of a
-      // type or two namespaces may have, each need a name of their own.
-      if ((alone.get(plain(text)) ?? 0) < 2) return `[${attribute}(typeof(${text}))]`;
+      // type or two namespaces may have, or one named `Default` or `Options`, would clash. Each
+      // type of the spec is named by its namespace too.
+      if (builtIn(text)) return `[${attribute}(typeof(${text}))]`;
       const base = text
         .replace(/^global::/, "")
         .replaceAll("[]", "Array")
         .replaceAll("?", "Nullable")
         .replace(/[^A-Za-z0-9]+/g, "_")
         .replace(/^_+|_+$/g, "");
-      let name = base.charAt(0).toUpperCase() + base.slice(1);
-      for (let number = 2; used.has(name); number++) name = `${base}${number}`;
+      const capital = base.charAt(0).toUpperCase() + base.slice(1);
+      let name = capital;
+      for (let number = 2; used.has(name); number++) name = `${capital}${number}`;
       used.add(name);
       return `[${attribute}(typeof(${text}), TypeInfoPropertyName = "${name}")]`;
     }),

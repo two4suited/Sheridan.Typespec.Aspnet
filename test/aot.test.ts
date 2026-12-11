@@ -56,7 +56,7 @@ describe("aot", () => {
       "global::System.Collections.Generic.Dictionary<string, global::Demo.Widget>",
       "string",
     ]) {
-      expect(context).toContain(`JsonSerializable(typeof(${type}))`);
+      expect(context).toContain(`JsonSerializable(typeof(${type})`);
     }
     expect(context).toContain(
       "internal sealed partial class GeneratedJsonContext : global::System.Text.Json.Serialization.JsonSerializerContext",
@@ -89,6 +89,37 @@ describe("aot", () => {
     const context = getFile(outputs, "Serialization/GeneratedJsonContext.cs");
     expect(context.match(/TypeInfoPropertyName = "(\w+)"/g)).toHaveLength(2);
     expect(new Set(context.match(/TypeInfoPropertyName = "(\w+)"/g)).size).toBe(2);
+  });
+
+  it("names a type of the spec apart from what the context has", async () => {
+    const { outputs } = await compile(
+      { aot: true },
+      `@service @useAuth(NoAuth) namespace Demo;
+        model Default { a: string; }
+        model Options { b: string; }
+        model WidgetArray { c: string; }
+        model Widget { d: string; }
+        @route("/r") @get op read(): { @body w: Widget[]; };
+        @route("/a") @post op a(@body one: Default): void;
+        @route("/b") @post op b(@body two: Options): void;
+        @route("/c") @post op c(@body three: WidgetArray): void;`,
+    );
+
+    const context = getFile(outputs, "Serialization/GeneratedJsonContext.cs");
+    const names = [...context.matchAll(/TypeInfoPropertyName = "(\w+)"/g)].map((m) => m[1]);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("Default");
+    expect(names).not.toContain("Options");
+    // A model named like the list of another is numbered, and not taken for it.
+    expect(names.filter((name) => name.startsWith("Demo_WidgetArray"))).toHaveLength(2);
+  });
+
+  it("lists a collection as the models write it with collection-type enumerable", async () => {
+    const { outputs } = await compile({ aot: true, "collection-type": "enumerable" });
+
+    const context = getFile(outputs, "Serialization/GeneratedJsonContext.cs");
+    expect(context).toContain("IEnumerable<string>");
+    expect(context).toContain("Dictionary<string, global::Demo.Widget>");
   });
 
   it("writes no context for a spec without types", async () => {

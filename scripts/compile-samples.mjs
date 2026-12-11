@@ -148,7 +148,10 @@ function freePort() {
 
 /** What a request to the running binary answers, as status and parsed body. */
 async function ask(port, path, init) {
-  const response = await fetch(`http://127.0.0.1:${port}${path}`, init);
+  const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    ...init,
+    signal: AbortSignal.timeout(10_000),
+  });
   const text = await response.text();
   let body;
   try {
@@ -181,6 +184,9 @@ async function publishAndServe(log, host) {
     env: { ...process.env, ASPNETCORE_ENVIRONMENT: "Development" },
   });
   const output = [];
+  // A binary that cannot be started, as a path that is wrong, is a failure of the sample.
+  let spawnError;
+  server.on("error", (error) => (spawnError = error));
   for (const stream of [server.stdout, server.stderr])
     stream.on("data", (data) => output.push(data));
   try {
@@ -191,10 +197,14 @@ async function publishAndServe(log, host) {
         await ask(port, "/widgets");
         started = true;
       } catch {
+        if (spawnError) break;
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
-    if (!started) throw new Error("The native binary did not answer.");
+    if (!started) {
+      log.push(Buffer.concat(output).toString());
+      throw spawnError ?? new Error("The native binary did not answer.");
+    }
     const json = { "content-type": "application/json" };
     const post = (value) => ({ method: "POST", headers: json, body: JSON.stringify(value) });
     const checks = [
