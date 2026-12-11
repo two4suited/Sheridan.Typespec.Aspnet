@@ -182,3 +182,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0176](0176-read-multipart-bodies-from-the-form-into-a-record.md) | Read multipart bodies from the form into a record | accepted |
 | [0177](0177-stream-json-lines-and-server-sent-events-as-sequences.md) | Stream JSON Lines and server-sent events as sequences | accepted |
 | [0178](0178-name-merge-patch-wrappers-and-check-native-aot-by-system.md) | Name the merge-patch wrappers in the JSON context, and check Native AOT by operating system | accepted |
+| [0179](0179-carry-event-id-and-retry-and-describe-events-in-the-document.md) | Carry the id and retry of an event, describe events in the document, and leave the values of lines unchecked | accepted |

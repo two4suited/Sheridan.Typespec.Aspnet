@@ -75,4 +75,9 @@ interface Feeds {
   @route("endless")
   @get
   endless(): SSEStream<Named>;
+
+  /** Gives events with an id and a retry, from the one after that a client last saw. */
+  @route("resume")
+  @get
+  resume(@header("Last-Event-ID") lastEventId?: string): SSEStream<Unnamed>;
 }
