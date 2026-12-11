@@ -67,7 +67,7 @@ function jsonProblemWriter(rootNamespace: string, controllers: boolean): string 
                 global::Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(
                     http.Response,
                     problem,
-                    json.GetTypeInfo(problem.GetType()),
+                    global::${rootNamespace}.Serialization.JsonValues.Info(json, problem.GetType()),
                     contentType: "application/problem+json",
                     cancellationToken: http.RequestAborted));
         }

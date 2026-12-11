@@ -199,6 +199,8 @@ async function smokeNative(log, host, mustStopWith) {
   let spawnError;
   let exited = false;
   server.on("error", (error) => (spawnError = error));
+  // Closed, and not only exited, so that all that it wrote has been read.
+  const done = new Promise((resolve) => server.on("close", resolve));
   server.on("exit", () => (exited = true));
   for (const stream of [server.stdout, server.stderr])
     stream.on("data", (data) => output.push(data));
@@ -212,6 +214,7 @@ async function smokeNative(log, host, mustStopWith) {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
+    if (exited) await done;
     const text = Buffer.concat(output).toString();
     if (spawnError) throw spawnError;
     const fine = mustStopWith
@@ -224,6 +227,7 @@ async function smokeNative(log, host, mustStopWith) {
     log.push(`The native binary of ${api} ${mustStopWith ? "stopped as expected" : "answered"}.\n`);
   } finally {
     server.kill();
+    if (!exited) await done;
   }
 }
 
@@ -390,7 +394,6 @@ const openApiEmitter = [
 ];
 
 async function check(sample, { mocks = false, controllers = false }, log) {
-  // MVC finds controllers by reflection, so the emitter refuses them with `aot`.
   const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
@@ -417,8 +420,11 @@ async function check(sample, { mocks = false, controllers = false }, log) {
       "--option",
       `sheridan-typespec-aspnet.mocks=${mocks}`,
       ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
-      // One sample is served as a native binary.
-      ...(native(sample) && !controllers ? ["--option", "sheridan-typespec-aspnet.aot=true"] : []),
+      // Native samples are served with `aot`, but MVC is not supported by it, and the plain variant
+      // of the others stays as it is by default.
+      ...(native(sample) && !controllers && (sample === "aot" || mocks)
+        ? ["--option", "sheridan-typespec-aspnet.aot=true"]
+        : []),
       // One sample has a handler interface for each operation.
       ...(sample === "handlers"
         ? ["--option", "sheridan-typespec-aspnet.service-style=handlers"]

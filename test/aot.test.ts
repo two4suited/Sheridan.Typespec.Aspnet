@@ -112,7 +112,7 @@ describe("aot", () => {
 
     expect(getFile(outputs, "Responses/Results.cs")).toContain("class JsonBodyHttpResult<T>");
     expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
-      "json.GetTypeInfo(problem.GetType())",
+      "JsonValues.Info(json, problem.GetType())",
     );
     // Nothing else is generated for it by default.
     expect(getFile(none.outputs, "Responses/Results.cs")).not.toContain("JsonBodyHttpResult");

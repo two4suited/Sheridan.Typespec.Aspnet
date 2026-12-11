@@ -441,6 +441,21 @@ public sealed class JsonBodyHttpResult<T>(int statusCode, T value, string conten
 
     public string ContentType { get; } = contentType;
 
+    // As ASP.NET Core writes a value: by its own type when that is not the declared one, and the
+    // declared one does not tell the cases of a hierarchy apart.
+    private global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> Info(
+        global::System.Text.Json.JsonSerializerOptions options)
+    {
+        var declared = global::${rootNamespace}.Serialization.JsonValues.Info(options, typeof(T));
+        if (Value?.GetType() is { } own && own != typeof(T) && declared.PolymorphismOptions is null)
+        {
+            return (global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>)
+                global::${rootNamespace}.Serialization.JsonValues.Info(options, own);
+        }
+
+        return (global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>)declared;
+    }
+
     public Task ExecuteAsync(HttpContext httpContext)
     {
         httpContext.Response.StatusCode = StatusCode;
@@ -450,7 +465,7 @@ public sealed class JsonBodyHttpResult<T>(int statusCode, T value, string conten
             .Value.SerializerOptions;
         return httpContext.Response.WriteAsJsonAsync(
             Value,
-            (global::System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>)options.GetTypeInfo(typeof(T)),
+            Info(options),
             ContentType,
             httpContext.RequestAborted);
     }

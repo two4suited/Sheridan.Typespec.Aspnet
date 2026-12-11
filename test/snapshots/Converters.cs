@@ -43,9 +43,13 @@ internal static class JsonValues
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050")]
     private static void AddReflection(JsonSerializerOptions options)
     {
-        if (!options.IsReadOnly)
+        try
         {
             options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
+        }
+        catch (InvalidOperationException)
+        {
+            // Another thread used the options first, and the serializer filled in the resolver.
         }
     }
 

@@ -34,7 +34,7 @@ The samples of authentication, binding, files, models, unions and versioning are
 ## Limits
 
 - Native AOT is checked on macOS arm64 only.
-- A spec with a merge patch of types of one name in several namespaces or versions can lack the metadata of one, which the compiler reports as `SYSLIB1031`: the generic types of the properties of a merge patch are not named in the context, and the compiler names them by the type alone. [Issue 322](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/322) tracks it.
+- A spec with a merge patch of types of one name in several namespaces or versions can lack the metadata of one, which the compiler reports as `SYSLIB1031`: the generic types of the properties of a merge patch are not named in the context, and the compiler names them by the type alone. [Issue 325](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/325) tracks it, and Linux.
 - Types of your own, such as the models of a `@useAuth` scheme or a validator, need a `JsonSerializable` entry of your own if they are written as JSON.
 - Controllers are not supported, as above.
 
