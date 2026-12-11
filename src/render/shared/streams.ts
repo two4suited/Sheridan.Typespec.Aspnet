@@ -62,7 +62,7 @@ export function renderEvents(
   const sse = `global::${rootNamespace}.Streams.ServerSentEvents`;
   let valid = true;
   const cases: string[] = [];
-  // What an event may carry besides its data (ADR 0178): `id:` and `retry:` lines.
+  // What an event may carry besides its data (ADR 0179): `id:` and `retry:` lines.
   const envelope = [
     "    {",
     "        /// <summary>The <c>id</c> of the event, which a client sends back as <c>Last-Event-ID</c> when it reconnects.</summary>",

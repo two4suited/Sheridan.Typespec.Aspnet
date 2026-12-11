@@ -93,6 +93,8 @@ describe("streams", () => {
       @events union E {
         @Events.contentType("application/json") value: Info,
         @Events.contentType("application/json") data: Info,
+        @Events.contentType("application/json") id: Info,
+        @Events.contentType("application/json") retry: Info,
       }
       @get op feed(): SSEStream<E>;`);
 
@@ -100,6 +102,8 @@ describe("streams", () => {
     const events = getFile(outputs, "DemoFeedEvent.cs");
     expect(events).toContain("public sealed record Value2(global::Demo.Info Data)");
     expect(events).toContain("public sealed record Data2(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Id2(global::Demo.Info Data)");
+    expect(events).toContain("public sealed record Retry2(global::Demo.Info Data)");
   });
 
   it("makes a case of each protocol of a status", async () => {
