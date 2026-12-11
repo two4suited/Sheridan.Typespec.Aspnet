@@ -79,7 +79,8 @@ internal sealed record DocumentedResponse(
     Type? Body = null,
     string? ContentType = null,
     DocumentedHeader[]? Headers = null,
-    Type[]? OtherBodies = null);
+    Type[]? OtherBodies = null,
+    string[]? ContentTypes = null);
 
 /// <summary>A scheme a way to sign in needs, with the scopes it asks of the scheme.</summary>
 internal sealed record DocumentedScheme(string Name, string[] Scopes);
@@ -260,19 +261,32 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                 response = new OpenApiResponse { Description = described.Status };
                 if (described.Body is not null)
                 {
-                    response.Content = new Dictionary<string, IOpenApiMediaType>
-                    {
-                        [described.ContentType!] = new OpenApiMediaType { Schema = await Schema(described.Body) },
-                    };
+                    var schema = await Schema(described.Body);
+                    response.Content = (described.ContentTypes ?? [described.ContentType!])
+                        .ToDictionary(type => type, type => (IOpenApiMediaType)new OpenApiMediaType { Schema = schema });
                 }
+            }
+
+            // MVC lists the types of its formatters, where the spec names the ones it is sent as.
+            else if (described.ContentTypes is { } offered
+                && response.Content is { Count: > 0 } listedBy)
+            {
+                var kept = listedBy.TryGetValue(described.ContentType!, out var firstOne) ? firstOne : listedBy.Values.First();
+                response.Content = offered.ToDictionary(
+                    type => type,
+                    type => listedBy.TryGetValue(type, out var listed)
+                        ? listed
+                        : new OpenApiMediaType { Schema = kept.Schema });
             }
 
             // MVC says a default response may be sent in several ways, where the spec names one.
             else if (described.ContentType is { } only
                 && response.Content is { Count: > 1 } sentIn
-                && sentIn.TryGetValue(only, out var kept))
+                && sentIn.TryGetValue(only, out _))
             {
-                response.Content = new Dictionary<string, IOpenApiMediaType> { [only] = kept };
+                var named = described.ContentTypes ?? [only];
+                response.Content = sentIn.Where(pair => named.Contains(pair.Key))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value);
             }
 
             if (string.IsNullOrEmpty(response.Description))
@@ -291,7 +305,15 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                     either.Add(await Schema(other));
                 }
 
-                media.Schema = new OpenApiSchema { AnyOf = either };
+                var any = new OpenApiSchema { AnyOf = either };
+                media.Schema = any;
+                foreach (var name in described.ContentTypes ?? [])
+                {
+                    if (bodies.TryGetValue(name, out var also) && also is OpenApiMediaType shared)
+                    {
+                        shared.Schema = any;
+                    }
+                }
             }
 
             foreach (var header in described.Headers ?? [])

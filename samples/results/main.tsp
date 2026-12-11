@@ -32,6 +32,12 @@ model Problem {
   message: string;
 }
 
+@error
+model Failure {
+  @header contentType: "application/json" | "application/vnd.demo+json";
+  @body body: Problem;
+}
+
 @route("/out")
 interface Out {
   @route("/headers")
@@ -168,6 +174,8 @@ interface Out {
     @header contentType: "application/json" | "application/vnd.demo+json";
     @body widget: Widget;
   };
+
+  @route("/others") @get others(): Widget | Failure;
 
   @route("/lines") @get lines(): {
     @header contentType: "text/csv" | "text/plain";

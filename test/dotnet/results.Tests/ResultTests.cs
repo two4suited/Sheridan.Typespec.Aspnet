@@ -89,6 +89,9 @@ public sealed class OutService : IOutService
     public Task<OutKindsResult> KindsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutKindsResult>(new OutKindsResult.Ok(Sprocket));
 
+    public Task<OutOthersResult> OthersAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutOthersResult>(new OutOthersResult.Ok(Sprocket));
+
     public Task<OutLinesResult> LinesAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutLinesResult>(new OutLinesResult.Ok("a,b"));
 
@@ -753,3 +756,20 @@ public sealed class XmlProblemTests(XmlServer server) : IClassFixture<XmlServer>
     }
 }
 #endif
+
+/// <summary>The served document names every content type a response may be sent as.</summary>
+public sealed class DocumentedContentTypeTests(DevelopmentServer server) : IClassFixture<DevelopmentServer>
+{
+    [Theory]
+    [InlineData("/out/kinds", "application/json,application/vnd.demo+json")]
+    [InlineData("/out/lines", "text/csv,text/plain")]
+    [InlineData("/out/others", "application/json,application/vnd.demo+json", "default")]
+    public async Task ListsEveryContentTypeOfAResponse(string path, string expected, string status = "200")
+    {
+        var document = JsonNode.Parse(await server.Client.GetStringAsync("/openapi/v1.json"))!;
+
+        var content = document["paths"]![path]!["get"]!["responses"]![status]!["content"]!.AsObject();
+
+        Assert.Equal(expected, string.Join(",", content.Select(pair => pair.Key).Order(StringComparer.Ordinal)));
+    }
+}

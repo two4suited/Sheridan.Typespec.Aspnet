@@ -134,7 +134,15 @@ export function documentationWriter(
       const parts = [
         stringLiteral(key),
         ...(body
-          ? [`Body: typeof(${body.type})`, `ContentType: ${stringLiteral(body.contentType)}`]
+          ? [
+              `Body: typeof(${body.type})`,
+              `ContentType: ${stringLiteral(body.contentType)}`,
+              ...(body.contentTypes.length > 1
+                ? [
+                    `ContentTypes: new string[] { ${body.contentTypes.map(stringLiteral).join(", ")} }`,
+                  ]
+                : []),
+            ]
           : []),
         ...(headers.length ? [`Headers: ${array("DocumentedHeader", headers)}`] : []),
         // ASP.NET Core reads each body of a status from what a handler returns, but not from the
@@ -145,7 +153,7 @@ export function documentationWriter(
       ];
       // A response without a body is added by the transformer, as `void` has no schema.
       if (typeof response.status === "number" && body) {
-        const types = `new string[] { ${stringLiteral(body.contentType)} }`;
+        const types = `new string[] { ${(body.contentTypes.length > 1 ? body.contentTypes : [body.contentType]).map(stringLiteral).join(", ")} }`;
         result.produces.push(
           `new global::Microsoft.AspNetCore.Http.ProducesResponseTypeMetadata(${response.status}, typeof(${body.type}), ${types})`,
         );
