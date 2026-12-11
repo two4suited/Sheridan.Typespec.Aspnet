@@ -187,13 +187,13 @@ return result switch
 
 | Response | Answered with |
 |---|---|
-| JSON with a status that has a type, such as 200 or 404 | `Ok<T>`, `NotFound<T>` and so on |
-| Other statuses, ranges, defaults, other JSON content types | `JsonHttpResult<T>` or `StatusCodeHttpResult` |
+| JSON as `application/json` only, with a status that has a type, such as 200 or 404 | `Ok<T>`, `NotFound<T>` and so on |
+| Other statuses, ranges, defaults, other JSON content types, and responses with several content types | `JsonHttpResult<T>` or `StatusCodeHttpResult` |
 | Text, including numbers and dates | `ContentHttpResult` |
 | Bytes | A generated `BytesHttpResult` |
 | Headers | Written on the response in the same formats inputs are read in; lists are separated by commas |
 
-More than six types are nested in `Results<>`. A response with several content types is sent as the first without a wildcard. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error.
+More than six types are nested in `Results<>`. A response with several content types is sent as the one the request's `Accept` header prefers, by quality and then by how exactly it names the type, and as the first without a wildcard when the request says nothing or accepts none ([ADR 0164](/decisions/0164-send-the-content-type-the-request-accepts/)); the OpenAPI document names the first. A string is sent as whatever text its content type names. A body in another format, or a header holding a model, is reported as an error.
 
 ## Errors
 

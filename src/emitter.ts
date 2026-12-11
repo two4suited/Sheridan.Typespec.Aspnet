@@ -45,6 +45,7 @@ import { recursiveUnions } from "./render/shared/recursion.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
+import { offeredTypes } from "./render/shared/responses.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
@@ -152,9 +153,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const read = (service: ServiceName, index: number) => {
     const found = contracts.get(service)!.operations[index];
     const contract = `global::${service.namespace}.${service.name}`;
-    // Headers are set, and files held until the request ends, through its context.
+    // Headers are set, files held until the request ends, and a content type chosen by what the
+    // request accepts, through its context.
     const writes = found.cases.some(
-      (c) => c.found.content.headers.length > 0 || c.found.content.body?.kind === "file",
+      (c) =>
+        c.found.content.headers.length > 0 ||
+        c.found.content.body?.kind === "file" ||
+        (c.found.content.body ? offeredTypes(c.found.content.body).length : 0) > 1,
     );
     const binding = bind(found.operation, contract, found.parameters, writes);
     handChecks ||= binding.handChecks.length > 0;

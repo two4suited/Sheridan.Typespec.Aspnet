@@ -337,6 +337,65 @@ public static class ResponseHeaders
     }
 }
 
+/// <summary>Chooses the content type of a response that may be sent as several.</summary>
+public static class ResponseContent
+{
+    /// <summary>
+    /// The type the request accepts best. Each type takes the quality of the most specific range
+    /// that names it, and the highest quality wins, then the more exact range, then the earlier type.
+    /// The first is sent when the request says nothing or accepts none, and the server never
+    /// answers 406. The response depends on Accept, so it says so.
+    /// </summary>
+    public static string Choose(HttpContext context, params string[] types)
+    {
+        context.Response.Headers.Append(global::Microsoft.Net.Http.Headers.HeaderNames.Vary, "Accept");
+        var accepted = context.Request.GetTypedHeaders().Accept;
+        if (accepted.Count == 0)
+        {
+            return types[0];
+        }
+
+        var best = types[0];
+        var bestQuality = 0.0;
+        var bestSpecific = 0;
+        foreach (var type in types)
+        {
+            var name = type.Split(';')[0].Trim();
+            var slash = name.IndexOf('/');
+            var specific = 0;
+            var quality = 0.0;
+            foreach (var entry in accepted)
+            {
+                var found = entry.MatchesAllTypes
+                    ? 1
+                    : entry.MatchesAllSubTypes
+                        ? (slash > 0 && string.Equals(entry.Type.Value, name[..slash], global::System.StringComparison.OrdinalIgnoreCase) ? 2 : 0)
+                        : (string.Equals(entry.MediaType.Value, name, global::System.StringComparison.OrdinalIgnoreCase) ? 3 : 0);
+                if (found > specific)
+                {
+                    specific = found;
+                    quality = entry.Quality ?? 1.0;
+                }
+            }
+
+            if (quality > bestQuality || (quality == bestQuality && quality > 0 && specific > bestSpecific))
+            {
+                best = type;
+                bestQuality = quality;
+                bestSpecific = specific;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Names the character set of a text type that has none.</summary>
+    public static string WithCharset(string type) =>
+        type.Contains("charset=", global::System.StringComparison.OrdinalIgnoreCase)
+            ? type
+            : type + "; charset=utf-8";
+}
+
 /// <summary>A body of bytes with any status.</summary>
 public sealed class BytesHttpResult(int statusCode, byte[]? body, string contentType)
     : IResult, IStatusCodeHttpResult, IContentTypeHttpResult

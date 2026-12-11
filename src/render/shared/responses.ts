@@ -27,7 +27,8 @@ export interface ResultMaker {
   empty(status: Status): Result;
   /**
    * `contentType` is the first sent that names no wildcard. `nullable` is true when the service
-   * may give no body.
+   * may give no body. `chosen` is a C# expression giving the content type that suits the request,
+   * where the response may be sent as several (ADR 0164).
    */
   json(
     status: Status,
@@ -35,13 +36,19 @@ export interface ResultMaker {
     body: string,
     contentType: string | undefined,
     nullable: boolean,
+    chosen?: string,
   ): Result;
-  text(status: Status, text: string, contentType: string): Result;
-  bytes(status: Status, body: string, contentType: string): Result;
-  file(status: Status, file: string, contentType: string): Result;
+  text(status: Status, text: string, contentType: string, chosen?: string): Result;
+  bytes(status: Status, body: string, contentType: string, chosen?: string): Result;
+  file(status: Status, file: string, contentType: string, chosen?: string): Result;
 }
 
 type Operation = ServiceContract["operations"][number];
+
+/** The content types a body may be sent as, none of them a wildcard. */
+export const offeredTypes = (body: { contentTypes: string[] }): string[] => [
+  ...new Set(body.contentTypes.filter((t) => !t.includes("*"))),
+];
 
 const isText = (type: string) => type.toLowerCase().startsWith("text/");
 
@@ -73,6 +80,12 @@ export function responseWriter(
     } else {
       const sent = content.body!.contentTypes;
       const contentType = sent.find((t) => !t.includes("*"));
+      // Several types are answered with the one the request accepts.
+      const offered = offeredTypes(content.body!);
+      const chosen =
+        offered.length > 1
+          ? `${responses}.ResponseContent.Choose(${[context, ...offered.map(stringLiteral)].join(", ")})`
+          : undefined;
       const sentBody = content.body!;
       // A nullable value type is a type of its own, which the result must name.
       const held =
@@ -96,12 +109,13 @@ export function responseWriter(
           status,
           `${responses}.DownloadHttpResult.Held(${held})`,
           contentType ?? fallback,
+          chosen,
         );
       } else if (sent.every(isJson)) {
         const nullable = body.type.endsWith("?");
         const wrapper = encodedBody(model, rootNamespace, sentBody, body.type);
         if (!wrapper || sentBody.kind !== "single") {
-          result = maker.json(status, held, read, contentType, nullable);
+          result = maker.json(status, held, read, contentType, nullable, chosen);
         } else {
           // A value type that only may be left out is taken out of its `?`.
           const { type } = sentBody;
@@ -109,7 +123,7 @@ export function responseWriter(
           const made = `new ${wrapper}(${read}${unwrap ? ".Value" : ""})`;
           // In parentheses, as a style may test the expression for null.
           const sentAs = nullable ? `(${read} is null ? null : ${made})` : made;
-          result = maker.json(status, wrapper, sentAs, contentType, nullable);
+          result = maker.json(status, wrapper, sentAs, contentType, nullable, chosen);
         }
       } else if (
         sentBody.kind === "single" &&
@@ -128,7 +142,7 @@ export function responseWriter(
           return undefined;
         }
         const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held}), ${shape.shape})`;
-        result = maker.text(status, written, contentType ?? "application/xml");
+        result = maker.text(status, written, contentType ?? "application/xml", chosen);
       } else if (
         !sent.some(isJson) &&
         // Encoded bytes are text, where other bytes are sent as they are.
@@ -149,9 +163,9 @@ export function responseWriter(
                 body.type,
               );
         if (text === undefined) return undefined;
-        result = maker.text(status, text, contentType ?? "text/plain");
+        result = maker.text(status, text, contentType ?? "text/plain", chosen);
       } else if (bare === "byte[]" && !sent.some(isJson)) {
-        result = maker.bytes(status, read, contentType ?? "application/octet-stream");
+        result = maker.bytes(status, read, contentType ?? "application/octet-stream", chosen);
       } else {
         reportDiagnostic(program, {
           code: "unsupported-type",

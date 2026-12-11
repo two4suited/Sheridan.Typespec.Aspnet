@@ -44,7 +44,7 @@ export function actionResultWriter(
       }
       return { type, expression: `this.${helpers[fixed] ?? `StatusCode(${code})`}` };
     },
-    json({ fixed, code }, held, body, contentType, nullable) {
+    json({ fixed, code }, held, body, contentType, nullable, chosen) {
       const own = fixed === undefined ? undefined : withBody[fixed];
       const location = own === "AcceptedResult" ? "(string?)null, " : "";
       // The declared type keeps the discriminator of a derived model, and the content type is
@@ -53,7 +53,7 @@ export function actionResultWriter(
       const set = [
         ...(own ? [] : [`StatusCode = ${code}`]),
         `DeclaredType = typeof(${held})`,
-        `ContentTypes = { ${stringLiteral(contentType ?? "application/json")} }`,
+        `ContentTypes = { ${chosen ?? stringLiteral(contentType ?? "application/json")} }`,
         `Formatters = { global::${rootNamespace}.Responses.HttpJsonOutputFormatter.Instance }`,
       ];
       const made = own ? `${own}(${location}${body})` : `ObjectResult(${body})`;
@@ -64,20 +64,23 @@ export function actionResultWriter(
         : result;
       return { type, expression };
     },
-    text({ code }, text, contentType) {
+    text({ code }, text, contentType, chosen) {
       const charset = /;\s*charset=/i.test(contentType) ? "" : "; charset=utf-8";
+      const sent = chosen
+        ? `global::${rootNamespace}.Responses.ResponseContent.WithCharset(${chosen})`
+        : stringLiteral(contentType + charset);
       return {
         type,
-        expression: `new ${mvc}.ContentResult { Content = ${text}, ContentType = ${stringLiteral(contentType + charset)}, StatusCode = ${code} }`,
+        expression: `new ${mvc}.ContentResult { Content = ${text}, ContentType = ${sent}, StatusCode = ${code} }`,
       };
     },
-    file: ({ code }, file, contentType) => ({
+    file: ({ code }, file, contentType, chosen) => ({
       type,
-      expression: `new global::${rootNamespace}.Responses.DownloadActionResult(${code}, ${file}, ${stringLiteral(contentType)})`,
+      expression: `new global::${rootNamespace}.Responses.DownloadActionResult(${code}, ${file}, ${chosen ?? stringLiteral(contentType)})`,
     }),
-    bytes: ({ code }, body, contentType) => ({
+    bytes: ({ code }, body, contentType, chosen) => ({
       type,
-      expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${stringLiteral(contentType)})`,
+      expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${chosen ?? stringLiteral(contentType)})`,
     }),
   };
   const respond = responseWriter(program, model, rootNamespace, headers, maker, shapes);
