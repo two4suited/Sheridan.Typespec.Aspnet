@@ -71,7 +71,7 @@ To declare it, use the version enum as the type of one of these:
 - Only the version enum counts. A parameter typed `string` is an ordinary input, and the route then starts with the version.
 - Declare it on every operation, for example with a shared model that you spread. An operation without it gets the path prefix.
 
-A request that names no version of a route gets 404. No version is the default.
+A request that names no version of a route gets 404, not a message about versions ([ADR 0163](/decisions/0163-keep-the-plain-404-for-an-unknown-version/)). No version is the default.
 
 ## OpenAPI
 

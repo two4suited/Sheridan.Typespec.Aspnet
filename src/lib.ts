@@ -1,4 +1,10 @@
-import { createTypeSpecLibrary, paramMessage, type JSONSchemaType } from "@typespec/compiler";
+import {
+  createTypeSpecLibrary,
+  getSourceLocation,
+  paramMessage,
+  type JSONSchemaType,
+  type Program,
+} from "@typespec/compiler";
 
 /** Options as written in tspconfig.yaml or passed with --option. */
 export interface AspNetEmitterOptions {
@@ -385,4 +391,32 @@ export const $lib = createTypeSpecLibrary({
   },
 });
 
-export const { reportDiagnostic, createDiagnostic, stateKeys: StateKeys } = $lib;
+export const { createDiagnostic, stateKeys: StateKeys } = $lib;
+
+const said = new WeakMap<Program, Set<string>>();
+
+/**
+ * Reports a diagnostic of the library, once for each place in the spec and wording. A versioned
+ * service copies its types and operations for each version, and each copy would repeat it
+ * ([ADR 0162](../docs/decisions/0162-report-each-warning-once-for-its-place-in-the-spec.md)).
+ */
+export const reportDiagnostic: typeof $lib.reportDiagnostic = (program, diagnostic) => {
+  const target = (diagnostic as { target?: unknown }).target;
+  const location =
+    target && typeof target === "object" && ("kind" in target || "entityKind" in target)
+      ? getSourceLocation(target as Parameters<typeof getSourceLocation>[0])
+      : undefined;
+  if (location && !location.isSynthetic) {
+    const { code, messageId, format } = diagnostic as {
+      code: string;
+      messageId?: string;
+      format?: Record<string, unknown>;
+    };
+    const key = JSON.stringify([code, messageId, format, location.file.path, location.pos]);
+    const found = said.get(program) ?? new Set<string>();
+    said.set(program, found);
+    if (found.has(key)) return;
+    found.add(key);
+  }
+  $lib.reportDiagnostic(program, diagnostic);
+};

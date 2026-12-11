@@ -426,6 +426,31 @@ describe("model files", () => {
     expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
   });
 
+  it.each([
+    [
+      "an unchecked query constraint",
+      '@route("/{version}") op read(@path version: Versions, @query @pattern("[^]") q: string): void;',
+      "constraint-not-checked",
+    ],
+    [
+      "an unsupported query type",
+      '@route("/{version}") op read(@path version: Versions, @query q: unknown): void;',
+      "unsupported-type",
+    ],
+  ])("warns once about %s, however many versions copy it", async (_, operation, code) => {
+    const [, diagnostics] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @versioned(Versions) namespace Demo;
+      enum Versions { v1, v2, v3 }
+      ${operation}
+    `);
+
+    expectDiagnostics(diagnostics, { code: `sheridan-typespec-aspnet/${code}` });
+  });
+
   it("warns about a default it cannot write", async () => {
     const [, diagnostics] = await Emitter.compileAndDiagnose(
       `${service} model Widget { tags?: string[] = #["a"]; } op read(): Widget;`,

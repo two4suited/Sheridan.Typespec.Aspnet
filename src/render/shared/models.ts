@@ -425,7 +425,7 @@ export function renderModels(
       source?.valueKind === "NumericValue" ? source.value.toString() : property.default;
     if (written !== undefined && !initial) {
       initial = literal(written, type.scalar);
-      if (initial === undefined && firstReport("default", property.source)) {
+      if (initial === undefined) {
         reportDiagnostic(program, {
           code: "default-not-applied",
           format: { name: property.name },

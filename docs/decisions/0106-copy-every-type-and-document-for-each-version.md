@@ -29,7 +29,7 @@ Chosen option: "Copy every type into each version, with one OpenAPI document for
 
 * Good, because each contract is exact.
 * Bad, because the generated project grows with every version, and a service shares logic between versions by hand, through types that differ.
-* Bad, because a warning about a type may be reported once for each version.
+* Bad, because a warning about a type may be reported once for each version (removed by [ADR 0162](0162-report-each-warning-once-for-its-place-in-the-spec.md)).
 
 ## Pros and Cons of the Options
 
