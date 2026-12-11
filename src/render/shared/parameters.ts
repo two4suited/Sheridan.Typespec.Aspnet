@@ -337,6 +337,59 @@ public static class ResponseHeaders
     }
 }
 
+/// <summary>Chooses the content type of a response that may be sent as several.</summary>
+public static class ResponseContent
+{
+    /// <summary>
+    /// The type the request accepts best, by quality and then by how exactly it names the type, and
+    /// the first of them when it accepts none or says nothing.
+    /// </summary>
+    public static string Choose(HttpContext context, params string[] types)
+    {
+        var accepted = context.Request.GetTypedHeaders().Accept;
+        if (accepted.Count == 0)
+        {
+            return types[0];
+        }
+
+        var best = types[0];
+        var bestQuality = 0.0;
+        var bestSpecific = 0;
+        foreach (var type in types)
+        {
+            var media = global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.Parse(type);
+            foreach (var entry in accepted)
+            {
+                var specific = entry.MatchesAllTypes
+                    ? 1
+                    : entry.MatchesAllSubTypes
+                        ? (string.Equals(entry.Type.Value, media.Type.Value, global::System.StringComparison.OrdinalIgnoreCase) ? 2 : 0)
+                        : (string.Equals(entry.MediaType.Value, media.MediaType.Value, global::System.StringComparison.OrdinalIgnoreCase) ? 3 : 0);
+                var quality = entry.Quality ?? 1.0;
+                if (specific == 0 || quality <= 0)
+                {
+                    continue;
+                }
+
+                if (quality > bestQuality || (quality == bestQuality && specific > bestSpecific))
+                {
+                    best = type;
+                    bestQuality = quality;
+                    bestSpecific = specific;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Names the character set of a text type that has none.</summary>
+    public static string WithCharset(string type) =>
+        type.Contains("charset=", global::System.StringComparison.OrdinalIgnoreCase)
+            ? type
+            : type + "; charset=utf-8";
+}
+
 /// <summary>A body of bytes with any status.</summary>
 public sealed class BytesHttpResult(int statusCode, byte[]? body, string contentType)
     : IResult, IStatusCodeHttpResult, IContentTypeHttpResult

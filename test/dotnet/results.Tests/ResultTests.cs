@@ -86,6 +86,12 @@ public sealed class OutService : IOutService
             ? new OutBytesResult.Ok([1, 2])
             : new OutBytesResult.PartialContent([3]));
 
+    public Task<OutKindsResult> KindsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutKindsResult>(new OutKindsResult.Ok(Sprocket));
+
+    public Task<OutLinesResult> LinesAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutLinesResult>(new OutLinesResult.Ok("a,b"));
+
     public Task<OutMaybeResult> MaybeAsync(bool found, CancellationToken cancellationToken) =>
         Task.FromResult<OutMaybeResult>(new OutMaybeResult.Ok(found ? Sprocket : null));
 
@@ -312,6 +318,29 @@ public class ResultTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(200, status);
         Assert.Equal(expected, body);
+    }
+
+    [Theory]
+    [InlineData("/out/kinds", null, "application/json")]
+    [InlineData("/out/kinds", "application/vnd.demo+json", "application/vnd.demo+json")]
+    [InlineData("/out/kinds", "application/json;q=0.5, application/vnd.demo+json", "application/vnd.demo+json")]
+    [InlineData("/out/kinds", "application/*", "application/json")]
+    [InlineData("/out/kinds", "text/html", "application/json")]
+    [InlineData("/out/lines", "text/plain", "text/plain")]
+    [InlineData("/out/lines", "text/csv, text/plain;q=0.1", "text/csv")]
+    [InlineData("/out/lines", "*/*", "text/csv")]
+    public async Task SendsTheContentTypeTheRequestAccepts(string path, string? accept, string expected)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (accept is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Accept", accept);
+        }
+
+        var response = await server.Client.SendAsync(request);
+
+        Assert.Equal(200, (int)response.StatusCode);
+        Assert.Equal(expected, response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

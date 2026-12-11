@@ -77,9 +77,9 @@ export function resultWriter(
         expression: known ? `${typed}.${known[0]}` : `${typed}.StatusCode(${code})`,
       };
     },
-    json({ fixed, code }, held, body, contentType) {
+    json({ fixed, code }, held, body, contentType, _nullable, chosen) {
       const own = fixed === undefined ? undefined : withBody[fixed];
-      if (own && contentType?.toLowerCase() === "application/json") {
+      if (own && !chosen && contentType?.toLowerCase() === "application/json") {
         const uri = own === "Created" || own === "Accepted" ? "(string?)null, " : "";
         return {
           type: `${results}.${own}<${held}>`,
@@ -88,20 +88,26 @@ export function resultWriter(
       }
       return {
         type: `${results}.JsonHttpResult<${held}>`,
-        expression: `${typed}.Json<${held}>(${body}, contentType: ${stringLiteral(contentType ?? "application/json")}, statusCode: ${code})`,
+        expression: `${typed}.Json<${held}>(${body}, contentType: ${chosen ?? stringLiteral(contentType ?? "application/json")}, statusCode: ${code})`,
       };
     },
-    text: ({ code }, text, contentType) => ({
+    text: ({ code }, text, contentType, chosen) => ({
       type: `${results}.ContentHttpResult`,
-      expression: `${typed}.Text(${text}, ${stringLiteral(contentType)}, global::System.Text.Encoding.UTF8, ${code})`,
+      expression: `${typed}.Text(${text}, ${chosen ?? stringLiteral(contentType)}, global::System.Text.Encoding.UTF8, ${code})`,
     }),
-    file({ code }, file, contentType) {
+    file({ code }, file, contentType, chosen) {
       const type = `${responses}.DownloadHttpResult`;
-      return { type, expression: `new ${type}(${code}, ${file}, ${stringLiteral(contentType)})` };
+      return {
+        type,
+        expression: `new ${type}(${code}, ${file}, ${chosen ?? stringLiteral(contentType)})`,
+      };
     },
-    bytes({ code }, body, contentType) {
+    bytes({ code }, body, contentType, chosen) {
       const type = `${responses}.BytesHttpResult`;
-      return { type, expression: `new ${type}(${code}, ${body}, ${stringLiteral(contentType)})` };
+      return {
+        type,
+        expression: `new ${type}(${code}, ${body}, ${chosen ?? stringLiteral(contentType)})`,
+      };
     },
   };
   const respond = responseWriter(program, model, rootNamespace, headers, maker, shapes);

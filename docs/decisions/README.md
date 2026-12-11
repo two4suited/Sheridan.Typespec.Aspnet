@@ -167,3 +167,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0161](0161-name-and-lay-out-xml-by-the-xml-decorators.md) | Name and lay out XML as the XML decorators say, in requests and responses | accepted |
 | [0162](0162-report-each-warning-once-for-its-place-in-the-spec.md) | Report each warning once for its place in the spec | accepted |
 | [0163](0163-keep-the-plain-404-for-an-unknown-version.md) | Keep the plain 404 for an unknown version | accepted |
+| [0164](0164-send-the-content-type-the-request-accepts.md) | Send the content type the request accepts | accepted |

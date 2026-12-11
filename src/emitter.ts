@@ -152,9 +152,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   const read = (service: ServiceName, index: number) => {
     const found = contracts.get(service)!.operations[index];
     const contract = `global::${service.namespace}.${service.name}`;
-    // Headers are set, and files held until the request ends, through its context.
+    // Headers are set, files held until the request ends, and a content type chosen by what the
+    // request accepts, through its context.
     const writes = found.cases.some(
-      (c) => c.found.content.headers.length > 0 || c.found.content.body?.kind === "file",
+      (c) =>
+        c.found.content.headers.length > 0 ||
+        c.found.content.body?.kind === "file" ||
+        new Set((c.found.content.body?.contentTypes ?? []).filter((t) => !t.includes("*"))).size >
+          1,
     );
     const binding = bind(found.operation, contract, found.parameters, writes);
     handChecks ||= binding.handChecks.length > 0;

@@ -23,13 +23,13 @@ Chosen option: "ASP.NET Core's types where they fit, with generated code only wh
 * Cases that answer with one type share its place in `Results<>`.
 * Headers are set on the response by a generated helper that returns the result.
 * Text uses `ContentHttpResult`, and bytes a generated `BytesHttpResult`.
-* A response with several content types is sent as the first that names no wildcard.
+* A response with several content types is sent as the first that names no wildcard (amended by [ADR 0164](0164-send-the-content-type-the-request-accepts.md): it follows the request's `Accept` header).
 
 ### Consequences
 
 * Good, because unit tests assert on ASP.NET Core's own types.
 * Bad, because `JsonHttpResult<T>` and `StatusCodeHttpResult` carry no OpenAPI metadata, which [issue 28](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/28) must add.
-* Bad, because a service cannot choose among several content types of one response.
+* Bad, because a service cannot choose among several content types of one response (removed by ADR 0164).
 * Bad, because a header is on the response context, not in the result a unit test receives.
 
 ### Confirmation

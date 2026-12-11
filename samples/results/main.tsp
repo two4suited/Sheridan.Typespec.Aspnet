@@ -163,6 +163,17 @@ interface Out {
         @body data: bytes;
       };
 
+  // Sent as the type the request accepts.
+  @route("/kinds") @get kinds(): {
+    @header contentType: "application/json" | "application/vnd.demo+json";
+    @body widget: Widget;
+  };
+
+  @route("/lines") @get lines(): {
+    @header contentType: "text/csv" | "text/plain";
+    @body rows: string;
+  };
+
   @route("/maybe") @get maybe(@query found: boolean): {
     @body widget?: Widget;
   };
