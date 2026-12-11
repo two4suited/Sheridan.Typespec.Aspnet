@@ -177,6 +177,8 @@ builder.Services.AddAuthorizationBuilder()
 - Roles and claim types are those your scheme gives the user. JWT bearer renames some claims, such as `sub`, unless `MapInboundClaims` is off.
 - A caller who sends two credentials has the roles and claims of both.
 
+A policy named by `@requiresPolicy` is asked before your service runs, with the request as its resource. A rule that needs an object your service loads, such as "only the owner may edit", is asked from the service with [`IResourceAuthorizer`](/service-layer/#authorizing-against-a-loaded-object).
+
 ## In your host
 
 `Use<Name>Api()` calls `UseAuthentication()` and then `UseAuthorization()`, so your host calls neither.
@@ -202,4 +204,4 @@ The same applies to single operations that nothing around declares authenticatio
 
 Earlier versions required nobody to sign in. A spec without `@useAuth` now closes every operation: add `@useAuth(NoAuth)` where anyone may call, or register a scheme in your host.
 
-Resource-based checks are [planned](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/54).
+Resource-based checks are asked from the service with [`IResourceAuthorizer`](/service-layer/#authorizing-against-a-loaded-object).

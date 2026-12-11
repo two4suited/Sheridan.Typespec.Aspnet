@@ -116,6 +116,17 @@ describe("service interfaces", () => {
     expect(Object.keys(outputs)).toContain("Demo.Generated/IRequestContext.cs");
     expect(Object.keys(none.outputs)).not.toContain("Demo.Generated/IRequestContext.cs");
   });
+
+  it("writes a way to authorize against a loaded object with the request context", async () => {
+    const { outputs } = await emit("op read(): Widget;");
+
+    expect(getFile(outputs, "IRequestContext.cs")).toContain(
+      "public interface IResourceAuthorizer",
+    );
+    expect(getFile(outputs, "Requests/HttpRequestContext.cs")).toContain(
+      "services.TryAddScoped<global::Demo.IResourceAuthorizer, HttpResourceAuthorizer>()",
+    );
+  });
 });
 
 describe("pagination", () => {

@@ -15,7 +15,7 @@ For the same spec and options, a new minor or patch version keeps:
 |---|---|
 | Spec | A spec that compiled still compiles, unless it was generated wrongly or unsafely, and the [authorization decorators](/authorization/) mean the same |
 | Settings | The [options](/options/), their values and their defaults |
-| Your code | The names, namespaces and shapes of what you write against: models, enums and unions, with `IsSet` and `Value` of merge-patch properties, service interfaces, result types, `IRequestContext`, `FileContent`, `PageLinks`, validator interfaces, `Add<Name>Api()`, `Use<Name>Api()`, `Map<Name>Api()` and `Separate<Name>Authentication()`, and `AddGeneratedJson()` and `JsonSetup.Configure` |
+| Your code | The names, namespaces and shapes of what you write against: models, enums and unions, with `IsSet` and `Value` of merge-patch properties, service interfaces, result types, `IRequestContext`, `IResourceAuthorizer`, `FileContent`, `PageLinks`, validator interfaces, `Add<Name>Api()`, `Use<Name>Api()`, `Map<Name>Api()` and `Separate<Name>Authentication()`, and `AddGeneratedJson()` and `JsonSetup.Configure` |
 | Configuration | The settings sections of [authentication schemes](/authorization/#authentication) and [cross-site requests](/minimal-api/#cross-site-requests), and the `Spec.` prefix of generated policies |
 | Documented use | Anything else these pages tell you to call or configure, unless this page says otherwise |
 | The wire | Which requests are accepted, what is answered, and who may call |

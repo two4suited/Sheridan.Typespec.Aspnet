@@ -691,7 +691,7 @@ Changelog, compatibility policy and a dependency update bot, released through th
 ### B1: Resource-based authorization hooks
 Labels: type:spike, area:auth
 
-Let the service layer authorize against a loaded object through `IAuthorizationService`.
+Let the service layer authorize against a loaded object through `IAuthorizationService`. Done: see [ADR 0172](decisions/0172-authorize-against-a-loaded-object-with-an-injected-authorizer.md).
 
 ### B2: Native AOT for Minimal API output
 Labels: type:spike, area:minimal-api
