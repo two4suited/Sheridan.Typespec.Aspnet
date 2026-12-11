@@ -341,11 +341,14 @@ public static class ResponseHeaders
 public static class ResponseContent
 {
     /// <summary>
-    /// The type the request accepts best, by quality and then by how exactly it names the type, and
-    /// the first of them when it accepts none or says nothing.
+    /// The type the request accepts best. Each type takes the quality of the most specific range
+    /// that names it, and the highest quality wins, then the more exact range, then the earlier type.
+    /// The first is sent when the request says nothing or accepts none, and the server never
+    /// answers 406. The response depends on Accept, so it says so.
     /// </summary>
     public static string Choose(HttpContext context, params string[] types)
     {
+        context.Response.Headers.Append(global::Microsoft.Net.Http.Headers.HeaderNames.Vary, "Accept");
         var accepted = context.Request.GetTypedHeaders().Accept;
         if (accepted.Count == 0)
         {
@@ -357,26 +360,29 @@ public static class ResponseContent
         var bestSpecific = 0;
         foreach (var type in types)
         {
-            var media = global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.Parse(type);
+            var name = type.Split(';')[0].Trim();
+            var slash = name.IndexOf('/');
+            var specific = 0;
+            var quality = 0.0;
             foreach (var entry in accepted)
             {
-                var specific = entry.MatchesAllTypes
+                var found = entry.MatchesAllTypes
                     ? 1
                     : entry.MatchesAllSubTypes
-                        ? (string.Equals(entry.Type.Value, media.Type.Value, global::System.StringComparison.OrdinalIgnoreCase) ? 2 : 0)
-                        : (string.Equals(entry.MediaType.Value, media.MediaType.Value, global::System.StringComparison.OrdinalIgnoreCase) ? 3 : 0);
-                var quality = entry.Quality ?? 1.0;
-                if (specific == 0 || quality <= 0)
+                        ? (slash > 0 && string.Equals(entry.Type.Value, name[..slash], global::System.StringComparison.OrdinalIgnoreCase) ? 2 : 0)
+                        : (string.Equals(entry.MediaType.Value, name, global::System.StringComparison.OrdinalIgnoreCase) ? 3 : 0);
+                if (found > specific)
                 {
-                    continue;
+                    specific = found;
+                    quality = entry.Quality ?? 1.0;
                 }
+            }
 
-                if (quality > bestQuality || (quality == bestQuality && specific > bestSpecific))
-                {
-                    best = type;
-                    bestQuality = quality;
-                    bestSpecific = specific;
-                }
+            if (quality > bestQuality || (quality == bestQuality && quality > 0 && specific > bestSpecific))
+            {
+                best = type;
+                bestQuality = quality;
+                bestSpecific = specific;
             }
         }
 

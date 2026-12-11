@@ -187,8 +187,8 @@ return result switch
 
 | Response | Answered with |
 |---|---|
-| JSON with a status that has a type, such as 200 or 404 | `Ok<T>`, `NotFound<T>` and so on |
-| Other statuses, ranges, defaults, other JSON content types | `JsonHttpResult<T>` or `StatusCodeHttpResult` |
+| JSON as `application/json` only, with a status that has a type, such as 200 or 404 | `Ok<T>`, `NotFound<T>` and so on |
+| Other statuses, ranges, defaults, other JSON content types, and responses with several content types | `JsonHttpResult<T>` or `StatusCodeHttpResult` |
 | Text, including numbers and dates | `ContentHttpResult` |
 | Bytes | A generated `BytesHttpResult` |
 | Headers | Written on the response in the same formats inputs are read in; lists are separated by commas |

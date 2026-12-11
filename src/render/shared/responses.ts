@@ -45,6 +45,11 @@ export interface ResultMaker {
 
 type Operation = ServiceContract["operations"][number];
 
+/** The content types a body may be sent as, none of them a wildcard. */
+export const offeredTypes = (body: { contentTypes: string[] }): string[] => [
+  ...new Set(body.contentTypes.filter((t) => !t.includes("*"))),
+];
+
 const isText = (type: string) => type.toLowerCase().startsWith("text/");
 
 export function responseWriter(
@@ -76,7 +81,7 @@ export function responseWriter(
       const sent = content.body!.contentTypes;
       const contentType = sent.find((t) => !t.includes("*"));
       // Several types are answered with the one the request accepts.
-      const offered = [...new Set(sent.filter((t) => !t.includes("*")))];
+      const offered = offeredTypes(content.body!);
       const chosen =
         offered.length > 1
           ? `${responses}.ResponseContent.Choose(${[context, ...offered.map(stringLiteral)].join(", ")})`

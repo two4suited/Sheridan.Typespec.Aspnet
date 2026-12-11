@@ -45,6 +45,7 @@ import { recursiveUnions } from "./render/shared/recursion.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
+import { offeredTypes } from "./render/shared/responses.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
 import { renderServices } from "./render/shared/services.js";
@@ -158,8 +159,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       (c) =>
         c.found.content.headers.length > 0 ||
         c.found.content.body?.kind === "file" ||
-        new Set((c.found.content.body?.contentTypes ?? []).filter((t) => !t.includes("*"))).size >
-          1,
+        (c.found.content.body ? offeredTypes(c.found.content.body).length : 0) > 1,
     );
     const binding = bind(found.operation, contract, found.parameters, writes);
     handChecks ||= binding.handChecks.length > 0;

@@ -329,6 +329,8 @@ public class ResultTests(Server server) : IClassFixture<Server>
     [InlineData("/out/lines", "text/plain", "text/plain")]
     [InlineData("/out/lines", "text/csv, text/plain;q=0.1", "text/csv")]
     [InlineData("/out/lines", "*/*", "text/csv")]
+    [InlineData("/out/kinds", "application/json;q=0.5, */*", "application/vnd.demo+json")]
+    [InlineData("/out/lines", "text/csv;q=0, */*", "text/plain")]
     public async Task SendsTheContentTypeTheRequestAccepts(string path, string? accept, string expected)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -341,6 +343,7 @@ public class ResultTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(200, (int)response.StatusCode);
         Assert.Equal(expected, response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Accept", response.Headers.Vary);
     }
 
     [Fact]
