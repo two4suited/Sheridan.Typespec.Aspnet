@@ -696,7 +696,7 @@ Let the service layer authorize against a loaded object through `IAuthorizationS
 ### B2: Native AOT for Minimal API output
 Labels: type:spike, area:minimal-api
 
-`CreateSlimBuilder`, `PublishAot` and a generated `JsonSerializerContext`. Check union and validation support under AOT. Controllers cannot support AOT. Spike done: see [ADR 0175](decisions/0175-support-native-aot-for-minimal-api-output.md), proposed.
+`CreateSlimBuilder`, `PublishAot` and a generated `JsonSerializerContext`. Check union and validation support under AOT. Controllers cannot support AOT. Spike done: see [ADR 0175](decisions/0175-support-native-aot-for-minimal-api-output.md); the option is built in [issue 320](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/320).
 
 ### B3: .NET 10 LTS target
 Labels: type:spike, area:core
