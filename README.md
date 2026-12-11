@@ -42,6 +42,7 @@ Set these under `options: sheridan-typespec-aspnet:` in `tspconfig.yaml`. All ar
 | `mocks` | `true`, `false` | `false` |
 | `openapi` | `true`, `false` | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
+| `service-style` | `service`, `handlers` | `service` |
 | `skip-format` | Deprecated, with no effect: `true`, `false` | `false` |
 
 `skip-format` is still accepted, so older settings keep working, but setting it to either value reports a warning. It is [removed in 2.0](docs/decisions/0137-deprecate-skip-format.md).

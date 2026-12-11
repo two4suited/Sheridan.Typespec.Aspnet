@@ -163,6 +163,22 @@ public class WidgetsService(IWidgetStore store, IResourceAuthorizer authorizer) 
 
 `AuthorizeAsync(resource, policy)` evaluates a policy your host declares against the caller and the object, through ASP.NET Core's `IAuthorizationService`. Write the policy with an `AuthorizationHandler<TRequirement, TResource>` for the type of the object, and register it as `IAuthorizationHandler`. It returns `true` when the policy succeeds. The policy is asked about the caller the operation signed in, so it cannot choose authentication schemes of its own: a policy that names some throws. A policy that is not declared throws, as in ASP.NET Core, and so does a host that never registered authorization: call `AddAuthorization` to declare the policy. The cancellation token is checked before the policy is asked. Return the failure as a case of your result, such as `403` or `404`, as the spec declares it. It works in both service styles, and `Add<Name>Api()` registers it. In a test, pass your own implementation of the interface.
 
+## One handler for each operation
+
+With `service-style: handlers`, the emitter writes an interface for each operation, with one method, in place of one for each group:
+
+```csharp
+public interface IWidgetsReadHandler
+{
+    Task<WidgetsReadResult> HandleAsync(
+        string id, int? limit, CancellationToken cancellationToken);
+}
+```
+
+The interface is named `I<Group><Operation>Handler`, as `IWidgetsReadHandler`, and its method is always `HandleAsync`. The parameters and the result type are those of the method it replaces, so a handler holds what the service method held. Register each handler: `builder.Services.AddScoped<IWidgetsReadHandler, ReadWidget>();`. `Map<Name>Api()` refuses to start and names each one that is missing. A group has no `I<Group>Service`, and each operation has a route class or controller of its own, as `WidgetsReadEndpoints`. A new host has a stub class for each handler. It is the same in both [API styles](/controllers/), with [mocks](/quick-start/), and with the [request](#the-request) and [authorization](#authorizing-against-a-loaded-object) interfaces, which a handler asks for in its constructor.
+
+Choose it for code kept in a class for each use case. Changing the option changes the names of the interfaces, so it is a break for code written against the others.
+
 ## Planned
 
 Streams are planned: a streaming success case will hold an `IAsyncEnumerable<T>`.

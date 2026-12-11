@@ -167,6 +167,10 @@ async function check(sample, { mocks = false, controllers = false }, log) {
       "--option",
       `sheridan-typespec-aspnet.mocks=${mocks}`,
       ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
+      // One sample has a handler interface for each operation.
+      ...(sample === "handlers"
+        ? ["--option", "sheridan-typespec-aspnet.service-style=handlers"]
+        : []),
       // Several services need a name for their project.
       ...(sample === "separate"
         ? ["--option", "sheridan-typespec-aspnet.project-name=Company"]

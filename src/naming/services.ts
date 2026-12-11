@@ -34,6 +34,8 @@ export interface OperationName {
 
 export interface ServiceName {
   group: GroupModel;
+  /** Set when the interface holds the one operation of a handler. */
+  handler?: true;
   namespace: string;
   name: string;
   file: string;
@@ -158,7 +160,8 @@ function caseNames(
 
 /**
  * Names the service interfaces, their methods and their result unions. `claim` takes a type name in
- * a namespace, avoiding every name already used there.
+ * a namespace, avoiding every name already used there. With `handlers`, each operation has an
+ * interface of its own, with one method, as if it were a group of one.
  */
 export function nameServices(
   program: Program,
@@ -168,55 +171,89 @@ export function nameServices(
   claim: (relative: string[], wanted: string, target: Type) => { name: string; file: string },
   describe: (ref: TypeRef) => string,
   style: "minimal" | "controllers" = "minimal",
+  serviceStyle: "service" | "handlers" = "service",
 ): ServiceName[] {
+  const handlers = serviceStyle === "handlers";
   const services = model.services.flatMap((service) =>
-    service.groups.map((group) => {
+    service.groups.flatMap((group) => {
       const relative = namespaceOf(group);
       // Operations outside any namespace have a group without a name.
       const groupName = pascalCase(group.name || rootNamespace.split(".").at(-1)!);
-      const { name, file } = claim(relative, `I${groupName}Service`, group.source);
-      const method = chooser(program);
-      const operations = group.operations.map((operation): OperationName => {
-        const result = claim(
-          relative,
-          `${groupName}${pascalCase(operation.name)}Result`,
-          operation.source,
-        );
-        const parameter = chooser(program);
-        // The token keeps its usual name; an input of the same name is renamed.
-        const cancellation = parameter("cancellationToken", operation.source);
-        const parameters = operation.parameters.map((input) =>
-          parameter(parameterName(input.name), input.source),
-        );
-        const body =
-          operation.body &&
-          parameter(parameterName(operation.body.name ?? "body"), operation.source);
-        return {
-          operation,
-          method: method(`${pascalCase(operation.name)}Async`, operation.source),
-          result,
-          parameters,
-          body,
-          cancellation,
-          cases: caseNames(program, operation, result.name, describe),
-        };
-      });
       const namespace = [rootNamespace, ...relative].join(".");
-      return { group, namespace, name, file, operations, relative, groupName };
+      const nameOperations = (
+        operations: OperationModel[],
+        method: (wanted: string, target: Type | undefined) => string,
+        methodOf: (operation: OperationModel) => string,
+      ) =>
+        operations.map((operation): OperationName => {
+          const result = claim(
+            relative,
+            `${groupName}${pascalCase(operation.name)}Result`,
+            operation.source,
+          );
+          const parameter = chooser(program);
+          // The token keeps its usual name; an input of the same name is renamed.
+          const cancellation = parameter("cancellationToken", operation.source);
+          const parameters = operation.parameters.map((input) =>
+            parameter(parameterName(input.name), input.source),
+          );
+          const body =
+            operation.body &&
+            parameter(parameterName(operation.body.name ?? "body"), operation.source);
+          return {
+            operation,
+            method: method(methodOf(operation), operation.source),
+            result,
+            parameters,
+            body,
+            cancellation,
+            cases: caseNames(program, operation, result.name, describe),
+          };
+        });
+      if (handlers) {
+        return group.operations.map((operation) => {
+          const { name, file } = claim(
+            relative,
+            `I${groupName}${pascalCase(operation.name)}Handler`,
+            operation.source,
+          );
+          const operations = nameOperations([operation], chooser(program), () => "HandleAsync");
+          return { group, namespace, name, file, operations, relative, groupName, handler: true };
+        });
+      }
+      const { name, file } = claim(relative, `I${groupName}Service`, group.source);
+      const operations = nameOperations(
+        group.operations,
+        chooser(program),
+        (operation) => `${pascalCase(operation.name)}Async`,
+      );
+      return [{ group, namespace, name, file, operations, relative, groupName, handler: false }];
     }),
   );
   // Claimed last, so that no interface or result depends on the names of the endpoints.
-  return services.map(({ relative, groupName, ...service }): ServiceName => {
+  return services.map(({ relative, groupName, handler: single, ...service }): ServiceName => {
     const controllers = style === "controllers";
     const suffix = controllers ? "Controller" : "Endpoints";
-    const claimed = claim(relative, `${groupName}${suffix}`, service.group.source);
+    const own = single ? pascalCase(service.operations[0].operation.name) : "";
+    const claimed = claim(
+      relative,
+      `${groupName}${own}${suffix}`,
+      single ? service.operations[0].operation.source : service.group.source,
+    );
     const map = `Map${claimed.name}`;
     // A controller's actions must not take the name of a method of its base class.
     const handler = chooser(program, [
       claimed.name,
       ...(controllers ? ["TryUpdateModelAsync"] : [map]),
     ]);
-    const handlers = service.operations.map((o) => handler(o.method, o.operation.source));
-    return { ...service, endpoints: { ...claimed, map, handlers } };
+    // A handler interface names its method alike everywhere, so the action takes the operation's.
+    const handlers = service.operations.map((o) =>
+      handler(single ? `${pascalCase(o.operation.name)}Async` : o.method, o.operation.source),
+    );
+    return {
+      ...service,
+      ...(single && { handler: true }),
+      endpoints: { ...claimed, map, handlers },
+    };
   });
 }

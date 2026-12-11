@@ -321,6 +321,8 @@ A name already taken is numbered, with a `name-collision` warning. Types in the 
 - A case is a record holding what the response has: the status for a range or default response, the body, and the headers, with optional headers last. Responses that differ only in content type share a case.
 - A file body is a generated `FileContent`, which holds a stream ([ADR 0108](decisions/0108-stream-file-bodies.md)). Multipart bodies and streams are not generated yet, and are reported as errors.
 
+With `service-style: handlers`, each operation is named as a service of its own: an interface `I<Group><Operation>Handler` with the one method `HandleAsync`, the same result union, and a route class or controller for it ([ADR 0173](decisions/0173-generate-a-handler-interface-for-each-operation.md)).
+
 ### Stubs
 
 Each interface gets a class in the host project, such as `Services/WidgetsService.cs`, in a folder for each namespace below the root. It is written only when that file is missing, and never with `scaffold-host` off. If you move or rename it, the next compile writes it again, and the build fails if both then declare the class.
