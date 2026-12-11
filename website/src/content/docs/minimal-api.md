@@ -229,15 +229,16 @@ A `@discriminated` union is described as `@typespec/openapi3` describes it: `one
 
 A string enum has one schema, which lists its values without `null`. A property, or an item of a list or dictionary, typed `| null` allows `null` where it is used, as does a [merge-patch](/models/#requests-and-responses) property that can be cleared.
 
-Some details differ from `@typespec/openapi3` ([issue 194](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/194)), among them:
+Some details differ from `@typespec/openapi3`. They were kept on purpose, and none changes how the server behaves ([ADR 0166](/decisions/0166-keep-the-structural-differences-of-the-served-openapi-document/)):
 
 - Operations sharing a verb and route appear once, with the id of one of them.
 - A property encoded as a duration in `int32` or `float32` shows `int64` or `double`.
-- A `decimal128` shows the format `decimal`.
+- A `decimal128` or a `numeric` shows the format `decimal`.
 - Dates in a list header show `http-date`, as the server writes them.
 - A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
 - A union response is a component of its own.
-- A `numeric` is described with the format `decimal`.
+- The cases of request and merge-patch copies of a discriminated union are named differently ([ADR 0122](/decisions/0122-describe-discriminated-unions-with-the-transformer/)).
+- The sign-in of operations sharing a route is that of one of them.
 - An optional property of a body other than a merge patch allows `null`, whatever its type.
 - A parameter or header typed `| null` does not allow `null`, as it cannot carry one.
 - [Constraints on held values](#validation), such as list items and dictionary values, are not described.
