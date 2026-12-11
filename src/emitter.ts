@@ -397,6 +397,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       ),
     });
   }
+  /** The word for what the host registers, in the messages and comments that name them. */
+  const registered =
+    options.serviceStyle !== "handlers"
+      ? "service"
+      : schemes.validated.length > 0
+        ? "handler and validator"
+        : "handler";
   /** What the host registers: its services, and what judges credentials. */
   const required = (scaffolded: boolean) => [
     ...registrations(names, projects.host, scaffolded),
@@ -416,7 +423,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       handChecks: handChecks && !controllers,
       openapi: openapi && names.services.length > 0,
       authentication,
-      handlers: options.serviceStyle === "handlers",
+      noun: options.serviceStyle === "handlers" ? registered : undefined,
       configuration: schemes.bearer.length > 0 || separatesValidators(schemes),
       separable: schemes.separable,
       authorization: policies.length > 0,
@@ -472,7 +479,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       hasDeprecations(model),
       schemes.bearer,
       options.aot,
-      options.serviceStyle === "handlers",
+      registered,
     ),
     ...stubs,
     ...renderValidatorStubs(schemes.validated, options.rootNamespace, projects.host),

@@ -113,4 +113,26 @@ describe.each(["minimal", "controllers"] as const)("service-style: handlers with
 
     expect(program_).toContain("add a line for each new handler.");
   });
+
+  it("names the validators too where the spec has them", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", {
+      style,
+      "service-style": "handlers",
+    });
+    const [{ outputs, program }] = await tester
+      .compileAndDiagnose(
+        `@service @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-key">) namespace Demo;
+      @route("/a") @get op read(): string;`,
+      )
+      .then(([result]) => [result] as const);
+
+    const setup = getFile(outputs, "DemoApiExtensions.cs");
+    expect(setup).toContain("Register an implementation of each handler and validator before");
+    expect(setup).toContain("every handler and validator is registered");
+    expect(setup).toContain("A handler or validator is missing.");
+    const host = (
+      await program.host.readFile(resolvePath(program.projectRoot, "server", "Demo.Api/Program.cs"))
+    ).text;
+    expect(host).toContain("add a line for each new handler and validator.");
+  });
 });
