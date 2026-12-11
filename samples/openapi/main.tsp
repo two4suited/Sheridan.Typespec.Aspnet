@@ -334,6 +334,37 @@ interface Pets {
   move(@body move: MergePatchUpdate<Move>): void;
 }
 
+// Models told apart by a property, held by a merge patch beside a property of the same type.
+@discriminator("kind")
+model Animal {
+  kind: string;
+  name?: string;
+}
+
+model Lion extends Animal {
+  kind: "lion";
+  mane?: boolean;
+}
+
+model Zebra extends Animal {
+  kind: "zebra";
+  stripes?: int32;
+}
+
+model Zoo {
+  star?: Animal;
+  other?: Animal;
+  herd?: Animal[];
+  @minValue(1) age?: int32;
+  years?: int32;
+}
+
+@route("/zoos")
+interface Zoos {
+  @patch(#{ implicitOptionality: false })
+  change(@body body: MergePatchUpdate<Zoo>): void;
+}
+
 // An enum with uses that may be null beside uses that may not, which share its schema.
 enum Shade {
   light: "light",

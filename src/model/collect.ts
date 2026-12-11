@@ -32,6 +32,7 @@ import {
   type HttpProperty,
   type HttpService,
 } from "@typespec/http";
+import { getMergePatchSource } from "@typespec/http/experimental/merge-patch";
 import { reportDiagnostic, StateKeys } from "../lib.js";
 import { authorizationResolver, checkAuthorization } from "./authorization.js";
 import {
@@ -394,6 +395,7 @@ function markPatch(
 ): void {
   if (ref.kind === "nullable") return markPatch(program, collector, ref.type, seen);
   if (ref.kind === "record") return markPatch(program, collector, ref.value, seen);
+  if (ref.kind === "array") return markReplaced(program, collector, ref.element, seen);
   if (ref.kind !== "named" || seen.has(ref.id)) return;
   seen.add(ref.id);
   const type = collector.types.get(ref.id);
@@ -427,6 +429,42 @@ function markPatch(
   }
   type.patch = true;
   for (const property of type.properties) markPatch(program, collector, property.type, seen);
+}
+
+/**
+ * Completes what a merge patch replaces whole, such as the models in a list. TypeSpec copies a
+ * model of a hierarchy for the list without the models deriving from it, so they are copied here.
+ */
+function markReplaced(
+  program: Program,
+  collector: TypeCollector,
+  ref: TypeRef,
+  seen: Set<string>,
+): void {
+  if (ref.kind === "nullable") return markReplaced(program, collector, ref.type, seen);
+  if (ref.kind === "record") return markReplaced(program, collector, ref.value, seen);
+  if (ref.kind === "array") return markReplaced(program, collector, ref.element, seen);
+  if (ref.kind !== "named" || seen.has(ref.id)) return;
+  seen.add(ref.id);
+  const type = collector.types.get(ref.id);
+  if (type?.kind === "union") {
+    for (const variant of type.variants) markReplaced(program, collector, variant.type, seen);
+  }
+  if (type?.kind !== "model") return;
+  const source = type.source as Model;
+  if (getMergePatchSource(program, source) !== undefined && collector.isPolymorphic(source)) {
+    if (type.base === undefined) {
+      collector.patchDerived(type, true);
+    } else {
+      reportDiagnostic(program, {
+        code: "unsupported-type",
+        format: { kind: "derived model in a list of a merge-patch body" },
+        target: type.source,
+      });
+      return;
+    }
+  }
+  for (const property of type.properties) markReplaced(program, collector, property.type, seen);
 }
 
 interface BodyContext {

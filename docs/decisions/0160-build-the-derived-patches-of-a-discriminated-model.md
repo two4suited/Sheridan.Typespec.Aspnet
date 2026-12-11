@@ -31,7 +31,7 @@ Chosen option: "Declare each model deriving from the patched base again, as a pa
 
 * Good, because a body of `MergePatchUpdate<Pet>`, or a model holding a `Pet` in one, reads as the `DogMergePatchUpdate` or `CatMergePatchUpdate` its `kind` names.
 * Bad, because the models themselves are still generated for any other use, so a hierarchy has two sets of records.
-* Bad, because a list of the discriminated base inside a patch is replaced whole through a copy that has no derived models, which cannot be read. This was so before, and is tracked in [issue 297](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/297).
+* Bad, because a list of the discriminated base inside a patch is replaced whole through a copy that has no derived models, which cannot be read. This was so before, and is fixed by [ADR 0170](0170-read-lists-and-describe-patches-of-a-discriminated-model.md).
 * Bad, because a model-typed property of a derived model cannot be patched yet.
 
 ### Confirmation
