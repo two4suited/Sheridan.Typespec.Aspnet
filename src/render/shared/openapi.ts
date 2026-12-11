@@ -267,6 +267,18 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                 }
             }
 
+            // MVC lists the types of its formatters, where the spec names the ones it is sent as.
+            else if (described.ContentTypes is { } offered
+                && response.Content is { Count: > 0 } listedBy)
+            {
+                var kept = listedBy.TryGetValue(described.ContentType!, out var firstOne) ? firstOne : listedBy.Values.First();
+                response.Content = offered.ToDictionary(
+                    type => type,
+                    type => listedBy.TryGetValue(type, out var listed)
+                        ? listed
+                        : new OpenApiMediaType { Schema = kept.Schema });
+            }
+
             // MVC says a default response may be sent in several ways, where the spec names one.
             else if (described.ContentType is { } only
                 && response.Content is { Count: > 1 } sentIn
@@ -293,7 +305,15 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                     either.Add(await Schema(other));
                 }
 
-                media.Schema = new OpenApiSchema { AnyOf = either };
+                var any = new OpenApiSchema { AnyOf = either };
+                media.Schema = any;
+                foreach (var name in described.ContentTypes ?? [])
+                {
+                    if (bodies.TryGetValue(name, out var also) && also is OpenApiMediaType shared)
+                    {
+                        shared.Schema = any;
+                    }
+                }
             }
 
             foreach (var header in described.Headers ?? [])

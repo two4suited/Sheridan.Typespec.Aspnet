@@ -93,7 +93,7 @@ Both styles check the same [constraints](/minimal-api/#validation) and answer a 
 
 Each action declares what it answers, which MVC's API explorer reads:
 
-- `[ProducesResponseType]` for each status: with the type and content type of its body, where it has one. A status with several outcomes declares the first.
+- `[ProducesResponseType]` for each status: with the type of its body, where it has one, and every content type it may be sent as. A status with several outcomes declares the first.
 - `[ProducesDefaultResponseType]` for a default response.
 - `[ProducesErrorResponseType(typeof(void))]` on the controller, so that an error without a body is not described as problem details.
 

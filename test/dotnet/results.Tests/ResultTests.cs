@@ -89,6 +89,9 @@ public sealed class OutService : IOutService
     public Task<OutKindsResult> KindsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutKindsResult>(new OutKindsResult.Ok(Sprocket));
 
+    public Task<OutOthersResult> OthersAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<OutOthersResult>(new OutOthersResult.Ok(Sprocket));
+
     public Task<OutLinesResult> LinesAsync(CancellationToken cancellationToken) =>
         Task.FromResult<OutLinesResult>(new OutLinesResult.Ok("a,b"));
 
@@ -760,11 +763,12 @@ public sealed class DocumentedContentTypeTests(DevelopmentServer server) : IClas
     [Theory]
     [InlineData("/out/kinds", "application/json,application/vnd.demo+json")]
     [InlineData("/out/lines", "text/csv,text/plain")]
-    public async Task ListsEveryContentTypeOfAResponse(string path, string expected)
+    [InlineData("/out/others", "application/json,application/vnd.demo+json", "default")]
+    public async Task ListsEveryContentTypeOfAResponse(string path, string expected, string status = "200")
     {
         var document = JsonNode.Parse(await server.Client.GetStringAsync("/openapi/v1.json"))!;
 
-        var content = document["paths"]![path]!["get"]!["responses"]!["200"]!["content"]!.AsObject();
+        var content = document["paths"]![path]!["get"]!["responses"]![status]!["content"]!.AsObject();
 
         Assert.Equal(expected, string.Join(",", content.Select(pair => pair.Key).Order(StringComparer.Ordinal)));
     }

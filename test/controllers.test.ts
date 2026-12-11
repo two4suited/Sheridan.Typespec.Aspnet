@@ -56,6 +56,36 @@ describe("controllers", () => {
     expect(written).toContain("ProducesDefaultResponseTypeAttribute(typeof(global::Demo.Problem))");
   });
 
+  it("documents every content type of a response, and no more for one", async () => {
+    const code = `
+      interface Parts {
+        @get several(): { @header contentType: "application/json" | "application/vnd.demo+json"; @body w: Widget };
+        @route("/one") @get one(): { @header contentType: "application/json"; @body w: Widget };
+      }
+    `;
+
+    const controller = getFile((await emit(code)).outputs, "PartsController.cs");
+    expect(controller).toContain(
+      'ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json", "application/vnd.demo+json")',
+    );
+    expect(controller).toContain(
+      'ProducesResponseTypeAttribute(typeof(global::Demo.Widget), 200, "application/json")]',
+    );
+    const minimal = getFile((await emit(code, "minimal")).outputs, "Documentation/OpenApi.cs");
+    expect(minimal).toBeDefined();
+    const endpoints = Object.entries((await emit(code, "minimal")).outputs)
+      .filter(([path]) => path.endsWith("PartsEndpoints.cs"))
+      .map(([, text]) => text)
+      .join("");
+    expect(endpoints).toContain(
+      'ProducesResponseTypeMetadata(200, typeof(global::Demo.Widget), new string[] { "application/json", "application/vnd.demo+json" })',
+    );
+    expect(endpoints).toContain(
+      'ContentTypes: new string[] { "application/json", "application/vnd.demo+json" }',
+    );
+    expect(endpoints.match(/ContentTypes: new string/g)).toHaveLength(1);
+  });
+
   it("changes no service interface or model", async () => {
     const minimal = (await emit(widgets, "minimal")).outputs;
     const controllers = (await emit(widgets)).outputs;

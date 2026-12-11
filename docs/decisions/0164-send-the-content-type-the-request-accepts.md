@@ -27,12 +27,12 @@ Chosen option: "Choose from the `Accept` header of the request, in a generated h
 * Good, because the content type follows the request, in Minimal APIs and controllers.
 * Good, because a response with one type is unchanged.
 * Bad, because a Minimal API handler of a response with several content types, one of them `application/json`, now returns `JsonHttpResult<T>` where it returned `Ok<T>`, `Created<T>` and the like, so a unit test that asserts the old type no longer matches. This is breaking for such handlers.
-* Good, because the OpenAPI document and `[ProducesResponseType]` name every type of a response (added by [issue 304](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/304)).
+* Bad, because the OpenAPI document and `[ProducesResponseType]` named only the first type of a response. Resolved by [issue 304](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/304): they now name every type.
 * Bad, because a spec offering JSON and XML for one response is still written in one format.
 
 ### Confirmation
 
-`test/dotnet/results.Tests` sends several `Accept` headers to `/out/kinds` and `/out/lines` in all three styles.
+`test/dotnet/results.Tests` sends several `Accept` headers to `/out/kinds` and `/out/lines` in all three styles, and reads the served document for the types of `/out/kinds`, `/out/lines` and the default response of `/out/others`.
 
 ## Pros and Cons of the Options
 
