@@ -9,10 +9,10 @@ The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-s
 
 | Style | Specs generated | Scenarios passed |
 |---|---:|---:|
-| Minimal API | 65 of 67 | 743 of 818 |
-| Controllers | 65 of 67 | 743 of 818 |
+| Minimal API | 67 of 67 | 745 of 818 |
+| Controllers | 67 of 67 | 745 of 818 |
 
-Both styles fail the same scenarios. 806 scenarios are in a spec that generates.
+Both styles fail the same scenarios. 818 scenarios are in a spec that generates.
 
 ## What the test shows
 
@@ -21,14 +21,6 @@ For each spec, the generated server runs with stand-in services that answer each
 - It shows that routes are found, requests are accepted and responses are written as expected.
 - It does not check what your service receives, which Spector's server test does not check either.
 - Credentials are judged by stand-ins that refuse only those a scenario calls invalid.
-
-## Cannot be generated
-
-The emitter reports an [error](/diagnostics/) for these specs, so none of their scenarios run.
-
-| Reason | Specs |
-|---|---|
-| Streams | `streaming/jsonl`, `streaming/sse` |
 
 ## Failing scenarios
 
@@ -49,6 +41,8 @@ These [stay as they are](/decisions/0116-keep-some-answers-the-http-specs-do-not
 | `type/enum/fixed`: an unknown value of a fixed enum | `400` | `500` |
 | `encode/datetime`: a date and time in a response header | `2022-08-26T18:38:00Z` | `2022-08-26T18:38:00.000Z` |
 | `server/versions/versioned`: a version that no parameter typed as the version enum sends | Routes [start with the version](/versioning/) | Routes without it |
+| `streaming/jsonl` and `streaming/sse`: `receive`, `named`, `retrieve` and `without-envelope` | Compact JSON, and a newline after the last line of JSON Lines | The bytes of the scenario's own mock, as `{"desc": "one"}`, with a space, and no last newline. Spector compares them as they are |
+| `streaming/sse`: `id`, `invalid-id`, `retry`, `invalid-retry` and `reconnect` | Events with no `id:` or `retry:`, which a typed event does not carry | Events with them |
 | `type/property/optionality`: `getDefault` of an optional literal property | The literal, as a literal is preset | `{}` |
 | `payload/json-merge-patch`: `null` for a property of a hand-written patch model that does not allow it | `400` | `null` accepted. Write the body as `MergePatchUpdate<T>`, or add `\| null` |
 

@@ -82,6 +82,10 @@ export function actionResultWriter(
       type,
       expression: `new global::${rootNamespace}.Responses.BytesActionResult(${code}, ${body}, ${chosen ?? stringLiteral(contentType)})`,
     }),
+    stream: ({ code }, write, contentType) => ({
+      type,
+      expression: `new global::${rootNamespace}.Streams.StreamActionResult(${code}, ${stringLiteral(contentType)}, ${write})`,
+    }),
   };
   const respond = responseWriter(program, model, rootNamespace, headers, maker, shapes);
 

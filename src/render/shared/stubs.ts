@@ -170,6 +170,13 @@ export function renderStubs(
       } else if (member.name === "Body" && content.body?.kind === "file") {
         if (member.optional) continue;
         value = `new global::${options.rootNamespace}.FileContent(new global::System.IO.MemoryStream(global::System.Text.Encoding.UTF8.GetBytes("Sample file.")))`;
+      } else if (member.name === "Body" && content.body?.kind === "stream") {
+        // A stream that gives nothing, which ends at once.
+        const item = member.type.replace(
+          /^global::System\.Collections\.Generic\.IAsyncEnumerable<(.*)>$/,
+          "$1",
+        );
+        value = `global::System.Linq.AsyncEnumerable.Empty<${item}>()`;
       } else if (member.name === "Body" && body) {
         // A body that may be left out is, unless there is an example of it.
         if (member.optional && !found.body) continue;

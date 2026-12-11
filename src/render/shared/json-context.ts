@@ -128,6 +128,12 @@ export function renderJsonContext(
   const parameter = (item: ParameterModel) => maybe(item.type, item.optional);
   /** A body, and the type that holds it when its values are encoded. */
   const body = (item: BodyModel) => {
+    // The values of a stream are written one by one, each with its own type information.
+    if (item.kind === "stream") {
+      if (item.element) visit(item.element);
+      for (const event of item.events ?? []) if (event.type) visit(event.type);
+      return;
+    }
     if (item.kind !== "single") return;
     let declared = visit(item.type);
     if (!declared) return;

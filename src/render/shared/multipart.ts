@@ -109,6 +109,7 @@ export function renderParts(
     if (wire === undefined) return refuse("unnamed part in a multipart body");
     if (part.headers.length > 0) return refuse(`headers of the part "${wire}"`);
     if (part.body.kind === "multipart") return refuse(`multipart body inside the part "${wire}"`);
+    if (part.body.kind === "stream") return refuse(`stream in the part "${wire}"`);
     const required = !part.optional;
     const name = stringLiteral(wire);
     const at = `${index}`;

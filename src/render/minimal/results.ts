@@ -100,6 +100,10 @@ export function resultWriter(
         expression: `${typed}.Json<${held}>(${body}, contentType: ${chosen ?? stringLiteral(contentType ?? "application/json")}, statusCode: ${code})`,
       };
     },
+    stream: ({ code }, write, contentType) => ({
+      type: `global::${rootNamespace}.Streams.StreamHttpResult`,
+      expression: `new global::${rootNamespace}.Streams.StreamHttpResult(${code}, ${stringLiteral(contentType)}, ${write})`,
+    }),
     text: ({ code }, text, contentType, chosen) => ({
       type: `${results}.ContentHttpResult`,
       expression: `${typed}.Text(${text}, ${chosen ?? stringLiteral(contentType)}, global::System.Text.Encoding.UTF8, ${code})`,

@@ -226,7 +226,39 @@ export interface BodyEncodingModel {
 export type BodyModel =
   | { kind: "single"; type: TypeRef; contentTypes: string[]; encoded?: BodyEncodingModel }
   | { kind: "file"; isText: boolean; contentTypes: string[] }
-  | { kind: "multipart"; parts: PartModel[]; contentTypes: string[] };
+  | { kind: "multipart"; parts: PartModel[]; contentTypes: string[] }
+  | StreamBody;
+
+/** A case of a stream of server-sent events, which an `@events` union lists. */
+export interface EventModel {
+  /** The name of the union's case, which is the `event:` of the SSE message. None is "message". */
+  name: string | undefined;
+  /** What the data holds, when it is a value. A string that is a case of its own has none. */
+  type?: TypeRef;
+  /** The text that a case of a literal sends as its data. */
+  text?: string;
+  /** How the data is written: `application/json` or `text/plain`. */
+  contentType: string;
+  /** True when the client should disconnect after the event. */
+  terminal: boolean;
+  /** The property of the case's model that is the data, where one is marked `@data`. */
+  dataProperty?: string;
+  doc?: string;
+}
+
+/** A body of many values, sent one after another: JSON Lines, or server-sent events. */
+export interface StreamBody {
+  kind: "stream";
+  protocol: "jsonl" | "sse";
+  contentTypes: string[];
+  /** The type of each line of JSON Lines. */
+  element?: TypeRef;
+  /** The cases of the events, for server-sent events. */
+  events?: EventModel[];
+  /** The union that lists the events, for server-sent events. */
+  eventsName?: string;
+  source: Type;
+}
 
 export interface ResponseContentModel {
   headers: ParameterModel[];

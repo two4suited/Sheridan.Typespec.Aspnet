@@ -362,6 +362,8 @@ async function publishAndServe(log, host) {
         await ask(port, "/others/entries", post({ kind: "other", value: {} })),
         (r) => r.status === 400,
       ],
+      ["gives a stream of lines", await ask(port, "/others/lines"), (r) => r.status === 200],
+      ["gives a stream of events", await ask(port, "/others/feed"), (r) => r.status === 200],
       [
         "reads the parts of a multipart body",
         await ask(port, "/others/forms", { method: "POST", body: form() }),

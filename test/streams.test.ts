@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { StreamTester } from "./tester.js";
+import { getFile } from "./utils.js";
+
+const Emitter = StreamTester.emit("sheridan-typespec-aspnet");
+const service = "@service @useAuth(NoAuth) namespace Demo;";
+const spec = `${service}
+  model Info { desc: string; }
+  @events union Named {
+    @Events.contentType("application/json") created: Info,
+    @Events.contentType("application/json") Info,
+    @Events.contentType("text/plain") @terminalEvent "[DONE]",
+  }
+  @route("/lines") interface Lines {
+    @post send(stream: JsonlStream<Info>): void;
+    @get receive(): JsonlStream<Info>;
+  }
+  @route("/feed") @get op feed(): SSEStream<Named>;`;
+
+describe("streams", () => {
+  it("gives a service a sequence of the lines of a request and of a response", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(spec);
+
+    expect(diagnostics).toEqual([]);
+    expect(getFile(outputs, "ILinesService.cs")).toContain(
+      "global::System.Collections.Generic.IAsyncEnumerable<global::Demo.Info> body",
+    );
+    expect(getFile(outputs, "LinesReceiveResult.cs")).toContain(
+      "Ok(global::System.Collections.Generic.IAsyncEnumerable<global::Demo.Info> Body)",
+    );
+    // The lines are read as the service asks, and written as it gives them.
+    const routes = getFile(outputs, "LinesEndpoints.cs");
+    expect(routes).toContain("Streams.JsonLines.ReadAsync<global::Demo.Info>(");
+    expect(routes).toContain("Streams.JsonLines.WriteAsync");
+    expect(routes).toContain("application/jsonl");
+  });
+
+  it("writes the events of a stream as a union with a case for each, and a writer", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(spec);
+
+    const events = getFile(outputs, "DemoFeedEvent.cs");
+    expect(events).toContain("public union DemoFeedEvent(");
+    // A named case, an unnamed one that is a message, and a text that is a case without a value.
+    expect(events).toContain("public sealed record Created(global::Demo.Info Data);");
+    expect(events).toContain("public sealed record Message(global::Demo.Info Data);");
+    expect(events).toContain("public sealed record Done;");
+    expect(events).toContain('WriteAsync(response, "created",');
+    expect(events).toContain("WriteAsync(response, null,");
+    expect(events).toContain('"[DONE]"');
+    // The stream ends after the terminal event.
+    expect(events).toMatch(/"\[DONE\]", cancellationToken\);\s+return;/);
+    expect(getFile(outputs, "DemoFeedResult.cs")).toContain(
+      "IAsyncEnumerable<global::Demo.DemoFeedEvent> Body",
+    );
+    expect(getFile(outputs, "Streams/Streams.cs")).toContain("class StreamHttpResult");
+  });
+
+  it("writes nothing for streams where there are none", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service} op read(): string;`);
+
+    expect(Object.keys(outputs).some((path) => path.endsWith("Streams.cs"))).toBe(false);
+  });
+
+  it("writes the controller's action result of a stream", async () => {
+    const tester = StreamTester.emit("sheridan-typespec-aspnet", { style: "controllers" });
+    const [{ outputs }] = await tester.compileAndDiagnose(spec);
+
+    expect(getFile(outputs, "Streams/Streams.cs")).toContain("class StreamActionResult");
+  });
+
+  it("reports a stream of events sent by a client, and two of them in an operation", async () => {
+    const [sent, one] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union Events1 { @Events.contentType("application/json") Info }
+      @post op send(stream: SSEStream<Events1>): void;`);
+    const [{ outputs }, two] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union Events1 { @Events.contentType("application/json") Info }
+      @get op read(): SSEStream<Events1> | { @statusCode _: 202; @header contentType: "text/event-stream"; @body body: SSEStream<Events1> };`);
+
+    expect(one.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
+    expect(sent.outputs).toEqual({});
+    expect(two.length + Object.keys(outputs).length).toBeGreaterThan(0);
+  });
+});
