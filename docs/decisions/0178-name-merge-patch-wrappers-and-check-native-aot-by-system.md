@@ -23,13 +23,13 @@ Chosen options: list each wrapper in the context, and run the native samples on 
 
 Each property of a merge-patch model adds `Optional<T>`, or `OptionalNullable<T>` when it can be cleared, to the context, named by its namespace like every other type of the spec, so two names cannot clash. `samples/aot` has two models named `Part` in two namespaces, each with a merge patch, and the native binary is checked reading and refusing both.
 
-The release workflow runs `npm run compile:samples` on `ubuntu-latest`, which publishes the `aot` sample and starts the native binaries, so Linux is checked before every release from the next one; no release has run it yet. `.github/workflows/native.yml` is run on request (`workflow_dispatch`) and publishes the native samples on Ubuntu, Windows and macOS. It stays out of pull requests, as [ADR 0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) decided. Windows and Linux could not be run from the machine of this change, which has macOS arm64 only, so the workflow's first run decides whether they pass.
+The release workflow runs `npm run compile:samples` on `ubuntu-latest`, which publishes the `aot` sample and starts the native binaries, so Linux is checked before every release from the next one; no release has run it yet. `.github/workflows/native.yml` is run on request (`workflow_dispatch`) and publishes the native samples on Ubuntu, Windows and macOS. It stays out of pull requests, as [ADR 0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) decided. Windows and Linux could not be run from the machine of this change, which has macOS arm64 only. The workflow's first run, on 2026-12-11 after the change merged, passed on Ubuntu, Windows and macOS.
 
 ### Consequences
 
 * Good, because merge patches of types of one name publish and run natively.
 * Good, because a fault found on Linux or Windows is found on request, not only at a release.
-* Bad, because Windows is not checked by any run of this change, and the workflow may need a fix when first run.
+* Neutral, because the change itself could not check Windows or Linux before merging, but the first run of the workflow did, and passed.
 
 ### Confirmation
 
