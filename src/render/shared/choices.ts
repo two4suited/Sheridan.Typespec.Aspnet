@@ -256,6 +256,7 @@ export function renderChoice(
         declaration,
         "",
         discriminatedConverter(
+          serialization,
           converter,
           self,
           cases,
@@ -448,6 +449,7 @@ const integral: Record<string, string> = {
 };
 
 function discriminatedConverter(
+  serialization: string,
   converter: string,
   self: string,
   cases: UnionCase[],
@@ -502,8 +504,8 @@ ${written
 ${
   wrapped
     ? `        writer.WritePropertyName(${stringLiteral(envelopeProperty)});
-        ${json}.JsonSerializer.Serialize(writer, value, options);`
-    : `        var body = ${json}.JsonSerializer.SerializeToElement(value, options);
+        ${serialization}.JsonValues.Write(writer, value, options);`
+    : `        var body = ${serialization}.JsonValues.ToElement(value, options);
         foreach (var member in body.EnumerateObject())
         {
             if (member.Name != ${tagName})
@@ -521,7 +523,7 @@ ${
             : throw new ${json}.JsonException($"Expected an object with \\"{name}\\".");
 
     private static TCase Case<TCase>(${json}.JsonElement element, ${json}.JsonSerializerOptions options) =>
-        ${json}.JsonSerializer.Deserialize<TCase>(element, options)
+        ${serialization}.JsonValues.FromElement<TCase>(element, options)
             ?? throw new ${json}.JsonException("The value of the union is null.");
 }`;
 }

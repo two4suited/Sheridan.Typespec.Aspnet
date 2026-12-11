@@ -66,6 +66,7 @@ export function resultWriter(
   rootNamespace: string,
   headers: HeaderWriter,
   shapes: BodyShapes,
+  aot = false,
 ) {
   const responses = `global::${rootNamespace}.Responses`;
 
@@ -84,6 +85,14 @@ export function resultWriter(
         return {
           type: `${results}.${own}<${held}>`,
           expression: `${typed}.${own}<${held}>(${uri}${body})`,
+        };
+      }
+      // Native AOT needs the type information, which ASP.NET Core's own result takes only from
+      // the options, by reflection.
+      if (aot) {
+        return {
+          type: `${responses}.JsonBodyHttpResult<${held}>`,
+          expression: `new ${responses}.JsonBodyHttpResult<${held}>(${code}, ${body}, ${chosen ?? stringLiteral(contentType ?? "application/json")})`,
         };
       }
       return {

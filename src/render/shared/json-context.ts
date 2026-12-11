@@ -1,4 +1,10 @@
-import type { ApiModel, BodyModel, ParameterModel, TypeRef } from "../../model/types.js";
+import type {
+  ApiModel,
+  BodyModel,
+  ParameterModel,
+  TypeDeclaration,
+  TypeRef,
+} from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
 import { encodedBody } from "./encoded-bodies.js";
@@ -196,4 +202,41 @@ export function renderJsonContext(
     "}",
   ];
   return csharpFile(`${options.rootNamespace}.Serialization`, lines.join("\n"));
+}
+
+/**
+ * Keeps the properties of every model for the checks of what lists, dictionaries and unions hold,
+ * which read them by reflection, so that Native AOT does not leave them out.
+ */
+export function renderModelsKept(
+  model: ApiModel,
+  names: Names,
+  options: Pick<ResolvedOptions, "rootNamespace">,
+): string {
+  const keep = "global::System.Diagnostics.CodeAnalysis";
+  /** True when the model has a property of its own or through its bases. */
+  const holdsProperties = (type: TypeDeclaration | undefined): boolean =>
+    type?.kind === "model" &&
+    (type.properties.length > 0 ||
+      (type.base !== undefined && holdsProperties(model.types.get(type.base))));
+  const lines = [...model.types.values()]
+    // The trimmer reports a type that has none to keep.
+    .filter((type) => type.kind === "model" && holdsProperties(type))
+    .map((type) => names.types.get(type.id)!)
+    .map(
+      (name) =>
+        `    [${keep}.DynamicDependency(${keep}.DynamicallyAccessedMemberTypes.PublicProperties, typeof(global::${name.namespace}.${name.name}))]`,
+    )
+    .sort();
+  const body = [
+    "/// <summary>Keeps the properties of the models, which a check reads by reflection.</summary>",
+    "internal static class ModelsKept",
+    "{",
+    ...lines,
+    "    internal static void Keep()",
+    "    {",
+    "    }",
+    "}",
+  ];
+  return csharpFile(`${options.rootNamespace}.Validation`, body.join("\n"));
 }

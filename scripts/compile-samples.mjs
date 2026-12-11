@@ -41,6 +41,11 @@ function run(log, command, args, env = {}) {
   });
 }
 
+// Samples served with `aot: true`: the first is published, started and checked in detail; the
+// others are published and started, as MVC is not supported, so only without controllers.
+const nativeSamples = ["aot", "auth", "binding", "files", "models", "unions", "versioning"];
+const native = (sample) => nativeSamples.includes(sample);
+
 const samples = readdirSync(join(root, "samples"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
@@ -162,11 +167,8 @@ async function ask(port, path, init) {
   return { status: response.status, body };
 }
 
-/**
- * Publishes the host with Native AOT, starts the native binary, and checks what it answers: the
- * routes, the constraints and the errors, as the server of a spec with `aot: true` must.
- */
-async function publishAndServe(log, host) {
+/** Publishes the host with Native AOT. */
+async function publishNative(log, host) {
   const [api] = readdirSync(host).filter((name) => name.endsWith(".Api"));
   const out = join(host, "published");
   rmSync(out, { recursive: true, force: true });
@@ -178,6 +180,63 @@ async function publishAndServe(log, host) {
     "-o",
     out,
   ]);
+  return { api, out };
+}
+
+/**
+ * Publishes a host natively and starts the binary: it must answer a request, however it answers,
+ * or for a host that the sample leaves unconfigured stop with the message that says so. A
+ * trimmed part of the generated code would stop it in some other way.
+ */
+async function smokeNative(log, host, mustStopWith) {
+  const { api, out } = await publishNative(log, host);
+  const port = await freePort();
+  const server = spawn(join(out, api), ["--urls", `http://127.0.0.1:${port}`], {
+    cwd: out,
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: "Development" },
+  });
+  const output = [];
+  let spawnError;
+  let exited = false;
+  server.on("error", (error) => (spawnError = error));
+  // Closed, and not only exited, so that all that it wrote has been read.
+  const done = new Promise((resolve) => server.on("close", resolve));
+  server.on("exit", () => (exited = true));
+  for (const stream of [server.stdout, server.stderr])
+    stream.on("data", (data) => output.push(data));
+  try {
+    let answered = false;
+    for (let attempt = 0; attempt < 75 && !answered && !exited && !spawnError; attempt++) {
+      try {
+        await ask(port, "/");
+        answered = true;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
+    if (exited) await done;
+    const text = Buffer.concat(output).toString();
+    if (spawnError) throw spawnError;
+    const fine = mustStopWith
+      ? exited && mustStopWith.test(text)
+      : answered && !/Unhandled exception/.test(text);
+    if (!fine) {
+      log.push(text);
+      throw new Error("The native binary did not behave as the sample expects.");
+    }
+    log.push(`The native binary of ${api} ${mustStopWith ? "stopped as expected" : "answered"}.\n`);
+  } finally {
+    server.kill();
+    if (!exited) await done;
+  }
+}
+
+/**
+ * Publishes the host with Native AOT, starts the native binary, and checks what it answers: the
+ * routes, the constraints and the errors, as the server of a spec with `aot: true` must.
+ */
+async function publishAndServe(log, host) {
+  const { api, out } = await publishNative(log, host);
   const port = await freePort();
   const server = spawn(join(out, api), ["--urls", `http://127.0.0.1:${port}`], {
     cwd: out,
@@ -206,7 +265,8 @@ async function publishAndServe(log, host) {
       throw spawnError ?? new Error("The native binary did not answer.");
     }
     const json = { "content-type": "application/json" };
-    const post = (value) => ({ method: "POST", headers: json, body: JSON.stringify(value) });
+    const send = (method, value) => ({ method, headers: json, body: JSON.stringify(value) });
+    const post = (value) => send("POST", value);
     const checks = [
       ["list", await ask(port, "/widgets"), (r) => r.status === 200 && Array.isArray(r.body)],
       [
@@ -244,6 +304,65 @@ async function publishAndServe(log, host) {
         (r) => r.status === 400,
       ],
       [
+        "reads a merge patch that sets and clears",
+        await ask(
+          port,
+          "/widgets/a",
+          send("PATCH", { name: "renamed", tags: null, labels: { x: "y" } }),
+        ),
+        (r) => r.status === 204,
+      ],
+      [
+        "refuses a merge patch that clears what cannot be cleared",
+        await ask(port, "/widgets/a", send("PATCH", { name: null })),
+        (r) => r.status === 400,
+      ],
+      [
+        "reads a list in the query and a header",
+        await ask(port, "/widgets/find?tags=a&tags=b", { headers: { "x-trace": "t" } }),
+        (r) => r.status === 200 && Array.isArray(r.body),
+      ],
+      [
+        "accepts a model held in a dictionary",
+        await ask(port, "/others/bins", post({ parts: { x: { code: "ab" } } })),
+        (r) => r.status === 204,
+      ],
+      [
+        "checks a model held in a dictionary",
+        await ask(port, "/others/bins", post({ parts: { x: { code: "abc" } } })),
+        (r) => r.status === 400 && JSON.stringify(r.body).includes("Parts[x].Code"),
+      ],
+      [
+        "reads a model of a hierarchy by its discriminator",
+        await ask(port, "/others/animals", post({ kind: "cat", name: "tom", lives: 9 })),
+        (r) => r.status === 200 && typeof r.body.kind === "string",
+      ],
+      [
+        "refuses an unknown model of a hierarchy",
+        await ask(port, "/others/animals", post({ kind: "eel", name: "x" })),
+        (r) => r.status === 400,
+      ],
+      [
+        "reads a union of models",
+        await ask(port, "/others/entries", post({ kind: "text", value: { text: "hi" } })),
+        (r) => r.status === 200 && typeof r.body.kind === "string",
+      ],
+      [
+        "refuses an unknown case of a union",
+        await ask(port, "/others/entries", post({ kind: "other", value: {} })),
+        (r) => r.status === 400,
+      ],
+      [
+        "reads and writes a body encoded as seconds",
+        await ask(port, "/others/timeouts", send("PUT", [5, 10])),
+        (r) => r.status === 200 && r.body.every((value) => typeof value === "number"),
+      ],
+      [
+        "refuses a body encoded as seconds that is text",
+        await ask(port, "/others/timeouts", send("PUT", ["5s"])),
+        (r) => r.status === 400,
+      ],
+      [
         "serves the document",
         await ask(port, "/openapi/v1.json"),
         (r) =>
@@ -275,11 +394,6 @@ const openApiEmitter = [
 ];
 
 async function check(sample, { mocks = false, controllers = false }, log) {
-  // MVC finds controllers by reflection, so the emitter refuses them with `aot`.
-  if (sample === "aot" && controllers) {
-    log.push("Controllers are not supported with aot, which the emitter refuses.\n");
-    return;
-  }
   const folder = `${sample}${mocks ? "-mocks" : ""}${controllers ? "-controllers" : ""}`;
   const output = join(root, "tsp-output/samples", folder);
   const host = join(root, "tsp-output/hosts", folder);
@@ -306,8 +420,11 @@ async function check(sample, { mocks = false, controllers = false }, log) {
       "--option",
       `sheridan-typespec-aspnet.mocks=${mocks}`,
       ...(controllers ? ["--option", "sheridan-typespec-aspnet.style=controllers"] : []),
-      // One sample is served as a native binary.
-      ...(sample === "aot" ? ["--option", "sheridan-typespec-aspnet.aot=true"] : []),
+      // Native samples are served with `aot`, but MVC is not supported by it, and the plain variant
+      // of the others stays as it is by default.
+      ...(native(sample) && !controllers && (sample === "aot" || mocks)
+        ? ["--option", "sheridan-typespec-aspnet.aot=true"]
+        : []),
       // One sample has a handler interface for each operation.
       ...(sample === "handlers"
         ? ["--option", "sheridan-typespec-aspnet.service-style=handlers"]
@@ -359,7 +476,17 @@ async function check(sample, { mocks = false, controllers = false }, log) {
   }
   restore(log, projectFiles);
   // The stubs of a host return no data unless they are mocks, which the checks need.
-  if (sample === "aot" && mocks) await publishAndServe(log, host);
+  if (mocks && !controllers && native(sample)) {
+    if (sample === "aot") await publishAndServe(log, host);
+    else
+      await smokeNative(
+        log,
+        host,
+        sample === "auth"
+          ? /Declare each policy the spec names|no default authentication scheme/
+          : undefined,
+      );
+  }
   if (sample === "services") {
     await run(log, "dotnet", ["test", join(host, solution), "--no-build"]);
   }

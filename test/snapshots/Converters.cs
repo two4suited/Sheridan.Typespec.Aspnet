@@ -13,7 +13,64 @@ using global::System.Linq;
 using global::System.Numerics;
 using global::System.Text.Json;
 using global::System.Text.Json.Serialization;
+using global::System.Text.Json.Serialization.Metadata;
 using global::System.Xml;
+
+/// <summary>
+/// Reads and writes a value through the type information of the options, which Native AOT
+/// needs, as it cannot find how a type is written by reflection.
+/// </summary>
+internal static class JsonValues
+{
+    private static JsonTypeInfo<T> Info<T>(JsonSerializerOptions options) =>
+        (JsonTypeInfo<T>)Info(options, typeof(T));
+
+    /// <summary>The type information of a type, for the options.</summary>
+    public static JsonTypeInfo Info(JsonSerializerOptions options, Type type)
+    {
+        // Options made here have no resolver until a serializer fills it in, which type
+        // information asked for first does not. Under Native AOT reflection is off, and the
+        // context the options hold is enough.
+        if (options.TypeInfoResolver is null && JsonSerializer.IsReflectionEnabledByDefault)
+        {
+            AddReflection(options);
+        }
+
+        return options.GetTypeInfo(type);
+    }
+
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026")]
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050")]
+    private static void AddReflection(JsonSerializerOptions options)
+    {
+        try
+        {
+            options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
+        }
+        catch (InvalidOperationException)
+        {
+            // Another thread used the options first, and the serializer filled in the resolver.
+        }
+    }
+
+    public static T? Read<T>(ref Utf8JsonReader reader, JsonSerializerOptions options) =>
+        JsonSerializer.Deserialize(ref reader, Info<T>(options));
+
+    public static void Write<T>(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, Info<T>(options));
+
+    public static JsonElement ToElement<T>(T value, JsonSerializerOptions options) =>
+        JsonSerializer.SerializeToElement(value, Info<T>(options));
+
+    public static T? FromElement<T>(JsonElement element, JsonSerializerOptions options) =>
+        JsonSerializer.Deserialize(element, Info<T>(options));
+
+    public static string ToText<T>(T value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(value, Info<T>(options));
+
+    public static T? FromText<T>(string json, JsonSerializerOptions options) =>
+        JsonSerializer.Deserialize(json, Info<T>(options));
+}
 
 internal static class Converting
 {
@@ -309,7 +366,7 @@ internal static class Delimited
         foreach (var part in text.Split(TDelimiter.Text))
         {
             // Each item is read as the JSON text it would be written as.
-            items.Add(JsonSerializer.Deserialize<TItem>(JsonSerializer.Serialize(part), options)!);
+            items.Add(JsonValues.FromText<TItem>(JsonValues.ToText(part, options), options)!);
         }
 
         return items;
@@ -322,7 +379,7 @@ internal static class Delimited
             TDelimiter.Text,
             value.Select(item =>
             {
-                var element = JsonSerializer.SerializeToElement(item, options);
+                var element = JsonValues.ToElement(item, options);
                 return element.ValueKind == JsonValueKind.String
                     ? element.GetString()
                     : element.GetRawText();
@@ -533,7 +590,7 @@ public sealed class NullableReferenceItemConverter<T, TConverter> : JsonConverte
 /// A body that is not a model, whose values are written by the converter of their encoding.
 /// <typeparamref name="TWire"/> only tells the OpenAPI document the type that is sent.
 /// </summary>
-[JsonConverter(typeof(EncodedBodyFactory))]
+[JsonConverter(typeof(EncodedBodyConverter<,,>))]
 public sealed class EncodedBody<T, TConverter, TWire>(T value) : IOptionalValue
     where TConverter : JsonConverter, new()
 {
@@ -544,30 +601,19 @@ public sealed class EncodedBody<T, TConverter, TWire>(T value) : IOptionalValue
     object? IOptionalValue.BoxedValue => value;
 }
 
-public sealed class EncodedBodyFactory : JsonConverterFactory
-{
-    public override bool CanConvert(Type typeToConvert) =>
-        typeToConvert.IsGenericType &&
-        typeToConvert.GetGenericTypeDefinition() == typeof(EncodedBody<,,>);
-
-    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-        (JsonConverter)Activator.CreateInstance(
-            typeof(EncodedBodyConverter<,,>).MakeGenericType(typeToConvert.GetGenericArguments()))!;
-}
-
 internal sealed class EncodedBodyConverter<T, TConverter, TWire>
     : JsonConverter<EncodedBody<T, TConverter, TWire>>
     where TConverter : JsonConverter, new()
 {
     public override EncodedBody<T, TConverter, TWire> Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        new(JsonSerializer.Deserialize<T>(ref reader, AdditionalJson.With<TConverter>.Options)!);
+        new(JsonValues.Read<T>(ref reader, AdditionalJson.With<TConverter>.Options)!);
 
     public override void Write(
         Utf8JsonWriter writer,
         EncodedBody<T, TConverter, TWire> value,
         JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, value.Value, AdditionalJson.With<TConverter>.Options);
+        JsonValues.Write(writer, value.Value, AdditionalJson.With<TConverter>.Options);
 }
 
 /// <summary>The settings for additional properties, and for encoded bodies.</summary>
@@ -607,7 +653,7 @@ public sealed class AdditionalValues<T>(
 
     public JsonElement this[string key]
     {
-        get => JsonSerializer.SerializeToElement(values[key], options);
+        get => JsonValues.ToElement(values[key], options);
         set => values[key] = Read(value);
     }
 
@@ -627,7 +673,7 @@ public sealed class AdditionalValues<T>(
         const string expected = "An additional property does not have the expected type.";
         try
         {
-            var value = element.Deserialize<T>(options);
+            var value = JsonValues.FromElement<T>(element, options);
             return value is null && !allowNull ? throw new JsonException(expected) : value!;
         }
         catch (JsonException error)
@@ -802,7 +848,7 @@ public interface IOptionalValue
 }
 
 /// <summary>A merge-patch property that cannot be cleared: absent, or set to a value.</summary>
-[JsonConverter(typeof(OptionalFactory))]
+[JsonConverter(typeof(ValueOptionalConverter<>))]
 public readonly record struct Optional<T> : IOptionalValue
 {
     object? IOptionalValue.BoxedValue => Value;
@@ -822,7 +868,7 @@ public readonly record struct Optional<T> : IOptionalValue
 }
 
 /// <summary>A merge-patch property that can be cleared: absent, set, or set to null.</summary>
-[JsonConverter(typeof(OptionalFactory))]
+[JsonConverter(typeof(ValueOptionalNullableConverter<>))]
 public readonly record struct OptionalNullable<T> : IOptionalValue
 {
     object? IOptionalValue.BoxedValue => Value;
@@ -841,23 +887,6 @@ public readonly record struct OptionalNullable<T> : IOptionalValue
     public static implicit operator OptionalNullable<T>(T value) => new(value);
 }
 
-public sealed class OptionalFactory : JsonConverterFactory
-{
-    public override bool CanConvert(Type typeToConvert) =>
-        typeToConvert.IsGenericType &&
-        (typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>) ||
-            typeToConvert.GetGenericTypeDefinition() == typeof(OptionalNullable<>));
-
-    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
-    {
-        var converter = typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>)
-            ? typeof(ValueOptionalConverter<>)
-            : typeof(ValueOptionalNullableConverter<>);
-        return (JsonConverter)Activator.CreateInstance(
-            converter.MakeGenericType(typeToConvert.GetGenericArguments()))!;
-    }
-}
-
 internal sealed class ValueOptionalConverter<T> : JsonConverter<Optional<T>>
 {
     public override bool HandleNull => true;
@@ -866,11 +895,11 @@ internal sealed class ValueOptionalConverter<T> : JsonConverter<Optional<T>>
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
         reader.TokenType == JsonTokenType.Null
             ? throw new JsonException("This property cannot be set to null.")
-            : new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+            : new(JsonValues.Read<T>(ref reader, options)!);
 
     public override void Write(
         Utf8JsonWriter writer, Optional<T> value, JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, value.Value, options);
+        JsonValues.Write(writer, value.Value, options);
 }
 
 internal sealed class ValueOptionalNullableConverter<T> : JsonConverter<OptionalNullable<T>>
@@ -879,11 +908,11 @@ internal sealed class ValueOptionalNullableConverter<T> : JsonConverter<Optional
 
     public override OptionalNullable<T> Read(
         ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+        new(JsonValues.Read<T>(ref reader, options)!);
 
     public override void Write(
         Utf8JsonWriter writer, OptionalNullable<T> value, JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, value.Value, options);
+        JsonValues.Write(writer, value.Value, options);
 }
 
 /// <summary>An <see cref="Optional{T}"/> whose value has its own wire format.</summary>

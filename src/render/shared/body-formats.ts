@@ -759,7 +759,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
     /// <summary>Writes a value as the XML its shape describes.</summary>
     public static string WriteXml(object? value, Type type, BodyShape shape)
     {
-        var json = JsonSerializer.SerializeToElement(value, type, Written);
+        var json = JsonSerializer.SerializeToElement(value, global::${rootNamespace}.Serialization.JsonValues.Info(Written, type));
         var root = Make(shape.XmlName ?? shape.ItemName ?? "root", shape.XmlNs, json, shape);
         return root.ToString(SaveOptions.DisableFormatting | SaveOptions.OmitDuplicateNamespaces);
     }
