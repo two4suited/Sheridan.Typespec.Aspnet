@@ -328,6 +328,25 @@ async function publishAndServe(log, host) {
         (r) => r.status === 400,
       ],
       [
+        "reads merge patches of two models of one name",
+        await ask(
+          port,
+          "/widgets/a/holder",
+          send("PATCH", { part: { code: "ab" }, other: { count: 2, label: "abc" } }),
+        ),
+        (r) => r.status === 204,
+      ],
+      [
+        "reads a merge patch of the model in the other namespace",
+        await ask(port, "/widgets/a/other", send("PATCH", { count: 2 })),
+        (r) => r.status === 204,
+      ],
+      [
+        "checks a merge patch of the model in the other namespace",
+        await ask(port, "/widgets/a/other", send("PATCH", { label: "abcd" })),
+        (r) => r.status === 400,
+      ],
+      [
         "reads a list in the query and a header",
         await ask(port, "/widgets/find?tags=a&tags=b", { headers: { "x-trace": "t" } }),
         (r) => r.status === 200 && Array.isArray(r.body),
