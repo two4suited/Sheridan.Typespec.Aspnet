@@ -139,7 +139,12 @@ function caseNames(
     const different = new Map<string, ResponseContentModel>();
     for (const content of response.contents) {
       const key = JSON.stringify([
-        content.body?.kind === "single" ? content.body.type : content.body?.kind,
+        content.body?.kind === "single"
+          ? content.body.type
+          : content.body?.kind === "stream"
+            ? // Two streams of one status are two cases, as a protocol and what it holds tell them apart.
+              ["stream", content.body.protocol, content.body.element, content.body.events]
+            : content.body?.kind,
         content.bodyOptional ?? false,
         content.headers.map((h) => [h.name, h.wireName, h.type, h.optional]),
       ]);
@@ -235,6 +240,10 @@ export function nameServices(
             eventsType && claim(relative, `${eventsType.name}Writer`, operation.source).name;
           const eventMember = chooser(program, [
             ...recordMembers,
+            // What a union has, and what a case with a value has.
+            "Value",
+            "HasValue",
+            "Data",
             ...(eventsType ? [eventsType.name] : []),
           ]);
           const events =

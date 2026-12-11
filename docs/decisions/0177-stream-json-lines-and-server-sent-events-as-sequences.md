@@ -30,7 +30,7 @@ Chosen option: "`IAsyncEnumerable<T>` for JSON Lines, and a generated union of t
 ### Consequences
 
 * Good, because a service writes `yield return` of typed values and ends when its token is cancelled, and the same code serves both styles.
-* Good, because it works under Native AOT, where the values are written with the type information of the options.
+* Good, because the values are written with the type information of the options, which Native AOT needs. The `aot` sample serves both streams from its native binary, with the empty streams of its stubs: the writing of values was not checked there.
 * Bad, because the events cannot carry an `id` or `retry`, so a client cannot resume a stream, and the scenarios of the HTTP specs that test them are kept as differences.
 * Bad, because the JSON written is compact, and the scenarios that compare the bytes of a stream with the spacing of their own mock (`{"desc": "one"}`) fail, as does a newline after the last value.
 

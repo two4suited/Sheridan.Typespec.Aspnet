@@ -222,7 +222,8 @@ public static class JsonLines
                 throw new BadHttpRequestException("A line is not JSON of the type the stream holds.", error);
             }
 
-            yield return value!;
+            // A line of null is not a value of a type that is not nullable.
+            yield return value ?? throw new BadHttpRequestException("A line of the stream is null.");
         }
     }
 
@@ -258,9 +259,10 @@ public static class ServerSentEvents
             text.Append("event: ").Append(name).Append('\\n');
         }
 
-        foreach (var line in data.Split('\\n'))
+        // A lone carriage return ends a line too, to a client that reads events.
+        foreach (var line in data.ReplaceLineEndings("\\n").Split('\\n'))
         {
-            text.Append("data: ").Append(line.TrimEnd('\\r')).Append('\\n');
+            text.Append("data: ").Append(line).Append('\\n');
         }
 
         text.Append('\\n');

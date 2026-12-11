@@ -76,10 +76,49 @@ describe("streams", () => {
     const [{ outputs }, two] = await Emitter.compileAndDiagnose(`${service}
       model Info { desc: string; }
       @events union Events1 { @Events.contentType("application/json") Info }
-      @get op read(): SSEStream<Events1> | { @statusCode _: 202; @header contentType: "text/event-stream"; @body body: SSEStream<Events1> };`);
+      model Accepted is SSEStream<Events1> { @statusCode _: 202; }
+      @get op read(): SSEStream<Events1> | Accepted;`);
 
     expect(one.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
     expect(sent.outputs).toEqual({});
-    expect(two.length + Object.keys(outputs).length).toBeGreaterThan(0);
+    expect(two.map((d) => d.code)).toContain("sheridan-typespec-aspnet/unsupported-type");
+    expect(outputs).toEqual({});
+  });
+
+  it("keeps the names of a union and of a record from the events of a stream", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union E {
+        @Events.contentType("application/json") value: Info,
+        @Events.contentType("application/json") data: Info,
+      }
+      @get op feed(): SSEStream<E>;`);
+
+    expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const events = getFile(outputs, "DemoFeedEvent.cs");
+    expect(events).toContain("public sealed record Value2(global::Demo.Info Data);");
+    expect(events).toContain("public sealed record Data2(global::Demo.Info Data);");
+  });
+
+  it("makes a case of each protocol of a status", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union E { @Events.contentType("application/json") Info }
+      @get op read(): SSEStream<E> | JsonlStream<Info>;`);
+
+    const result = getFile(outputs, "DemoReadResult.cs");
+    expect(result).toContain("IAsyncEnumerable<global::Demo.DemoReadEvent>");
+    expect(result).toContain("IAsyncEnumerable<global::Demo.Info>");
+  });
+
+  it("does not let a type of the spec hide the namespace of the streams", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      model Streams { x: string; }
+      @route("/a") @get op read(): JsonlStream<Info>;
+      @route("/b") @get op other(): Streams;`);
+
+    expect(Object.keys(outputs).some((path) => path.endsWith("Streams/Streams.cs"))).toBe(true);
+    expect(Object.keys(outputs).some((path) => /\/Streams2?\.cs$/.test(path))).toBe(true);
   });
 });
