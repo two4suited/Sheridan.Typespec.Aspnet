@@ -50,3 +50,13 @@ Hosts are scaffolded once, so the option sets `PublishAot` only on a host it cre
 ## More Information
 
 The spike changed only copies of generated output, under the scratchpad, and no emitter code. The ILCompiler prints `xcode-select: error` on a machine without Xcode, and still links.
+
+## What was built
+
+Step 1 is [issue 320](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/320), steps 2 to 4 are [issue 322](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/322).
+
+* The problem writer, the typed JSON results, the converters of unions and discriminated models, `Optional<T>`, `EncodedBody<…>`, additional properties, delimited lists and the readers of parameters use `JsonValues`, which asks the options for type information. The two converter factories that made generic converters with `MakeGenericType` are gone: the converters are named by attribute, as open generic types.
+* The checks of what lists, dictionaries and unions hold read the properties of models by reflection, so `Validation/ModelsKept.cs` keeps them with `DynamicDependency`, and the native sample shows the check working. Options are bound from configuration by the binding generator.
+* `IsAotCompatible` is set on the generated project. With `aot`, every sample is published without a warning, and `compile:samples` runs the `aot` sample as a native binary with 19 checks, and starts the native binary of the samples of authentication, binding, files, models, unions and versioning.
+* Left: generic merge-patch wrappers named in the context, so that the same name in several namespaces or versions cannot lose the metadata of one; and Linux and Windows.
+

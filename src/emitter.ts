@@ -35,7 +35,7 @@ import { crossSiteProtected, renderCrossSite } from "./render/shared/cross-site.
 import { documentSchemes } from "./render/shared/document-schemes.js";
 import { renderFileContent, renderFiles } from "./render/shared/files.js";
 import { headerWriter } from "./render/shared/headers.js";
-import { renderJsonContext } from "./render/shared/json-context.js";
+import { renderJsonContext, renderModelsKept } from "./render/shared/json-context.js";
 import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
@@ -106,10 +106,19 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       path: "Serialization/JsonSetup.cs",
       content: renderJsonSetup(options.rootNamespace, jsonContext !== undefined),
     },
-    { path: "Validation/Attributes.cs", content: renderValidation(options.rootNamespace) },
+    {
+      path: "Validation/Attributes.cs",
+      content: renderValidation(options.rootNamespace, options.aot),
+    },
     ...declared,
     ...services.files,
   ];
+  if (options.aot) {
+    files.push({
+      path: "Validation/ModelsKept.cs",
+      content: renderModelsKept(model, names, options),
+    });
+  }
   if (jsonContext) {
     files.push({ path: "Serialization/GeneratedJsonContext.cs", content: jsonContext });
   }
@@ -225,7 +234,14 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       }),
     );
   } else {
-    const respond = resultWriter(context.program, model, options.rootNamespace, headers, shapes);
+    const respond = resultWriter(
+      context.program,
+      model,
+      options.rootNamespace,
+      headers,
+      shapes,
+      options.aot,
+    );
     files.push(
       ...renderEndpoints(
         options.rootNamespace,
@@ -256,7 +272,10 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (names.services.length > 0) {
     files.push(
       { path: "Requests/Parameters.cs", content: renderParameters(options.rootNamespace) },
-      { path: "Responses/Results.cs", content: renderResponses(options.rootNamespace) },
+      {
+        path: "Responses/Results.cs",
+        content: renderResponses(options.rootNamespace, options.aot),
+      },
     );
     if (handChecks) {
       files.push({

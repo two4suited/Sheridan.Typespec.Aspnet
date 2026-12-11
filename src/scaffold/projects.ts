@@ -34,7 +34,7 @@ export function generatedProject(
     <!-- Not everything in a spec has a description. -->
     <!-- Code written by the .NET SDK for these types names deprecated ones. -->
     <NoWarn>$(NoWarn);CS1591;CS0612;CS0618</NoWarn>
-${aot ? "    <!-- Routes are built when the project is, not by reflection when the server starts. -->\n    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>\n" : ""}  </PropertyGroup>
+${aot ? "    <!-- Routes are built when the project is, not by reflection when the server starts. -->\n    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>\n    <!-- Options are bound from configuration when the project is built, not by reflection. -->\n    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>\n    <!-- A use of reflection that Native AOT cannot follow is a warning, so an error with warnaserror. -->\n    <IsAotCompatible>true</IsAotCompatible>\n" : ""}  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
 ${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />\n' : ""}  </ItemGroup>

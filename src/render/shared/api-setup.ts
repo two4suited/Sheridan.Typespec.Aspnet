@@ -58,12 +58,16 @@ function jsonProblemWriter(rootNamespace: string, controllers: boolean): string 
                     typeof(global::Microsoft.Extensions.Options.IOptions<
                         global::Microsoft.AspNetCore.Http.ProblemDetailsOptions>))!;
             options.Value.CustomizeProblemDetails?.Invoke(context);
+            // The type information of the options, which Native AOT needs in place of reflection.
+            var json = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                .GetRequiredService<global::Microsoft.Extensions.Options.IOptions<
+                    global::Microsoft.AspNetCore.Http.Json.JsonOptions>>(http.RequestServices)
+                .Value.SerializerOptions;
             return new global::System.Threading.Tasks.ValueTask(
                 global::Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(
                     http.Response,
                     problem,
-                    problem.GetType(),
-                    options: null,
+                    json.GetTypeInfo(problem.GetType()),
                     contentType: "application/problem+json",
                     cancellationToken: http.RequestAborted));
         }

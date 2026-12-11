@@ -800,11 +800,11 @@ export function renderModels(
       ),
       `                var other => throw new ${json}.JsonException($"The type discriminator {other} is not known for ${rootName}."),`,
       "            };",
-      `            return (${rootName}?)${json}.JsonSerializer.Deserialize(element, type, options);`,
+      `            return (${rootName}?)${json}.JsonSerializer.Deserialize(element, ${converters}.JsonValues.Info(options, type));`,
       "        }",
       "",
       `        public override void Write(${json}.Utf8JsonWriter writer, ${rootName} value, ${json}.JsonSerializerOptions options)`,
-      `            => ${json}.JsonSerializer.Serialize(writer, value, value.GetType(), options);`,
+      `            => ${json}.JsonSerializer.Serialize(writer, value, ${converters}.JsonValues.Info(options, value.GetType()));`,
       "    }",
     ];
   }

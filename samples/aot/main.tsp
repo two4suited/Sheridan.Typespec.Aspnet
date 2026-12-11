@@ -29,6 +29,48 @@ model Problem {
   message: string;
 }
 
+// What a native binary must read and write by other means than reflection.
+model Part {
+  @maxLength(2) code: string;
+}
+
+model Bin {
+  parts: Record<Part>;
+}
+
+@discriminator("kind")
+model Animal {
+  kind: string;
+  name: string;
+}
+
+model Cat extends Animal {
+  kind: "cat";
+  lives: int32;
+}
+
+model Dog extends Animal {
+  kind: "dog";
+  bark?: string;
+}
+
+model Text {
+  text: string;
+}
+
+model Number {
+  number: int32;
+}
+
+@discriminated
+union Entry {
+  text: Text,
+  number: Number,
+}
+
+@encode("seconds", int32)
+scalar Seconds extends duration;
+
 @route("/widgets")
 interface Widgets {
   @get list(@query @minValue(1) limit?: int32 = 10): Widget[];
@@ -44,4 +86,37 @@ interface Widgets {
     @statusCode _: 201;
     @body body: Widget;
   };
+
+  /** A merge patch, whose properties are absent, set or cleared. */
+  @patch(#{ implicitOptionality: false })
+  @route("/{id}")
+  change(@path id: string, @body patch: MergePatchUpdate<Widget>): void;
+
+  /** A list in the query, a header, and a value that is read from the path. */
+  @route("/find")
+  @get
+  find(@query tags?: string[], @header("x-trace") trace?: string): Widget[];
+}
+
+@route("/others")
+interface Others {
+  /** A model held in a dictionary, which the checks of a constraint must reach. */
+  @route("/bins")
+  @post
+  bin(@body bin: Bin): void;
+
+  /** A hierarchy told apart by a property. */
+  @route("/animals")
+  @post
+  animal(@body animal: Animal): Animal;
+
+  /** A union of models. */
+  @route("/entries")
+  @post
+  entry(@body entry: Entry): Entry;
+
+  /** A body whose values are written as seconds. */
+  @route("/timeouts")
+  @put
+  timeouts(@body timeouts: Seconds[]): Seconds[];
 }

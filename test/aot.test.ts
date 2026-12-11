@@ -76,6 +76,50 @@ describe("aot", () => {
     expect(await host("Demo.Api/Demo.Api.csproj")).toContain("<PublishAot>true</PublishAot>");
   });
 
+  it("makes what Native AOT cannot follow a warning, and binds options at build time", async () => {
+    const { outputs } = await compile({ aot: true });
+
+    const project = getFile(outputs, "Demo.Generated.csproj");
+    expect(project).toContain("<IsAotCompatible>true</IsAotCompatible>");
+    expect(project).toContain(
+      "<EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>",
+    );
+  });
+
+  it("keeps the properties of the models that a check reads", async () => {
+    const { outputs } = await compile(
+      { aot: true },
+      `@service @useAuth(NoAuth) namespace Demo;
+        model Widget { @maxLength(2) code: string; }
+        model Empty {}
+        model Child extends Widget {}
+        @route("/a") @post op a(@body w: Widget): void;
+        @route("/b") @post op b(@body e: Empty): void;
+        @route("/c") @post op c(@body c: Child): void;`,
+    );
+
+    const kept = getFile(outputs, "Validation/ModelsKept.cs");
+    expect(kept).toContain("typeof(global::Demo.Widget)");
+    expect(kept).toContain("typeof(global::Demo.Child)");
+    // The trimmer warns of a type with nothing to keep.
+    expect(kept).not.toContain("typeof(global::Demo.Empty)");
+    expect(getFile(outputs, "Validation/Attributes.cs")).toContain("ModelsKept.Keep();");
+  });
+
+  it("writes results and problems with the type information of the options", async () => {
+    const { outputs } = await compile({ aot: true });
+    const none = await compile({});
+
+    expect(getFile(outputs, "Responses/Results.cs")).toContain("class JsonBodyHttpResult<T>");
+    expect(getFile(outputs, "DemoApiExtensions.cs")).toContain(
+      "json.GetTypeInfo(problem.GetType())",
+    );
+    // Nothing else is generated for it by default.
+    expect(getFile(none.outputs, "Responses/Results.cs")).not.toContain("JsonBodyHttpResult");
+    expect(Object.keys(none.outputs).some((path) => path.endsWith("ModelsKept.cs"))).toBe(false);
+    expect(getFile(none.outputs, "Validation/Attributes.cs")).not.toContain("ModelsKept");
+  });
+
   it("names two types of one name apart", async () => {
     const { outputs } = await compile(
       { aot: true },
