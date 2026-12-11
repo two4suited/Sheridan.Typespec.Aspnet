@@ -169,3 +169,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0163](0163-keep-the-plain-404-for-an-unknown-version.md) | Keep the plain 404 for an unknown version | accepted |
 | [0164](0164-send-the-content-type-the-request-accepts.md) | Send the content type the request accepts | accepted |
 | [0165](0165-keep-the-differences-the-mvc-host-brings-to-controllers.md) | Keep the differences the MVC host brings to controllers | accepted |
+| [0166](0166-keep-the-structural-differences-of-the-served-openapi-document.md) | Keep the structural differences of the served OpenAPI document | accepted |
