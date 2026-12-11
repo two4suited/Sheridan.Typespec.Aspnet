@@ -105,7 +105,7 @@ With the `openapi` option, on by default, the server serves the same [document](
 
 ## Differences between the styles
 
-Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host, and is [not covered by the compatibility policy](/compatibility/):
+Both styles accept the same requests and answer them alike. The same [tests](https://github.com/two4suited/Sheridan.Typespec.Aspnet/tree/main/test/dotnet) run against each. What differs is inside the host, and is [not covered by the compatibility policy](/compatibility/). Each difference was kept on purpose, and the reasons are in [ADR 0165](/decisions/0165-keep-the-differences-the-mvc-host-brings-to-controllers/):
 
 | Difference | In the `controllers` style |
 |---|---|

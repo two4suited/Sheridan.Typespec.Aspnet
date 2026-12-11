@@ -168,3 +168,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0162](0162-report-each-warning-once-for-its-place-in-the-spec.md) | Report each warning once for its place in the spec | accepted |
 | [0163](0163-keep-the-plain-404-for-an-unknown-version.md) | Keep the plain 404 for an unknown version | accepted |
 | [0164](0164-send-the-content-type-the-request-accepts.md) | Send the content type the request accepts | accepted |
+| [0165](0165-keep-the-differences-the-mvc-host-brings-to-controllers.md) | Keep the differences the MVC host brings to controllers | accepted |
