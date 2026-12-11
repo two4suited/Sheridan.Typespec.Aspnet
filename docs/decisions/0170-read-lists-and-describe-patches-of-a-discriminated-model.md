@@ -24,7 +24,7 @@ decision-makers: Brian Sheridan
 
 Chosen option: "Fix all three", because each has a small fix.
 
-1. Each model deriving from the base is copied for the list, as `DogMergePatchUpdateReplaceOnly` with the replace-only base as its base. It is not a patch, so it has the properties a create shows, as TypeSpec's own copy does, and a body needs what a create needs.
+1. Each model deriving from the base is copied for the list, as `DogMergePatchUpdateReplaceOnly` with the replace-only base as its base. It is not a patch, so it has the properties a create shows, as TypeSpec's own copy does, and a body needs what a create needs. A derived model that holds a model or a union of models would hold it as a response does, where TypeSpec copies what the base holds for a create, so it is reported as `unsupported-type`, as is a list of a derived model rather than of the base.
 2. The transformer copies the discriminator, with the other parts of the schema it wraps.
 3. A merge-patch property that holds a plain value, a list or a dictionary has no component of its own, so the constraints of a property stay with it. A property that holds a model, an enum or a union keeps its component, which its cases refer to.
 
@@ -32,6 +32,7 @@ The spec's own document, from `@typespec/openapi3`, names the base of such a hie
 
 ### Consequences
 
+* Bad, because a derived model in a list cannot hold a model or a union of models yet.
 * Good, because a list of a discriminated model in a patch is read, and the document says how its models are told apart.
 * Good, because a constraint belongs to the property that declares it.
 * Bad, because the served document inlines a plain patch property, where it used to refer to a component named `OptionalNullableOf...`, which a client generated from the document may have named. That is a change to the document, which the [compatibility policy](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/website/src/content/docs/compatibility.md) allows.

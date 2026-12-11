@@ -452,12 +452,17 @@ function markReplaced(
   }
   if (type?.kind !== "model") return;
   const source = type.source as Model;
-  if (
-    type.base === undefined &&
-    getMergePatchSource(program, source) !== undefined &&
-    collector.isPolymorphic(source)
-  ) {
-    collector.patchDerived(type, true);
+  if (getMergePatchSource(program, source) !== undefined && collector.isPolymorphic(source)) {
+    if (type.base === undefined) {
+      collector.patchDerived(type, true);
+    } else {
+      reportDiagnostic(program, {
+        code: "unsupported-type",
+        format: { kind: "derived model in a list of a merge-patch body" },
+        target: type.source,
+      });
+      return;
+    }
   }
   for (const property of type.properties) markReplaced(program, collector, property.type, seen);
 }

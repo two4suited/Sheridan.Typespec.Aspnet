@@ -953,7 +953,10 @@ export class TypeCollector {
         properties: original.properties
           .filter((property) => isVisible(this.program, property.source as ModelProperty, shown))
           .map((property) => {
-            if (replaced) return property;
+            if (replaced) {
+              this.#refuseHeldModel(property);
+              return property;
+            }
             // The discriminator names the case, and is not patched.
             if (property.type.kind === "literal" || property.type.kind === "enumMember") {
               return property;
@@ -977,6 +980,32 @@ export class TypeCollector {
     for (const derived of derivedFrom(root.source as Model)) {
       copy(derived, root, [root.name ?? "Patch"]);
     }
+  }
+
+  /**
+   * A derived model in a list holds what it holds in a response, where TypeSpec copies what the
+   * base holds for a create. So a model or union of models it holds is reported.
+   */
+  #refuseHeldModel(property: PropertyModel): void {
+    let type: TypeRef = property.type;
+    while (type.kind === "nullable" || type.kind === "array" || type.kind === "record") {
+      type = type.kind === "array" ? type.element : type.kind === "record" ? type.value : type.type;
+    }
+    if (type.kind !== "named") return;
+    const holdsModel = (declaration: TypeDeclaration | undefined): boolean =>
+      declaration?.kind === "model" ||
+      (declaration?.kind === "union" &&
+        declaration.variants.some(
+          (variant) => variant.type.kind === "named" && holdsModel(this.types.get(variant.type.id)),
+        ));
+    if (!holdsModel(this.types.get(type.id))) return;
+    reportDiagnostic(this.program, {
+      code: "unsupported-type",
+      format: {
+        kind: "property holding a model in a derived model of a list in a merge-patch body",
+      },
+      target: property.source,
+    });
   }
 
   /** True when a property of a derived model can be patched as it stands. */

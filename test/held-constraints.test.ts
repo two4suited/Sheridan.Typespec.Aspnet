@@ -148,6 +148,27 @@ describe("constraints on what a property holds", () => {
     expect(cat).not.toContain("OptionalNullable");
   });
 
+  it.each([
+    [
+      'model Collar { size: int32; } model Dog extends Pet { kind: "dog"; collar?: Collar; }',
+      "Pet[]",
+    ],
+    ['model Dog extends Pet { kind: "dog"; }', "Dog[]"],
+  ])(
+    "refuses what a list of a discriminated model in a patch cannot read: %s",
+    async (code, held) => {
+      const { outputs, found } = await emit(`
+      @discriminator("kind") model Pet { kind: string; name?: string; }
+      ${code}
+      model Kennel { pets?: ${held}; }
+      @patch op change(@body patch: MergePatchUpdate<Kennel>): void;
+    `);
+
+      expect(found).toContain("unsupported-type");
+      expect(outputs).toEqual({});
+    },
+  );
+
   it("leaves a null that a model does not name to the JSON reader", async () => {
     const { outputs } = await emit(`
       model Widget { id: string; ...Record<string> }

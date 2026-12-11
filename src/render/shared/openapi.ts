@@ -152,7 +152,8 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
         // A model, an enum or a union has a component, which a property refers to.
         return held.IsArray
             || !held.IsEnum
-                && held.Namespace?.StartsWith(${stringLiteral(rootNamespace)}, StringComparison.Ordinal) != true;
+                && !(held.Namespace == ${stringLiteral(rootNamespace)}
+                    || held.Namespace?.StartsWith(${stringLiteral(rootNamespace + ".")}, StringComparison.Ordinal) == true);
     }
 
     private static async Task Describe(
