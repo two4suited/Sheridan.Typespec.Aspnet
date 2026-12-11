@@ -1,0 +1,49 @@
+---
+status: proposed
+date: 2026-12-11
+decision-makers: Brian Sheridan
+---
+
+# Shape results without C# 15 unions, for .NET 10 LTS
+
+## Context and Problem Statement
+
+The emitter targets `net11.0` and C# 15 only ([plan](../plan.md)): every result is a C# `union` ([ADR 0009](0009-use-union-types-for-service-results.md)). .NET 10 is the long-term support release, and its SDK has C# 14, which has no `union`. [Issue 56](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/56) asks how results can be shaped without unions, how that fits the current target, and what stops the generated code from building on .NET 10.
+
+## What the spike found
+
+The widgets sample, generated as it is, was copied and built with `<TargetFramework>net10.0</TargetFramework>` and the 10.0 packages, using the .NET 11 SDK. Only that sample was tried, and only the library was built: no host ran on a .NET 10 runtime, as the only runtime installed here is 11, and no sample's tests ran.
+
+1. **Unions cannot be parsed.** With the default C# 14 every `public union` is a syntax error. With `LangVersion` `preview` it parses, but the compiler needs `System.Runtime.CompilerServices.UnionAttribute` and `IUnion`, which .NET 11 holds and .NET 10 lacks. Declaring them would still need a C# 15 compiler, so a host on the .NET 10 SDK is no better off.
+2. **A class hierarchy replaces a result without other changes.** `public abstract record R { private protected R() { } public sealed record Ok(...) : R; }` holds the same nested case records as the union. Code that returns `new R.Ok(...)`, builds `Task.FromResult<R>(...)` or matches `R.Ok ok` reads the same. All five results of the widgets sample built this way.
+3. **Exhaustiveness is lost.** The compiler checks that a `switch` over a union names every case, and does not over a hierarchy. The generated `switch` over a result then gets warning `CS8509` (five, in the widgets sample, which fail a build with warnings as errors) and needs a `_ => throw` arm. A developer's own `switch` is no longer checked for a missing case. The `requireExhaustiveResults` check of the samples relies on it.
+4. **Unions of models are used the same way.** `@discriminated` unions and unions of models are `public union` as well ([choices.ts](../../src/render/shared/choices.ts)), with converters and validation that look for `IUnion` (`Validation/Attributes.cs`). Removing those lines made the widgets sample build, but that sample has no such union, so a hierarchy with its own JSON converter was not tried.
+5. **The OpenAPI transformer uses what .NET 11 has.** `Documentation/OpenApi.cs` names `JsonTypeInfoKind.Union` and `UnionCases` of System.Text.Json 11, and `IOpenApiMediaType`, which `Microsoft.AspNetCore.OpenApi` 11 (with Microsoft.OpenApi 3) has and 10 (with Microsoft.OpenApi 2) does not. With the first two removed, the sample built.
+6. **Packages.** The generated project names 11.0 versions of `Microsoft.AspNetCore.OpenApi`, JWT bearer and `Microsoft.Bcl.Cryptography`. The advisory behind [ADR 0171](0171-pin-the-cryptography-package-of-the-jwt-bearer-reference.md) lists 10.0.0 to 10.0.15 as vulnerable, so the version for .NET 10 has to be found.
+
+## Considered Options
+
+* Stay on .NET 11 only
+* Add a `target-framework` option (`net11.0` by default, or `net10.0`) that makes results, and unions of models, class hierarchies, and the transformer and packages follow the target
+* Keep unions on .NET 10, with the missing types declared and `LangVersion` set to `preview`
+
+## Decision Outcome
+
+Not decided: the owner chooses, as it widens the supported targets set in the plan. The recommendation is the second option, in steps that can be released one at a time, each leaving the default as it is:
+
+1. Result hierarchies, selected by the target, with `_ => throw` arms in the generated switches.
+2. A hierarchy with a converter for a union of models, replacing the `IUnion` checks and the `UnionCases` use.
+3. The OpenAPI transformer and the package versions for each target, found with the matching advisories.
+4. A sample run on a .NET 10 runtime in CI, which is not installed here.
+
+The third option is rejected: it keeps a C# 15 compiler as a requirement, so it does not serve a developer who builds with the .NET 10 SDK.
+
+### Consequences
+
+* Good, because .NET 10 users could use the emitter, with the result shape of C# 14.
+* Bad, because the compiler no longer checks that every case of a result is handled, in the generated code or in the developer's.
+* Bad, because the transformer and the validation code need a version for each target, and every sample would be built twice.
+
+## More Information
+
+The spike ran the widgets sample only. A decision to go on starts with step 1 and runs every sample for each target.
