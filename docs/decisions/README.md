@@ -177,4 +177,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0171](0171-pin-the-cryptography-package-of-the-jwt-bearer-reference.md) | Pin the cryptography package of the JWT bearer reference | accepted |
 | [0172](0172-authorize-against-a-loaded-object-with-an-injected-authorizer.md) | Authorize against a loaded object with an injected authorizer | accepted |
 | [0173](0173-generate-a-handler-interface-for-each-operation.md) | Generate a handler interface for each operation | accepted |
-| [0174](0174-shape-results-without-csharp-unions-for-net-10.md) | Shape results without C# 15 unions, for .NET 10 LTS | accepted |
+| [0174](0174-stay-on-net-11-and-csharp-15-only.md) | Stay on .NET 11 and C# 15 only | accepted |
