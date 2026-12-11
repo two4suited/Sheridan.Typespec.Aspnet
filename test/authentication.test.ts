@@ -30,6 +30,9 @@ describe("authentication", () => {
     expect(getFile(outputs, "Demo.Generated.csproj")).toContain(
       "Microsoft.AspNetCore.Authentication.JwtBearer",
     );
+    expect(getFile(outputs, "Demo.Generated.csproj")).toContain(
+      'Microsoft.Bcl.Cryptography" Version="11.0.1"',
+    );
   });
 
   it.each([
@@ -51,6 +54,7 @@ describe("authentication", () => {
     expect(setup).toContain(`I${name}Validator`);
     expect(setup).not.toContain("RequireConfiguration");
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("Microsoft.Bcl.Cryptography");
   });
 
   it("has a host judge the credentials of another HTTP scheme", async () => {
@@ -233,6 +237,7 @@ describe("authentication", () => {
     expect(Object.keys(outputs).join()).not.toContain("Authentication");
     expect(getFile(outputs, "DemoApiExtensions.cs")).not.toContain("AddGeneratedAuthentication");
     expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("JwtBearer");
+    expect(getFile(outputs, "Demo.Generated.csproj")).not.toContain("Microsoft.Bcl.Cryptography");
   });
 
   it.each([

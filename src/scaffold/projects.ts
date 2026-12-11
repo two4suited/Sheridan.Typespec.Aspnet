@@ -36,7 +36,7 @@ export function generatedProject(
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />\n' : ""}  </ItemGroup>
+${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />\n' : ""}  </ItemGroup>
 </Project>
 `,
   };
