@@ -98,6 +98,11 @@ export function renderApiSetup(
     openapi?: boolean;
     /** True when the spec has schemes the generated code sets up. */
     authentication?: boolean;
+    /**
+     * What the host registers, for the words of a message: "service", or with `service-style:
+     * handlers` "handler", and "handler and validator" where the spec has validators too.
+     */
+    noun?: string;
     /** True when a scheme must be configured before the host can start. */
     configuration?: boolean;
     /** True when operations have policies. */
@@ -258,14 +263,14 @@ export function renderApiSetup(
       ].join("\n") + "\n"
     : controllers;
   const summary = `    /// <summary>
-    /// Maps the routes of the API, after checking that every service is registered.
+    /// Maps the routes of the API, after checking that every ${endpoints.noun ?? "service"} is registered.
     /// </summary>`;
   const isService = "global::Microsoft.Extensions.DependencyInjection.IServiceProviderIsService";
   const application = "global::Microsoft.AspNetCore.Builder.WebApplication";
   const services = "global::Microsoft.Extensions.DependencyInjection.IServiceCollection";
   const map = hasServices
     ? `${summary}
-    /// <exception cref="global::System.InvalidOperationException">A service is missing.</exception>
+    /// <exception cref="global::System.InvalidOperationException">A ${endpoints.noun === "handler and validator" ? "handler or validator" : (endpoints.noun ?? "service")} is missing.</exception>
     public static ${application} Map${api}Api(
         this ${application} app)
     {
@@ -301,7 +306,7 @@ ${required
         if (missing.Count > 0)
         {
             throw new global::System.InvalidOperationException(
-                "Register an implementation of each service before building the app:\\n"
+                "Register an implementation of each ${endpoints.noun ?? "service"} before building the app:\\n"
                 + string.Join("\\n", missing));
         }
     }`
