@@ -33,7 +33,7 @@ The samples of authentication, binding, files, models, unions and versioning are
 
 ## Limits
 
-- Native AOT has been checked on macOS arm64 only. Neither Linux nor Windows has been run yet: the release workflow will publish the native samples on Linux from the next release, and a workflow run on request (`.github/workflows/native.yml`) publishes them on Ubuntu, Windows and macOS ([ADR 0178](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/docs/decisions/0178-name-merge-patch-wrappers-and-check-native-aot-by-system.md)).
+- Native AOT passed on Ubuntu, Windows and macOS in a run of `.github/workflows/native.yml` on 2026-12-11, which publishes the native samples and runs them. It runs on request, not on pull requests, and the release workflow also publishes them on Linux ([ADR 0178](https://github.com/two4suited/Sheridan.Typespec.Aspnet/blob/main/docs/decisions/0178-name-merge-patch-wrappers-and-check-native-aot-by-system.md)).
 - Types of your own, such as the models of a `@useAuth` scheme or a validator, need a `JsonSerializable` entry of your own if they are written as JSON.
 - Controllers are not supported, as above.
 
