@@ -115,7 +115,12 @@ export function responseAttributes(
     // Not the generic attribute, whose type argument cannot say that an item may be null.
     return [
       body
-        ? `${mvc}.ProducesResponseTypeAttribute(typeof(${body.type}), ${key}, ${stringLiteral(body.contentType)})`
+        ? `${mvc}.ProducesResponseTypeAttribute(typeof(${body.type}), ${key}, ${[
+            body.contentType,
+            ...body.contentTypes.filter((t) => t !== body.contentType),
+          ]
+            .map(stringLiteral)
+            .join(", ")})`
         : `${mvc}.ProducesResponseTypeAttribute(${key})`,
     ];
   });

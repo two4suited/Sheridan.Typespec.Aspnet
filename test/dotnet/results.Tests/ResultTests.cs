@@ -753,3 +753,19 @@ public sealed class XmlProblemTests(XmlServer server) : IClassFixture<XmlServer>
     }
 }
 #endif
+
+/// <summary>The served document names every content type a response may be sent as.</summary>
+public sealed class DocumentedContentTypeTests(DevelopmentServer server) : IClassFixture<DevelopmentServer>
+{
+    [Theory]
+    [InlineData("/out/kinds", "application/json,application/vnd.demo+json")]
+    [InlineData("/out/lines", "text/csv,text/plain")]
+    public async Task ListsEveryContentTypeOfAResponse(string path, string expected)
+    {
+        var document = JsonNode.Parse(await server.Client.GetStringAsync("/openapi/v1.json"))!;
+
+        var content = document["paths"]![path]!["get"]!["responses"]!["200"]!["content"]!.AsObject();
+
+        Assert.Equal(expected, string.Join(",", content.Select(pair => pair.Key).Order(StringComparer.Ordinal)));
+    }
+}

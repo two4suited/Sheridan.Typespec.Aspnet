@@ -222,7 +222,7 @@ export interface DocumentedCase {
   key: string;
   found: ResultCase;
   /** The C# type of the body, without the `?` of a reference, and the content type sent. */
-  body?: { type: string; contentType: string };
+  body?: { type: string; contentType: string; contentTypes: string[] };
 }
 
 /** The C# type of a case's body, which `typeof` can name. */
@@ -278,6 +278,8 @@ export function documentedCases(
           contentType:
             content.body!.contentTypes.find((t) => !t.includes("*")) ??
             (content.body!.kind === "file" ? "application/octet-stream" : "application/json"),
+          // Every type the response may be sent as (ADR 0164).
+          contentTypes: offeredTypes(content.body!),
         },
       }),
     });
