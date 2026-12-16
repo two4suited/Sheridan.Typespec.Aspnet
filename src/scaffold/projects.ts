@@ -155,7 +155,7 @@ function testFiles(names: ProjectNames, rootNamespace: string): ProjectFile[] {
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../${item(names.host)}/${item(names.host)}.csproj" />
