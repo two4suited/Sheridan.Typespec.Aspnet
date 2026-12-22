@@ -18,9 +18,12 @@ using Xunit;
 
 namespace Live.Tests;
 
-/// <summary>What the service of the sample sees of the client leaving.</summary>
+/// <summary>What the service of the sample sees of its callers, and of a client leaving.</summary>
 public sealed class Seen
 {
+    /// <summary>True once a request to send lines has reached the service.</summary>
+    public bool Sent { get; set; }
+
     public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,6 +34,7 @@ public sealed class Lines(Seen seen) : ILinesService
     public async Task<LinesSendResult> SendAsync(
         string contentType, IAsyncEnumerable<Info> stream, CancellationToken cancellationToken)
     {
+        seen.Sent = true;
         var count = 0;
         await foreach (var line in stream.WithCancellation(cancellationToken))
         {
@@ -40,6 +44,22 @@ public sealed class Lines(Seen seen) : ILinesService
 
         return new LinesSendResult.Ok(new Count { Lines = count });
     }
+
+    public async Task<LinesCodesResult> CodesAsync(
+        string contentType, IAsyncEnumerable<Code> stream, CancellationToken cancellationToken)
+    {
+        var count = 0;
+        await foreach (var _ in stream.WithCancellation(cancellationToken))
+        {
+            count++;
+        }
+
+        return new LinesCodesResult.Ok(new Count { Lines = count });
+    }
+
+    public Task<LinesEchoResult> EchoAsync(
+        string contentType, IAsyncEnumerable<Info> stream, CancellationToken cancellationToken) =>
+        Task.FromResult<LinesEchoResult>(new LinesEchoResult.Ok(stream));
 
     public Task<LinesReceiveResult> ReceiveAsync(CancellationToken cancellationToken) =>
         Task.FromResult<LinesReceiveResult>(new LinesReceiveResult.Ok(Gives(["one", "two", "three"])));
@@ -203,15 +223,98 @@ public class StreamTests : IAsyncLifetime
         Assert.Contains("\"lines\":3", await response.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task RefusesALineThatIsNotTheType()
+    [Theory]
+    [InlineData("{\"desc\":5}")]
+    [InlineData("null")]
+    [InlineData("  ")]
+    public async Task RefusesALineThatIsNotTheType(string line)
     {
-        var body = new StringContent("{\"desc\":\"a\"}\n{\"desc\":5}", Encoding.UTF8, "application/jsonl");
+        var response = await client.PostAsync("/lines/send", Lined("{\"desc\":\"a\"}\n" + line));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("application/json", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("text/plain", HttpStatusCode.UnsupportedMediaType)]
+    // Without one, the header that the operation requires is missing.
+    [InlineData(null, HttpStatusCode.BadRequest)]
+    public async Task RefusesLinesOfAnotherContentType(string? type, HttpStatusCode expected)
+    {
+        var body = Lined("{\"desc\":\"a\"}");
+        body.Headers.ContentType = type is null ? null : new MediaTypeHeaderValue(type);
 
         var response = await client.PostAsync("/lines/send", body);
 
-        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
+        Assert.False(seen.Sent);
     }
+
+    // The constraints of a line are for the service to check (ADR 0179).
+    [Fact]
+    public async Task DoesNotCheckTheConstraintsOfALine()
+    {
+        var response = await client.PostAsync("/lines/codes", Lined("{\"code\":\"a\"}\n{\"code\":\"abc\"}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"lines\":2", await response.Content.ReadAsStringAsync());
+    }
+
+    // The response has begun by the time the bad line is read, so it is too late for a 400.
+    [Fact]
+    public async Task CutsAnEchoShortAtALineThatIsNotTheType()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/lines/echo")
+        {
+            Content = Lined("{\"desc\":\"a\"}\n{\"desc\":5}\n{\"desc\":\"c\"}"),
+        };
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        using var reader = new StreamReader(stream);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("{\"desc\":\"a\"}", await reader.ReadLineAsync());
+        // Not the end of the stream, which would look to the client as if all had been sent.
+        await Assert.ThrowsAnyAsync<IOException>(() => reader.ReadToEndAsync());
+    }
+
+    // A browser asks before it sends this content type from another site, but the endpoint does not
+    // count on that: a request with a cookie is judged.
+    [Theory]
+    [InlineData("https://other.example.com", "cross-site", true, HttpStatusCode.Forbidden)]
+    [InlineData("https://other.example.com", null, true, HttpStatusCode.Forbidden)]
+    [InlineData("https://other.example.com", "cross-site", false, HttpStatusCode.OK)]
+    [InlineData(null, "same-origin", true, HttpStatusCode.OK)]
+    [InlineData(null, null, true, HttpStatusCode.OK)]
+    public async Task RefusesLinesThatAnotherSiteSendsWithACookie(
+        string? origin, string? site, bool cookie, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/lines/send")
+        {
+            Content = Lined("{\"desc\":\"a\"}"),
+        };
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        if (site is not null)
+        {
+            request.Headers.Add("Sec-Fetch-Site", site);
+        }
+
+        if (cookie)
+        {
+            request.Headers.Add("Cookie", "host-session=1");
+        }
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(expected == HttpStatusCode.OK, seen.Sent);
+    }
+
+    private static StringContent Lined(string lines) => new(lines, Encoding.UTF8, "application/jsonl");
 
     [Fact]
     public async Task WritesTheIdAndRetryOfAnEventAndTakesLastEventIdFromTheClient()
