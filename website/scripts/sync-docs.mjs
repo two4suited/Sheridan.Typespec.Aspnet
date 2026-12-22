@@ -71,6 +71,24 @@ function rewriteLinks(source, text) {
   });
 }
 
+/**
+ * The status line of a decision record, with the record that replaces it as a link: statuses name
+ * it by link, or by number alone.
+ */
+function statusOf(source, frontMatter) {
+  const status = frontMatter?.match(/^status: (.+)$/m)?.[1].trim();
+  if (!status) throw new Error(`${source} has no status.`);
+  const linked = status.replace(
+    /(superseded (?:in part )?by )(?:ADR )?(\d{4})\b/g,
+    (_, by, number) => {
+      const name = folder("docs/decisions").find((file) => file.startsWith(`${number}-`));
+      if (!name) throw new Error(`${source} is superseded by ${number}, which does not exist.`);
+      return `${by}[${number}](${name})`;
+    },
+  );
+  return rewriteLinks(source, linked);
+}
+
 function write(page, title, body) {
   const path = join(content, `${page}.md`);
   mkdirSync(dirname(path), { recursive: true });
@@ -106,10 +124,9 @@ for (const [source, page] of pages) {
   if (!heading) {
     throw new Error(`${source} has no title.`);
   }
-  const status = frontMatter?.[1].match(/^status: (\S+)$/m)?.[1];
   const number = source.match(/decisions\/(\d{4})-/)?.[1];
   const title = (number ? `${number}: ` : "") + heading[1].replaceAll("`", "");
-  const note = status ? `Status: **${status}**\n\n` : "";
+  const note = number ? `Status: **${statusOf(source, frontMatter?.[1])}**\n\n` : "";
   const content = heading[0] ? body.replace(heading[0], "") : body;
   write(page, title, note + rewriteLinks(source, content));
 }

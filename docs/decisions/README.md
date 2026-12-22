@@ -114,9 +114,9 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | accepted |
 | [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
 | [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
-| [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted |
+| [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted, partly superseded by 0189 |
 | [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | accepted |
-| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | accepted |
+| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | accepted, partly superseded by 0189 |
 | [0114](0114-flatten-unions-of-values.md) | Write the values of nested unions and enums in the union that holds them | accepted |
 | [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | accepted |
 | [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | accepted |
@@ -192,3 +192,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted, partly superseded by 0187 |
 | [0187](0187-release-planned-versions-without-approval.md) | Release planned versions without asking the owner | accepted |
 | [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |
+| [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | accepted |
