@@ -187,3 +187,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0181](0181-pin-microsoft-bcl-cryptography-in-the-test-projects.md) | Pin Microsoft.Bcl.Cryptography in the test projects | accepted |
 | [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | superseded by 0183 |
 | [0183](0183-test-with-typespec-1-19-and-update-its-packages-together.md) | Test with TypeSpec 1.19 and update its packages together by hand | accepted |
+| [0184](0184-triage-issues-with-a-shared-skill.md) | Triage issues with a skill shared by every repository | accepted |

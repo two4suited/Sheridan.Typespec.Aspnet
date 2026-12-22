@@ -103,6 +103,8 @@ npm run build
 
 An open issue planned for a version has that version's label, such as `v1.3.0`. One that is not planned for a version has the `backlog` label; when it is planned, replace the label ([ADR 0146](docs/decisions/0146-label-unplanned-issues-instead-of-a-backlog-milestone.md)).
 
+Each open issue also has one type (`bug`, `enhancement`, `documentation` or `question`) and, unless it is a question, one priority: `priority:high`, `priority:medium` or `priority:low` ([ADR 0184](docs/decisions/0184-triage-issues-with-a-shared-skill.md)). The [`triage-issues` skill](.claude/skills/triage-issues/SKILL.md) says how to choose them. It is a copy: change it in [Sheridan.Skills](https://github.com/two4suited/Sheridan.Skills/blob/main/skills/triage-issues/SKILL.md) first, then copy the file here.
+
 ## Pull requests
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
