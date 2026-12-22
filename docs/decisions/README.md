@@ -171,7 +171,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0165](0165-keep-the-differences-the-mvc-host-brings-to-controllers.md) | Keep the differences the MVC host brings to controllers | accepted |
 | [0166](0166-keep-the-structural-differences-of-the-served-openapi-document.md) | Keep the structural differences of the served OpenAPI document | accepted |
 | [0167](0167-protect-main-with-a-ruleset.md) | Protect main with a ruleset | accepted |
-| [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted |
+| [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted, partly superseded by 0187 |
 | [0169](0169-add-skills-from-sheridan-skills.md) | Add skills from Sheridan.Skills | accepted |
 | [0170](0170-read-lists-and-describe-patches-of-a-discriminated-model.md) | Read lists and describe patches of a discriminated model | accepted |
 | [0171](0171-pin-the-cryptography-package-of-the-jwt-bearer-reference.md) | Pin the cryptography package of the JWT bearer reference | accepted |
@@ -190,3 +190,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0184](0184-triage-issues-with-a-shared-skill.md) | Triage issues with a skill shared by every repository | accepted, partly superseded by 0186 |
 | [0185](0185-order-issues-with-now-next-and-later.md) | Order issues with now, next and later | accepted, partly superseded by 0186 |
 | [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted |
+| [0187](0187-release-a-ready-version-without-asking.md) | Release a ready version without asking | accepted |

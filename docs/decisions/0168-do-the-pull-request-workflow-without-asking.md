@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0187](0187-release-a-ready-version-without-asking.md)
 date: 2026-12-11
 decision-makers: Brian Sheridan
 ---

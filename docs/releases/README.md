@@ -32,7 +32,7 @@ A planned version is ready when every issue with its label is closed. Until `v1.
 
 `v1.2.0` belongs to no milestone: the owner asked for it after [issue 276](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/276). From `v1.3.0`, versions are planned as labels.
 
-While a version is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other release needs the owner's approval too.
+While a version is in progress, nothing is released unless the owner asks for an alpha of its version, such as `v0.3.0-alpha.1` ([ADR 0102](../decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the notes, and says in its description what is breaking. Any other pre-release needs the owner's request too. A stable version is released without asking once it is ready ([ADR 0187](../decisions/0187-release-a-ready-version-without-asking.md)).
 
 When a version is ready:
 
