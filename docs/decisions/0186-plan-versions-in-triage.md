@@ -22,7 +22,8 @@ Chosen option: "`now` issues get the next version, `next` issues the minor versi
 
 * The next version is a patch while everything unreleased and every `now` issue is a fix, documentation or internal, and a minor when one of them adds a feature. Triage asks the owner before planning a major version.
 * A version label replaces `backlog` ([0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md)).
-* A version the owner gave an issue by hand is kept.
+* A version or `backlog` label the owner gave an issue by hand is kept.
+* After a release, the version planned after it becomes the next version, and its issues become `now`.
 * A version label is a plan. A release still needs the owner's approval ([0102](0102-release-alphas-only-when-asked.md)).
 
 This replaces the statements in [0184](0184-triage-issues-with-a-shared-skill.md) and 0185 that the version stays the owner's choice, and extends [0147](0147-plan-releases-with-version-labels.md) to patch versions.
