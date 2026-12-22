@@ -2,19 +2,102 @@ import type { ApiModel, Constraints, HeldConstraint, TypeRef } from "../../model
 import { mapScalar } from "./scalars.js";
 import { stringLiteral } from "./writer.js";
 
-// Syntax JavaScript accepts that the .NET engine rejects or reads differently.
-const javaScriptOnly = /\\u\{|\[\^?\]|\\[pP]\{[^}]*=/;
+/** The names that ECMAScript has for the Unicode categories, by the one .NET knows. */
+const categories: Record<string, string[]> = {
+  C: ["Other"],
+  Cc: ["Control", "cntrl"],
+  Cf: ["Format"],
+  Cn: ["Unassigned"],
+  Co: ["Private_Use"],
+  Cs: ["Surrogate"],
+  L: ["Letter"],
+  Ll: ["Lowercase_Letter"],
+  Lm: ["Modifier_Letter"],
+  Lo: ["Other_Letter"],
+  Lt: ["Titlecase_Letter"],
+  Lu: ["Uppercase_Letter"],
+  M: ["Mark", "Combining_Mark"],
+  Mc: ["Spacing_Mark"],
+  Me: ["Enclosing_Mark"],
+  Mn: ["Nonspacing_Mark"],
+  N: ["Number"],
+  Nd: ["Decimal_Number", "digit"],
+  Nl: ["Letter_Number"],
+  No: ["Other_Number"],
+  P: ["Punctuation", "punct"],
+  Pc: ["Connector_Punctuation"],
+  Pd: ["Dash_Punctuation"],
+  Pe: ["Close_Punctuation"],
+  Pf: ["Final_Punctuation"],
+  Pi: ["Initial_Punctuation"],
+  Po: ["Other_Punctuation"],
+  Ps: ["Open_Punctuation"],
+  S: ["Symbol"],
+  Sc: ["Currency_Symbol"],
+  Sk: ["Modifier_Symbol"],
+  Sm: ["Math_Symbol"],
+  So: ["Other_Symbol"],
+  Z: ["Separator"],
+  Zl: ["Line_Separator"],
+  Zp: ["Paragraph_Separator"],
+  Zs: ["Space_Separator"],
+};
+const categoryOf = new Map(
+  Object.entries(categories).flatMap(([short, names]) =>
+    [short, ...names].map((name): [string, string] => [name, short]),
+  ),
+);
 
-/** Rewrites `$` so that, as in JavaScript, it does not match before a final line break. */
+// An escape with what belongs to it, the start of a named group, or one character.
+const patternToken =
+  /\\[pP]\{[^}]*\}|\\x[\da-fA-F]{2}|\\u[\da-fA-F]{4}|\\c[a-zA-Z]|\\[\s\S]|\(\?<(?![=!])[^>]*>|[\s\S]/g;
+
+/**
+ * The pattern as the .NET engine reads it, or undefined for one that it rejects or reads
+ * otherwise. `$` is rewritten so that, as in JavaScript, it does not match before a final line
+ * break, and a Unicode category is given the short name that .NET knows it by.
+ */
 export function dotNetPattern(pattern: string): string | undefined {
-  if (javaScriptOnly.test(pattern)) return undefined;
+  const tokens = pattern.match(patternToken) ?? [];
+  const category = /^\\[pP]/;
+  // .NET reads a pattern with a category in another mode, which knows fewer escapes.
+  const strict = tokens.some((token) => category.test(token));
   let inClass = false;
-  return pattern.replace(/\\[\s\S]|\[|\]|\$/g, (token) => {
-    if (token === "[") inClass = true;
-    else if (token === "]") inClass = false;
-    else if (token === "$" && !inClass) return "(?![\\s\\S])";
-    return token;
-  });
+  // Where in a range of a class the next character is: "a" may start one, and "a-" awaits its end.
+  let range: "none" | "start" | "end" = "none";
+  let result = "";
+  for (const [index, token] of tokens.entries()) {
+    let written = token;
+    if (category.test(token)) {
+      const name = token.slice(3, -1);
+      // A block, such as `IsGreek`, is .NET's own.
+      const known = token[2] === "{" && (/^Is[A-Z]/.test(name) ? name : categoryOf.get(name));
+      if (!known) return undefined;
+      written = `${token.slice(0, 2)}{${known}}`;
+    } else if (/^\\[xuc]$/.test(token)) return undefined;
+    else if (strict && token === "\\_") written = "_";
+    else if (!inClass && token.startsWith("(?<") && !/^\(\?<\w+>$/.test(token)) return undefined;
+
+    if (!inClass) {
+      if (token === "[") {
+        const next = tokens[index + 1] === "^" ? tokens[index + 2] : tokens[index + 1];
+        if (next === "]") return undefined;
+        inClass = true;
+        range = "none";
+      } else if (token === "$") written = "(?![\\s\\S])";
+    } else if (token === "]") inClass = false;
+    else if (token !== "^" || tokens[index - 1] !== "[") {
+      const set = /^\\[dDwWsSpP]/.test(token);
+      if (range === "end") {
+        // JavaScript reads `[a-\d]` as "a", "-" and the digits, which .NET refuses.
+        if (set) return undefined;
+        range = "none";
+      } else if (token === "-" && range === "start") range = "end";
+      else range = set ? "none" : "start";
+    }
+    result += written;
+  }
+  return result;
 }
 
 /** What a value holds, for deciding which constraints apply. */
@@ -606,6 +689,11 @@ public sealed class PatternAttribute(string pattern)
         catch (RegexMatchTimeoutException)
         {
             return false;
+        }
+        catch (ArgumentException)
+        {
+            // Not a pattern to .NET, so no value can be judged by it, nor is the caller to blame.
+            return true;
         }
     }
 }

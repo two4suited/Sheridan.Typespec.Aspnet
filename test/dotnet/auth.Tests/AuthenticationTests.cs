@@ -19,11 +19,27 @@ using Xunit;
 
 namespace Auth.Tests;
 
-/// <summary>A service that is never reached.</summary>
+/// <summary>A service that implements nothing, but keeps the filter it is given.</summary>
 public class NoItems : DispatchProxy
 {
-    protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+    /// <summary>The filter the service was given last, which only one test sends.</summary>
+    public static string? Filter { get; set; }
+
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        if (method!.Name is "FilteredAsync" or "SizedAsync")
+        {
+            Filter = args![0] switch
+            {
+                null => "null",
+                Dictionary<string, string> pairs =>
+                    string.Join(",", pairs.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}")),
+                var other => other.ToString(),
+            };
+        }
+
         throw new NotImplementedException();
+    }
 }
 
 public class AuthenticationTests

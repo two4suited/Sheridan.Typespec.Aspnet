@@ -164,7 +164,7 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `decimal`, `decimal128`, `numeric` | `decimal` |
 | `string`, `boolean`, `bytes`, `url` | `string`, `bool`, `byte[]`, `Uri` |
 | `plainDate`, `plainTime` | `DateOnly`, `TimeOnly` |
-| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset`, read and written as RFC 3339 with an offset; `utcDateTime` is written in UTC |
+| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset`, read and written as RFC 3339 with an offset; `utcDateTime` is written in UTC. Digits of a fraction beyond the seventh, which .NET cannot hold, are left out |
 | `duration` | `TimeSpan`, as ISO 8601 text by default |
 
 | Encoding | Written as |
@@ -227,11 +227,11 @@ Constraints become attributes on model properties, defined in the generated `Val
 | TypeSpec | Attribute | Notes |
 |---|---|---|
 | `@minLength`, `@maxLength` | `TextLength` | Counts Unicode characters |
-| `@pattern` | `Pattern` | Found anywhere unless anchored; uses the .NET regular expression engine |
+| `@pattern` | `Pattern` | Found anywhere unless anchored; uses the .NET regular expression engine. The long name of a Unicode category, as in `\p{Letter}`, is written as .NET knows it, `\p{L}` |
 | `@format("uuid")`, `@format("email")` | `Uuid`, `Email` | Other formats are not checked |
 | `@minValue`, `@maxValue` and the exclusive forms | `NumberRange` | Limits stay exact |
 | `@minItems`, `@maxItems` | `ItemCount` | |
-| A required string or array | `Required`, allowing empty values | JSON can send null |
+| A required string, array, dictionary or model that the spec does not let be `null` | `Required`, allowing empty values | JSON can send null. One typed `T \| null` only has to be sent |
 
 In both styles `Add<Name>Api()` calls `AddValidation()`, parameters carry the same attributes, and one problem names everything a request breaks ([ADR 0129](decisions/0129-run-hand-checks-in-aspnet-validation.md)). A list parameter carries `SentItemCount`, which counts its items as they were sent. Cookies and bodies read by hand have no parameter to carry an attribute: a class in the endpoint class or controller, derived from `RequestChecks`, reads and checks them while validation runs, and the handler or action checks them again as it reads them.
 
@@ -239,7 +239,7 @@ What a list, dictionary or union holds is checked by the same attributes on the 
 
 A `NoNulls` attribute refuses a `null` item or value, by depth, where the spec allows none and C# could hold one. A depth that cases of a union disagree on is not checked, nor is what a type holding itself holds again. A merge patch keeps the `null` that removes a value from a dictionary, except within a list. Additional properties refuse a `null` of their own as the JSON is read ([ADR 0148](decisions/0148-refuse-null-held-values-with-validation.md)).
 
-The default value of a property is not checked against its constraints. A constraint that cannot be checked, such as a date range, a pattern .NET cannot run, an item count in a union with several cases that are lists, or what a type holding itself holds again, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
+The default value of a property is not checked against its constraints. A constraint that cannot be checked, such as a date range, a pattern .NET cannot run (one with `\p{Emoji}` or another property that is not a category, or with a range ending in a class, as in `[a-\d]`), an item count in a union with several cases that are lists, or what a type holding itself holds again, reports a warning. `Validator.TryValidateObject` needs `validateAllProperties: true` to check more than required properties, and does not look inside nested models. Merge-patch properties are checked only when sent.
 
 ## Request and response shapes
 
@@ -269,7 +269,7 @@ A union or `@discriminator` hierarchy whose models lose properties is copied who
 | `@discriminated` union | A C# `union` with a converter for its envelope |
 | `@discriminator` models | `[JsonPolymorphic]` on the base, which is abstract; each derived record names itself ([ADR 0028](decisions/0028-generate-classifiers-for-ambiguous-unions.md)). A model that none derives from, a template not counting, and that declares or inherits the discriminator, is an ordinary record ([ADR 0117](decisions/0117-read-a-lone-discriminated-model-as-a-plain-one.md)). With more than one discriminator in a hierarchy, each of those models has a nested converter that picks the derived model by its discriminator, and each model writes its values itself ([ADR 0158](decisions/0158-read-nested-discriminators-with-a-converter.md)) |
 
-A parameter typed as a record or model is read as pairs of names and values (`a,1,b,2`; exploded `a=1,b=2`, separated as its style says, and in the query one name for each pair), and the value is built by generated code from the pairs. An exploded path-style list, record or model takes the rest of the route with a catch-all, which ASP.NET Core ranks below a route of single segments. A record's values and a model's properties (read by wire name) are checked on the value built, and the names of a query are matched ignoring case. An operation has one exploded query record or model at most, and an exploded label record or model of values that hold a `.` is refused. OpenAPI says their style and explode: `form` for the query and `simple` for an exploded simple or path-style path ([ADR 0155](decisions/0155-bind-records-and-models-in-parameters.md)).
+A parameter typed as a record or model is read as pairs of names and values (`a,1,b,2`; exploded `a=1,b=2`, separated as its style says, and in the query one name for each pair), and the value is built by generated code from the pairs. An exploded path-style list, record or model takes the rest of the route with a catch-all, which ASP.NET Core ranks below a route of single segments. A record's values and a model's properties (read by wire name) are checked on the value built, and the names of a query are matched ignoring case. An exploded query leaves out what the operation reads otherwise: its other query parameters, and the API keys a caller may sign in with. An operation has one exploded query record or model at most, and an exploded label record or model of values that hold a `.` is refused. OpenAPI says their style and explode: `form` for the query and `simple` for an exploded simple or path-style path ([ADR 0155](decisions/0155-bind-records-and-models-in-parameters.md)).
 
 ASP.NET Core leaves out a cookie holding a bare comma. Every cookie an operation declares is read by a generated helper that refuses such a cookie with 400, instead of letting it count as not sent ([ADR 0149](decisions/0149-refuse-every-declared-cookie-holding-a-comma.md)). A comma sent as `%2C` is read. A cookie that signs a caller in is not a declared parameter, and is read as before.
 

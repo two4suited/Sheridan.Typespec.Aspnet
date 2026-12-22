@@ -6,6 +6,7 @@ import type {
   ApiModel,
   EncodingModel,
   HeldConstraint,
+  OperationModel,
   ParameterModel,
   TypeRef,
 } from "../../model/types.js";
@@ -147,6 +148,24 @@ export function bindingWriter(
   controllers = false,
 ) {
   const parameters = `global::${rootNamespace}.Requests.Parameters`;
+  /** The names in the query of the API keys that a caller may sign in to an operation with. */
+  const queryKeysOf = new Map(
+    model.services.flatMap(({ authSchemes, groups }) => {
+      const names = new Map(
+        authSchemes
+          .filter((scheme) => scheme.type === "apiKey" && scheme.in === "query")
+          .map(({ id, name }) => [id, name ?? ""]),
+      );
+      return groups
+        .flatMap((group) => group.operations)
+        .map((operation): [OperationModel, string[]] => {
+          const found = operation.auth.flatMap(({ requirements }) =>
+            requirements.flatMap(({ scheme }) => names.get(scheme) ?? []),
+          );
+          return [operation, [...new Set(found)]];
+        });
+    }),
+  );
 
   function refuse(what: string, target: Type): undefined {
     reportDiagnostic(program, { code: "unsupported-type", format: { kind: what }, target });
@@ -632,6 +651,20 @@ export function bindingWriter(
     return `${parameters}.Check<${given.type}>(${value}, ${name}, ${list})`;
   }
 
+  /**
+   * The names the API keys of an operation have in the query, which are no part of an exploded
+   * record or model. A model that has a property of that name reads it all the same.
+   */
+  function queryKeys(operation: OperationModel, input: ParameterModel): string[] {
+    const type = bare(input.type);
+    const target = type.kind === "named" ? model.types.get(type.id) : undefined;
+    const own =
+      target?.kind === "model" ? target.properties.map((property) => property.wireName) : [];
+    return (queryKeysOf.get(operation) ?? []).filter(
+      (name) => !own.some((other) => other.toLowerCase() === name.toLowerCase()),
+    );
+  }
+
   /** Reads every input of an operation, naming the handler's own parameters apart from them. */
   return function bind(
     named: OperationName,
@@ -689,6 +722,7 @@ export function bindingWriter(
           .filter((other) => other.in === "query" && other !== input)
           .map((other) => other.wireName),
         ...literalQuery(operation.uriTemplate),
+        ...queryKeys(operation, input),
       ]);
       if (!read) return;
       const bound = constrain(input, read, {

@@ -59,6 +59,26 @@ public class ConstraintTests
         Assert.Equal(["Required"], Invalid<Thing>("""{"required":null}"""));
 
     [Fact]
+    public void AcceptsNullForARequiredValueThatMayBeNull()
+    {
+        Assert.Empty(Invalid<Nullables>("""{"note":null,"list":null,"inner":null}"""));
+        Assert.Equal(["Note"], Invalid<Nullables>("""{"note":"a","list":null,"inner":null}"""));
+        Assert.Throws<JsonException>(() => Invalid<Nullables>("""{"note":null,"list":null}"""));
+    }
+
+    [Theory]
+    [InlineData("abcé", true)]
+    [InlineData("a1", false)]
+    public void ReadsACategoryByItsLongName(string word, bool valid) =>
+        Assert.Equal(
+            valid ? [] : ["Word"],
+            Invalid<Nullables>($"{{\"note\":null,\"list\":null,\"inner\":null,\"word\":\"{word}\"}}"));
+
+    [Fact]
+    public void JudgesNothingByAPatternThatDotNetCannotRead() =>
+        Assert.True(new Validation_Sample.Validation.PatternAttribute("[a-\\d]").IsValid("b"));
+
+    [Fact]
     public void ChecksOnlyWhatAMergePatchSends()
     {
         Assert.Empty(Invalid<ThingMergePatchUpdate>("{}"));

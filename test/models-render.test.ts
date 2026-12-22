@@ -1,5 +1,6 @@
 import { expectDiagnostics } from "@typespec/compiler/testing";
 import { describe, expect, it } from "vitest";
+import { dotNetPattern } from "../dist/src/render/shared/validation.js";
 import { stringLiteral } from "../dist/src/render/shared/writer.js";
 import { EmitterTester, HttpTester } from "./tester.js";
 import { emit, getFile } from "./utils.js";
@@ -463,6 +464,9 @@ describe("model files", () => {
 describe("constraints that cannot be checked", () => {
   it.each([
     '@pattern("[^]") s?: string;',
+    '@pattern("\\\\p{Alphabetic}") s?: string;',
+    '@pattern("\\\\p{Script=Greek}") s?: string;',
+    '@pattern("[a-\\\\d]") s?: string;',
     '@minValue(utcDateTime.fromISO("2020-01-01T00:00:00Z")) d?: utcDateTime;',
     "@maxLength(5) u?: url;",
   ])("warns about %s", async (property) => {
@@ -473,6 +477,56 @@ describe("constraints that cannot be checked", () => {
     expect(diagnostics.map((d) => d.code)).toContain(
       "sheridan-typespec-aspnet/constraint-not-checked",
     );
+  });
+});
+
+describe("dotNetPattern", () => {
+  it.each([
+    ["^\\p{Letter}+$", "^\\p{L}+(?![\\s\\S])"],
+    ["\\P{Uppercase_Letter}", "\\P{Lu}"],
+    ["[\\p{Decimal_Number}\\-\\_]", "[\\p{Nd}\\-_]"],
+    ["\\p{Lu}\\p{IsBasicLatin}", "\\p{Lu}\\p{IsBasicLatin}"],
+    // An escaped backslash before a "p" is no category.
+    ["\\\\p{Letter}", "\\\\p{Letter}"],
+    ["[a-z-\\d]", "[a-z-\\d]"],
+    ["[^-\\d]", "[^-\\d]"],
+    ["[\\w-.]", "[\\w-.]"],
+    ["[$]", "[$]"],
+    ["(?<year>\\d+)(?<!a)(?<=b)", "(?<year>\\d+)(?<!a)(?<=b)"],
+  ])("writes %s as %s", (pattern, expected) => {
+    expect(dotNetPattern(pattern)).toBe(expected);
+  });
+
+  it.each([
+    "\\p{Emoji}",
+    "\\p{Cased_Letter}",
+    "\\p{gc=L}",
+    "\\pL",
+    "\\u{1F600}",
+    "\\x4",
+    "\\c1",
+    "[]",
+    "[^]",
+    "[a-\\d]",
+    "[%-\\p{L}]",
+    "(?<$a>b)",
+  ])("refuses %s", (pattern) => {
+    expect(dotNetPattern(pattern)).toBeUndefined();
+  });
+});
+
+describe("required properties", () => {
+  it("lets one be null only where the spec does", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model Inner { a: string; }
+      model Widget { note: string | null; list: string[] | null; inner: Inner | null; name: string; tags: string[]; }
+      op read(@body body: Widget): void;
+    `);
+
+    const model = getFile(outputs, "Widget.cs");
+    expect(model.match(/Required\(AllowEmptyStrings = true\)/g)).toHaveLength(2);
+    expect(model).toContain("public required string? Note");
+    expect(model).toContain("public required string[]? List");
   });
 });
 

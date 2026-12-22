@@ -104,6 +104,20 @@ public class RoundTripTests
         Assert.Equal(TimeSpan.FromHours(5), read.Local!.Value.Offset);
     }
 
+    [Theory]
+    [InlineData("2026-01-02T03:04:05.123456789Z", 1234567)]
+    [InlineData("2026-01-02T08:04:05.12345678901234567890+05:00", 1234567)]
+    [InlineData("2026-01-02T03:04:05.9999999999Z", 9999999)]
+    [InlineData("2026-01-02T03:04:05.5Z", 5000000)]
+    public void LeavesOutTheDigitsThatDotNetCannotHold(string text, long ticks)
+    {
+        var json = $"{{\"utc\":\"{text}\",\"local\":\"{text}\"}}";
+        var read = JsonSerializer.Deserialize<Dates>(json, Options)!;
+
+        Assert.Equal(Moment.AddTicks(ticks), read.Utc);
+        Assert.Equal(Moment.AddTicks(ticks), read.Local);
+    }
+
     private sealed record Quoted(
         [property: JsonNumberHandling(
             JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -126,6 +140,8 @@ public class RoundTripTests
         { new Iso8601DurationConverter(), typeof(TimeSpan), "\"soon\"" },
         { new UtcDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02T03:04:05\"" },
         { new OffsetDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02\"" },
+        { new UtcDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02T03:04:05.123456789\"" },
+        { new UtcDateTimeConverter(), typeof(DateTimeOffset), "\"2026-01-02T03:04:05.12345678x9Z\"" },
         { new UnixTimestamp32Converter(), typeof(DateTimeOffset), "4102444800" },
         { new StringBooleanConverter(), typeof(bool), "\" TRUE \"" },
         { new Iso8601DurationConverter(), typeof(TimeSpan), "5" },

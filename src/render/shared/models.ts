@@ -336,7 +336,8 @@ export function renderModels(
       property.source,
     );
     found.push(...held.attributes, ...modelsWithin(model, property.type, validation));
-    // JSON can still send null for a reference that C# says is never null.
+    // JSON can still send null for a reference that C# says is never null. One that the spec lets be
+    // null only has to be sent, which C#'s `required` asks.
     const kind = holds(model, property.type);
     const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
     const reference =
@@ -344,7 +345,7 @@ export function renderModels(
       kind === "array" ||
       property.type.kind === "record" ||
       target?.kind === "model";
-    if (required && reference) {
+    if (required && reference && property.type.kind !== "nullable") {
       found.unshift(
         "global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)",
       );
