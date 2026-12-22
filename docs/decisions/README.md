@@ -128,7 +128,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0122](0122-describe-discriminated-unions-with-the-transformer.md) | Describe `@discriminated` unions with the generated transformer | accepted |
 | [0123](0123-send-enveloped-unions-as-json.md) | Send a `@discriminated` union in an envelope as JSON | accepted |
 | [0124](0124-promise-compatibility-from-1-0.md) | Promise compatibility from 1.0 | accepted |
-| [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | accepted |
+| [0125](0125-update-dependencies-with-dependabot.md) | Update dependencies with Dependabot | accepted, partly superseded by 0183 |
 | [0126](0126-keep-the-changelog-as-release-notes.md) | Keep the changelog as release notes | accepted |
 | [0127](0127-skip-v0-6-0.md) | Release M6 as part of 1.0, without a `v0.6.0` | accepted |
 | [0128](0128-keep-test-package-versions-in-one-file.md) | Keep the versions of the test packages in one file | accepted |
@@ -185,4 +185,5 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0179](0179-carry-event-id-and-retry-and-describe-events-in-the-document.md) | Carry the id and retry of an event, describe events in the document, and leave the values of lines unchecked | accepted |
 | [0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted |
 | [0181](0181-pin-microsoft-bcl-cryptography-in-the-test-projects.md) | Pin Microsoft.Bcl.Cryptography in the test projects | accepted |
-| [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | accepted |
+| [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | superseded by 0183 |
+| [0183](0183-test-with-typespec-1-19-and-update-its-packages-together.md) | Test with TypeSpec 1.19 and update its packages together by hand | accepted |

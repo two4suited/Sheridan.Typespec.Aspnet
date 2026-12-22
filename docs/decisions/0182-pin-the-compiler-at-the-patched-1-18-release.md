@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0183](0183-test-with-typespec-1-19-and-update-its-packages-together.md)
 date: 2026-12-22
 decision-makers: Brian Sheridan
 ---
