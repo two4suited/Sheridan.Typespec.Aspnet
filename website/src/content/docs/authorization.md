@@ -61,7 +61,7 @@ An operation that offers `NoAuth` beside other schemes is open to anyone, and si
 
 - `IRequestContext.User` is the signed-in caller when a way in `@useAuth` is met in full, with its scopes. The first one met is used.
 - Otherwise the caller is anonymous: `User.Identity?.IsAuthenticated` is `false`. Wrong or expired credentials are not refused, and neither is a sign-in with another scheme, which your service is not told of.
-- The schemes are tried as the operation is handled, so your own middleware does not see this caller.
+- The schemes are tried as the operation is handled, so your own middleware sees only the caller that your default scheme gives.
 
 ### Tokens
 
