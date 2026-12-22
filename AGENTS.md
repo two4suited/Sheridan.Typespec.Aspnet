@@ -37,7 +37,7 @@ Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every chan
 3. Fix the findings with Claude Sonnet, not Opus (a Sonnet subagent if your session runs another model). **Always post the Opus feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging.
 4. Merge once GitHub reports the pull request able to merge with no failed check, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch, and check the CI run on `main`: fix a failure before merging or releasing anything else.
 
-Do the whole workflow without asking: commit, push, open the pull request, review it, post the findings, fix them and merge. Do not stop to offer or confirm any of these steps. Ask the owner only a question that needs their decision, such as a choice between approaches or a release.
+Do the whole workflow without asking: commit, push, open the pull request, review it, post the findings, fix them and merge. Do not stop to offer or confirm any of these steps. Ask the owner only a question that needs their decision, such as a choice between approaches or a major version.
 
 ## Releases
 
@@ -47,4 +47,4 @@ Follow [the release process](docs/releases/README.md). Pushing a stable version 
 
 A planned version, minor or patch, is a label on its issues, such as `v1.3.0`, not a milestone ([ADR 0147](docs/decisions/0147-plan-releases-with-version-labels.md), [ADR 0186](docs/decisions/0186-plan-versions-in-triage.md)). When the version is ready, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
 
-Do not release after each issue ([ADR 0102](docs/decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the release notes; say in its description what is breaking. Make an alpha only when the owner asks for one, and ask before any other release, such as a beta, release candidate or stable version.
+Do not release after each issue ([ADR 0102](docs/decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the release notes; say in its description what is breaking. Release a planned minor or patch version when it is ready, without asking the owner, and say afterwards what was released. Ask before a major version, and make an alpha or other pre-release only when the owner asks for one ([ADR 0187](docs/decisions/0187-release-planned-versions-without-approval.md)).
