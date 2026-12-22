@@ -20,8 +20,8 @@ A priority label says how bad an issue is ([0184](0184-triage-issues-with-a-shar
 
 Chosen option: "`now`, `next` and `later` labels beside the priority and version labels", because an issue of medium priority can still have to be fixed before the next release.
 
-* `now`: finish it before the next release.
-* `next`: plan it for the release after that.
+* `now`: finish it before the next release. An issue planned for that version is always `now`.
+* `next`: aim to finish it in the release after that.
 * `later`: it can wait.
 * Each open issue has one of them, unless it is a question. The [`triage-issues` skill](../../.claude/skills/triage-issues/SKILL.md) says how to choose.
 * They are advice. An issue keeps its version or `backlog` label, and which version it goes in stays the owner's choice.
@@ -29,7 +29,7 @@ Chosen option: "`now`, `next` and `later` labels beside the priority and version
 ### Consequences
 
 * Good, because the next piece of work can be found with one filter.
-* Bad, because the labels go out of date with each release, so they are looked over again after one.
+* Bad, because the labels go out of date with each release, so they should be looked over again after one.
 
 ## More Information
 
