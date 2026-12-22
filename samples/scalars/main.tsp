@@ -21,6 +21,8 @@ scalar UrlBytes extends bytes;
 @encode(string)
 scalar TextNumber extends int64;
 @encode(string)
+scalar TextByte extends uint8;
+@encode(string)
 scalar TextFlag extends boolean;
 
 model Waits is Seconds[];
@@ -34,6 +36,12 @@ interface Encoded {
   @route("/dates") @put dates(@body body: (HttpDate | null)[]): (HttpDate | null)[];
   @route("/bytes") @put byteList(@body body: UrlBytes[]): UrlBytes[];
   @route("/numbers") @put numbers(@body body: TextNumber[]): TextNumber[];
+  // Numbers from 0 to 255 are numbers in a list too, where bytes are text.
+  @route("/small") @put small(@body body: uint8[]): uint8[];
+  @route("/grid") @put grid(@body body: uint8[][]): uint8[][];
+  @route("/small-map") @put smallMap(@body body: Record<uint8[]>): Record<uint8[]>;
+  @route("/small-text") @put smallText(@body body: TextByte[]): TextByte[];
+  @route("/blobs") @put blobs(@body body: bytes[]): bytes[];
   @route("/flags") @put flags(@body body: Record<TextFlag>): Record<TextFlag>;
   // A single value is text or raw bytes unless the content type says otherwise.
   @route("/one") @put one(

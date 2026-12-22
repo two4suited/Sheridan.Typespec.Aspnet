@@ -13,7 +13,7 @@ import type {
 import type { Names } from "../../naming/names.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isJson, isXml, type BodyShapes } from "./body-formats.js";
-import { canEncode, encodedBody } from "./encoded-bodies.js";
+import { canEncode, encodedBody, valueOptions } from "./encoded-bodies.js";
 import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
@@ -765,9 +765,10 @@ export function bindingWriter(
           /^global::System\.Collections\.Generic\.IAsyncEnumerable<(.*)>$/,
           "$1",
         );
+        const options = valueOptions(model, rootNamespace, body.element!, item);
         found.bodyType = "typeof(string)";
         found.values.push(
-          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${named.cancellation})`,
+          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${options}, ${named.cancellation})`,
         );
         found.accepts = body.contentTypes;
       }

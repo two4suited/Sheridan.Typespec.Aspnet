@@ -45,10 +45,23 @@ namespace Admin {
 |---|---|
 | `A \| B` | Either |
 | `[A, B]` | Both |
-| `A \| NoAuth` | Nothing is needed |
+| `A \| NoAuth` | Nothing is needed. A caller who [signs in with `A`](#optional-sign-in) is known to your service |
 | On an operation or interface | What it declares, in place of what is around it |
 
 Schemes required together that read the same header, query value or cookie, such as `[BearerAuth, BasicAuth]`, which both read `Authorization`, are errors, as leaving one out would ask less than the spec does.
+
+### Optional sign-in
+
+An operation that offers `NoAuth` beside other schemes is open to anyone, and signs in a caller who sends credentials for one of them ([ADR 0188](/decisions/0188-sign-in-callers-where-anyone-may-call/)):
+
+```typespec
+@useAuth(BearerAuth | NoAuth)
+@get op list(): Article[];
+```
+
+- `IRequestContext.User` is the signed-in caller when a way in `@useAuth` is met in full, with its scopes. The first one met is used.
+- Otherwise the caller is anonymous: `User.Identity?.IsAuthenticated` is `false`. Wrong or expired credentials are not refused, and neither is a sign-in with another scheme, which your service is not told of.
+- The schemes are tried as the operation is handled, so your own middleware does not see this caller.
 
 ### Tokens
 

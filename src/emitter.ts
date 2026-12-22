@@ -48,6 +48,7 @@ import { holdsStreams, renderStreams } from "./render/shared/streams.js";
 import { renderParameters, renderResponses } from "./render/shared/parameters.js";
 import { renderHttpRequestContext, renderRequestContext } from "./render/shared/request-context.js";
 import { accessOf, isReserved, policiesOf, renderPolicies } from "./render/shared/policies.js";
+import { offeredSignIns, renderSignIn } from "./render/shared/sign-in.js";
 import { offeredTypes } from "./render/shared/responses.js";
 import { renderRequestSelector } from "./render/shared/request-selector.js";
 import { planRoutes } from "./render/shared/routes.js";
@@ -224,6 +225,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     );
   const policies = names.services.length > 0 ? policiesOf(model) : [];
   const policyOf = accessOf(policies);
+  const offers = names.services.length > 0 ? offeredSignIns(model) : [];
+  /** What an operation that anyone may call, but a caller can sign in to, is known by. */
+  const offerOf = new Map(offers.map(({ operation, name }) => [operation, name]));
   const protectedOperations = crossSiteProtected(model);
   const crossSite = names.services.some(({ operations }) =>
     operations.some(({ operation }) => protectedOperations.has(operation)),
@@ -244,6 +248,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
           arms: respond(found, binding.found, binding.context, service.namespace),
           responses: responseAttributes(model, options.rootNamespace, found),
           policy: policyOf(found.operation.operation),
+          offer: offerOf.get(found.operation.operation),
           crossSite: protectedOperations.get(found.operation.operation),
           documentation: documentationOf(service, found, binding),
         };
@@ -271,6 +276,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
             result: respond(found, binding.found, binding.context, service.namespace),
             documentation: documentationOf(service, found, binding),
             policy: policyOf(found.operation.operation),
+            offer: offerOf.get(found.operation.operation),
             crossSite: protectedOperations.get(found.operation.operation),
           };
         },
@@ -420,6 +426,12 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   }
   if (context.program.hasError()) {
     return;
+  }
+  if (policies.length + offers.length > 0) {
+    files.push({
+      path: "Authorization/SignIn.cs",
+      content: renderSignIn(options.rootNamespace, offers, schemes.separable, controllers),
+    });
   }
   if (policies.length > 0) {
     files.push({

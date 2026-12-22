@@ -3,7 +3,7 @@ import { isJson, isXml, type BodyShapes } from "./body-formats.js";
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
-import { canEncode, encodedBody } from "./encoded-bodies.js";
+import { canEncode, encodedBody, valueOptions } from "./encoded-bodies.js";
 import type { HeaderWriter } from "./headers.js";
 import { isReference } from "./references.js";
 import type { ResultCase, ServiceContract } from "./services.js";
@@ -106,9 +106,13 @@ export function responseWriter(
             ? events && `global::${events.namespace}.${events.writer}.WriteAsync`
             : `global::${rootNamespace}.Streams.JsonLines.WriteAsync`;
         if (!write) return undefined;
+        const options =
+          sentBody.protocol === "sse"
+            ? ""
+            : `${valueOptions(model, rootNamespace, sentBody.element!, body.type)}, `;
         result = maker.stream(
           status,
-          `(response, token) => ${write}(response, ${read}, token)`,
+          `(response, token) => ${write}(response, ${read}, ${options}token)`,
           contentType ?? (sentBody.protocol === "sse" ? "text/event-stream" : "application/jsonl"),
         );
       } else if (sentBody.kind === "file") {

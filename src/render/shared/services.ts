@@ -257,7 +257,14 @@ export function renderServices(
       { path: service.file, content: csharpFile(service.namespace, lines.join("\n")) },
       ...operations.map((o) => resultFile(service, o.operation, o.cases)),
       ...operations.flatMap((o) => {
-        const events = renderEvents(program, options.rootNamespace, service, o.operation, typeOf);
+        const events = renderEvents(
+          program,
+          model,
+          options.rootNamespace,
+          service,
+          o.operation,
+          typeOf,
+        );
         return events ? [events] : [];
       }),
       ...operations.flatMap((o) => {

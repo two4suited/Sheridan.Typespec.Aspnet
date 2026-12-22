@@ -4,7 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
-import { canEncode, converterOf } from "./encoded-bodies.js";
+import { byteListConverter, canEncode, converterOf } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import {
   construct,
@@ -188,10 +188,22 @@ export function renderParts(
 
     const many = part.multi;
     const type = many ? `${item}[]` : required ? item : `${item}?`;
+    const bytes =
+      part.body.kind === "single" && how.kind === "json"
+        ? byteListConverter(model, rootNamespace, part.body.type, item)
+        : undefined;
+    // Only the document reads it: it says that the bytes are a list of numbers.
+    const converter =
+      bytes && many
+        ? `global::${rootNamespace}.Serialization.ArrayItemsConverter<${item}, ${bytes}>`
+        : bytes;
     properties.push(
       [
         ...docComment(undefined, "    "),
         `    [global::System.Text.Json.Serialization.JsonPropertyName(${name})]`,
+        ...(converter
+          ? [`    [global::System.Text.Json.Serialization.JsonConverter(typeof(${converter}))]`]
+          : []),
         `    public ${required ? "required " : ""}${type} ${property} { get; init; }${many && !required ? " = [];" : ""}`,
       ].join("\n"),
     );
@@ -224,9 +236,12 @@ export function renderParts(
     reads.push(
       `        var part${at} = await ${helpers}.TextsAsync(form, ${name}, ${required}, ${many}, cancellationToken);`,
     );
+    const settings = bytes
+      ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${bytes}>.Options`
+      : "";
     const read = (text: string) =>
       how.kind === "json"
-        ? `${helpers}.Json<${item}>(${text}, ${name})`
+        ? `${helpers}.Json<${item}>(${text}, ${name}${settings})`
         : `${parameters}.Value<${item}${(how as { converter?: string }).converter ? `, ${(how as { converter?: string }).converter}` : ""}>(${text}, ${(how as { number: boolean }).number}, ${name})`;
     assignments.push(
       many
@@ -382,12 +397,12 @@ internal static class MultipartParts
     }
 
     /// <summary>The value of a part sent as JSON.</summary>
-    public static T Json<T>(string text, string name)
+    public static T Json<T>(string text, string name, JsonSerializerOptions? options = null)
     {
         try
         {
             return global::${rootNamespace}.Serialization.JsonValues.FromText<T>(
-                text, global::${rootNamespace}.Serialization.AdditionalJson.Options)
+                text, options ?? global::${rootNamespace}.Serialization.AdditionalJson.Options)
                 ?? throw new BadHttpRequestException($"The part \\"{name}\\" is not valid.");
         }
         catch (JsonException error)

@@ -690,6 +690,38 @@ ${
             schema.Format = encoded.Format;
         }
 
+        // Bytes that are a list of numbers, which .NET describes as text.
+        if (ByteList(wrapper) is { } bytes)
+        {
+            var patched = held.IsGenericType && held.Name.StartsWith("Optional", StringComparison.Ordinal);
+            var nullable = schema.Type is { } stated && stated.HasFlag(JsonSchemaType.Null)
+                || held.Name == "OptionalNullable\`1";
+            schema.Format = null;
+            DescribeEncoded(schema, patched ? held.GetGenericArguments()[0] : held, bytes, typeof(object));
+            if (nullable)
+            {
+                schema.Type |= JsonSchemaType.Null;
+            }
+        }
+    }
+
+    // The converter of a list of bytes, which may be inside those of the lists and dictionaries
+    // around it, or of a merge-patch.
+    private static Type? ByteList(Type? converter)
+    {
+        while (converter is { IsGenericType: true })
+        {
+            var arguments = converter.GetGenericArguments();
+            if (arguments[0] == typeof(byte)
+                && converter.Name.StartsWith("ArrayItemsConverter", StringComparison.Ordinal))
+            {
+                return converter;
+            }
+
+            converter = arguments[^1];
+        }
+
+        return null;
     }
 
     // A value written by the converter of an encoding, or a list or dictionary of such values.
@@ -703,6 +735,19 @@ ${
             DescribeEncoded(value, type.GetGenericArguments()[1], converter, wire);
             schema.Type = JsonSchemaType.Object;
             schema.AdditionalProperties = value;
+        }
+        else if (type == typeof(byte[]) && converter.Name.StartsWith("ArrayItemsConverter", StringComparison.Ordinal))
+        {
+            // Numbers in a list, and not the text that .NET writes bytes as.
+            var each = converter.GetGenericArguments()[1];
+            var item = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "uint8" };
+            if (each.IsGenericType)
+            {
+                DescribeEncoded(item, typeof(byte), each, wire);
+            }
+
+            schema.Type = JsonSchemaType.Array;
+            schema.Items = item;
         }
         else if (type != typeof(byte[]) && (type.IsArray || definition == typeof(IEnumerable<>)))
         {

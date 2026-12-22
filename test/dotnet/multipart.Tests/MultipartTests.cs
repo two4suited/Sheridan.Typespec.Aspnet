@@ -43,6 +43,7 @@ public sealed class Uploads : IUploadsService
             Notes = [.. notes],
             Optional = parts.Extra ?? "none",
             Checked = $"{parts.Code}/{parts.Level}/{parts.Mode}/{parts.Size}/{parts.Figure}/{parts.Labels?.Length}",
+            Small = parts.Small ?? [],
             Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
         });
     }
@@ -115,6 +116,7 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("hello"), "notes", "n.txt");
             form.Add(new StringContent("x"), "extra");
             form.Add(new StringContent("30"), "wait");
+            form.Add(new StringContent("[1,255]", Encoding.UTF8, "application/json"), "small");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -128,6 +130,7 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal(["n.txt:hello"], summary.Notes);
         Assert.Equal("x", summary.Optional);
         Assert.Equal(30, summary.Waited);
+        Assert.Equal([1, 255], summary.Small);
     }
 
     [Fact]

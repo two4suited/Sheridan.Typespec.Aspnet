@@ -23,6 +23,17 @@ interface Items {
   @get
   byQuery(): string[];
 
+  // Anyone may call these, and one who sends credentials is signed in.
+  @route("/optional")
+  @useAuth(NoAuth | ApiKeyAuth<ApiKeyLocation.header, "x-api-key"> | CookieKey)
+  @get
+  optional(): void;
+
+  @route("/optional-two")
+  @useAuth([QueryKey, CookieKey] | NoAuth)
+  @get
+  optionalTwo(): void;
+
   // Takes every name of the query but the key.
   @route("/filtered")
   @useAuth(QueryKey)

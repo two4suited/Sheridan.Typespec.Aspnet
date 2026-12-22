@@ -65,6 +65,11 @@ interface Lines {
   @post
   echo(stream: JsonlStream<Info>): JsonlStream<Info>;
 
+  /** Gives back lines that are each a list of small numbers. */
+  @route("numbers")
+  @post
+  numbers(stream: JsonlStream<uint8[]>): JsonlStream<uint8[]>;
+
   /** Gives lines. */
   @route("receive")
   @get

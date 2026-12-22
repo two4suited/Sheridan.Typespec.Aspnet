@@ -81,7 +81,7 @@ A body that is a single value, or a list or dictionary of values, is read and wr
 
 An encoding that cannot be generated is reported as [`body-encoding-not-applied`](/diagnostics/).
 
-In JSON, form and XML, a handler declares and returns such a body as `EncodedBody<T, TConverter, TWire>` from the generated `Serialization` namespace, whose `Value` is your type. `@typespec/openapi3` leaves out an encoding written on the `@body` property, which the served document shows.
+In JSON, form and XML, a handler declares and returns such a body as `EncodedBody<T, TConverter, TWire>` from the generated `Serialization` namespace, whose `Value` is your type. So does a body of `uint8` arrays, such as `uint8[]`, which .NET would write as Base64 text instead of a list of numbers. `@typespec/openapi3` leaves out an encoding written on the `@body` property, which the served document shows.
 
 ## Form and XML bodies
 

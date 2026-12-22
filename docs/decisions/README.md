@@ -191,3 +191,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0185](0185-order-issues-with-now-next-and-later.md) | Order issues with now, next and later | accepted, partly superseded by 0186 |
 | [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted, partly superseded by 0187 |
 | [0187](0187-release-planned-versions-without-approval.md) | Release planned versions without asking the owner | accepted |
+| [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |

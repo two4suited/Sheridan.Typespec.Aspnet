@@ -61,6 +61,10 @@ public sealed class Lines(Seen seen) : ILinesService
         string contentType, IAsyncEnumerable<Info> stream, CancellationToken cancellationToken) =>
         Task.FromResult<LinesEchoResult>(new LinesEchoResult.Ok(stream));
 
+    public Task<LinesNumbersResult> NumbersAsync(
+        string contentType, IAsyncEnumerable<byte[]> stream, CancellationToken cancellationToken) =>
+        Task.FromResult<LinesNumbersResult>(new LinesNumbersResult.Ok(stream));
+
     public Task<LinesReceiveResult> ReceiveAsync(CancellationToken cancellationToken) =>
         Task.FromResult<LinesReceiveResult>(new LinesReceiveResult.Ok(Gives(["one", "two", "three"])));
 
@@ -251,6 +255,15 @@ public class StreamTests : IAsyncLifetime
     }
 
     // The constraints of a line are for the service to check (ADR 0179).
+    [Fact]
+    public async Task ReadsAndWritesAListOfSmallNumbersAsNumbers()
+    {
+        using var content = new StringContent("[1,255]\n[]\n", Encoding.UTF8, "application/jsonl");
+        using var response = await client.PostAsync("/lines/numbers", content);
+
+        Assert.Equal("[1,255]\n[]\n", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task DoesNotCheckTheConstraintsOfALine()
     {

@@ -68,6 +68,8 @@ export interface Action {
    * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
    * or none to judge every request.
    */
+  /** The name of the ways to sign in, for an operation that anyone may call but offers some. */
+  offer: string | undefined;
   crossSite: Judged | undefined;
 }
 
@@ -249,7 +251,10 @@ export function renderControllers(
     /** The classes checking what actions do not bind. */
     const checkers: string[][] = [];
     const actions = service.operations.map(({ operation, method }, index) => {
-      const { binding, arms, responses, documentation, policy, crossSite } = handle(service, index);
+      const { binding, arms, responses, documentation, policy, offer, crossSite } = handle(
+        service,
+        index,
+      );
       const own = [...new Set([...tags, ...(operation.tags ?? [])])];
       described.push([handlers[index], metadata(documentation, own)]);
       for (const parameter of binding.parameters) {
@@ -273,6 +278,11 @@ export function renderControllers(
           ? `${authorization}.AllowAnonymousAttribute`
           : `${authorization}.AuthorizeAttribute(Policy = ${stringLiteral(policy)})`,
         ...(crossSite ? [crossSiteAttribute(rootNamespace, crossSite)] : []),
+        ...(offer === undefined
+          ? []
+          : [
+              `global::${rootNamespace}.Authorization.OffersSignInAttribute(${stringLiteral(offer)})`,
+            ]),
         ...(accepts.length ? [`${mvc}.ConsumesAttribute(${list(accepts)})`] : []),
         ...(operation.maxRequestBodySize === undefined
           ? []

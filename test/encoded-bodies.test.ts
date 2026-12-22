@@ -68,6 +68,30 @@ describe.each(styles)("bodies that are not models, in the %s style", (style) => 
     expect(written).toContain(`new ${type}(`);
   });
 
+  it.each([
+    ["uint8[]", "byte[]"],
+    ["(uint8[] | null)[]", "byte[]?[]"],
+    ["Record<Small[][]>", "global::System.Collections.Generic.Dictionary<string, byte[][]>"],
+  ])("reads and writes %s as lists of numbers", async (spec, type) => {
+    const written = await handlers(
+      `scalar Small extends uint8; interface Bodies { @put op r(@body b: ${spec}): ${spec}; }`,
+      style,
+    );
+
+    const numbers = "ArrayItemsConverter<byte, global::Demo.Serialization.ByteConverter>";
+    expect(written).toContain(`new ${held(type, numbers, "byte")}(`);
+  });
+
+  it("leaves bytes, and a list that .NET writes as numbers, as they are", async () => {
+    const spec = "interface Bodies { @put op r(@body b: bytes[]): bytes[]; }";
+    expect(await handlers(spec, style)).not.toContain("EncodedBody");
+    expect(
+      await handlers("interface Bodies { @put op r(@body b: uint8[]): uint8[]; }", style, {
+        "collection-type": "enumerable",
+      }),
+    ).not.toContain("EncodedBody");
+  });
+
   it("holds a list by the collection type that is asked for", async () => {
     const written = await handlers(
       `@encode("seconds", int32) scalar S extends duration; interface Bodies { @get op r(): S[]; }`,
