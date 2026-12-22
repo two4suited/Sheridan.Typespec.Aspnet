@@ -1,4 +1,5 @@
 import { resolvePath } from "@typespec/compiler";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HttpTester } from "./tester.js";
 
@@ -65,6 +66,31 @@ describe("scaffolding", () => {
 
     expect(await host("Acme.Shop.slnx")).toContain("Acme.Shop.Api.Tests.csproj");
     expect(await host("Acme.Shop.Api.Tests/SetupTests.cs")).toContain("AddAcmeShopApi()");
+  });
+
+  // Dependabot raises only the versions of the test projects.
+  it("refers to the package versions the test projects use", async () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    const versions = (text: string) =>
+      Object.fromEntries(
+        [
+          ...text.matchAll(/<Package(?:Reference|Version) Include="([^"]+)" Version="([^"]+)"/g),
+        ].map(([, name, version]) => [name, version]),
+      );
+    const tested = versions(read("dotnet/Directory.Packages.props"));
+
+    const { result, host } = await compile(
+      { "scaffold-tests": true },
+      { "main.tsp": `@useAuth(BearerAuth) ${spec}` },
+    );
+    const generated = versions(result.outputs["Acme.Shop.Generated/Acme.Shop.Generated.csproj"]!);
+    const tests = versions((await host("Acme.Shop.Api.Tests/Acme.Shop.Api.Tests.csproj"))!);
+    const documented = versions(read("../website/src/content/docs/regeneration.md"));
+
+    expect(Object.keys(generated)).toHaveLength(3);
+    expect(Object.keys(tests)).toHaveLength(3);
+    expect(tested).toMatchObject({ ...generated, ...tests });
+    expect(documented).toEqual(generated);
   });
 
   it("leaves a file of the developer as it is", async () => {
