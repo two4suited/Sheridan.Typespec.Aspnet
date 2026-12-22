@@ -120,6 +120,19 @@ public class CredentialTests
     public async Task ReadsAKeyFromTheQuery(string path, string who) =>
         Assert.Equal(who, (await Ask("QueryKey", path)).Who);
 
+    /// <summary>The key is no part of a record or model that takes the names of the query.</summary>
+    [Theory]
+    [InlineData("/items/filtered?a=1&b=2&KEY=right", "a=1,b=2")]
+    [InlineData("/items/filtered?key=right", "null")]
+    [InlineData("/items/sized?key=right", "null")]
+    [InlineData("/items/sized?size=3&key=right", "Sized { Size = 3 }")]
+    public async Task KeepsTheKeyOutOfWhatTakesTheQuery(string path, string expected)
+    {
+        NoItems.Filter = null;
+        await Ask("QueryKey", path);
+        Assert.Equal(expected, NoItems.Filter);
+    }
+
     [Theory]
     [InlineData("session=right", "caller")]
     [InlineData("session=wrong", "refused")]

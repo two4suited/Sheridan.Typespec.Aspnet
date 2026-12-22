@@ -23,6 +23,17 @@ interface Items {
   @get
   byQuery(): string[];
 
+  // Takes every name of the query but the key.
+  @route("/filtered")
+  @useAuth(QueryKey)
+  @get
+  filtered(@query(#{ explode: true }) filter?: Record<string>): void;
+
+  @route("/sized")
+  @useAuth(QueryKey)
+  @get
+  sized(@query(#{ explode: true }) filter?: Sized): void;
+
   @route("/by-cookie")
   @useAuth(CookieKey)
   @get
@@ -101,6 +112,10 @@ interface Items {
   @useAuth(SharedAccessKey)
   @get
   bySharedKey(): string[];
+}
+
+model Sized {
+  size?: int32;
 }
 
 model Item {

@@ -140,6 +140,9 @@ public class MultipartTests : IAsyncLifetime
         Assert.Empty(summary.Tags);
         Assert.Empty(summary.Notes);
         Assert.Equal("none", summary.Optional);
+        // Null, and not the default of the type, for a number and a duration too.
+        Assert.Equal("/////", summary.Checked);
+        Assert.Equal(-1, summary.Waited);
     }
 
     [Theory]

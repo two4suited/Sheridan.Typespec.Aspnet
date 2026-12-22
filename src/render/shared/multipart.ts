@@ -233,7 +233,7 @@ export function renderParts(
         ? `            ${property} = global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(part${at}, text => ${checked(read("text"))})),`
         : required
           ? `            ${property} = ${checked(read(`part${at}[0]`))},`
-          : `            ${property} = part${at}.Length == 0 ? default : ${checked(read(`part${at}[0]`))},`,
+          : `            ${property} = part${at}.Length == 0 ? default(${item}?) : ${checked(read(`part${at}[0]`))},`,
     );
   });
   if (!valid) return undefined;

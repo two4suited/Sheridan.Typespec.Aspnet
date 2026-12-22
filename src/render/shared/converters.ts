@@ -184,13 +184,28 @@ internal static class Rfc3339
     {
         if (reader.TokenType == JsonTokenType.String &&
             DateTimeOffset.TryParseExact(
-                reader.GetString(), Formats, CultureInfo.InvariantCulture,
+                Held(reader.GetString()!), Formats, CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal, out var value))
         {
             return value;
         }
 
         throw new JsonException("Expected an RFC 3339 date and time with an offset.");
+    }
+
+    // RFC 3339 has no limit on the digits of a fraction. Those finer than .NET holds, which is a
+    // ten-millionth of a second, are left out.
+    private static string Held(string text)
+    {
+        const int most = 7;
+        var start = text.IndexOf('.') + 1;
+        var end = start;
+        while (start > 0 && end < text.Length && char.IsAsciiDigit(text[end]))
+        {
+            end++;
+        }
+
+        return end - start > most ? text.Remove(start + most, end - start - most) : text;
     }
 }
 

@@ -36,6 +36,18 @@ model Inner {
   name: string;
 }
 
+// Required, so each is to be sent, though it may be null.
+model Nullables {
+  @minLength(2) note: string | null;
+  list: string[] | null;
+  inner: Inner | null;
+  @pattern("^\\p{Letter}+$") word?: string;
+}
+
+@route("/nullables")
+@post
+op nullables(@body nullables: Nullables): void;
+
 model Owner {
   inner: Inner;
 }
