@@ -185,3 +185,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0179](0179-carry-event-id-and-retry-and-describe-events-in-the-document.md) | Carry the id and retry of an event, describe events in the document, and leave the values of lines unchecked | accepted |
 | [0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted |
 | [0181](0181-pin-microsoft-bcl-cryptography-in-the-test-projects.md) | Pin Microsoft.Bcl.Cryptography in the test projects | accepted |
+| [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | accepted |
