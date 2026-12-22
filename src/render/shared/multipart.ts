@@ -4,7 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
-import { byteListConverter, canEncode, converterOf } from "./encoded-bodies.js";
+import { byteListConverter, canEncode, converterOf, isByte } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import {
   construct,
@@ -121,6 +121,29 @@ export function renderParts(
     return ref.kind === "named" && model.types.get(ref.id)?.kind === "model";
   }
 
+  const converters = `global::${rootNamespace}.Serialization`;
+  /**
+   * The converter of a part's property that holds a list of `uint8`, or undefined for any other.
+   * One on a property reaches no further than one list or dictionary, so each around it has one.
+   */
+  function numberList(ref: TypeRef): string | undefined {
+    if (ref.kind === "nullable") return numberList(ref.type);
+    if (ref.kind !== "array" && ref.kind !== "record") return undefined;
+    const held = ref.kind === "array" ? ref.element : ref.value;
+    if (ref.kind === "array" && isByte(model, held)) return listOf("byte", "ByteConverter");
+    const inner = numberList(held);
+    if (!inner) return undefined;
+    const text = typeOf(held, target, true)!;
+    const value = text.replace(/\?$/, "");
+    const each =
+      value === text ? inner : `${converters}.NullableReferenceItemConverter<${value}, ${inner}>`;
+    return ref.kind === "array"
+      ? `${converters}.ArrayItemsConverter<${text}, ${each}>`
+      : `${converters}.DictionaryValuesConverter<${text}, ${each}>`;
+  }
+  const listOf = (item: string, converter: string) =>
+    `${converters}.ArrayItemsConverter<${item}, ${converter.includes("::") ? converter : `${converters}.${converter}`}>`;
+
   const validation = `global::${rootNamespace}.Validation`;
   /** The checks of a part's value, as for other values, and the constraints no check can make. */
   function checksOf(part: PartModel): string[] {
@@ -193,10 +216,11 @@ export function renderParts(
         ? byteListConverter(model, rootNamespace, part.body.type, item)
         : undefined;
     // Only the document reads it: it says that the bytes are a list of numbers.
-    const converter =
-      bytes && many
-        ? `global::${rootNamespace}.Serialization.ArrayItemsConverter<${item}, ${bytes}>`
-        : bytes;
+    let converter = bytes && part.body.kind === "single" ? numberList(part.body.type) : undefined;
+    if (many && converter) converter = listOf(item, converter);
+    else if (many && item === "byte") {
+      converter = listOf(item, (how.kind === "text" && how.converter) || "ByteConverter");
+    }
     properties.push(
       [
         ...docComment(undefined, "    "),

@@ -94,12 +94,12 @@ export interface Handled {
   documentation: Documentation;
   /** The policy a caller must meet, or nothing when anyone may call. */
   policy: string | undefined;
+  /** The name of the ways to sign in, for an operation that anyone may call but offers some. */
+  offer: string | undefined;
   /**
    * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
    * or none to judge every request.
    */
-  /** The name of the ways to sign in, for an operation that anyone may call but offers some. */
-  offer: string | undefined;
   crossSite: Judged | undefined;
 }
 

@@ -387,6 +387,44 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
         Says("""["light","dark"]""", schemas["OptionalOfShade"]!["enum"]);
     }
 
+    // The comparison above passes over what may be null, so it is asked here.
+    [Fact]
+    public void AllowsNullInAListOfSmallNumbersAsInOtherLists()
+    {
+        var schemas = documents.Served["components"]!["schemas"]!;
+        var numbers = schemas["Numbers"]!["properties"]!;
+        const string List = "\"array\"";
+        const string OrNull = """["null","array"]""";
+
+        Says(List, numbers["small"]!["type"]);
+        foreach (var (small, other) in new[]
+        {
+            ("smallOrNone", "counts"),
+            ("smallMaybe", "countsMaybe"),
+            ("smallMaybeOrNone", "countsMaybeOrNone"),
+        })
+        {
+            Says(OrNull, numbers[small]!["type"]);
+            Says(OrNull, numbers[other]!["type"]);
+        }
+
+        // As the spec has it, where a patch may clear either.
+        var patch = schemas["ChangeMergePatchUpdate"]!["properties"]!;
+        Says(OrNull, patch["small"]!["type"]);
+        Says(OrNull, patch["smallOrNone"]!["type"]);
+
+        var parts = documents.Served["paths"]!["/forms"]!["post"]!["requestBody"]!["content"]!
+            ["multipart/form-data"]!["schema"]!;
+        var form = Resolve(documents.Served, parts)["properties"]!;
+        // Minimal API allows null in an optional part, and MVC does not.
+        Says(form["counts"]!["type"]!.ToJsonString(), form["small"]!["type"]);
+
+        // Nor does the comparison look at the values of a dictionary.
+        const string Numbers = """{"type":"array","items":{"type":"integer","format":"uint8"}}""";
+        Says(Numbers, numbers["smallByName"]!["additionalProperties"]);
+        Says(Numbers, form["byName"]!["additionalProperties"]);
+    }
+
     [Fact]
     public void KeepsSummariesAndDescriptions()
     {

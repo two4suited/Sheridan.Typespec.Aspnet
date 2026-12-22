@@ -180,6 +180,38 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
     }
 
     [Theory]
+    [InlineData("small-xml", "<uint8><uint8>1</uint8><uint8>255</uint8></uint8>")]
+    [InlineData("small-xml", "<uint8 />")]
+    [InlineData("grid-xml", "<root><item><uint8>1</uint8><uint8>2</uint8></item><item /></root>")]
+    [InlineData("small-text-xml", "<TextByte><TextByte>255</TextByte></TextByte>")]
+    public async Task ReadsAndWritesSmallNumbersInXml(string path, string body)
+    {
+        var (status, sent) = await Put(path, body, "application/xml");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(body, sent);
+    }
+
+    [Theory]
+    [InlineData("<uint8><uint8>256</uint8></uint8>")]
+    [InlineData("AQI=")]
+    public async Task RefusesXmlThatIsNotSmallNumbers(string body)
+    {
+        var (status, _) = await Put("small-xml", body, "application/xml");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+    }
+
+    [Fact]
+    public async Task ReadsSmallNumbersFromAForm()
+    {
+        var (status, sent) = await Put("small-form", "a=1&a=255&b=2", Form);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"a":[1,255],"b":[2]}""", sent);
+    }
+
+    [Theory]
     [InlineData("text/seconds", "90")]
     [InlineData("text/date", Date)]
     [InlineData("text/unix", "1767323045")]

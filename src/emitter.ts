@@ -101,7 +101,9 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   );
   const services = renderServices(context.program, model, names, options);
   const declared = renderModels(context.program, model, names, options);
-  const jsonContext = options.aot ? renderJsonContext(model, names, options) : undefined;
+  const jsonContext = options.aot
+    ? renderJsonContext(model, names, services.typeOf, options)
+    : undefined;
   const files = [
     {
       path: "Serialization/Converters.cs",
@@ -209,7 +211,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       ),
     ),
   );
-  const describe = documentationWriter(model, options.rootNamespace, openapi, controllers);
+  const describe = documentationWriter(
+    model,
+    options.rootNamespace,
+    services.typeOf,
+    openapi,
+    controllers,
+  );
   /** What is said of an operation, whichever style serves it. */
   const documentationOf = (
     service: ServiceName,

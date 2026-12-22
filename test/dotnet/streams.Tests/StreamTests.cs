@@ -147,6 +147,16 @@ public sealed class Feeds(Seen seen) : IFeedsService
         yield return new FeedsResumeEvent.Message(new Info { Desc = "bad" }) { Id = "a\nb" };
     }
 
+    public Task<FeedsReadingsResult> ReadingsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<FeedsReadingsResult>(new FeedsReadingsResult.Ok(Readings()));
+
+    private static async IAsyncEnumerable<FeedsReadingsEvent> Readings()
+    {
+        await Task.Yield();
+        yield return new FeedsReadingsEvent.Small([1, 255]);
+        yield return new FeedsReadingsEvent.ByName(new() { ["a"] = [2] });
+    }
+
     public Task<FeedsEndlessResult> EndlessAsync(CancellationToken cancellationToken) =>
         Task.FromResult<FeedsEndlessResult>(new FeedsEndlessResult.Ok(Forever(seen)));
 
@@ -254,7 +264,6 @@ public class StreamTests : IAsyncLifetime
         Assert.False(seen.Sent);
     }
 
-    // The constraints of a line are for the service to check (ADR 0179).
     [Fact]
     public async Task ReadsAndWritesAListOfSmallNumbersAsNumbers()
     {
@@ -264,6 +273,7 @@ public class StreamTests : IAsyncLifetime
         Assert.Equal("[1,255]\n[]\n", await response.Content.ReadAsStringAsync());
     }
 
+    // The constraints of a line are for the service to check (ADR 0179).
     [Fact]
     public async Task DoesNotCheckTheConstraintsOfALine()
     {
@@ -383,6 +393,33 @@ public class StreamTests : IAsyncLifetime
         Assert.Equal("application/json", (string?)variants[0]!["properties"]!["data"]!["contentMediaType"]);
         Assert.NotNull(variants[0]!["properties"]!["data"]!["contentSchema"]);
         Assert.Equal("[DONE]", (string?)variants[2]!["properties"]!["data"]!["const"]);
+    }
+
+    [Fact]
+    public async Task SendsAndDescribesSmallNumbersInEventsAsNumbers()
+    {
+        Assert.Equal(
+            "event: small\ndata: [1,255]\n\nevent: byName\ndata: {\"a\":[2]}\n\n",
+            await client.GetStringAsync("/events/readings"));
+
+        var text = await client.GetStringAsync("/openapi/v1.json");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        var variants = document["paths"]!["/events/readings"]!["get"]!["responses"]!["200"]!
+            ["content"]!["text/event-stream"]!["itemSchema"]!["oneOf"]!.AsArray();
+        var list = """{"type":"array","items":{"type":"integer","format":"uint8"}}""";
+        foreach (var (at, expected) in new[]
+        {
+            (0, list),
+            (1, $$"""{"type":"object","additionalProperties":{{list}}}"""),
+        })
+        {
+            var data = variants[at]!["properties"]!["data"]!["contentSchema"]!.AsObject();
+            // What the type holding the data says of itself.
+            data.Remove("description");
+            Assert.True(
+                System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(expected), data),
+                data.ToJsonString());
+        }
     }
 
     [Fact]

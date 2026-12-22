@@ -1,8 +1,17 @@
 // Bodies that are not models, whose values are written as their `@encode` says (ADR 0131). They
 // are held in a generated type that names the converter, in either style.
-import type { ApiModel, BodyEncodingModel, BodyModel, TypeRef } from "../../model/types.js";
+import type { Type } from "@typespec/compiler";
+import type {
+  ApiModel,
+  BodyEncodingModel,
+  BodyModel,
+  EventModel,
+  TypeRef,
+} from "../../model/types.js";
+import { isJson } from "./body-formats.js";
 import { isReference } from "./references.js";
 import { mapScalar } from "./scalars.js";
+import type { TypeText } from "./services.js";
 
 /** The wire types that a document gives a format of their own. */
 const formatted = /^(u?int(8|16|32|64)|float(32|64))$/;
@@ -25,16 +34,27 @@ export function converterOf(rootNamespace: string, { scalar, encoding }: BodyEnc
   return name && `${serialization}.${name}`;
 }
 
+/** True for `uint8`, or a scalar that derives from it. */
+export function isByte(model: ApiModel, ref: TypeRef): boolean {
+  if (ref.kind === "scalar") return ref.name === "uint8";
+  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
+  return type?.kind === "scalar" && type.builtin === "uint8";
+}
+
+/** True for `bytes`, or a scalar that derives from it, and not for a list of `uint8`. */
+export function isBytes(model: ApiModel, ref: TypeRef): boolean {
+  if (ref.kind === "nullable") return isBytes(model, ref.type);
+  if (ref.kind === "scalar") return ref.name === "bytes";
+  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
+  return type?.kind === "scalar" && type.builtin === "bytes";
+}
+
 /** True for a list of `uint8`, or for a list or dictionary that holds one. */
-function holdsByteList(model: ApiModel, ref: TypeRef): boolean {
+export function holdsByteList(model: ApiModel, ref: TypeRef): boolean {
   if (ref.kind === "nullable") return holdsByteList(model, ref.type);
   if (ref.kind === "record") return holdsByteList(model, ref.value);
   if (ref.kind !== "array") return false;
-  const { element } = ref;
-  const type = element.kind === "named" ? model.types.get(element.id) : undefined;
-  const builtin =
-    element.kind === "scalar" ? element.name : type?.kind === "scalar" ? type.builtin : undefined;
-  return builtin === "uint8" || holdsByteList(model, element);
+  return isByte(model, ref.element) || holdsByteList(model, ref.element);
 }
 
 /**
@@ -93,4 +113,19 @@ export function encodedBody(
   const held = nullable ? declared : declared.replace(/\?$/, "");
   const wire = wireType(body.encoded?.encoding.wireType ?? "uint8");
   return `global::${rootNamespace}.Serialization.EncodedBody<${held}, ${converter}, ${wire}>`;
+}
+
+/** The type describing the data of an event that holds a list of `uint8`, or undefined. */
+export function eventData(
+  model: ApiModel,
+  rootNamespace: string,
+  event: EventModel,
+  source: Type,
+  typeOf: TypeText,
+): string | undefined {
+  const { type } = event;
+  // Only data sent as JSON is read by the converter.
+  if (!type || !isJson(event.contentType) || !holdsByteList(model, type)) return undefined;
+  const body: BodyModel = { kind: "single", type, contentTypes: [event.contentType] };
+  return encodedBody(model, rootNamespace, body, typeOf(type, source, true)!);
 }

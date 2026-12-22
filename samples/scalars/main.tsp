@@ -42,6 +42,26 @@ interface Encoded {
   @route("/small-map") @put smallMap(@body body: Record<uint8[]>): Record<uint8[]>;
   @route("/small-text") @put smallText(@body body: TextByte[]): TextByte[];
   @route("/blobs") @put blobs(@body body: bytes[]): bytes[];
+  // They are numbers in XML and in a form too.
+  @route("/small-xml") @put smallXml(@header contentType: "application/xml", @body body: uint8[]): {
+    @header contentType: "application/xml";
+    @body body: uint8[];
+  };
+  @route("/grid-xml") @put gridXml(@header contentType: "application/xml", @body body: uint8[][]): {
+    @header contentType: "application/xml";
+    @body body: uint8[][];
+  };
+  @route("/small-text-xml") @put smallTextXml(
+    @header contentType: "application/xml",
+    @body body: TextByte[],
+  ): {
+    @header contentType: "application/xml";
+    @body body: TextByte[];
+  };
+  @route("/small-form") @put smallForm(
+    @header contentType: "application/x-www-form-urlencoded",
+    @body body: Record<uint8[]>,
+  ): Record<uint8[]>;
   @route("/flags") @put flags(@body body: Record<TextFlag>): Record<TextFlag>;
   // A single value is text or raw bytes unless the content type says otherwise.
   @route("/one") @put one(

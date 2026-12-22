@@ -48,6 +48,15 @@ union Named {
   "[DONE]",
 }
 
+@events
+union Readings {
+  @Events.contentType("application/json")
+  small: uint8[],
+
+  @Events.contentType("application/json")
+  byName: Record<uint8[]>,
+}
+
 @route("/lines")
 interface Lines {
   /** Takes lines, and says how many. */
@@ -100,4 +109,9 @@ interface Feeds {
   @route("resume")
   @get
   resume(@header("Last-Event-ID") lastEventId?: string): SSEStream<Unnamed>;
+
+  /** Gives events whose data holds lists of small numbers. */
+  @route("readings")
+  @get
+  readings(): SSEStream<Readings>;
 }

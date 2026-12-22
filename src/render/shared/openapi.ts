@@ -85,7 +85,8 @@ internal sealed record DocumentedResponse(
 
 /// <summary>
 /// An event of server-sent events: its name, the record that holds it, how its data is written,
-/// and the text that a terminal event sends where it has no name.
+/// and the text that a terminal event sends where it has no name. <c>Data</c> is the type that
+/// describes the data, where the record's own does not.
 /// </summary>
 internal sealed record DocumentedEvent(
     string? Name,
@@ -93,7 +94,8 @@ internal sealed record DocumentedEvent(
     [param: global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)]
     Type Record,
     string ContentType,
-    string? Text);
+    string? Text,
+    Type? Data = null);
 
 /// <summary>A scheme a way to sign in needs, with the scopes it asks of the scheme.</summary>
 internal sealed record DocumentedScheme(string Name, string[] Scopes);
@@ -219,7 +221,7 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                         variant.Properties["event"] = new OpenApiSchema { Const = item.Name };
                     }
 
-                    if (item.Record.GetProperty("Data")?.PropertyType is { } sent)
+                    if ((item.Data ?? item.Record.GetProperty("Data")?.PropertyType) is { } sent)
                     {
                         data.ContentSchema = await Schema(sent);
                     }
@@ -694,8 +696,11 @@ ${
         if (ByteList(wrapper) is { } bytes)
         {
             var patched = held.IsGenericType && held.Name.StartsWith("Optional", StringComparison.Ordinal);
-            var nullable = schema.Type is { } stated && stated.HasFlag(JsonSchemaType.Null)
-                || held.Name == "OptionalNullable\`1";
+            // The schema of a property that a converter reads says nothing of null, so the
+            // property is asked.
+            var nullable = patched
+                ? held.Name == "OptionalNullable\`1"
+                : context.JsonPropertyInfo?.IsGetNullable == true;
             schema.Format = null;
             DescribeEncoded(schema, patched ? held.GetGenericArguments()[0] : held, bytes, typeof(object));
             if (nullable)
