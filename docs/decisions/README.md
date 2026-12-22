@@ -150,7 +150,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0144](0144-leave-the-old-output-when-the-layout-changes.md) | Leave the old output when the layout changes | accepted |
 | [0145](0145-never-overwrite-files-the-emitter-did-not-write.md) | Never overwrite files the emitter did not write | accepted |
 | [0146](0146-label-unplanned-issues-instead-of-a-backlog-milestone.md) | Label unplanned issues instead of using a Backlog milestone | accepted |
-| [0147](0147-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted |
+| [0147](0147-plan-releases-with-version-labels.md) | Plan releases with version labels | accepted, partly superseded by 0187 |
 | [0148](0148-refuse-null-held-values-with-validation.md) | Refuse null list items and dictionary values with validation | accepted |
 | [0149](0149-refuse-every-declared-cookie-holding-a-comma.md) | Refuse every declared cookie holding a comma | accepted |
 | [0150](0150-refuse-cross-site-posts-that-hold-a-cookie.md) | Refuse cross-site POSTs that hold a cookie | accepted |
@@ -171,7 +171,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0165](0165-keep-the-differences-the-mvc-host-brings-to-controllers.md) | Keep the differences the MVC host brings to controllers | accepted |
 | [0166](0166-keep-the-structural-differences-of-the-served-openapi-document.md) | Keep the structural differences of the served OpenAPI document | accepted |
 | [0167](0167-protect-main-with-a-ruleset.md) | Protect main with a ruleset | accepted |
-| [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted |
+| [0168](0168-do-the-pull-request-workflow-without-asking.md) | Do the pull request workflow without asking | accepted, partly superseded by 0187 |
 | [0169](0169-add-skills-from-sheridan-skills.md) | Add skills from Sheridan.Skills | accepted |
 | [0170](0170-read-lists-and-describe-patches-of-a-discriminated-model.md) | Read lists and describe patches of a discriminated model | accepted |
 | [0171](0171-pin-the-cryptography-package-of-the-jwt-bearer-reference.md) | Pin the cryptography package of the JWT bearer reference | accepted |

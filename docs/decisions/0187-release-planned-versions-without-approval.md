@@ -26,7 +26,7 @@ Chosen option: "Only major versions and pre-releases", because a planned minor o
 * Alphas and other pre-releases are made only when the owner asks ([0102](0102-release-alphas-only-when-asked.md)), and are never published to npm.
 * Deleting alpha releases still needs the owner's confirmation.
 
-This replaces the statement in 0186 that a release needs the owner's approval.
+This replaces the statements in 0186, [0147](0147-plan-releases-with-version-labels.md) and [0168](0168-do-the-pull-request-workflow-without-asking.md) that a release needs the owner's approval.
 
 ### Consequences
 
