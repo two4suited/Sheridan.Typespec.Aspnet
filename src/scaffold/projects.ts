@@ -37,7 +37,7 @@ export function generatedProject(
 ${aot ? "    <!-- Routes are built when the project is, not by reflection when the server starts. -->\n    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>\n    <!-- Options are bound from configuration when the project is built, not by reflection. -->\n    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>\n    <!-- A use of reflection that Native AOT cannot follow is a warning, so an error with warnaserror. -->\n    <IsAotCompatible>true</IsAotCompatible>\n" : ""}  </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />\n' : ""}  </ItemGroup>
+${openapi ? '    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />\n' : ""}${jwtBearer ? '    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />\n    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />\n' : ""}  </ItemGroup>
 </Project>
 `,
   };
@@ -153,7 +153,7 @@ function testFiles(names: ProjectNames, rootNamespace: string): ProjectFile[] {
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
