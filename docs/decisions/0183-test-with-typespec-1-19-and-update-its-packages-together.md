@@ -8,7 +8,7 @@ decision-makers: Brian Sheridan
 
 ## Context and Problem Statement
 
-Dependabot's pull request for the TypeSpec group ([pull request 341](https://github.com/two4suited/Sheridan.Typespec.Aspnet/pull/341)) cannot install ([issue 347](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/347)). It raises seven packages to the 1.19 release, which need `@typespec/compiler` `^1.19.0`, while the compiler is pinned at 1.18.1 ([ADR 0182](0182-pin-the-compiler-at-the-patched-1-18-release.md)). `.github/dependabot.yml` ignores the compiler, `@typespec/http`, `@typespec/versioning` and the conformance packages. The packages of a TypeSpec release need each other's versions as peers, so a pull request that raises only some of them can never install. Which versions are tested, and who raises them?
+Dependabot's pull request for the TypeSpec group ([pull request 341](https://github.com/two4suited/Sheridan.Typespec.Aspnet/pull/341)) cannot install ([issue 347](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/347)). It raises seven packages to the 1.19 release, six of which need `@typespec/compiler` `^1.19.0` (all but `@typespec/prettier-plugin-typespec`), while the compiler is pinned at 1.18.1 ([ADR 0182](0182-pin-the-compiler-at-the-patched-1-18-release.md)). `.github/dependabot.yml` ignores the compiler, `@typespec/http`, `@typespec/versioning` and the conformance packages. The packages of a TypeSpec release need each other's versions as peers, so a pull request that raises only some of them can never install. Which versions are tested, and who raises them?
 
 ## Considered Options
 
@@ -32,6 +32,7 @@ This supersedes ADR 0182, and the part of [ADR 0125](0125-update-dependencies-wi
 * Good, because `npm audit` still reports nothing: 1.19.0 depends on `tar` `^8.0.3`, as 1.18.1 does.
 * Bad, because the lowest supported release, 1.18, is no longer what is tested. A change that needs 1.19 would not be noticed by CI.
 * Bad, because nobody is told of a new TypeSpec release.
+* Bad, because the ignore rule also stops Dependabot's security update pull requests for these packages, so run `npm audit` when updating them by hand.
 
 ### Confirmation
 
