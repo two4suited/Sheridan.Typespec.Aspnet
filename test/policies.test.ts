@@ -35,6 +35,27 @@ describe("authorization policies", () => {
   });
 
   it.each(["minimal", "controllers"])(
+    "signs in who can be, where anyone may call, in the %s style",
+    async (style) => {
+      const [{ outputs }] = await HttpTester.import("sheridan-typespec-aspnet")
+        .using("AspNet")
+        .emit("sheridan-typespec-aspnet", { style }).compileAndDiagnose(`@service namespace Demo;
+          model Key is ApiKeyAuth<ApiKeyLocation.header, "x-key">;
+          @useAuth(NoAuth | [BearerAuth, Key] | Key) @route("/a") op some(): void;
+          @useAuth(NoAuth) @route("/b") op open(): void;`);
+
+      const written = getFile(outputs, "Authorization/SignIn.cs");
+      expect(written).toContain(
+        '["Demo.some"] = [[new("BearerAuth", []), new("Key", [])], [new("Key", [])]],',
+      );
+      expect(written).not.toContain("Demo.open");
+      const file = getFile(outputs, style === "minimal" ? "DemoEndpoints.cs" : "DemoController.cs");
+      expect(file.match(/OffersSignInAttribute\("Demo.some"\)|SignIn\.Offer\(/g)).toHaveLength(1);
+      expect(Object.keys(outputs).join()).not.toContain("Policies.cs");
+    },
+  );
+
+  it.each(["minimal", "controllers"])(
     "checks them as the app starts, however a %s host maps its routes",
     async (style) => {
       const [{ outputs }] = await HttpTester.import("sheridan-typespec-aspnet")

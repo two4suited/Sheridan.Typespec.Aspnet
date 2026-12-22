@@ -21,6 +21,8 @@ scalar UrlBytes extends bytes;
 @encode(string)
 scalar TextNumber extends int64;
 @encode(string)
+scalar TextByte extends uint8;
+@encode(string)
 scalar TextFlag extends boolean;
 
 model Waits is Seconds[];
@@ -34,6 +36,32 @@ interface Encoded {
   @route("/dates") @put dates(@body body: (HttpDate | null)[]): (HttpDate | null)[];
   @route("/bytes") @put byteList(@body body: UrlBytes[]): UrlBytes[];
   @route("/numbers") @put numbers(@body body: TextNumber[]): TextNumber[];
+  // Numbers from 0 to 255 are numbers in a list too, where bytes are text.
+  @route("/small") @put small(@body body: uint8[]): uint8[];
+  @route("/grid") @put grid(@body body: uint8[][]): uint8[][];
+  @route("/small-map") @put smallMap(@body body: Record<uint8[]>): Record<uint8[]>;
+  @route("/small-text") @put smallText(@body body: TextByte[]): TextByte[];
+  @route("/blobs") @put blobs(@body body: bytes[]): bytes[];
+  // They are numbers in XML and in a form too.
+  @route("/small-xml") @put smallXml(@header contentType: "application/xml", @body body: uint8[]): {
+    @header contentType: "application/xml";
+    @body body: uint8[];
+  };
+  @route("/grid-xml") @put gridXml(@header contentType: "application/xml", @body body: uint8[][]): {
+    @header contentType: "application/xml";
+    @body body: uint8[][];
+  };
+  @route("/small-text-xml") @put smallTextXml(
+    @header contentType: "application/xml",
+    @body body: TextByte[],
+  ): {
+    @header contentType: "application/xml";
+    @body body: TextByte[];
+  };
+  @route("/small-form") @put smallForm(
+    @header contentType: "application/x-www-form-urlencoded",
+    @body body: Record<uint8[]>,
+  ): Record<uint8[]>;
   @route("/flags") @put flags(@body body: Record<TextFlag>): Record<TextFlag>;
   // A single value is text or raw bytes unless the content type says otherwise.
   @route("/one") @put one(

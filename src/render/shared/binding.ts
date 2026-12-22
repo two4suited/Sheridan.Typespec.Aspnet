@@ -13,7 +13,7 @@ import type {
 import type { Names } from "../../naming/names.js";
 import type { OperationName } from "../../naming/services.js";
 import { isForm, isJson, isXml, type BodyShapes } from "./body-formats.js";
-import { canEncode, encodedBody } from "./encoded-bodies.js";
+import { canEncode, encodedBody, isBytes, valueOptions } from "./encoded-bodies.js";
 import { readFile } from "./files.js";
 import { isReference } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
@@ -765,9 +765,10 @@ export function bindingWriter(
           /^global::System\.Collections\.Generic\.IAsyncEnumerable<(.*)>$/,
           "$1",
         );
+        const options = valueOptions(model, rootNamespace, body.element!, item);
         found.bodyType = "typeof(string)";
         found.values.push(
-          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${named.cancellation})`,
+          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${options}, ${named.cancellation})`,
         );
         found.accepts = body.contentTypes;
       }
@@ -811,11 +812,12 @@ export function bindingWriter(
       const types = body.contentTypes;
       const held = type.replace(/\?$/, "");
       // Form and XML bodies of anything but plain text and bytes are turned into JSON.
+      const bytes = body.kind === "single" && isBytes(model, body.type);
       const convert =
         body.kind === "single" &&
         types.every((t) => isJson(t) || isForm(t) || isXml(t)) &&
         !types.every(isJson) &&
-        (types.some((t) => isJson(t) || isForm(t)) || (held !== "string" && held !== "byte[]"));
+        (types.some((t) => isJson(t) || isForm(t)) || (held !== "string" && !bytes));
       if (body.kind === "single" && (convert || types.every(isJson))) {
         if (convert) {
           const merge = types.some((t) => t.includes("merge-patch"));
@@ -841,8 +843,9 @@ export function bindingWriter(
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));
-        // Encoded bytes are text, where other bytes are read as they are.
-        const raw = held === "byte[]" && !encoding;
+        // Encoded bytes are text, where other bytes are read as they are. So is a list of
+        // `uint8` sent as neither JSON nor XML, which has no list to hold its numbers.
+        const raw = held === "byte[]" && !encoding && (bytes || !types.some(isXml));
         const method = raw ? "Bytes" : text || held === "string" ? "Text" : undefined;
         if (body.kind !== "single" || !method || body.contentTypes.some(isJson)) {
           refuse(`body sent as ${body.contentTypes.join(", ")}`, operation.source);

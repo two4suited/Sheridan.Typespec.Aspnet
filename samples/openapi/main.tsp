@@ -36,6 +36,10 @@ model Problem {
 }
 
 model Change {
+  small?: uint8[];
+  smallOrNone?: uint8[] | null;
+  counts?: int32[];
+  countsOrNone?: int32[] | null;
   @pattern("^[a-z]+$") code?: string;
   count?: int32;
 }
@@ -112,6 +116,15 @@ interface Widgets {
 }
 
 model Numbers {
+  small: uint8[];
+  grid?: uint8[][];
+  smallOrNone: uint8[] | null;
+  smallByName: Record<uint8[]>;
+  smallMaybe?: uint8[];
+  smallMaybeOrNone?: uint8[] | null;
+  counts: int32[] | null;
+  countsMaybe?: int32[];
+  countsMaybeOrNone?: int32[] | null;
   tiny: int8;
   wide: uint32;
   single: float32;
@@ -421,6 +434,7 @@ interface Encoded {
   @route("/seconds") @put seconds(@body body: Seconds[]): Record<Millis>;
   @route("/unix") @put unix(@body body: Record<Unix[]>): HttpDate[];
   @route("/bytes") @put byteList(@body body: UrlBytes[]): TextNumber[];
+  @route("/small") @put small(@body body: uint8[]): Record<uint8[][]>;
   @route("/one") @put one(@header contentType: "application/json", @body body: Unix): {
     @header contentType: "application/json";
     @body blob: UrlBytes;
@@ -507,6 +521,12 @@ interface Forms {
       title: HttpPart<string>;
       picture: HttpPart<File>;
       tags?: HttpPart<string>[];
+      small?: HttpPart<uint8[]>;
+      grid?: HttpPart<uint8[][]>;
+      byName?: HttpPart<Record<uint8[]>>;
+      grids?: HttpPart<uint8[][]>[];
+      digits?: HttpPart<uint8>[];
+      counts?: HttpPart<int32[]>;
     },
   ): void;
 }

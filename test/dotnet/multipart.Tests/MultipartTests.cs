@@ -43,6 +43,9 @@ public sealed class Uploads : IUploadsService
             Notes = [.. notes],
             Optional = parts.Extra ?? "none",
             Checked = $"{parts.Code}/{parts.Level}/{parts.Mode}/{parts.Size}/{parts.Figure}/{parts.Labels?.Length}",
+            Small = parts.Small ?? [],
+            Grids = parts.Grids,
+            ByName = parts.ByName ?? [],
             Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
         });
     }
@@ -105,6 +108,10 @@ public class MultipartTests : IAsyncLifetime
         return form;
     }
 
+    /// <summary>The numbers as JSON, which writes a list of bytes as text.</summary>
+    private static string Numbers(byte[][][] held) => System.Text.Json.JsonSerializer.Serialize(
+        held.Select(lists => lists.Select(list => list.Select(number => (int)number))));
+
     [Fact]
     public async Task ReadsEachKindOfPart()
     {
@@ -115,6 +122,10 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("hello"), "notes", "n.txt");
             form.Add(new StringContent("x"), "extra");
             form.Add(new StringContent("30"), "wait");
+            form.Add(new StringContent("[1,255]", Encoding.UTF8, "application/json"), "small");
+            form.Add(new StringContent("[[1],[]]", Encoding.UTF8, "application/json"), "grids");
+            form.Add(new StringContent("[[2,3]]", Encoding.UTF8, "application/json"), "grids");
+            form.Add(new StringContent("""{"a":[4]}""", Encoding.UTF8, "application/json"), "byName");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -128,6 +139,9 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal(["n.txt:hello"], summary.Notes);
         Assert.Equal("x", summary.Optional);
         Assert.Equal(30, summary.Waited);
+        Assert.Equal([1, 255], summary.Small);
+        Assert.Equal("[[[1],[]],[[2,3]]]", Numbers(summary.Grids));
+        Assert.Equal([4], summary.ByName["a"]);
     }
 
     [Fact]

@@ -219,6 +219,31 @@ public class SeparateTests
         Assert.Equal(200, await Ask(app, Office, Token("shop")));
     }
 
+    /// <summary>An operation that anyone may call signs in with the handlers of its own service too.</summary>
+    [Theory]
+    [InlineData(Shop, "right", true)]
+    [InlineData(Office, "right", false)]
+    [InlineData(Office, "office", true)]
+    public async Task SignsInWithTheServicesOwnSchemeWhereAnyoneMayCall(string path, string key, bool signedIn)
+    {
+        var builder = Host();
+        Separate(builder);
+        bool? found = null;
+        await using var app = builder.Build();
+        app.Use(async (context, next) =>
+        {
+            await next(context);
+            found = context.User.Identity?.IsAuthenticated;
+        });
+        app.UseCompanyApi();
+        app.MapCompanyApi();
+        await app.StartAsync();
+
+        Assert.Equal(200, await Ask(app, path + "/open", key: key));
+        await app.StopAsync();
+        Assert.Equal(signedIn, found);
+    }
+
     // As the documentation shows for a host that cannot set the section, whose name holds dots.
     [Fact]
     public async Task TakesTheSettingsOfASeparatedSchemeFromCode()

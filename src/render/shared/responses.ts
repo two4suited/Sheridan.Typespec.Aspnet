@@ -3,7 +3,13 @@ import { isJson, isXml, type BodyShapes } from "./body-formats.js";
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
-import { canEncode, encodedBody } from "./encoded-bodies.js";
+import {
+  byteListConverter,
+  canEncode,
+  encodedBody,
+  isBytes,
+  valueOptions,
+} from "./encoded-bodies.js";
 import type { HeaderWriter } from "./headers.js";
 import { isReference } from "./references.js";
 import type { ResultCase, ServiceContract } from "./services.js";
@@ -96,6 +102,7 @@ export function responseWriter(
           : body.type;
       const bare = body.type.replace(/\?$/, "");
       const read = `${value}.Body`;
+      const bytes = sentBody.kind === "single" && isBytes(model, sentBody.type);
       const encoded = sentBody.kind === "single" ? sentBody.encoded : undefined;
       // One that cannot be generated was reported when the result was named.
       const encoding = encoded && canEncode(encoded) ? encoded.encoding : undefined;
@@ -106,9 +113,13 @@ export function responseWriter(
             ? events && `global::${events.namespace}.${events.writer}.WriteAsync`
             : `global::${rootNamespace}.Streams.JsonLines.WriteAsync`;
         if (!write) return undefined;
+        const options =
+          sentBody.protocol === "sse"
+            ? ""
+            : `${valueOptions(model, rootNamespace, sentBody.element!, body.type)}, `;
         result = maker.stream(
           status,
-          `(response, token) => ${write}(response, ${read}, token)`,
+          `(response, token) => ${write}(response, ${read}, ${options}token)`,
           contentType ?? (sentBody.protocol === "sse" ? "text/event-stream" : "application/jsonl"),
         );
       } else if (sentBody.kind === "file") {
@@ -139,12 +150,7 @@ export function responseWriter(
           const sentAs = nullable ? `(${read} is null ? null : ${made})` : made;
           result = maker.json(status, wrapper, sentAs, contentType, nullable, chosen);
         }
-      } else if (
-        sentBody.kind === "single" &&
-        sent.every(isXml) &&
-        bare !== "string" &&
-        bare !== "byte[]"
-      ) {
+      } else if (sentBody.kind === "single" && sent.every(isXml) && bare !== "string" && !bytes) {
         // The value is written as JSON and then as the XML its shape describes.
         const shape = shapes.of(sentBody.type, sent);
         if ("problem" in shape) {
@@ -155,7 +161,17 @@ export function responseWriter(
           });
           return undefined;
         }
-        const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held}), ${shape.shape})`;
+        const numbers = byteListConverter(
+          model,
+          rootNamespace,
+          sentBody.type,
+          body.type,
+          sentBody.encoded,
+        );
+        const settings = numbers
+          ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${numbers}>.Options`
+          : "";
+        const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held}), ${shape.shape}${settings})`;
         result = maker.text(status, written, contentType ?? "application/xml", chosen);
       } else if (
         !sent.some(isJson) &&
@@ -178,7 +194,7 @@ export function responseWriter(
               );
         if (text === undefined) return undefined;
         result = maker.text(status, text, contentType ?? "text/plain", chosen);
-      } else if (bare === "byte[]" && !sent.some(isJson)) {
+      } else if (bare === "byte[]" && !sent.some(isJson) && (bytes || !sent.some(isXml))) {
         result = maker.bytes(status, read, contentType ?? "application/octet-stream", chosen);
       } else {
         reportDiagnostic(program, {

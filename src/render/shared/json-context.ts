@@ -7,9 +7,10 @@ import type {
 } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { ResolvedOptions } from "../../options.js";
-import { encodedBody } from "./encoded-bodies.js";
+import { encodedBody, eventData } from "./encoded-bodies.js";
 import { mapScalar, systemTypes } from "./scalars.js";
 import { csharpFile } from "./writer.js";
+import type { TypeText } from "./services.js";
 
 /** C# types that hold a value, so that `T?` is a type of its own and `typeof` can name it. */
 const valueTypes = new Set([
@@ -40,6 +41,7 @@ const valueTypes = new Set([
 export function renderJsonContext(
   model: ApiModel,
   names: Names,
+  typeOf: TypeText,
   options: Pick<ResolvedOptions, "rootNamespace" | "collectionType">,
 ): string | undefined {
   const found = new Set<string>();
@@ -131,7 +133,13 @@ export function renderJsonContext(
     // The values of a stream are written one by one, each with its own type information.
     if (item.kind === "stream") {
       if (item.element) visit(item.element);
-      for (const event of item.events ?? []) if (event.type) visit(event.type);
+      for (const event of item.events ?? []) {
+        if (!event.type) continue;
+        visit(event.type);
+        // The document describes the data with a type of its own where it holds bytes.
+        const held = eventData(model, options.rootNamespace, event, item.source, typeOf);
+        if (held) found.add(held);
+      }
       return;
     }
     if (item.kind !== "single") return;

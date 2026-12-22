@@ -71,6 +71,14 @@ model Summary {
   /** The code, level and mode of the optional parts, in a word. */
   checked: string;
 
+  /** The numbers of a part that holds a list of small ones. */
+  small: uint8[];
+
+  /** The numbers of the parts that hold lists of such lists, and dictionaries of them. */
+  grids: uint8[][][];
+
+  byName: Record<uint8[]>;
+
   /** The seconds of a part encoded as such, or -1. */
   waited: int32;
 }
@@ -97,6 +105,9 @@ interface Uploads {
       size?: HttpPart<42>;
       figure?: HttpPart<Circle | Square>;
       labels?: HttpPart<Tag[]>;
+      small?: HttpPart<uint8[]>;
+      grids?: HttpPart<uint8[][]>[];
+      byName?: HttpPart<Record<uint8[]>>;
     },
   ): {
     @statusCode _: 201;

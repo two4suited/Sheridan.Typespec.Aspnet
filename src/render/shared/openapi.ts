@@ -85,7 +85,8 @@ internal sealed record DocumentedResponse(
 
 /// <summary>
 /// An event of server-sent events: its name, the record that holds it, how its data is written,
-/// and the text that a terminal event sends where it has no name.
+/// and the text that a terminal event sends where it has no name. <c>Data</c> is the type that
+/// describes the data, where the record's own does not.
 /// </summary>
 internal sealed record DocumentedEvent(
     string? Name,
@@ -93,7 +94,8 @@ internal sealed record DocumentedEvent(
     [param: global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)]
     Type Record,
     string ContentType,
-    string? Text);
+    string? Text,
+    Type? Data = null);
 
 /// <summary>A scheme a way to sign in needs, with the scopes it asks of the scheme.</summary>
 internal sealed record DocumentedScheme(string Name, string[] Scopes);
@@ -219,7 +221,7 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                         variant.Properties["event"] = new OpenApiSchema { Const = item.Name };
                     }
 
-                    if (item.Record.GetProperty("Data")?.PropertyType is { } sent)
+                    if ((item.Data ?? item.Record.GetProperty("Data")?.PropertyType) is { } sent)
                     {
                         data.ContentSchema = await Schema(sent);
                     }
@@ -690,6 +692,41 @@ ${
             schema.Format = encoded.Format;
         }
 
+        // Bytes that are a list of numbers, which .NET describes as text.
+        if (ByteList(wrapper) is { } bytes)
+        {
+            var patched = held.IsGenericType && held.Name.StartsWith("Optional", StringComparison.Ordinal);
+            // The schema of a property that a converter reads says nothing of null, so the
+            // property is asked.
+            var nullable = patched
+                ? held.Name == "OptionalNullable\`1"
+                : context.JsonPropertyInfo?.IsGetNullable == true;
+            schema.Format = null;
+            DescribeEncoded(schema, patched ? held.GetGenericArguments()[0] : held, bytes, typeof(object));
+            if (nullable)
+            {
+                schema.Type |= JsonSchemaType.Null;
+            }
+        }
+    }
+
+    // The converter of a list of bytes, which may be inside those of the lists and dictionaries
+    // around it, or of a merge-patch.
+    private static Type? ByteList(Type? converter)
+    {
+        while (converter is { IsGenericType: true })
+        {
+            var arguments = converter.GetGenericArguments();
+            if (arguments[0] == typeof(byte)
+                && converter.Name.StartsWith("ArrayItemsConverter", StringComparison.Ordinal))
+            {
+                return converter;
+            }
+
+            converter = arguments[^1];
+        }
+
+        return null;
     }
 
     // A value written by the converter of an encoding, or a list or dictionary of such values.
@@ -703,6 +740,19 @@ ${
             DescribeEncoded(value, type.GetGenericArguments()[1], converter, wire);
             schema.Type = JsonSchemaType.Object;
             schema.AdditionalProperties = value;
+        }
+        else if (type == typeof(byte[]) && converter.Name.StartsWith("ArrayItemsConverter", StringComparison.Ordinal))
+        {
+            // Numbers in a list, and not the text that .NET writes bytes as.
+            var each = converter.GetGenericArguments()[1];
+            var item = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "uint8" };
+            if (each.IsGenericType)
+            {
+                DescribeEncoded(item, typeof(byte), each, wire);
+            }
+
+            schema.Type = JsonSchemaType.Array;
+            schema.Items = item;
         }
         else if (type != typeof(byte[]) && (type.IsArray || definition == typeof(IEnumerable<>)))
         {

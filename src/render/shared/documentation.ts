@@ -1,9 +1,9 @@
 // The name, summary and OpenAPI metadata of each operation, whatever the style.
 import type { ApiModel, EncodingModel } from "../../model/types.js";
-import type { ServiceContract } from "./services.js";
+import type { ServiceContract, TypeText } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
-import { encodedBody } from "./encoded-bodies.js";
+import { encodedBody, eventData } from "./encoded-bodies.js";
 import { isReference } from "./references.js";
 import { documentedCases, otherBodies, statusKey } from "./responses.js";
 
@@ -56,6 +56,7 @@ export const documentName = (value: string) => value.toLowerCase().replace(/[^a-
 export function documentationWriter(
   model: ApiModel,
   rootNamespace: string,
+  typeText: TypeText,
   openapi: boolean,
   /** MVC lists more content types for a body than the action takes. */
   controllers = false,
@@ -136,10 +137,16 @@ export function documentationWriter(
       const names = contract.operation.events;
       const events =
         sent?.kind === "stream" && sent.events && names
-          ? sent.events.map(
-              (event, index) =>
-                `new ${documentation}.DocumentedEvent(${event.name ? stringLiteral(event.name) : "null"}, typeof(global::${names.namespace}.${names.type.name}.${names.members[index]}), ${stringLiteral(event.contentType)}, ${event.terminal && !event.name && event.text !== undefined ? stringLiteral(event.text) : "null"})`,
-            )
+          ? sent.events.map((event, index) => {
+              const record = `global::${names.namespace}.${names.type.name}.${names.members[index]}`;
+              const name = event.name ? stringLiteral(event.name) : "null";
+              const text =
+                event.terminal && !event.name && event.text !== undefined
+                  ? stringLiteral(event.text)
+                  : "null";
+              const data = eventData(model, rootNamespace, event, operation.source, typeText);
+              return `new ${documentation}.DocumentedEvent(${name}, typeof(${record}), ${stringLiteral(event.contentType)}, ${text}${data ? `, typeof(${data})` : ""})`;
+            })
           : [];
       const parts = [
         stringLiteral(key),

@@ -4,6 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, StreamBody } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
+import { valueOptions } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -36,6 +37,7 @@ export function eventStream(operation: OperationName): StreamBody | undefined {
  */
 export function renderEvents(
   program: Program,
+  model: ApiModel,
   rootNamespace: string,
   service: ServiceName,
   operation: OperationName,
@@ -96,7 +98,7 @@ export function renderEvents(
       [...doc, `    public sealed record ${member}(${data} Data)`, ...envelope].join("\n"),
     );
     const text = event.contentType.toLowerCase().startsWith("application/json")
-      ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${json}.AdditionalJson.Options)`
+      ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${valueOptions(model, rootNamespace, event.type!, data)})`
       : data === "string"
         ? "foundCase.Data"
         : `global::System.Convert.ToString(foundCase.Data, global::System.Globalization.CultureInfo.InvariantCulture) ?? ""`;
@@ -214,7 +216,9 @@ public static class JsonLines
     /// is found as the service reads it, ends the sequence with a 400. Blank lines are skipped.
     /// </summary>
     public static async IAsyncEnumerable<T> ReadAsync<T>(
-        HttpRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        HttpRequest request,
+        JsonSerializerOptions options,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var reader = new StreamReader(request.Body, Encoding.UTF8);
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
@@ -227,7 +231,7 @@ public static class JsonLines
             T? value;
             try
             {
-                value = ${json}.JsonValues.FromText<T>(line, ${json}.AdditionalJson.Options);
+                value = ${json}.JsonValues.FromText<T>(line, options);
             }
             catch (JsonException error)
             {
@@ -241,11 +245,14 @@ public static class JsonLines
 
     /// <summary>Writes each value as a line, as the service gives it.</summary>
     public static async Task WriteAsync<T>(
-        HttpResponse response, IAsyncEnumerable<T> items, CancellationToken cancellationToken)
+        HttpResponse response,
+        IAsyncEnumerable<T> items,
+        JsonSerializerOptions options,
+        CancellationToken cancellationToken)
     {
         await foreach (var item in items.WithCancellation(cancellationToken))
         {
-            var line = ${json}.JsonValues.ToText(item, ${json}.AdditionalJson.Options);
+            var line = ${json}.JsonValues.ToText(item, options);
             await response.WriteAsync(line + "\\n", Encoding.UTF8, cancellationToken);
             await response.Body.FlushAsync(cancellationToken);
         }

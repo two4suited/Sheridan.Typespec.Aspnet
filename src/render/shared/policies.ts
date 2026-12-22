@@ -1,6 +1,7 @@
 // An authorization policy for each operation that needs a signed-in caller (ADR 0101).
 import type { ApiModel, OperationModel, RequirementModel } from "../../model/types.js";
 import type { SeparableService } from "./authentication.js";
+import { namedOperations, ways } from "./sign-in.js";
 import { csharpFile, stringLiteral } from "./writer.js";
 
 export interface OperationPolicy {
@@ -21,24 +22,8 @@ export const isReserved = (name: string) => name.toLowerCase().startsWith(reserv
  * One policy for each operation that is not anonymous, named after it: its namespaces, group and
  * name, leaving out a part that repeats the one before, and numbered if that is taken.
  */
-export function policiesOf(model: ApiModel): OperationPolicy[] {
-  const taken = new Set<string>();
-  return model.services.flatMap((service) =>
-    service.groups.flatMap((group) =>
-      group.operations.flatMap((operation) => {
-        if (operation.anonymous) return [];
-        const version = group.version?.name ?? "";
-        const wanted = ["Spec", version, ...group.namespace, group.name, operation.name]
-          .filter((part, index, parts) => part && part !== parts[index - 1])
-          .join(".");
-        let name = wanted;
-        for (let number = 2; taken.has(name.toLowerCase()); number++) name = `${wanted}${number}`;
-        taken.add(name.toLowerCase());
-        return [{ name, operation, service: service.namespace.join(".") }];
-      }),
-    ),
-  );
-}
+export const policiesOf = (model: ApiModel): OperationPolicy[] =>
+  namedOperations(model, "Spec", (operation) => !operation.anonymous);
 
 /**
  * The policy an operation's route is put under, or nothing for one anyone may call. Fails rather
@@ -73,17 +58,6 @@ function need(requirement: RequirementModel): string {
   return `new ${kind[0].toUpperCase()}${kind.slice(1)}Need(${type}${strings(values)})`;
 }
 
-/** The ways to sign in to an operation, each a list of schemes with the scopes each must give. */
-function ways(operation: OperationModel): string {
-  const written = operation.auth.map((option) => {
-    const schemes = option.requirements.map(
-      ({ scheme, scopes }) => `new(${stringLiteral(scheme)}, ${strings(scopes)})`,
-    );
-    return `[${schemes.join(", ")}]`;
-  });
-  return `[${written.join(", ")}]`;
-}
-
 /**
  * Renders the policies, and what judges them. `generatedSchemes` names the authentication schemes
  * the generated code adds, and `separable` the services a host can give handlers of their own.
@@ -99,8 +73,8 @@ export function renderPolicies(
   const added = policies.map(({ name, operation, service }) => {
     const signIn =
       separates.has(service) && operation.auth.length > 0
-        ? `Own(separated, ${stringLiteral(service)}, ${ways(operation)})`
-        : ways(operation);
+        ? `SignIn.Own(separated, ${stringLiteral(service)}, ${ways(operation.auth)})`
+        : ways(operation.auth);
     return `        Add(options, ${stringLiteral(name)}, ${signIn}, [${operation.requirements.map(need).join(", ")}]);`;
   });
   // A host may separate a service after adding the API, so the policies are made when first asked.
@@ -113,23 +87,6 @@ export function renderPolicies(
     ? `
         AuthorizationOptions options, IEnumerable<${separated}> separated`
     : "AuthorizationOptions options";
-  const own = separable.length
-    ? `
-    // The ways to sign in to an operation, with the handlers of its service where it has its own.
-    private static Scheme[][] Own(
-        IEnumerable<${separated}> separated, string service, Scheme[][] ways)
-    {
-        var found = separated.FirstOrDefault(own => own.Name == service);
-        return found is null
-            ? ways
-            : [.. ways.Select(way => way
-                .Select(scheme => found.Schemes.Contains(scheme.Name)
-                    ? scheme with { Name = found.SchemeOf(scheme.Name) }
-                    : scheme)
-                .ToArray())];
-    }
-`
-    : "";
   const named = namedPolicies(policies);
   const generated = policies.map(({ name }) => name);
   // With no way to sign in declared, only the host's default scheme can sign a caller in.
@@ -278,7 +235,7 @@ ${
     {
 ${added.join("\n")}
     }
-${own}
+
     private static void Add(AuthorizationOptions options, string name, Scheme[][] ways, Need[] needs) =>
         options.AddPolicy(name, policy =>
         {
@@ -308,9 +265,6 @@ internal sealed class AuthorizationStartupCheck : global::Microsoft.AspNetCore.H
         };
 }
 
-/// <summary>A way of signing in, and the scopes it must give.</summary>
-internal sealed record Scheme(string Name, string[] Scopes);
-
 /// <summary>Something a caller must have.</summary>
 internal abstract record Need;
 
@@ -330,10 +284,6 @@ internal sealed record SpecRequirement(Scheme[][] Ways, Need[] Needs) : IAuthori
 
 internal sealed class SpecHandler : AuthorizationHandler<SpecRequirement>
 {
-    // As tokens name scopes, and as ASP.NET Core renames "scp" when it maps claims.
-    private static readonly string[] ScopeClaims =
-        ["scope", "scp", "http://schemas.microsoft.com/identity/claims/scope"];
-
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context, SpecRequirement requirement)
     {
@@ -342,7 +292,7 @@ internal sealed class SpecHandler : AuthorizationHandler<SpecRequirement>
             return;
         }
 
-        if (requirement.Ways.Length > 0 && !await SignedIn(http, requirement.Ways))
+        if (requirement.Ways.Length > 0 && await SignIn.FindAsync(http, requirement.Ways) is null)
         {
             return;
         }
@@ -368,37 +318,6 @@ ${
         context.Succeed(requirement);
     }
 
-    // True when the caller signed in with every scheme of one way, each giving its scopes.
-    private static async Task<bool> SignedIn(HttpContext http, Scheme[][] ways)
-    {
-        foreach (var way in ways)
-        {
-            var all = way.Length > 0;
-            foreach (var scheme in way)
-            {
-                var result = await http.AuthenticateAsync(scheme.Name);
-                all = result.Succeeded && scheme.Scopes.All(Scopes(result.Principal).Contains);
-                if (!all)
-                {
-                    break;
-                }
-            }
-
-            if (all)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static HashSet<string> Scopes(ClaimsPrincipal user) =>
-        user.Claims
-            .Where(claim => ScopeClaims.Contains(claim.Type, StringComparer.Ordinal))
-            .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .ToHashSet(StringComparer.Ordinal);
-
     private static async Task<bool> Meets(HttpContext http, ClaimsPrincipal user, Need need)
     {
         switch (need)
@@ -411,7 +330,7 @@ ${
                     string.Equals(claim.Type, type, StringComparison.OrdinalIgnoreCase)
                     && (values.Length == 0 || values.Contains(claim.Value, StringComparer.Ordinal)));
             case ScopeNeed { Scopes: var wanted }:
-                var held = Scopes(user);
+                var held = SignIn.Scopes(user);
                 return wanted.Any(held.Contains);
             case PolicyNeed { Policies: var policies }:
                 // Asked for here, as the service holds the handlers, this one among them.

@@ -84,6 +84,12 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
     [InlineData("dates", $"""["{Date}",null]""")]
     [InlineData("bytes", """["-_8",""]""")]
     [InlineData("numbers", """["9007199254740993"]""")]
+    [InlineData("small", "[1,255]")]
+    [InlineData("small", "[]")]
+    [InlineData("grid", "[[1,2],[]]")]
+    [InlineData("small-map", """{"a":[3]}""")]
+    [InlineData("small-text", """["1","255"]""")]
+    [InlineData("blobs", """["AQI="]""")]
     [InlineData("flags", """{"a":"true","b":"false"}""")]
     [InlineData("blob", "\"-_8\"")]
     [InlineData("maybe", "5")]
@@ -108,6 +114,10 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
     [InlineData("dates", """["2024-05-06T07:08:09Z"]""")]
     [InlineData("bytes", """["+/8="]""")]
     [InlineData("numbers", """["many"]""")]
+    [InlineData("small", "\"AQI=\"")]
+    [InlineData("small", "[256]")]
+    [InlineData("grid", """["AQI="]""")]
+    [InlineData("small-text", """["256"]""")]
     [InlineData("flags", """{"a":true}""")]
     [InlineData("one", "\"PT1S\"")]
     [InlineData("blob", "\"+/8=\"")]
@@ -167,6 +177,38 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal("""{"a":5,"b":90}""", sent);
+    }
+
+    [Theory]
+    [InlineData("small-xml", "<uint8><uint8>1</uint8><uint8>255</uint8></uint8>")]
+    [InlineData("small-xml", "<uint8 />")]
+    [InlineData("grid-xml", "<root><item><uint8>1</uint8><uint8>2</uint8></item><item /></root>")]
+    [InlineData("small-text-xml", "<TextByte><TextByte>255</TextByte></TextByte>")]
+    public async Task ReadsAndWritesSmallNumbersInXml(string path, string body)
+    {
+        var (status, sent) = await Put(path, body, "application/xml");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(body, sent);
+    }
+
+    [Theory]
+    [InlineData("<uint8><uint8>256</uint8></uint8>")]
+    [InlineData("AQI=")]
+    public async Task RefusesXmlThatIsNotSmallNumbers(string body)
+    {
+        var (status, _) = await Put("small-xml", body, "application/xml");
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+    }
+
+    [Fact]
+    public async Task ReadsSmallNumbersFromAForm()
+    {
+        var (status, sent) = await Put("small-form", "a=1&a=255&b=2", Form);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"a":[1,255],"b":[2]}""", sent);
     }
 
     [Theory]

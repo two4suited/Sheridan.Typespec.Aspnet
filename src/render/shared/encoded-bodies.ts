@@ -1,8 +1,17 @@
 // Bodies that are not models, whose values are written as their `@encode` says (ADR 0131). They
 // are held in a generated type that names the converter, in either style.
-import type { ApiModel, BodyEncodingModel, BodyModel } from "../../model/types.js";
+import type { Type } from "@typespec/compiler";
+import type {
+  ApiModel,
+  BodyEncodingModel,
+  BodyModel,
+  EventModel,
+  TypeRef,
+} from "../../model/types.js";
+import { isJson } from "./body-formats.js";
 import { isReference } from "./references.js";
 import { mapScalar } from "./scalars.js";
+import type { TypeText } from "./services.js";
 
 /** The wire types that a document gives a format of their own. */
 const formatted = /^(u?int(8|16|32|64)|float(32|64))$/;
@@ -25,6 +34,59 @@ export function converterOf(rootNamespace: string, { scalar, encoding }: BodyEnc
   return name && `${serialization}.${name}`;
 }
 
+/** True for `uint8`, or a scalar that derives from it. */
+export function isByte(model: ApiModel, ref: TypeRef): boolean {
+  if (ref.kind === "scalar") return ref.name === "uint8";
+  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
+  return type?.kind === "scalar" && type.builtin === "uint8";
+}
+
+/** True for `bytes`, or a scalar that derives from it, and not for a list of `uint8`. */
+export function isBytes(model: ApiModel, ref: TypeRef): boolean {
+  if (ref.kind === "nullable") return isBytes(model, ref.type);
+  if (ref.kind === "scalar") return ref.name === "bytes";
+  const type = ref.kind === "named" ? model.types.get(ref.id) : undefined;
+  return type?.kind === "scalar" && type.builtin === "bytes";
+}
+
+/** True for a list of `uint8`, or for a list or dictionary that holds one. */
+export function holdsByteList(model: ApiModel, ref: TypeRef): boolean {
+  if (ref.kind === "nullable") return holdsByteList(model, ref.type);
+  if (ref.kind === "record") return holdsByteList(model, ref.value);
+  if (ref.kind !== "array") return false;
+  return isByte(model, ref.element) || holdsByteList(model, ref.element);
+}
+
+/**
+ * The converter of a value that no property declares and that holds a list of `uint8`, or
+ * undefined for any other. .NET writes such a list as base64 text, as it does `bytes`, where the
+ * spec has an array of numbers. `declared` is the C# type: another kind of list is written so.
+ */
+export function byteListConverter(
+  model: ApiModel,
+  rootNamespace: string,
+  ref: TypeRef,
+  declared: string,
+  encoded?: BodyEncodingModel,
+): string | undefined {
+  if (!/\bbyte\[\]/.test(declared) || !holdsByteList(model, ref)) return undefined;
+  const serialization = `global::${rootNamespace}.Serialization`;
+  const item = (encoded && converterOf(rootNamespace, encoded)) ?? `${serialization}.ByteConverter`;
+  return `${serialization}.ArrayItemsConverter<byte, ${item}>`;
+}
+
+/** The settings that read and write such a value, or those of every other value. */
+export function valueOptions(
+  model: ApiModel,
+  rootNamespace: string,
+  ref: TypeRef,
+  declared: string,
+): string {
+  const converter = byteListConverter(model, rootNamespace, ref, declared);
+  const settings = `global::${rootNamespace}.Serialization.AdditionalJson`;
+  return converter ? `${settings}.With<${converter}>.Options` : `${settings}.Options`;
+}
+
 /** The C# type that stands for a wire type in the document. */
 function wireType(name: string): string {
   if (name === "string") return "string";
@@ -41,12 +103,29 @@ export function encodedBody(
   body: BodyModel,
   declared: string,
 ): string | undefined {
-  if (body.kind !== "single" || !body.encoded) return undefined;
-  const converter = converterOf(rootNamespace, body.encoded);
+  if (body.kind !== "single") return undefined;
+  const converter =
+    byteListConverter(model, rootNamespace, body.type, declared, body.encoded) ??
+    (body.encoded && converterOf(rootNamespace, body.encoded));
   if (!converter) return undefined;
   // A value that may be null keeps its `?`; one that may only be left out does not.
   const nullable = body.type.kind === "nullable" && !isReference(model, body.type);
   const held = nullable ? declared : declared.replace(/\?$/, "");
-  const wire = wireType(body.encoded.encoding.wireType);
+  const wire = wireType(body.encoded?.encoding.wireType ?? "uint8");
   return `global::${rootNamespace}.Serialization.EncodedBody<${held}, ${converter}, ${wire}>`;
+}
+
+/** The type describing the data of an event that holds a list of `uint8`, or undefined. */
+export function eventData(
+  model: ApiModel,
+  rootNamespace: string,
+  event: EventModel,
+  source: Type,
+  typeOf: TypeText,
+): string | undefined {
+  const { type } = event;
+  // Only data sent as JSON is read by the converter.
+  if (!type || !isJson(event.contentType) || !holdsByteList(model, type)) return undefined;
+  const body: BodyModel = { kind: "single", type, contentTypes: [event.contentType] };
+  return encodedBody(model, rootNamespace, body, typeOf(type, source, true)!);
 }

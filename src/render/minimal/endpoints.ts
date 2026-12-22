@@ -94,6 +94,8 @@ export interface Handled {
   documentation: Documentation;
   /** The policy a caller must meet, or nothing when anyone may call. */
   policy: string | undefined;
+  /** The name of the ways to sign in, for an operation that anyone may call but offers some. */
+  offer: string | undefined;
   /**
    * Set when cross-site requests are refused: the cookies a request must hold one of to be judged,
    * or none to judge every request.
@@ -237,8 +239,13 @@ export function renderEndpoints(
           `            new string[] { ${list(converted.types)} });`,
         );
       }
+      const { crossSite, offer } = handled[index];
+      if (offer !== undefined) {
+        lines.push(
+          `        global::${rootNamespace}.Authorization.SignIn.Offer(endpoint${index}, ${stringLiteral(offer)});`,
+        );
+      }
       // After the body's reader, so that it wraps it and a refused body is not read.
-      const { crossSite } = handled[index];
       if (crossSite) {
         const method = crossSite === "cookies" ? "ProtectCookies" : "Protect";
         const names = Array.isArray(crossSite) ? crossSite.map(stringLiteral) : [];

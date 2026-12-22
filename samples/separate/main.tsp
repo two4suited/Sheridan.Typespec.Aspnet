@@ -17,6 +17,11 @@ namespace Shop {
     @useAuth([BearerAuth, Key])
     @get
     both(): string[];
+
+    @route("/open")
+    @useAuth(NoAuth | Key)
+    @get
+    open(): string[];
   }
 }
 
@@ -32,5 +37,10 @@ namespace Back.Office {
     @useAuth(ApiKeyAuth<ApiKeyLocation.header, "x-audit-key">)
     @get
     audit(): string[];
+
+    @route("/open")
+    @useAuth(NoAuth | Key)
+    @get
+    open(): string[];
   }
 }
