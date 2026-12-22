@@ -3,7 +3,7 @@ title: Conformance
 description: Which of the TypeSpec HTTP specs scenarios generated servers pass.
 ---
 
-The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-specs) are TypeSpec's shared test scenarios. Each is a spec with the requests a client sends and the responses it expects. Version `0.1.0-alpha.46` of them is tested here.
+The [HTTP specs](https://github.com/microsoft/typespec/tree/main/packages/http-specs) are TypeSpec's shared test scenarios. Each is a spec with the requests a client sends and the responses it expects. Version `0.1.0-alpha.47` of them is tested here.
 
 ## Result
 
