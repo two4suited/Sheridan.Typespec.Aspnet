@@ -74,6 +74,12 @@ model JsonSetup {
   h: utcDateTime;
 }
 
+// Named like the namespace of the scaffolded host, `Collisions.Api`.
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
+model Api {
+  q: string;
+}
+
 // Namespaces named like the ones that generated code uses.
 namespace System {
   model Gadget {
@@ -106,6 +112,7 @@ interface All {
   @route("/assert") @get getAssert(): Assert;
   @route("/servicecollection") @get getServiceCollection(): ServiceCollection;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
+  @route("/api") @get getApi(): Api;
   // A keyword inside the async handlers that are generated.
   @route("/await") @get getAwait(@query await: string): void;
 }

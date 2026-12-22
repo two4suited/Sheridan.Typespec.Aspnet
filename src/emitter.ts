@@ -57,7 +57,7 @@ import { hasDeprecations, registrations, renderStubs } from "./render/shared/stu
 import { renderRequestChecks } from "./render/shared/request-checks.js";
 import { renderValidation } from "./render/shared/validation.js";
 import { checkOverwrites, deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
-import { generatedDir, projectNames } from "./scaffold/names.js";
+import { generatedDir, hostNamespaces, projectNames } from "./scaffold/names.js";
 import { generatedProject, scaffoldFiles } from "./scaffold/projects.js";
 import { checkReferences, checkSettings } from "./scaffold/references.js";
 import { writeOnce } from "./scaffold/write.js";
@@ -98,6 +98,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     ],
     options.style,
     options.serviceStyle,
+    options.scaffoldHost ? (folders) => hostNamespaces(projects, folders) : undefined,
   );
   const services = renderServices(context.program, model, names, options);
   const declared = renderModels(context.program, model, names, options);

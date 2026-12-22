@@ -80,7 +80,9 @@ export interface Names {
 
 /**
  * Chooses C# names. The result depends only on the model, so it is the same on every run. A name
- * is numbered only when nothing better is free, and that is always reported.
+ * is numbered only when nothing better is free, and that is always reported. `hostNamespaces` gives
+ * those of the scaffolded projects, if there are any, from the relative namespace of each service
+ * group.
  */
 export function assignNames(
   program: Program,
@@ -89,6 +91,7 @@ export function assignNames(
   setupNames: string[] = [],
   style: "minimal" | "controllers" = "minimal",
   serviceStyle: "service" | "handlers" = "service",
+  hostNamespaces: (folders: string[][]) => string[] = () => [],
 ): Names {
   const declarations = [...model.types.values()].filter((type) => type.kind !== "scalar");
   const types = new Map<TypeId, TypeName>();
@@ -102,10 +105,22 @@ export function assignNames(
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
     }
   }
-  for (const group of model.services.flatMap((service) => service.groups)) {
-    const parts = [rootNamespace, ...namespaceOf(model, rootNamespace, group, setupNames)];
+  const groupFolders = model.services
+    .flatMap((service) => service.groups)
+    .map((group) => namespaceOf(model, rootNamespace, group, setupNames));
+  for (const folders of groupFolders) {
+    const parts = [rootNamespace, ...folders];
     for (let length = 1; length <= parts.length; length++) {
       namespaces.add(parts.slice(0, length).join(".").toLowerCase());
+    }
+  }
+  // The scaffolded projects refer to the generated types, so a type with the full name of one of
+  // their namespaces could not be named there. No file is named after these, so case counts.
+  const hostTaken = new Set<string>();
+  for (const namespace of hostNamespaces(groupFolders)) {
+    const parts = namespace.split(".");
+    for (let length = 1; length <= parts.length; length++) {
+      hostTaken.add(parts.slice(0, length).join("."));
     }
   }
   // The converters have a namespace of their own.
@@ -132,7 +147,9 @@ export function assignNames(
     const key = (name: string) => `${namespace}.${name}`.toLowerCase();
     const candidates = typeCandidates(model, type).map(shorten);
     const hides = (candidate: string) =>
-      reserved.has(candidate.toLowerCase()) || namespaces.has(key(candidate));
+      reserved.has(candidate.toLowerCase()) ||
+      namespaces.has(key(candidate)) ||
+      hostTaken.has(`${namespace}.${candidate}`);
     const free = (candidate: string) => !taken.has(key(candidate)) && !hides(candidate);
     if (candidates[0] !== typeCandidates(model, type)[0]) {
       reportDiagnostic(program, {
@@ -228,7 +245,12 @@ export function assignNames(
     const namespace = [rootNamespace, ...relative].join(".");
     const free = (name: string) => {
       const key = `${namespace}.${name}`.toLowerCase();
-      return !taken.has(key) && !namespaces.has(key) && !reserved.has(name.toLowerCase());
+      return (
+        !taken.has(key) &&
+        !namespaces.has(key) &&
+        !hostTaken.has(`${namespace}.${name}`) &&
+        !reserved.has(name.toLowerCase())
+      );
     };
     const short = shorten(wanted);
     if (short !== wanted) {

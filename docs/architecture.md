@@ -292,7 +292,7 @@ Not generated, and reported as errors: empty or mixed enums, unions with two cas
 | Several services | One solution, with a namespace per service; `project-name` is required |
 | No service namespace | `ServiceProject`, with a warning |
 | Names still clashing, ignoring case | Numbered, with a `name-collision` warning |
-| A type named like a namespace, part of the root namespace or a common .NET type | `...Model`, with a warning |
+| A type named like a namespace (those of the scaffolded host included, such as `<project>.Api`), part of the root namespace or a common .NET type | `...Model`, with a warning. The host's do not count with `scaffold-host` off, so use `@friendlyName("ApiModel")` to keep the name after turning it off |
 | A namespace part named like part of the root | `...Types` |
 | A property named like a record member, such as `Equals` | `...Property` |
 | A property redeclared from a base model | The base's name, as it overrides it |
@@ -416,6 +416,6 @@ Not covered: files written before the manifest existed, the old output after `em
 |---|---|
 | Collectors and naming | Vitest, on the model |
 | Rendering | Vitest, with file snapshots |
-| Generated C# | Every sample is compiled with warnings as errors, locally before a push and by the release workflow, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
+| Generated C# | Every sample is compiled with warnings as errors, locally before a push, by `.github/workflows/samples.yml` after a merge that could affect them ([ADR 0189](decisions/0189-run-the-samples-after-a-merge.md)) and by the release workflow, with its stubs both with and without mocks, and its scaffolded host is started in Development, except where the spec needs the host to bring something first |
 | Behaviour of models | .NET tests in `test/dotnet/` read, write and validate them |
 | Behaviour of servers | The HTTP tests of each sample run against both styles; the `widgets` sample is tested through its scaffolded host, with its HTTPS rules |

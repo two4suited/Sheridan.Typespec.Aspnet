@@ -98,6 +98,7 @@ The code is written for implicit usings off. With them on, a type of your spec m
 | `generated-project` turned off | The project file the emitter wrote there is deleted. Add your own |
 | The root namespace | Update the `using` lines and the `global::` type names in `Program.cs` and in each stub |
 | The project name | A new solution and host are created beside the old ones: move your code across, then delete the old `<Name>.Generated` and `<Name>.Api` folders and `<Name>.slnx` |
+| `scaffold-host` turned off, keeping the host | A type such as `ApiModel`, renamed only because of the host, would be `Api` again: use `@friendlyName("ApiModel")` to keep the name |
 | `mocks` turned on later | Nothing changes. Delete a stub to have it written again |
 | `scaffold-tests` turned on later | The test project is created; add it to the solution as the warning says |
 

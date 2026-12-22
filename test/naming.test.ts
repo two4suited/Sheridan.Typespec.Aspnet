@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { collectModel } from "../dist/src/model/collect.js";
 import { parameterName, pascalCase } from "../dist/src/naming/identifiers.js";
 import { assignNames } from "../dist/src/naming/names.js";
-import { HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester } from "./tester.js";
+import { getFile } from "./utils.js";
 
 async function name(code: string) {
   const { program } = await HttpTester.compile(`@service namespace Demo; ${code}`);
@@ -115,6 +116,60 @@ describe("type names", () => {
       ]),
     );
     expect(codes.every((code) => code === "sheridan-typespec-aspnet/name-collision")).toBe(true);
+  });
+
+  it("keeps types apart from the namespaces of the scaffolded host", async () => {
+    const compile = (options: Record<string, unknown>) =>
+      EmitterTester.compileAndDiagnose(
+        `import "@typespec/http";
+        using Http;
+        @service @useAuth(NoAuth) namespace Demo;
+        model Api { id: string; }
+        model Services { id: string; }
+        @route("/apis") interface Apis { @get read(): Api; @post create(@body body: Services): void; }
+      `,
+        { compilerOptions: { options: { "sheridan-typespec-aspnet": options } } },
+      );
+    const collision = "sheridan-typespec-aspnet/name-collision";
+
+    // `Demo.Api` is the namespace of the host, and `Demo.Services` is nobody's.
+    const [{ outputs }, reported] = await compile({});
+    expect(reported.map(({ code }) => code)).toEqual([collision]);
+    expect(getFile(outputs, "ApiModel.cs")).toContain("record ApiModel");
+    expect(getFile(outputs, "Services.cs")).toContain("record Services");
+
+    // Without a host, or with one of another name, nothing is in the way.
+    for (const options of [{ "scaffold-host": false }, { "project-name": "Other" }]) {
+      const [result, none] = await compile({ "root-namespace": "Demo", ...options });
+      expect(none).toEqual([]);
+      expect(getFile(result.outputs, "Api.cs")).toContain("record Api");
+    }
+  });
+
+  it("compares the namespaces of the scaffolded host with their case", async () => {
+    const [{ outputs }, reported] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      using Http;
+      @service @useAuth(NoAuth) namespace Demo;
+      model API { id: string; }
+      @route("/apis") interface Apis { @get read(): API; }
+    `);
+    expect(reported).toEqual([]);
+    expect(getFile(outputs, "API.cs")).toContain("record API");
+  });
+
+  it("keeps types apart from the namespaces of stubs below the root", async () => {
+    const [{ outputs }, reported] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      using Http;
+      @service @useAuth(NoAuth) namespace Demo;
+      namespace Api.Services { model Pets { id: string; } }
+      namespace Pets {
+        @route("/pets") interface Cats { @post create(@body p: Demo.Api.Services.Pets): void; }
+      }
+    `);
+    expect(reported.map(({ code }) => code)).toEqual(["sheridan-typespec-aspnet/name-collision"]);
+    expect(getFile(outputs, "Api/Services/PetsModel.cs")).toContain("record PetsModel");
   });
 
   it("avoids record members and keeps inherited names", async () => {

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0189](0189-run-the-samples-after-a-merge.md)
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---
