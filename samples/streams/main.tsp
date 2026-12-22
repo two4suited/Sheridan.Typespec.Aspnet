@@ -20,6 +20,11 @@ model Info {
   desc: string;
 }
 
+model Code {
+  @minLength(3)
+  code: string;
+}
+
 model Count {
   lines: int32;
 }
@@ -49,6 +54,16 @@ interface Lines {
   @route("send")
   @post
   send(stream: JsonlStream<Info>): Count;
+
+  /** Takes lines whose values have a constraint, which is not checked. */
+  @route("codes")
+  @post
+  codes(stream: JsonlStream<Code>): Count;
+
+  /** Gives back each line as it arrives. */
+  @route("echo")
+  @post
+  echo(stream: JsonlStream<Info>): JsonlStream<Info>;
 
   /** Gives lines. */
   @route("receive")
