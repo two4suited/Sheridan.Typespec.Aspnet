@@ -20,6 +20,8 @@ Open issues say whether they are planned ([0146](0146-label-unplanned-issues-ins
 
 Chosen option: "One skill written in Sheridan.Skills, with a copy in each repository", because the skill then loads wherever a repository is checked out, including where the plugin is not installed, and the rules stay the same everywhere.
 
+The repositories are Sheridan.Skills, which holds the source, and Sheridan.Aspire.Pulumi, Sheridan.Typespec.Aspnet and Sheridan.Aspire.Platform, which each hold a copy.
+
 * Each open issue has one type label and, unless it is a question, one of `priority:high`, `priority:medium` and `priority:low`.
 * The version, `backlog`, `area:*` and `type:*` labels keep their meaning. Which version an issue goes in stays the owner's choice.
 * The skill adds and corrects labels without asking. It asks before it closes, comments on or assigns an issue.
