@@ -10,6 +10,7 @@ updates:
       default-days: 7
     ignore:
       # The lowest versions the package supports, which it is tested against.
+      # The compiler is held at 1.18.1, the patched 1.18 release (ADR 0182).
       - dependency-name: "@typespec/compiler"
       - dependency-name: "@typespec/http"
       - dependency-name: "@typespec/versioning"

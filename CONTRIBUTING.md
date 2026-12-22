@@ -76,7 +76,8 @@ Dependabot opens a pull request each week for the npm packages, the .NET SDK, th
 
 - A NuGet update changes only `test/dotnet/Directory.Packages.props`, which holds the version of every package the test projects use ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). Make the same change in `src/scaffold/projects.ts`, which Dependabot does not read, in that pull request, so that what is tested is what a new project gets.
 - A .NET SDK update raises `global.json`, so contributors then need that SDK.
-- `@typespec/compiler`, `@typespec/http`, `@typespec/versioning` and `@typespec/xml` are left at the lowest versions the [compatibility policy](website/src/content/docs/compatibility.md) supports, so that those are tested. Raising one is a breaking change.
+- `@typespec/http`, `@typespec/versioning` and `@typespec/xml` are left at the lowest versions the [compatibility policy](website/src/content/docs/compatibility.md) supports, so that those are tested. Raising one is a breaking change.
+- `@typespec/compiler` is pinned at `1.18.1`, the patched 1.18 release. `1.18.0` depends on `tar` 7, whose high advisories have no 7.x fix, and an override to `tar` 8 stops `tsp` loading ([ADR 0182](docs/decisions/0182-pin-the-compiler-at-the-patched-1-18-release.md)). The compatibility policy still supports 1.18 or later. Dependabot still ignores the compiler, so a later TypeSpec minor is not proposed.
 - Update the Spector and HTTP specs packages by hand, recording the new outcome with `npm run conformance:serve -- --update` and in the [conformance page](website/src/content/docs/conformance.md).
 
 ## Tests
