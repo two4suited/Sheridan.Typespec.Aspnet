@@ -186,3 +186,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted |
 | [0181](0181-pin-microsoft-bcl-cryptography-in-the-test-projects.md) | Pin Microsoft.Bcl.Cryptography in the test projects | accepted |
 | [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | accepted |
+| [0184](0184-triage-issues-with-a-shared-skill.md) | Triage issues with a skill shared by every repository | accepted |
