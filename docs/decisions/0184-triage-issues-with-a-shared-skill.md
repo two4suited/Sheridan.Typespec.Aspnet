@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0186](0186-plan-versions-in-triage.md)
 date: 2026-12-22
 decision-makers: Brian Sheridan
 ---

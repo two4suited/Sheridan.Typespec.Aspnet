@@ -45,6 +45,6 @@ Follow [the release process](docs/releases/README.md). Pushing a stable version 
 
 **Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 
-A planned minor version is a label on its issues, such as `v1.3.0`, not a milestone ([ADR 0147](docs/decisions/0147-plan-releases-with-version-labels.md)). When the version is ready, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
+A planned version, minor or patch, is a label on its issues, such as `v1.3.0`, not a milestone ([ADR 0147](docs/decisions/0147-plan-releases-with-version-labels.md), [ADR 0186](docs/decisions/0186-plan-versions-in-triage.md)). When the version is ready, write the notes of that release from everything since the last one, folding in any alpha notes, and ask the owner before deleting alpha releases.
 
 Do not release after each issue ([ADR 0102](docs/decisions/0102-release-alphas-only-when-asked.md)). An issue's pull request changes neither the version nor the release notes; say in its description what is breaking. Make an alpha only when the owner asks for one, and ask before any other release, such as a beta, release candidate or stable version.

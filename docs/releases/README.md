@@ -6,7 +6,7 @@ A release is created by pushing a version tag. It is a GitHub release, holding t
 
 ## Versions and tags
 
-Versions follow [Semantic Versioning](https://semver.org), with a minor version planned as a label on its issues, such as `v1.3.0` ([ADR 0147](../decisions/0147-plan-releases-with-version-labels.md)).
+Versions follow [Semantic Versioning](https://semver.org), with a planned version, minor or patch, marked as a label on its issues, such as `v1.3.0` ([ADR 0147](../decisions/0147-plan-releases-with-version-labels.md), [ADR 0186](../decisions/0186-plan-versions-in-triage.md)).
 
 | Item | Form | Example |
 |---|---|---|
