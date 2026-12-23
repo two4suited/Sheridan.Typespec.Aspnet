@@ -457,7 +457,20 @@ ${
         }
 `
         : ""
-    }        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+    }        catch (global::System.InvalidOperationException exception)
+            when (!context.Response.HasStarted
+                && exception.Message.Contains(
+                    "request content type charset", global::System.StringComparison.Ordinal))
+        {
+            // ASP.NET Core cannot read JSON in a charset .NET does not know, or one in quotes.
+            global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
+            ${
+              endpoints.controllers
+                ? write("global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415)")
+                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415).ExecuteAsync(context);"
+            }
+        }
+        catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
             when (!context.Response.HasStarted)
         {
             // The sender's mistake, not a fault to log as an error.

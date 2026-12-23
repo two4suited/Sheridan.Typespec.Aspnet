@@ -355,7 +355,13 @@ internal static class MultipartParts
         {
             return await request.ReadFormAsync(cancellationToken);
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (
+            // A body that ends early is a plain IOException. Its subclasses are faults of the server,
+            // or name their own status, as that of a body which is too large does.
+            error is InvalidDataException
+            || (error.GetType() == typeof(IOException)
+                && error.Message.StartsWith("Unexpected end of", StringComparison.Ordinal)
+                && !cancellationToken.IsCancellationRequested))
         {
             throw new BadHttpRequestException("The multipart body is not valid.", error);
         }
