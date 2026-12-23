@@ -126,14 +126,23 @@ function isPlainRecord(program: Program, model: Model): boolean {
 
 /** The scalar a type holds, looking through `T | null`, arrays and dictionaries. */
 export function scalarOf(program: Program, type: Type): Scalar | undefined {
-  if (type.kind === "Scalar") return type;
-  if (type.kind === "Model" && type.indexer) {
-    const holds = isArrayModelType(program, type) || isPlainRecord(program, type);
-    if (holds) return scalarOf(program, type.indexer.value);
-  }
-  if (type.kind === "Union") {
-    const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
-    if (others.length === 1) return scalarOf(program, others[0].type);
+  // A record can hold itself (`model Rec is Record<Rec>`), so a type is looked through once.
+  const seen = new Set<Type>();
+  let current: Type | undefined = type;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (current.kind === "Scalar") return current;
+    let held: Type | undefined;
+    if (current.kind === "Model" && current.indexer) {
+      const holds = isArrayModelType(program, current) || isPlainRecord(program, current);
+      if (holds) held = current.indexer.value;
+    } else if (current.kind === "Union") {
+      const others: UnionVariant[] = [...current.variants.values()].filter(
+        (variant) => !isNullType(variant.type),
+      );
+      if (others.length === 1) held = others[0].type;
+    }
+    current = held;
   }
   return undefined;
 }
@@ -451,6 +460,47 @@ export class TypeCollector {
     }
   }
 
+  /** The effective models already asked for, by the unnamed model and the properties left out. */
+  readonly #effectiveModels = new Map<Model, Map<string, Model>>();
+
+  /**
+   * The same object each time: a copy is a new one for every call, and a model that leads back to itself would then be
+   * declared again without end.
+   */
+  #effective(type: Model, rule: BodyRule): Model {
+    const omitted = [...walkPropertiesInherited(type)]
+      .filter((property) => rule.omits(property))
+      .map((property) => property.name)
+      .join();
+    let known = this.#effectiveModels.get(type);
+    if (!known) this.#effectiveModels.set(type, (known = new Map()));
+    let model = known.get(omitted);
+    if (!model) {
+      model = getEffectiveModelType(this.program, type, (property) => !rule.omits(property));
+      known.set(omitted, model);
+    }
+    return model;
+  }
+
+  /** The lists and dictionaries being read since the last declared type, to find one that holds itself. */
+  #holding = new Set<Model>();
+
+  /**
+   * A list or dictionary of what `read` gives, refused when that leads back to it with no declared type between: C# would
+   * have to write its name without end.
+   */
+  #container(model: Model, kind: "array" | "record", read: () => TypeRef): TypeRef {
+    const what = kind === "array" ? "list" : "record";
+    if (this.#holding.has(model)) return this.#unsupported(model, `${what} that holds itself`);
+    this.#holding.add(model);
+    try {
+      const held = this.#named(model, read);
+      return kind === "array" ? { kind, element: held } : { kind, value: held };
+    } finally {
+      this.#holding.delete(model);
+    }
+  }
+
   /**
    * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
    * is itself where its contents are written.
@@ -567,17 +617,15 @@ export class TypeCollector {
     if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
       const element = () => this.body(type.indexer.value, usage, rule);
-      return { kind: "array", element: this.#named(type, element) };
+      return this.#container(type, "array", element);
     }
     if (isPlainRecord(this.program, type)) {
       const value = () => this.body(type.indexer!.value, usage, rule);
-      return { kind: "record", value: this.#named(type, value) };
+      return this.#container(type, "record", value);
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
-    const model = type.name
-      ? type
-      : getEffectiveModelType(this.program, type, (property) => !rule.omits(property));
+    const model = type.name ? type : this.#effective(type, rule);
     const lost = new Set<ModelProperty>();
     this.#lost(model, rule, lost, new Set());
     if (lost.size === 0) return this.reference(model, usage);
@@ -707,12 +755,12 @@ export class TypeCollector {
     // `Item[]`, `Array<Item>` and `model Items is Array<Item>` are all just arrays.
     if (isArrayModelType(this.program, model)) {
       const element = () => this.reference(model.indexer.value, usage);
-      return { kind: "array", element: this.#named(model, element) };
+      return this.#container(model, "array", element);
     }
     // A record with nothing else declared is a dictionary.
     if (isPlainRecord(this.program, model)) {
       const value = () => this.reference(model.indexer!.value, usage);
-      return { kind: "record", value: this.#named(model, value) };
+      return this.#container(model, "record", value);
     }
 
     return this.#declare(model, "", (id) => {
@@ -931,7 +979,14 @@ export class TypeCollector {
     variants.set(variant, id);
     // Hold the place so the table lists types in the order first used.
     this.types.set(id, undefined as unknown as TypeDeclaration);
-    this.types.set(id, build(id));
+    // A declared type is written by its name, so what it holds may lead back to the list that led to it.
+    const outer = this.#holding;
+    this.#holding = new Set();
+    try {
+      this.types.set(id, build(id));
+    } finally {
+      this.#holding = outer;
+    }
     return { kind: "named", id };
   }
 

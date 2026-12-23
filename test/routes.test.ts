@@ -407,6 +407,34 @@ describe("results", () => {
     expect(written).toMatch(/"x-l", global::[\w.]+\.Parameters\.Join\(/);
   });
 
+  it.each([
+    'model Rec is Record<Rec>; @route("/b") @post op a(@body b?: Rec): void;',
+    'model Rec is Record<Rec | null>; model Box { rec: Rec } @route("/b") @post op a(@body b: Box): void;',
+    'model A is Record<B>; model B is Record<A>; @route("/b") @post op a(@body b: A): void;',
+    'model A is Array<A | null>; @route("/b") @post op a(@body b: A): void;',
+    'model A is Array<[A]>; model Box { a: A } @route("/b") @post op a(@body b: Box): void;',
+  ])("reports a list or record that holds itself: %s", async (code) => {
+    const { found } = await emit(code);
+
+    expect(found).toContain("unsupported-type");
+  });
+
+  it.each([
+    'model Node { children: Record<Node>; } @route("/b") @post op a(@body b: Record<Node>): void;',
+    "model Node { children: Record<Node>; } op a(): Record<Node>;",
+    'model Node { children: Record<Node>; } model Box { all: Record<Node>; } @route("/b") @post op a(@body b: Box): void;',
+    "model Rec is Record<Node>; model Node { children: Rec; } op a(): Rec;",
+    "model Node { children: Record<Node[]>; } op a(): Record<Node[]>;",
+    "model Node { children: Node[]; } op a(): Node[];",
+    'model Node { @visibility(Lifecycle.Read) id: string; children: Record<Node>; } @route("/b") @post op a(@body b: Record<Node>): void;',
+    'model A is Record<{ kids: A; @visibility(Lifecycle.Read) id: string }>; @route("/b") @post op a(@body b: A): void;',
+    'model A is Array<{ kids: A; @visibility(Lifecycle.Read) id: string }>; @route("/b") @post op a(@body b: A): void;',
+  ])("accepts a list or record that leads back through a model: %s", async (code) => {
+    const { found } = await emit(code);
+
+    expect(found).toEqual([]);
+  });
+
   it("writes a model sent as text/xml as XML", async () => {
     const { outputs, found } = await emit(
       'interface Parts { op read(): { @header contentType: "text/xml"; @body body: Widget | null }; }',
