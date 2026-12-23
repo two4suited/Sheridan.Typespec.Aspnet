@@ -1,5 +1,5 @@
 ---
-status: accepted, partly superseded by [0189](0189-run-the-samples-after-a-merge.md)
+status: accepted, partly superseded by [0191](0191-skip-ci-for-the-owners-pull-requests.md)
 date: 2026-11-29
 decision-makers: Brian Sheridan
 ---

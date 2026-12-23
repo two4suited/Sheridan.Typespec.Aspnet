@@ -23,9 +23,9 @@ Chosen option: "Skip the jobs for the owner's pull requests only", because the o
 * Each job of `ci.yml` has an `if` that skips it when the pull request's author is the repository owner. Claude sessions open pull requests as the owner, so theirs are skipped too.
 * For those, `scripts/check.sh` runs what CI ran, before merging. `scripts/check.sh --samples` also runs `compile:samples` and `conformance:serve`, when [CONTRIBUTING](../../CONTRIBUTING.md#pull-requests) asks for them. The pull request says whether they passed.
 * Pushes to `main` run neither CI nor the samples. `ci.yml` and `samples.yml` can be started by hand.
-* The release workflow still runs every check before publishing.
+* The release workflow still runs every check before publishing except the build of the documentation site.
 
-This supersedes 0189, and the statements in [0084](0084-merge-without-waiting-for-checks.md) and `AGENTS.md` that CI on `main` is checked after a merge.
+This supersedes 0189, and the statement in [0084](0084-merge-without-waiting-for-checks.md) that CI on `main` is checked after a merge.
 
 ### Consequences
 

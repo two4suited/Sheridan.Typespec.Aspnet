@@ -45,7 +45,7 @@ Do the whole workflow without asking: commit, push, open the pull request, revie
 
 ## Releases
 
-Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet. CI does not run on `main`, so there is no run to check before tagging: the release workflow runs every check.
+Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet. CI does not run on `main`, so there is no run to check before tagging: the release workflow runs every check except the build of the documentation site. Run `scripts/check.sh` on the commit before tagging it.
 
 **Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 

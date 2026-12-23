@@ -87,7 +87,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0081](0081-finish-the-pre-1-0-backlog-before-controllers.md) | Finish the pre-1.0 backlog before controllers | accepted |
 | [0082](0082-review-with-a-slim-agent.md) | Review pull requests with a slim reviewer agent | accepted |
 | [0083](0083-start-routes-with-the-server-path.md) | Start routes with the server path | accepted |
-| [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted |
+| [0084](0084-merge-without-waiting-for-checks.md) | Merge without waiting for checks that are still running | accepted, partly superseded by 0191 |
 | [0085](0085-read-form-and-xml-bodies-as-json.md) | Read form and XML request bodies as JSON | superseded in part by [0140](0140-refuse-cross-site-requests-to-forms-and-cookie-keys.md) |
 | [0086](0086-run-samples-side-by-side.md) | Run the samples side by side | superseded by [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) |
 | [0087](0087-return-iactionresult-from-controller-actions.md) | Return IActionResult from controller actions | accepted |
@@ -114,9 +114,9 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0108](0108-stream-file-bodies.md) | Stream file bodies, and limit their size with a decorator | accepted |
 | [0109](0109-move-multipart-and-streaming-after-1-0.md) | Move multipart requests and streaming after 1.0 | accepted |
 | [0110](0110-write-controller-json-with-the-http-options.md) | Write controller JSON with the HTTP JSON options | accepted |
-| [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted, partly superseded by 0189 |
+| [0111](0111-run-the-samples-locally-not-in-pull-request-ci.md) | Run the samples locally, not in CI | accepted, partly superseded by 0191 |
 | [0112](0112-warn-of-operations-outside-the-service.md) | Warn of operations outside the service | accepted |
-| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | accepted, partly superseded by 0189 |
+| [0113](0113-test-conformance-with-spector.md) | Test conformance with Spector, outside pull request CI | accepted, partly superseded by 0191 |
 | [0114](0114-flatten-unions-of-values.md) | Write the values of nested unions and enums in the union that holds them | accepted |
 | [0115](0115-convert-durations-and-dates-in-the-json-settings.md) | Convert durations and dates in the JSON settings | accepted |
 | [0116](0116-keep-some-answers-the-http-specs-do-not-expect.md) | Keep some answers the HTTP specs do not expect | accepted |

@@ -68,7 +68,7 @@ npm run check
 
 Checks run locally with `scripts/check.sh`: `npm run check`, `npm run conformance`, the release notes check for the current version and a build of the documentation site. `scripts/check.sh --samples` also runs the samples and serves the conformance scenarios, when [a change needs them](#pull-requests).
 
-`.github/workflows/ci.yml` runs the first set on pull requests from anyone but the owner, whose jobs are skipped ([ADR 0191](docs/decisions/0191-skip-ci-for-the-owners-pull-requests.md)). It runs no samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). Pushes to `main` run neither. `ci.yml` and `samples.yml` can be started by hand, and the release workflow runs everything before publishing.
+`.github/workflows/ci.yml` runs the first set on pull requests from anyone but the owner, whose jobs are skipped ([ADR 0191](docs/decisions/0191-skip-ci-for-the-owners-pull-requests.md)). It runs no samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). Pushes to `main` run neither. `ci.yml` and `samples.yml` can be started by hand, and the release workflow runs everything but the site build before publishing.
 
 To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
 
@@ -76,7 +76,7 @@ Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipeline
 
 ## Dependency updates
 
-Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). Treat it as any other: Its CI neither runs the samples nor builds any C#, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build.
+Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). CI runs on it, but neither runs the samples nor builds any C#, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build.
 
 - A NuGet update changes only `test/dotnet/Directory.Packages.props`, which holds the version of every package the test projects use ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). Make the same change in `src/scaffold/projects.ts` and the [regeneration page](website/src/content/docs/regeneration.md), which Dependabot does not read, in that pull request, so that what is tested is what a new project gets. `npm run check` fails until they match.
 - A .NET SDK update raises `global.json`, so contributors then need that SDK.

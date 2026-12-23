@@ -21,7 +21,7 @@ Where the repo's `AGENTS.md`, `CLAUDE.md` or release docs set their own rule, fo
 
 - `git fetch --tags origin`, then confirm you're on the default branch, up to date with `origin`, with a clean working tree. Release only from the default branch.
 - Confirm the code to release is merged: no open PR the user expects to be included (`gh pr list`).
-- Confirm CI on the default branch's head commit is green (`gh run list --branch main --limit 3`).
+- If the repo runs CI on the default branch, confirm it is green for the head commit (`gh run list --branch main --limit 3`). If it doesn't, run the repo's local check script (such as `scripts/check.sh`) on that commit.
 - For multi-package repos, check that any new project is packable and included in the pack step (e.g. under `src/`, in the solution, `IsPackable` not false) before tagging; `dotnet pack` locally if unsure.
 - Confirm a tag-triggered workflow exists: look in `.github/workflows/` for `on: push: tags:` (or `release`). If there isn't one, stop and tell the user; don't tag, since nothing would publish.
 
