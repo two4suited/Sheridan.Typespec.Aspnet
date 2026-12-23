@@ -67,8 +67,10 @@ export function headerWriter(
       .replace(/\?$/, "")
       .replace(/^global::System\.Collections\.Generic\.IEnumerable<(.*)>$/, "$1[]")
       .replace(/\[\]$/, "");
+    // Set-Cookie is the one header whose values cannot share a line (RFC 6265, section 3).
+    const list = header.wireName.toLowerCase() === "set-cookie" ? "Items" : "Join";
     return element === "string"
-      ? `${parameters}.Join(${value})`
-      : `${parameters}.Join(${value}, item => ${write("item", element)})`;
+      ? `${parameters}.${list}(${value})`
+      : `${parameters}.${list}(${value}, item => ${write("item", element)})`;
   };
 }

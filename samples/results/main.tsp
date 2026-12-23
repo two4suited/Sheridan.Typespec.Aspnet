@@ -53,6 +53,7 @@ interface Out {
     @header("x-ids") ids?: int32[];
     @header @encode(DateTimeKnownEncoding.unixTimestamp, int64) stamp?: utcDateTime;
     @header location?: url;
+    @header("Set-Cookie") cookies?: string[];
   };
 
   @route("/create")

@@ -37,7 +37,8 @@ public sealed class OutService : IOutService
             Tags: ["a", "b"],
             Ids: [1, 2],
             Stamp: DateTimeOffset.UnixEpoch.AddSeconds(5),
-            Location: new Uri("https://example.com/w/1")));
+            Location: new Uri("https://example.com/w/1"),
+            Cookies: ["a=1; Path=/; HttpOnly", "b=2; Path=/"]));
 
     public Task<OutCreateResult> CreateAsync(string @as, CancellationToken cancellationToken) =>
         Task.FromResult<OutCreateResult>(@as switch
@@ -234,6 +235,8 @@ public class ResultTests(Server server) : IClassFixture<Server>
         Assert.Equal("1, 2", header("x-ids"));
         Assert.Equal("5", header("stamp"));
         Assert.Equal("https://example.com/w/1", header("location"));
+        // Two header lines, not one joined with a comma.
+        Assert.Equal("a=1; Path=/; HttpOnly|b=2; Path=/", header("set-cookie"));
     }
 
     [Theory]
