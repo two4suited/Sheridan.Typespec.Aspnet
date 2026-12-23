@@ -459,10 +459,10 @@ ${
         : ""
     }        catch (global::System.InvalidOperationException exception)
             when (!context.Response.HasStarted
-                && exception.Message.Contains("charset", global::System.StringComparison.Ordinal)
-                && HasUnknownCharset(context.Request))
+                && exception.Message.Contains(
+                    "request content type charset", global::System.StringComparison.Ordinal))
         {
-            // ASP.NET Core cannot read JSON in a charset .NET does not know.
+            // ASP.NET Core cannot read JSON in a charset .NET does not know, or one in quotes.
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             ${
               endpoints.controllers
@@ -486,26 +486,6 @@ ${
                   )
                 : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)\n                .ExecuteAsync(context);"
             }
-        }
-    }
-
-    private static bool HasUnknownCharset(global::Microsoft.AspNetCore.Http.HttpRequest request)
-    {
-        if (!global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(request.ContentType, out var type)
-            || !type.Charset.HasValue)
-        {
-            return false;
-        }
-
-        try
-        {
-            global::System.Text.Encoding.GetEncoding(type.Charset.Value!.Trim('"'));
-            return false;
-        }
-        catch (global::System.Exception unknown)
-            when (unknown is global::System.ArgumentException or global::System.NotSupportedException)
-        {
-            return true;
         }
     }
 ${writeProblem}

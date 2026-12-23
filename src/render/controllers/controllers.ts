@@ -614,6 +614,11 @@ internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.Js
                 // Also JSON naming no kind of an abstract model.
                 throw new BadHttpRequestException("The body cannot be read.", 400, exception);
             }
+            catch (InvalidOperationException exception) when (
+                exception.Message.Contains("request content type charset", StringComparison.Ordinal))
+            {
+                throw new BadHttpRequestException("The charset of the body is not known.", 415, exception);
+            }
         }
 
         if (model is null && Required)

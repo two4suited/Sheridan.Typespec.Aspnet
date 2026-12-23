@@ -499,8 +499,12 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
             form = await request.ReadFormAsync(request.HttpContext.RequestAborted);
         }
         catch (Exception exception) when (
-            // A body that ends early is an IOException. One cut off by the client has nobody to answer.
-            exception is InvalidDataException || (exception is IOException && !request.HttpContext.RequestAborted.IsCancellationRequested))
+            // A body that ends early is a plain IOException. Its subclasses are faults of the server,
+            // or name their own status, as that of a body which is too large does.
+            exception is InvalidDataException
+            || (exception.GetType() == typeof(IOException)
+                && exception.Message.StartsWith("Unexpected end of", StringComparison.Ordinal)
+                && !request.HttpContext.RequestAborted.IsCancellationRequested))
         {
             throw new BadHttpRequestException("The form cannot be read.", 400, exception);
         }

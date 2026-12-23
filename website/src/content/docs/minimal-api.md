@@ -208,7 +208,7 @@ More than six types are nested in `Results<>`. A body that declares several cont
 | A response your service returns, including `@error` models | As the spec declares, with a body or without one |
 | A request that cannot be read or breaks a constraint | `400` problem |
 | An unknown route, method or content type | `404`, `405` or `415` problem |
-| A JSON body in a charset .NET does not know | `415` problem |
+| A JSON body in a charset .NET does not know, or one in quotes | `415` problem |
 | A caller who is [not signed in, or may not call](/authorization/) | `401` or `403` problem, before the request is read |
 | A refused [cross-site request](#cross-site-requests) | `403` problem, before the body is read |
 | An operation that is not implemented | `501` problem |

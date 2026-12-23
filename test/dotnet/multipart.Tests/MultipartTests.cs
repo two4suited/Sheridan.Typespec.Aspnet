@@ -66,10 +66,18 @@ public class MultipartTests : IAsyncLifetime
     private WebApplication app = null!;
     private HttpClient client = null!;
 
+    /// <summary>The largest body the server takes, or its own limit.</summary>
+    protected virtual long? MaxBodySize => null;
+
     public async Task InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        if (MaxBodySize is { } size)
+        {
+            builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = size);
+        }
+
         builder.Services.AddMultipartApi();
         builder.Services.AddScoped<IUploadsService, Uploads>();
         app = builder.Build();
@@ -87,6 +95,13 @@ public class MultipartTests : IAsyncLifetime
     {
         client.Dispose();
         await app.DisposeAsync();
+    }
+
+    public async Task<HttpStatusCode> SendsAPictureOf(int size)
+    {
+        var form = Form(picture: false);
+        form.Add(Png(new string('a', size)), "picture", "p.png");
+        return (await client.PostAsync("/uploads", form)).StatusCode;
     }
 
     private static ByteArrayContent Png(string bytes = "abc")
@@ -362,3 +377,29 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
     }
 }
+
+#if !CONTROLLERS
+/// <summary>MVC answers a body too large for itself in the controllers style.</summary>
+public class SmallBodyTests
+{
+    private sealed class Limited : MultipartTests
+    {
+        protected override long? MaxBodySize => 1000;
+    }
+
+    [Fact]
+    public async Task RefusesABodyThatIsTooLargeAsTooLarge()
+    {
+        var tests = new Limited();
+        await tests.InitializeAsync();
+        try
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, await tests.SendsAPictureOf(5000));
+        }
+        finally
+        {
+            await tests.DisposeAsync();
+        }
+    }
+}
+#endif

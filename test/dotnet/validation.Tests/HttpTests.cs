@@ -231,7 +231,8 @@ public class HttpTests(Server server) : IClassFixture<Server>
     [Theory]
     [InlineData("bogus")]
     [InlineData("utf-7")]
-    public async Task RefusesJsonInACharsetThatIsNotKnown(string charset)
+    [InlineData("\"utf-8\"")]
+    public async Task RefusesJsonInACharsetThatCannotBeRead(string charset)
     {
         using var request = Post("/things", """{"required":"r"}""");
         request.Content!.Headers.ContentType!.CharSet = charset;
