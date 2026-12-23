@@ -698,6 +698,7 @@ export class TypeCollector {
         ...documentation(this.program, member),
         name: member.name,
         value: member.value ?? member.name,
+        source: member,
       })),
     }));
   }
@@ -786,6 +787,7 @@ export class TypeCollector {
           return {
             ...documentation(this.program, variant),
             name,
+            source: variant,
             type: shape
               ? this.body(variant.type, path(name, index), shape.rule)
               : this.reference(variant.type, path(name, index)),
@@ -815,6 +817,7 @@ export class TypeCollector {
         ...documentation(this.program, source),
         name,
         type: { kind: "literal", value },
+        source,
       });
     };
     const walk = (variants: UnionVariant[]): boolean =>

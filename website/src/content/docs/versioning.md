@@ -43,6 +43,8 @@ Each version has its own namespace, named after the enum member, with its own mo
 | `Shop.V1.IWidgetsService` | `Shop.V2.IWidgetsService`, with `CountAsync` |
 | `Shop.V1.Widget`, with `Title` | `Shop.V2.Widget`, with `Name` and `Color` |
 
+Where two members give the same C# name, as `v1_0` and `v10` do, the second namespace is numbered (`V10_2`) with a `name-collision` warning.
+
 Give members names and values that differ by more than letter case: namespaces that clash are merged with numbered names, and routes that clash are an `ambiguous-route` error.
 
 Every type is copied, whether or not it changes, including types declared outside the service. The host has a stub for each interface, in `Services/V1/` and `Services/V2/`, and registers each. To share behaviour between versions, call common code from both services.

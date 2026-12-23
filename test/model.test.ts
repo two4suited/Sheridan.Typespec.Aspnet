@@ -645,8 +645,8 @@ describe("versioning", () => {
     `);
 
     expect(model.services.map((service) => service.version)).toEqual([
-      { name: "v1", service: ["Demo"] },
-      { name: "v2", service: ["Demo"] },
+      { name: "v1", part: "V1", service: ["Demo"] },
+      { name: "v2", part: "V2", service: ["Demo"] },
     ]);
     expect([...operationsOf(model, 0).keys()]).toEqual(["read"]);
     expect([...operationsOf(model, 1).keys()]).toEqual(["read", "more"]);

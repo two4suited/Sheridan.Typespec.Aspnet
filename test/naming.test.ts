@@ -223,6 +223,37 @@ describe("type names", () => {
     expect(codes).toEqual(["sheridan-typespec-aspnet/name-collision"]);
   });
 
+  it("reports a member of an enum whose name has to be numbered", async () => {
+    const [{ outputs }, reported] = await EmitterTester.compileAndDiagnose(`
+      @service namespace Demo;
+      enum Color { \`foo-bar\`, fooBar }
+      model Widget { color: Color; }
+      op read(): Widget;
+    `);
+
+    expect(reported.map(({ code }) => code)).toContain("sheridan-typespec-aspnet/name-collision");
+    expect(getFile(outputs, "Color.cs")).toContain("FooBar2");
+  });
+
+  it("keeps the namespaces of versions whose names differ only in punctuation apart", async () => {
+    const [{ outputs }, reported] = await EmitterTester.compileAndDiagnose(`
+      import "@typespec/http";
+      import "@typespec/versioning";
+      using Http;
+      using Versioning;
+      @service @useAuth(NoAuth) @versioned(Versions) namespace Demo;
+      enum Versions { v1_0: "1.0", v10: "10" }
+      model Widget { id: string; }
+      @route("/widgets") interface Widgets { @get read(): Widget; }
+    `);
+
+    expect(reported.map(({ message }) => message)).toEqual([
+      'The C# name "V10" is already used, so "V10_2" is used instead. Rename one in the spec or use @friendlyName.',
+    ]);
+    expect(getFile(outputs, "V10/Widget.cs")).toContain("record Widget");
+    expect(getFile(outputs, "V10_2/Widget.cs")).toContain("record Widget");
+  });
+
   it("keeps inline types of template instances apart without numbers", async () => {
     const { types, codes } = await name(`
       model A { a: string; } model B { b: string; }

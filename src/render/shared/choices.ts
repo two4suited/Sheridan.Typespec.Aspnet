@@ -1,5 +1,5 @@
 // Enums and unions: types whose value is one of several choices.
-import type { Program } from "@typespec/compiler";
+import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type {
   ApiModel,
@@ -21,6 +21,8 @@ export interface Choice {
   name: string;
   value: string | number;
   doc?: string;
+  /** Set when the name had to be numbered: the name wanted, and the member to report it at. */
+  clash?: { name: string; source?: Type };
 }
 
 /**
@@ -47,7 +49,7 @@ const openMembers = [
 
 function choices(
   typeName: string,
-  members: { name: string | undefined; value: string | number; doc?: string }[],
+  members: { name: string | undefined; value: string | number; doc?: string; source?: Type }[],
   reserved: string[] = [],
 ): Choice[] {
   const used = new Set<string>(reserved);
@@ -58,7 +60,12 @@ function choices(
     let unique = name;
     for (let number = 2; used.has(unique); number++) unique = `${name}${number}`;
     used.add(unique);
-    return { name: unique, value: member.value, ...(member.doc && { doc: member.doc }) };
+    return {
+      name: unique,
+      value: member.value,
+      ...(member.doc && { doc: member.doc }),
+      ...(unique !== name && { clash: { name, source: member.source } }),
+    };
   });
 }
 
@@ -78,7 +85,14 @@ export function shapeOf(type: TypeDeclaration, typeName: string): Shape | undefi
 
   const literals = type.variants.flatMap((variant) =>
     variant.type.kind === "literal" && typeof variant.type.value !== "boolean"
-      ? [{ name: variant.name, value: variant.type.value, doc: variant.doc }]
+      ? [
+          {
+            name: variant.name,
+            value: variant.type.value,
+            doc: variant.doc,
+            source: variant.source,
+          },
+        ]
       : [],
   );
   const others = type.variants.filter((variant) => variant.type.kind !== "literal");
@@ -157,6 +171,14 @@ export function renderChoice(
   if (refused) return undefined;
   const shape = shapeOf(type, name.name);
   if (!shape) return refuse(`${type.kind} with this mix of values`);
+  for (const choice of shape.kind === "union" ? [] : shape.choices) {
+    if (!choice.clash) continue;
+    reportDiagnostic(context.program, {
+      code: "name-collision",
+      format: { name: choice.clash.name, used: choice.name },
+      target: choice.clash.source ?? type.source,
+    });
+  }
 
   const serialization = `global::${context.rootNamespace}.Serialization`;
   const self = `global::${name.namespace}.${name.name}`;

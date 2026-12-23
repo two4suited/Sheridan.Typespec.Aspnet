@@ -142,6 +142,18 @@ export function renderJsonContext(
       }
       return;
     }
+    if (item.kind === "multipart") {
+      // The record of the parts holds each as a property, a repeated one in a list of its own.
+      // The generator would name these by their simple names, so two could get one name.
+      for (const part of item.parts) {
+        if (part.body.kind !== "single") continue;
+        const text = visit(part.body.type);
+        if (!text) continue;
+        if (part.multi) found.add(`${text.replace(/\?$/, "")}[]`);
+        else maybe(part.body.type, part.optional);
+      }
+      return;
+    }
     if (item.kind !== "single") return;
     let declared = visit(item.type);
     if (!declared) return;

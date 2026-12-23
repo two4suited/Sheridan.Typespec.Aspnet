@@ -149,11 +149,11 @@ export interface ModelDeclaration extends DeclarationBase {
 
 export interface EnumDeclaration extends DeclarationBase {
   kind: "enum";
-  members: (Documented & { name: string; value: string | number })[];
+  members: (Documented & { name: string; value: string | number; source?: Type })[];
 }
 
 /** A case of a union. */
-export type VariantModel = Documented & { name: string | undefined; type: TypeRef };
+export type VariantModel = Documented & { name: string | undefined; type: TypeRef; source?: Type };
 
 export interface UnionDeclaration extends DeclarationBase {
   kind: "union";
@@ -320,6 +320,8 @@ export interface AuthSchemeModel extends Documented {
 export interface VersionRef {
   /** The name of the member of the version enum. */
   name: string;
+  /** The part of the namespace that stands for the version, which no other version has. */
+  part: string;
   /** The namespace of the versioned service. */
   service: string[];
 }
