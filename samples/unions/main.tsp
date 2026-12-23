@@ -46,6 +46,17 @@ union Id {
   int32,
 }
 
+// A base, whose derived model takes what it does not declare.
+@discriminator("sort")
+model Tally {
+  sort: string;
+}
+
+model Sum extends Tally {
+  sort: "sum";
+  ...Record<int32>;
+}
+
 @discriminated
 union Wrapped {
   dog: Dog,
@@ -57,6 +68,7 @@ union Inline {
   dog: Dog,
   cat: Cat,
   note: Note,
+  tally: Tally,
 }
 
 @discriminator("kind")

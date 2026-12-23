@@ -125,6 +125,18 @@ public class ChoiceTests
     }
 
     [Fact]
+    public void KeepsTheDiscriminatorOutOfTheAdditionalPropertiesOfADerivedModel()
+    {
+        const string json = """{"type":"tally","sort":"sum","a":1}""";
+
+        var inline = Read<Inline>(json);
+
+        var sum = Assert.IsType<Sum>(inline.Value);
+        Assert.Equal(["a"], sum.AdditionalProperties!.Keys);
+        Assert.Equal(json, Write(inline));
+    }
+
+    [Fact]
     public void DiscriminatedModelsKeepTheirType()
     {
         const string json = """{"kind":"hound","tricks":1,"name":"n"}""";

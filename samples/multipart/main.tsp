@@ -59,6 +59,9 @@ scalar TextByte extends uint8;
 @encode("base64url")
 scalar UrlBytes extends bytes;
 
+@encode("base64")
+scalar PaddedBytes extends bytes;
+
 model Summary {
   name: string;
   count: int32;
@@ -96,6 +99,9 @@ model Summary {
 
   /** The bytes of a part that is text in base64url. */
   token: uint8[];
+
+  /** The bytes of the parts that are text in base64url, and then of one in base64. */
+  tokens: uint8[][];
 }
 
 @route("/uploads")
@@ -127,6 +133,8 @@ interface Uploads {
       waitsByName?: HttpPart<Record<(Seconds | null)[]>>[];
       digits?: HttpPart<TextByte[]>;
       token?: HttpPart<UrlBytes>;
+      tokens?: HttpPart<UrlBytes>[];
+      padded?: HttpPart<PaddedBytes>;
     },
   ): {
     @statusCode _: 201;

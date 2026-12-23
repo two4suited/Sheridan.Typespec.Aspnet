@@ -191,7 +191,7 @@ describe("multipart bodies", () => {
       @encode("base64url") scalar Url extends bytes;
       @post op make(
         @header contentType: "multipart/form-data",
-        @multipartBody parts: { one: HttpPart<Url>; }
+        @multipartBody parts: { one: HttpPart<Url>; more: HttpPart<Url>[]; }
       ): void;
       @route("/raw") @post op raw(
         @header contentType: "multipart/form-data",
@@ -201,6 +201,7 @@ describe("multipart bodies", () => {
       ): void;`);
 
     expect(getFile(outputs, "DemoMakeParts.cs")).toContain("Base64UrlConverter");
+    expect(getFile(outputs, "DemoMakeParts.cs")).toContain("ArrayItemsConverter<byte[]");
     expect(getFile(outputs, "DemoRawParts.cs")).not.toContain("Base64UrlConverter");
   });
 

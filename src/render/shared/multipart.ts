@@ -228,7 +228,7 @@ export function renderParts(
     const valuesConverter =
       json && sentConverter(model, rootNamespace, json.type, item, json.encoded);
     // Only the document reads it: it says how the values are sent.
-    // Bytes of a part are read as they are sent, so no converter is said to read them.
+    // Bytes of a part that is not text are read as they are sent: no converter is said to read them.
     let converter = json
       ? itemsConverter(json.type, encodedAs)
       : how.kind === "text"

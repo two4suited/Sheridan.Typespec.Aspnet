@@ -55,6 +55,7 @@ public sealed class Uploads : IUploadsService
             ],
             Digits = [.. (parts.Digits ?? []).Select(each => (int)each)],
             Token = parts.Token ?? [],
+            Tokens = [.. parts.Tokens, .. parts.Padded is { } padded ? [padded] : Array.Empty<byte[]>()],
         });
     }
 }
@@ -138,6 +139,9 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("""{"a":[7,null]}""", Encoding.UTF8, "application/json"), "waitsByName");
             form.Add(new StringContent("""["1","255"]""", Encoding.UTF8, "application/json"), "digits");
             form.Add(new StringContent("-_8"), "token");
+            form.Add(new StringContent("AQ"), "tokens");
+            form.Add(new StringContent("Ag"), "tokens");
+            form.Add(new StringContent("+/8="), "padded");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -157,6 +161,7 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal([5, 90, 7, -1], summary.Waits);
         Assert.Equal([1, 255], summary.Digits);
         Assert.Equal([251, 255], summary.Token);
+        Assert.Equal("[[[1],[2],[251,255]]]", Numbers([summary.Tokens]));
     }
 
     [Fact]
@@ -246,6 +251,14 @@ public class MultipartTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(part, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task RefusesTextThatIsNotInTheEncodingOfThePart()
+    {
+        var response = await client.PostAsync("/uploads", Form(form => form.Add(new StringContent("***"), "token")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

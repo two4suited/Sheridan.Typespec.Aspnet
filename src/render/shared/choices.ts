@@ -417,11 +417,14 @@ export function renderChoice(
 
 /**
  * True for a case whose additional properties would take the discriminator of the union: one that
- * has them and neither declares that property nor is itself told apart by it.
+ * has them, or is the base of a model that does, where none of those declares that property or is
+ * itself told apart by it.
  */
 function takesDiscriminator(model: ApiModel, found: UnionCase, property: string): boolean {
   if (!found.model) return false;
-  const chain = [found.model, ...lineage(model).ancestors(found.model)];
+  const { ancestors, descendants } = lineage(model);
+  // A base is read as the model that its own discriminator names.
+  const chain = [found.model, ...ancestors(found.model), ...descendants(found.model)];
   return (
     chain.some((type) => type.additionalProperties !== undefined) &&
     !chain.some(
