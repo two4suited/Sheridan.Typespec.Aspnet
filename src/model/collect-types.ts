@@ -126,14 +126,23 @@ function isPlainRecord(program: Program, model: Model): boolean {
 
 /** The scalar a type holds, looking through `T | null`, arrays and dictionaries. */
 export function scalarOf(program: Program, type: Type): Scalar | undefined {
-  if (type.kind === "Scalar") return type;
-  if (type.kind === "Model" && type.indexer) {
-    const holds = isArrayModelType(program, type) || isPlainRecord(program, type);
-    if (holds) return scalarOf(program, type.indexer.value);
-  }
-  if (type.kind === "Union") {
-    const others = [...type.variants.values()].filter((variant) => !isNullType(variant.type));
-    if (others.length === 1) return scalarOf(program, others[0].type);
+  // A record can hold itself (`model Rec is Record<Rec>`), so a type is looked through once.
+  const seen = new Set<Type>();
+  let current: Type | undefined = type;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (current.kind === "Scalar") return current;
+    let held: Type | undefined;
+    if (current.kind === "Model" && current.indexer) {
+      const holds = isArrayModelType(program, current) || isPlainRecord(program, current);
+      if (holds) held = current.indexer.value;
+    } else if (current.kind === "Union") {
+      const others: UnionVariant[] = [...current.variants.values()].filter(
+        (variant) => !isNullType(variant.type),
+      );
+      if (others.length === 1) held = others[0].type;
+    }
+    current = held;
   }
   return undefined;
 }
@@ -455,6 +464,20 @@ export class TypeCollector {
    * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
    * is itself where its contents are written.
    */
+  /** The dictionaries being read, to find one that holds itself. */
+  readonly #holding = new Set<Model>();
+
+  /** A dictionary of what `read` gives, refused when that leads back to it: C# would have to write it without end. */
+  #dictionary(model: Model, read: () => TypeRef): TypeRef {
+    if (this.#holding.has(model)) return this.#unsupported(model, "record that holds itself");
+    this.#holding.add(model);
+    try {
+      return { kind: "record", value: this.#named(model, read) };
+    } finally {
+      this.#holding.delete(model);
+    }
+  }
+
   #named<T>(model: Model, read: () => T): T {
     // `Item[]` and `Record<Item>` are instances of the built-in models, written where they are used.
     const own = model.name && model.name !== "Array" && model.name !== "Record";
@@ -571,7 +594,7 @@ export class TypeCollector {
     }
     if (isPlainRecord(this.program, type)) {
       const value = () => this.body(type.indexer!.value, usage, rule);
-      return { kind: "record", value: this.#named(type, value) };
+      return this.#dictionary(type, value);
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
@@ -712,7 +735,7 @@ export class TypeCollector {
     // A record with nothing else declared is a dictionary.
     if (isPlainRecord(this.program, model)) {
       const value = () => this.reference(model.indexer!.value, usage);
-      return { kind: "record", value: this.#named(model, value) };
+      return this.#dictionary(model, value);
     }
 
     return this.#declare(model, "", (id) => {

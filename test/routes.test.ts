@@ -407,6 +407,16 @@ describe("results", () => {
     expect(written).toMatch(/"x-l", global::[\w.]+\.Parameters\.Join\(/);
   });
 
+  it.each([
+    'model Rec is Record<Rec>; @route("/b") @post op a(@body b?: Rec): void;',
+    'model Rec is Record<Rec | null>; model Box { rec: Rec } @route("/b") @post op a(@body b: Box): void;',
+    'model A is Record<B>; model B is Record<A>; @route("/b") @post op a(@body b: A): void;',
+  ])("reports a record that holds itself: %s", async (code) => {
+    const { found } = await emit(code);
+
+    expect(found).toContain("unsupported-type");
+  });
+
   it("writes a model sent as text/xml as XML", async () => {
     const { outputs, found } = await emit(
       'interface Parts { op read(): { @header contentType: "text/xml"; @body body: Widget | null }; }',
