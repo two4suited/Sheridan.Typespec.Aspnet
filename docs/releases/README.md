@@ -48,7 +48,7 @@ If a released version needs a fix, raise the last number, such as `v0.2.1`.
 
 ## Steps
 
-1. In a release pull request, set the version (`npm version <version> --no-git-tag-version`) and add the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. CI checks the notes against the version.
+1. In a release pull request, set the version (`npm version <version> --no-git-tag-version`) and add the notes file from the template below. Commit `package.json`, `package-lock.json` and the notes. `scripts/check.sh` checks the notes against the version.
 2. Have the [`reviewer` agent](../../.claude/agents/reviewer.md) (Claude Opus) review the notes against the changes since the last release. Give it that release's tag, as it otherwise reads only the pull request's own changes.
 3. Fix the findings with Claude Sonnet and merge.
 4. Tag the merge commit on `main` and push the tag:
