@@ -193,3 +193,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0187](0187-release-planned-versions-without-approval.md) | Release planned versions without asking the owner | accepted |
 | [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |
 | [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | accepted |
+| [0190](0190-comment-on-issues-while-working-on-them.md) | Comment on issues while working on them | accepted |
