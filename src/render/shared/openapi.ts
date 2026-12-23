@@ -231,7 +231,7 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                             schema = Written(null, written);
                         }
 
-                        data.ContentSchema = item.Nullable
+                        data.ContentSchema = item.Nullable && !AllowsNull(schema)
                             ? new OpenApiSchema
                             {
                                 OneOf = [new OpenApiSchema { Type = JsonSchemaType.Null }, schema],
@@ -469,6 +469,10 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
     }
 ${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions) : ""}${prefixed ? UNPREFIX : ""}
 
+    // A C# union, whose cases the items of a list do not say may be null.
+    private static bool IsUnion(Type type) =>
+        typeof(global::System.Runtime.CompilerServices.IUnion).IsAssignableFrom(type);
+
     // The schema of a value that can be cleared, which its own type does not say.
     private static void AllowNull(OpenApiSchema schema)
     {
@@ -478,11 +482,27 @@ ${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions)
         }
 
         // Null matches none of the cases of a union, so it is a choice of its own.
-        if (schema.OneOf is { } choices && !choices.Any(choice => choice.Type == JsonSchemaType.Null))
+        if (schema.OneOf is { } one && !one.Any(IsNull))
         {
-            schema.OneOf = [.. choices, new OpenApiSchema { Type = JsonSchemaType.Null }];
+            schema.OneOf = [.. one, new OpenApiSchema { Type = JsonSchemaType.Null }];
+        }
+
+        if (schema.AnyOf is { } any && !any.Any(IsNull))
+        {
+            schema.AnyOf = [.. any, new OpenApiSchema { Type = JsonSchemaType.Null }];
         }
     }
+
+    private static bool IsNull(IOpenApiSchema schema) => schema.Type == JsonSchemaType.Null;
+
+    // Whether everything a schema says of a value leaves room for null. A reference is not followed.
+    private static bool AllowsNull(IOpenApiSchema schema) =>
+        schema is OpenApiSchema written
+        && (written.Type is not { } type || type.HasFlag(JsonSchemaType.Null))
+        && written.Enum is not { Count: > 0 }
+        && (written.OneOf is not { Count: > 0 } one || one.Any(IsNull))
+        && (written.AnyOf is not { Count: > 0 } any || any.Any(IsNull))
+        && (written.Type is not null || written.OneOf is not null || written.AnyOf is not null);
 
     // A value, or each item of a list, with the type and format it is written with.
     private static IOpenApiSchema Written(IOpenApiSchema? held, string written)
@@ -626,13 +646,13 @@ ${
                 Kind: JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary,
                 ElementType: { } element,
             }
-            && ${unions.length ? "(Unions.ContainsKey(Nullable.GetUnderlyingType(element) ?? element)\n                || IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element))" : "IsNamedEnum(Nullable.GetUnderlyingType(element) ?? element)"})
+            && (Nullable.GetUnderlyingType(element) ?? element) is var listed
+            && (IsNamedEnum(listed) || IsUnion(listed)${unions.length ? " || Unions.ContainsKey(listed)" : ""}))
         {
             IOpenApiSchema item =
                 await context.GetOrCreateSchemaAsync(element, cancellationToken: cancellationToken);
             // Only this use allows null, so it is said here and not in the enum's schema.
-            if (Nullable.GetUnderlyingType(element) is { } value
-                && ${unions.length ? "(IsNamedEnum(value) || Unions.ContainsKey(value))" : "IsNamedEnum(value)"})
+            if (Nullable.GetUnderlyingType(element) is not null && !AllowsNull(item))
             {
                 item = new OpenApiSchema
                 {

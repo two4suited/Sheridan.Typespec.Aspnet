@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0191
 date: 2026-12-22
 decision-makers: Claude, for the owner
 ---

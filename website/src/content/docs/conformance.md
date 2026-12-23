@@ -64,4 +64,4 @@ From a copy of this repository, after `npm run build`:
 npm run conformance:serve
 ```
 
-The report is written to `tsp-output/conformance/report.md`. CI runs `npm run conformance`, which only generates. Every spec is also served after a merge to `main` that could affect the outcome, by `.github/workflows/samples.yml` ([ADR 0189](/decisions/0189-run-the-samples-after-a-merge/)), and at each release.
+The report is written to `tsp-output/conformance/report.md`. CI runs `npm run conformance`, which only generates. Every spec is also served locally before a merge that could affect the outcome, and at each release ([ADR 0191](/decisions/0191-skip-ci-for-the-owners-pull-requests/)).

@@ -304,7 +304,11 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             let targets = mapping.Select(entry => entry.Value!.ToString()).Order(StringComparer.Ordinal)
             // A merge-patch property has a component named after what holds its value.
             let name = Regex.Replace(schema.Key, "^Optional(Nullable)?Of", "")
-            select $"{name} by {discriminator["propertyName"]} type={schema.Value["type"]} "
+            // A component that a clearable property refers to lists null beside its type.
+            let type = schema.Value["type"] is JsonArray types
+                ? types.Single(one => one!.ToString() != "null")
+                : schema.Value["type"]
+            select $"{name} by {discriminator["propertyName"]} type={type} "
                 + (choices.SequenceEqual(targets) ? "" : "(the mapping and the choices differ) ")
                 + string.Join(", ", mapping.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(
                     entry => $"{entry.Key}: " + Shape(
@@ -359,6 +363,26 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
     {
         var found = new Dictionary<string, (bool Null, bool Optional)>(StringComparer.Ordinal);
 
+        // Every keyword that says something of a value has to leave room for null.
+        bool Allows(JsonNode schema)
+        {
+            var node = Resolve(document, schema);
+            // OpenAPI 3.0 writes `nullable`, and later versions list "null" among the types.
+            if (node["nullable"]?.GetValue<bool>() == true)
+            {
+                return true;
+            }
+
+            var type = node["type"];
+            var typed = type is null
+                || (type is JsonArray types ? types.Any(t => t!.ToString() == "null") : type.ToString() == "null");
+            var listed = node["enum"] is not JsonArray values || values.Contains(null);
+            var chosen = new[] { "anyOf", "oneOf" }.All(keyword =>
+                node[keyword] is not JsonArray choices || choices.Any(choice => Allows(choice!)));
+            var all = node["allOf"] is not JsonArray parts || parts.All(part => Allows(part!));
+            return typed && listed && chosen && all;
+        }
+
         void Look(JsonNode? schema, string at, bool optional, bool allowed, int depth)
         {
             if (schema is null || depth > 4)
@@ -367,13 +391,9 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
             }
 
             var node = Resolve(document, schema);
+            allowed |= Allows(node);
             var choices = (node["anyOf"] ?? node["oneOf"] ?? node["allOf"])?.AsArray();
             var others = choices?.Where(choice => Resolve(document, choice!)["type"]?.ToString() != "null").ToArray();
-            // OpenAPI 3.0 writes `nullable`, and later versions list "null" among the types.
-            allowed |= node["nullable"]?.GetValue<bool>() == true
-                || (node["type"] is JsonArray types && types.Any(t => t!.ToString() == "null"))
-                || (node["enum"] is JsonArray values && values.Contains(null))
-                || (choices is not null && others!.Length < choices.Count);
             if (others is { Length: 1 })
             {
                 Look(others[0], at, optional, allowed, depth);

@@ -159,8 +159,8 @@ export function documentationWriter(
               // Text is described by the type of the value, which does not say how it is encoded.
               const written = isJson(event.contentType) ? undefined : textFormat(event.encoded);
               if (written) more.push(`Encoded: ${stringLiteral(written)}`);
-              // C# cannot say in a `typeof` that a reference may be null.
-              if (event.type?.kind === "nullable" && isReference(model, event.type)) {
+              // Neither a `typeof` of a reference nor the schema of a value says it may be null.
+              if (event.type?.kind === "nullable") {
                 more.push("Nullable: true");
               }
 

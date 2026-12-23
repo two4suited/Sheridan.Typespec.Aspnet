@@ -166,6 +166,9 @@ public sealed class TypedService(Gate gate) : ITypedService
     public Task<TypedTableResult> TableAsync(FileContent table, CancellationToken cancellationToken) =>
         Echo(table, copy => (TypedTableResult)new TypedTableResult.Ok(copy), cancellationToken);
 
+    public Task<TypedRawResult> RawAsync(string contentType, byte[] data, CancellationToken cancellationToken) =>
+        Task.FromResult<TypedRawResult>(new TypedRawResult.Ok(data));
+
     public Task<TypedInlineResult> InlineAsync(TypedInlineRequest body, CancellationToken cancellationToken) =>
         throw new NotImplementedException();
 
@@ -391,7 +394,16 @@ public class FileTests(Server server) : IClassFixture<Server>
         var upload = document["paths"]!["/documents"]!["post"]!["requestBody"]!["content"]!;
         var image = document["paths"]!["/typed/image"]!["put"]!["requestBody"]!["content"]!;
 
-        foreach (var content in new[] { download["application/octet-stream"], upload["*/*"], image["image/png"] })
+        var raw = document["paths"]!["/typed/raw"]!["put"]!;
+
+        foreach (var content in new[]
+        {
+            download["application/octet-stream"],
+            upload["*/*"],
+            image["image/png"],
+            raw["requestBody"]!["content"]!["application/octet-stream"],
+            raw["responses"]!["200"]!["content"]!["application/octet-stream"],
+        })
         {
             var schema = content!["schema"]!;
             if (schema["$ref"] is { } reference)

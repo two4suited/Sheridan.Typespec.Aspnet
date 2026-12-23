@@ -342,6 +342,16 @@ public class StreamTests : IAsyncLifetime
         var seconds = variants[3]!["properties"]!["data"]!["contentSchema"]!;
         Assert.Equal("integer", (string?)seconds["type"]);
         Assert.Equal("int32", (string?)seconds["format"]);
+
+        // Data that may be null says so.
+        foreach (var at in new[] { 5, 6 })
+        {
+            var choices = variants[at]!["properties"]!["data"]!["contentSchema"]!["oneOf"]!.AsArray();
+            Assert.Contains(choices, choice => (string?)choice!["type"] == "null");
+        }
+
+        var due = variants[7]!["properties"]!["data"]!["contentSchema"]!;
+        Assert.Equal("http-date", (string?)due["format"]);
     }
 
     // The constraints of a line are for the service to check (ADR 0179).

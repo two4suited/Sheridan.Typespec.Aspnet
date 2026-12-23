@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0191](0191-skip-ci-for-the-owners-pull-requests.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---

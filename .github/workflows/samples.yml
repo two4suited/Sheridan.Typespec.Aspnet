@@ -1,29 +1,13 @@
 name: Samples
 
-# Builds and tests the generated C# after a merge that could affect it, to catch a local run that
-# was skipped. Pull requests do not wait for it (ADR 0189). Start it by hand to run it on a branch.
+# Builds and tests the generated C# and serves the scenarios. It is started by hand (ADR 0191): the samples
+# are run locally before a merge, and by the release workflow.
 on:
-  push:
-    branches: [main]
-    # What the samples or the served scenarios could be affected by, as in CONTRIBUTING.md.
-    paths:
-      - src/**
-      - lib/**
-      - samples/**
-      - test/conformance/**
-      - test/dotnet/**
-      - scripts/**
-      - global.json
-      - package.json
-      - package-lock.json
-      - tsconfig.json
-      - .github/workflows/samples.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A run that waits is replaced by that of a later merge, which holds its changes too.
 concurrency:
   group: samples-${{ github.ref }}
   cancel-in-progress: false
