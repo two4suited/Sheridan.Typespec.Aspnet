@@ -25,7 +25,7 @@ if (!app.Environment.IsDevelopment() && app.Configuration.GetValue("EnforceHttps
 | Elsewhere, with no known HTTPS port | **Served**, with a warning in the log | Served, with `Strict-Transport-Security` |
 | `EnforceHttps` is `false` | Served | Served |
 
-The environment is `Production` unless something sets another, such as `ASPNETCORE_ENVIRONMENT=Development`. `appsettings.json` of a new host holds `"EnforceHttps": true`; set it to `false` there, in another settings file, or with the environment variable `EnforceHttps`.
+The environment is `Production` unless something sets another, such as `ASPNETCORE_ENVIRONMENT=Development`. The launch settings of a new host set it for `dotnet run` and IDEs, over a variable set in your shell; `--no-launch-profile` skips them, and a published app does not use them. `appsettings.json` of a new host holds `"EnforceHttps": true`; set it to `false` there, in another settings file, or with the environment variable `EnforceHttps`.
 
 ## What a redirect does not do
 
@@ -35,7 +35,7 @@ HSTS tells a browser to use HTTPS from then on; other clients usually ignore it.
 
 ## The HTTPS port
 
-The redirect needs to know the port to send callers to. ASP.NET Core takes it from the `HTTPS_PORT` setting (environment variable `HTTPS_PORT` or `ASPNETCORE_HTTPS_PORT`), or from an HTTPS address the app listens on. Without one it does not redirect: it logs `Failed to determine the https port for redirect` and answers over HTTP. This is so for `dotnet run --urls http://...`, and for a container that listens only on HTTP.
+The redirect needs to know the port to send callers to. ASP.NET Core takes it from the `HTTPS_PORT` setting (environment variable `HTTPS_PORT` or `ASPNETCORE_HTTPS_PORT`), or from an HTTPS address the app listens on. Without one it does not redirect: it logs `Failed to determine the https port for redirect` and answers over HTTP. Outside development, this is so for an app started with only HTTP addresses, and for a container that listens only on HTTP.
 
 ## Behind a proxy that handles HTTPS
 
@@ -70,7 +70,7 @@ Setting `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` does this without code, but b
 
 ## Local development
 
-In development nothing changes. To run on your machine as in production, over HTTP, expect the warning above. To try HTTPS, trust the development certificate with `dotnet dev-certs https --trust` and listen on an HTTPS address.
+In development nothing changes. To run on your machine as in production, over HTTP, use `dotnet run --no-launch-profile --urls http://localhost:5199` and expect the warning above. To try HTTPS, trust the development certificate with `dotnet dev-certs https --trust` and listen on an HTTPS address.
 
 Tests with `WebApplicationFactory` run in development unless told otherwise.
 

@@ -58,9 +58,9 @@ import { renderRequestChecks } from "./render/shared/request-checks.js";
 import { renderValidation } from "./render/shared/validation.js";
 import { checkOverwrites, deleteStale, manifestName, renderManifest } from "./scaffold/manifest.js";
 import { generatedDir, hostNamespaces, projectNames } from "./scaffold/names.js";
-import { generatedProject, scaffoldFiles } from "./scaffold/projects.js";
+import { generatedProject, scaffoldFiles, newHostFiles } from "./scaffold/projects.js";
 import { checkReferences, checkSettings } from "./scaffold/references.js";
-import { writeOnce } from "./scaffold/write.js";
+import { writeOnce, listed } from "./scaffold/write.js";
 
 export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
   if (context.program.compilerOptions.noEmit) {
@@ -525,7 +525,15 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     mocks: options.mocks,
     rootNamespace: options.rootNamespace,
   });
+  // Not the project file alone: deleting it, to have it written again, leaves an existing host.
+  const present = await Promise.all(
+    [`${projects.host}.csproj`, "Program.cs"].map((file) =>
+      listed(context.program, resolvePath(host, projects.host, file)),
+    ),
+  );
+  const newHost = !present.includes(true);
   for (const file of [
+    ...(newHost ? newHostFiles(projects) : []),
     ...scaffoldFiles(
       projects,
       options.rootNamespace,

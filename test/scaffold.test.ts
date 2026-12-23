@@ -40,6 +40,20 @@ describe("scaffolding", () => {
     );
   });
 
+  it("starts a new host in development and ignores its build output", async () => {
+    const { host } = await compile();
+
+    const settings = await host("Acme.Shop.Api/Properties/launchSettings.json");
+    const { profiles } = JSON.parse(settings!);
+    expect(Object.keys(profiles)).toEqual(["http", "https"]);
+    for (const profile of Object.values(profiles)) {
+      expect(profile).toMatchObject({
+        environmentVariables: { ASPNETCORE_ENVIRONMENT: "Development" },
+      });
+    }
+    expect(await host(".gitignore")).toBe("bin/\nobj/\n");
+  });
+
   it.each(["minimal", "controllers"])(
     "enforces HTTPS outside development, unless settings say otherwise: %s",
     async (style) => {
@@ -99,6 +113,16 @@ describe("scaffolding", () => {
     expect(await host("Acme.Shop.Api/Program.cs")).toBe("mine");
     expect(await host("Acme.Shop.Api/appsettings.json")).toBeDefined();
   });
+
+  it.each(["Acme.Shop.Api.csproj", "Program.cs"])(
+    "leaves how an existing host starts alone: %s",
+    async (file) => {
+      const { host } = await compile({}, { [`server/Acme.Shop.Api/${file}`]: "mine" });
+
+      expect(await host("Acme.Shop.Api/Properties/launchSettings.json")).toBeUndefined();
+      expect(await host(".gitignore")).toBeUndefined();
+    },
+  );
 
   it("writes no host when scaffolding is off", async () => {
     const { host, result } = await compile({ "scaffold-host": false });
