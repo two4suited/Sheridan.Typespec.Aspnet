@@ -200,6 +200,11 @@ export function renderParts(
       // A scalar with an `@encode` is read as its encoding says, as a parameter is.
       const encoded = part.body.encoded;
       encodedAs = encoded && canEncode(encoded) ? converterOf(rootNamespace, encoded) : undefined;
+      // Bytes sent as plain text are text in their encoding (ADR 0132), where others are raw.
+      const plain = part.body.contentTypes.every((t) => t.toLowerCase().startsWith("text/plain"));
+      if (how.kind === "bytes" && encoded && canEncode(encoded) && plain) {
+        how = { kind: "text", number: false, converter: encodedAs };
+      }
       if (how.kind === "text" && encoded && encodedAs) {
         how = {
           kind: "text",
@@ -223,7 +228,7 @@ export function renderParts(
     const valuesConverter =
       json && sentConverter(model, rootNamespace, json.type, item, json.encoded);
     // Only the document reads it: it says how the values are sent.
-    // Bytes of a part are read as they are sent, so no converter is said to read them.
+    // Bytes of a part that is not text are read as they are sent: no converter is said to read them.
     let converter = json
       ? itemsConverter(json.type, encodedAs)
       : how.kind === "text"

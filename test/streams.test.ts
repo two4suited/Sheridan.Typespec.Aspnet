@@ -87,6 +87,33 @@ describe("streams", () => {
     expect(outputs).toEqual({});
   });
 
+  it.each([
+    ["Info", "a model"],
+    ["string[]", "a list"],
+    ["Record<string>", "a dictionary"],
+    ["unknown", "a value of any type"],
+    ["bytes", "bytes with no `@encode`"],
+    ["Info | int32", "a union of values that are not text"],
+  ])("refuses %s as the data of an event that is not JSON", async (type, what) => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union E { @Events.contentType("text/plain") value: ${type} }
+      @get op read(): SSEStream<E>;`);
+
+    expect(diagnostics.map((d) => d.message).join()).toContain(`${what} as the text/plain data`);
+    expect(outputs).toEqual({});
+  });
+
+  it("writes the data of an event of a JSON content type as JSON", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      model Info { desc: string; }
+      @events union E { @Events.contentType("application/problem+json") item: Info }
+      @get op read(): SSEStream<E>;`);
+
+    expect(diagnostics).toEqual([]);
+    expect(getFile(outputs, "DemoReadEvent.cs")).toContain("JsonValues.ToText(");
+  });
+
   it("keeps the names of a union and of a record from the events of a stream", async () => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
       model Info { desc: string; }

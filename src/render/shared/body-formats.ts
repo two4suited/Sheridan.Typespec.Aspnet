@@ -704,9 +704,12 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
                     continue;
                 }
 
-                found[XmlConvert.DecodeName(group.Key)] = group.Count() > 1 || extra.Kind == BodyKind.Array
-                    ? new JsonArray(group.Select(child => Element(child, extra.Item ?? extra)).ToArray())
-                    : Element(group.First(), extra);
+                // A list of a dictionary is written inside an element of its key, as a property's is.
+                found[XmlConvert.DecodeName(group.Key)] = extra.Kind == BodyKind.Array
+                    ? List(group.ToList(), extra, false)
+                    : group.Count() > 1
+                        ? new JsonArray(group.Select(child => Element(child, extra)).ToArray())
+                        : Element(group.First(), extra);
             }
         }
 

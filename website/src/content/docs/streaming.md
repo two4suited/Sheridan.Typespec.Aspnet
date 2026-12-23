@@ -19,7 +19,7 @@ Task<LinesSendResult> SendAsync(
 return new LinesReceiveResult.Ok(Lines());
 ```
 
-A request's lines are read as you ask for them, one JSON value on each line, with blank lines skipped. A request of another content type is refused with a `415`. A line that is not an `Info`, or is `null`, ends the sequence with a `400`: constraints on the values of a line, such as `@minLength`, are not checked, because the checks that would do so are not safe to trim and ASP.NET Core's validation does not find a type that only a stream holds ([ADR 0179](/decisions/0179-carry-event-id-and-retry-and-describe-events-in-the-document/)): check them in your service. A response is written a line at a time, as your sequence gives them, with a newline after each, as `application/jsonl`.
+A request's lines are read as you ask for them, one JSON value on each line, with blank lines skipped. A request of another content type is refused with a `415`. A line that is not an `Info`, or is `null` where the type does not allow it, ends the sequence with a `400`: constraints on the values of a line, such as `@minLength`, are not checked, because the checks that would do so are not safe to trim and ASP.NET Core's validation does not find a type that only a stream holds ([ADR 0179](/decisions/0179-carry-event-id-and-retry-and-describe-events-in-the-document/)): check them in your service. A response is written a line at a time, as your sequence gives them, with a newline after each, as `application/jsonl`.
 
 ## Server-sent events
 
@@ -42,7 +42,7 @@ yield return new FeedReceiveEvent.Delta(new Delta { Text = "Hello" });
 yield return new FeedReceiveEvent.Done();
 ```
 
-Each is written as an event: `event: created` and `data:` with the JSON of the case, or the text of a `text/plain` one. A case with no name is a message, and is written with no `event:` line. A case that is a text, such as `"[DONE]"`, has no value, and sends that text. After a `@terminalEvent` the stream ends, and what the service gives next is not sent. A `@data` property of a case sends only it. Data of several lines is sent as several `data:` lines.
+Each is written as an event: `event: created` and `data:` with the JSON of the case, or the text of a `text/plain` one. A case with no name is a message, and is written with no `event:` line. A case that is a text, such as `"[DONE]"`, has no value, and sends that text. After a `@terminalEvent` the stream ends, and what the service gives next is not sent. A `@data` property of a case sends only it. Data of several lines is sent as several `data:` lines. A model, list, dictionary, `unknown`, `bytes` with no `@encode`, or a union holding one of these cannot be the data of an event that is not JSON.
 
 Values that are not models, such as `JsonlStream<Seconds[]>` or an event that holds a list, are read and written [as their `@encode` says](/minimal-api/#bodies-that-are-not-models).
 

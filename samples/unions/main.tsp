@@ -30,6 +30,12 @@ model Cat {
   lives: int32;
 }
 
+// Takes what it does not declare, which the discriminator of a union is not.
+model Note {
+  text: string;
+  ...Record<unknown>;
+}
+
 union Animal {
   Dog,
   Cat,
@@ -38,6 +44,17 @@ union Animal {
 union Id {
   string,
   int32,
+}
+
+// A base, whose derived model takes what it does not declare.
+@discriminator("sort")
+model Tally {
+  sort: string;
+}
+
+model Sum extends Tally {
+  sort: "sum";
+  ...Record<int32>;
 }
 
 @discriminated
@@ -50,6 +67,8 @@ union Wrapped {
 union Inline {
   dog: Dog,
   cat: Cat,
+  note: Note,
+  tally: Tally,
 }
 
 @discriminator("kind")

@@ -51,6 +51,13 @@ interface Encoded {
     @header contentType: "application/xml";
     @body body: uint8[][];
   };
+  @route("/map-xml") @put mapXml(
+    @header contentType: "application/xml",
+    @body body: Record<int32[]>,
+  ): {
+    @header contentType: "application/xml";
+    @body body: Record<int32[]>;
+  };
   @route("/small-text-xml") @put smallTextXml(
     @header contentType: "application/xml",
     @body body: TextByte[],

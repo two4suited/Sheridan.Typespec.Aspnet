@@ -183,6 +183,7 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
     [InlineData("small-xml", "<uint8><uint8>1</uint8><uint8>255</uint8></uint8>")]
     [InlineData("small-xml", "<uint8 />")]
     [InlineData("grid-xml", "<root><item><uint8>1</uint8><uint8>2</uint8></item><item /></root>")]
+    [InlineData("map-xml", "<root><a><int32>1</int32><int32>2</int32></a><b /></root>")]
     [InlineData("small-text-xml", "<TextByte><TextByte>255</TextByte></TextByte>")]
     [InlineData("seconds-xml", "<Seconds><Seconds>5</Seconds><Seconds>90</Seconds></Seconds>")]
     [InlineData("dates-xml", $"<HttpDate><HttpDate>{Date}</HttpDate></HttpDate>")]
