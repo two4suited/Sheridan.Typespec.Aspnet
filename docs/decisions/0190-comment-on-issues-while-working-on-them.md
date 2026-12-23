@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-23
-decision-makers: the owner
+decision-makers: Brian Sheridan
 ---
 
 # Comment on issues while working on them
@@ -30,3 +30,7 @@ The points are: starting, findings that change the picture, the pull request, ea
 ### Confirmation
 
 The skill, `AGENTS.md` and `CONTRIBUTING.md` state the rule.
+
+## More Information
+
+The owner asked for the comments. Claude chose the points at which they are posted and what goes in each.
