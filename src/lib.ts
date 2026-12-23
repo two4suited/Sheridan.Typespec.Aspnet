@@ -285,6 +285,8 @@ export const $lib = createTypeSpecLibrary({
       severity: "warning",
       messages: {
         default: paramMessage`The C# name "${"name"}" is already used, so "${"used"}" is used instead. Rename one in the spec or use @friendlyName.`,
+        // Of a name that `@friendlyName` does not choose.
+        rename: paramMessage`The C# name "${"name"}" is already used, so "${"used"}" is used instead. Rename one in the spec.`,
       },
     },
     "name-too-long": {

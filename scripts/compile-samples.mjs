@@ -274,6 +274,8 @@ async function publishAndServe(log, host) {
       parts.append("tags", "a");
       parts.append("tags", "b");
       parts.append("waits", new Blob([waits], { type: "application/json" }));
+      parts.append("manyByName", new Blob(['{"a":[1,2]}'], { type: "application/json" }));
+      parts.append("deepByName", new Blob(['{"a":[[1],[2]]}'], { type: "application/json" }));
       return parts;
     };
     const send = (method, value) => ({ method, headers: json, body: JSON.stringify(value) });

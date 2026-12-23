@@ -339,7 +339,7 @@ function versionedNamespace(
   const service = relativeNamespace(model, rootNamespace, version.service);
   const inside = version.service.every((part, index) => namespace[index] === part);
   const below = inside ? relative.slice(service.length) : relative;
-  return [...service, pascalCase(version.name), ...below];
+  return [...service, version.part, ...below];
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   type HttpService,
 } from "@typespec/http";
 import { reportDiagnostic } from "../lib.js";
+import { pascalCase } from "../naming/identifiers.js";
 import { namespacePath } from "./collect-types.js";
 import type { OperationModel, VersionRef } from "./types.js";
 
@@ -55,14 +56,30 @@ export function readServices(program: Program): ReadService[] {
       unsafe_mutateSubgraphWithNamespace(program, [mutator], type).type as typeof type;
     // An unversioned service that uses a versioned library is read at the version it depends on.
     if (found.kind === "transient") return [{ service: read(snapshot(found.mutator)) }];
-    return found.snapshots.map(({ version, mutator }) => ({
-      service: read(snapshot(mutator)),
-      version: {
-        ref: { name: version.name, service: namespacePath(type) },
-        value: version.value,
-        versions: version.enumMember.enum,
-      },
-    }));
+    // Compared without case, because folders on macOS and Windows ignore it.
+    const taken = new Set<string>();
+    return found.snapshots.map(({ version, mutator }) => {
+      const wanted = pascalCase(version.name);
+      let part = wanted;
+      for (let number = 2; taken.has(part.toLowerCase()); number++) part = `${wanted}_${number}`;
+      taken.add(part.toLowerCase());
+      if (part !== wanted) {
+        reportDiagnostic(program, {
+          code: "name-collision",
+          messageId: "rename",
+          format: { name: wanted, used: part },
+          target: version.enumMember,
+        });
+      }
+      return {
+        service: read(snapshot(mutator)),
+        version: {
+          ref: { name: version.name, part, service: namespacePath(type) },
+          value: version.value,
+          versions: version.enumMember.enum,
+        },
+      };
+    });
   });
 }
 

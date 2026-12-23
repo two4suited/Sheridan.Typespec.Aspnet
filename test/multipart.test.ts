@@ -205,6 +205,22 @@ describe("multipart bodies", () => {
     expect(getFile(outputs, "DemoRawParts.cs")).not.toContain("Base64UrlConverter");
   });
 
+  it("names the types of the parts apart in the context of Native AOT", async () => {
+    const tester = HttpTester.emit("sheridan-typespec-aspnet", { aot: true });
+    const [{ outputs }] = await tester.compileAndDiagnose(`${service}
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: {
+          b?: HttpPart<Record<uint8[]>>[];
+          g: HttpPart<Record<uint8[][]>>;
+        }
+      ): void;`);
+
+    const context = getFile(outputs, "Serialization/GeneratedJsonContext.cs");
+    expect(context).toContain('Dictionary_string_byteArray_Array")');
+    expect(context).toContain('Dictionary_string_byteArrayArray")');
+  });
+
   it("refuses a union with a scalar case", async () => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
       model A { a: string; }

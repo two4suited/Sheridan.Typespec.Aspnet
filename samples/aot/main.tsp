@@ -175,6 +175,8 @@ interface Others {
       picture: HttpPart<File>;
       tags?: HttpPart<string>[];
       waits?: HttpPart<Seconds[]>;
+      manyByName?: HttpPart<Record<uint8[]>>[];
+      deepByName?: HttpPart<Record<uint8[][]>>;
     },
   ): void;
 

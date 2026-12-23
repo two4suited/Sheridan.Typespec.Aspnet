@@ -117,6 +117,13 @@ export function renderJsonContext(
         found.add(text);
         return text;
       }
+      case "unknown": {
+        // Listed so that the lists and dictionaries of it get names of their own.
+        const text = "global::System.Text.Json.JsonElement";
+        found.add(text);
+        valued.add(text);
+        return text;
+      }
       default:
         return undefined;
     }
@@ -139,6 +146,18 @@ export function renderJsonContext(
         // The document describes the data with a type of its own where it holds bytes.
         const held = eventData(model, options.rootNamespace, event, item.source, typeOf);
         if (held) found.add(held);
+      }
+      return;
+    }
+    if (item.kind === "multipart") {
+      // The record of the parts holds each as a property, a repeated one in a list of its own.
+      // The generator would name these by their simple names, so two could get one name.
+      for (const part of item.parts) {
+        if (part.body.kind !== "single") continue;
+        const text = visit(part.body.type);
+        if (!text) continue;
+        if (part.multi) found.add(`${text.replace(/\?$/, "")}[]`);
+        else maybe(part.body.type, part.optional);
       }
       return;
     }
