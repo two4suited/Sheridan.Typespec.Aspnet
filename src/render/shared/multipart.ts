@@ -369,7 +369,7 @@ internal static class MultipartParts
         foreach (var file in form.Files.GetFiles(name))
         {
             // Its text is in the character set that its content type names.
-        var charset = Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(file.ContentType, out var type)
+        var charset = global::Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(file.ContentType, out var type)
             ? type.Encoding
             : null;
         using var reader = new StreamReader(file.OpenReadStream(), charset ?? Encoding.UTF8);

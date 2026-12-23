@@ -1,6 +1,6 @@
 // The first implementation of each service, written to the host project once (ADR 0033).
 import type { ApiModel, ParameterModel, Sample } from "../../model/types.js";
-import type { Names } from "../../naming/names.js";
+import { namespacePart, type Names } from "../../naming/names.js";
 import type { ServiceName } from "../../naming/services.js";
 import type { ProjectFile } from "../../scaffold/projects.js";
 import { sampleWriter } from "./samples.js";
@@ -52,8 +52,10 @@ export interface Registration {
  * the stub's full name would be ambiguous in the host, so the stub then takes another.
  */
 function stubName(names: Names, host: string, { file, name }: ServiceName) {
+  // A folder keeps the name that the platform allows; the namespace keeps the spec's.
   const folders = file.split("/").slice(0, -1);
-  const namespace = [host, "Services", ...folders].join(".");
+  const parts = folders.map(namespacePart);
+  const namespace = [host, "Services", ...parts].join(".");
   const taken = new Set(
     [...names.types.values(), ...names.services].map((type) => `${type.namespace}.${type.name}`),
   );
@@ -62,7 +64,7 @@ function stubName(names: Names, host: string, { file, name }: ServiceName) {
   for (let number = 1; taken.has(`${namespace}.${free}`); number++) {
     free = `${wanted}Stub${number > 1 ? number : ""}`;
   }
-  return { folders, namespace, name: free };
+  return { folders, parts, namespace, name: free };
 }
 
 /** What to register: the stubs of the host or, without one, classes of the developer's own. */
@@ -73,7 +75,7 @@ export function registrations(names: Names, host: string, scaffolded = true): Re
       contract: `global::${service.namespace}.${service.name}`,
       implementation: scaffolded
         ? `global::${stub.namespace}.${stub.name}`
-        : `Your${stub.folders.join("")}${stub.name}`,
+        : `Your${stub.parts.join("")}${stub.name}`,
     };
   });
 }

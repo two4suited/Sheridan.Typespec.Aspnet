@@ -66,6 +66,28 @@ describe("type names", () => {
     expect([...names.types.values()][0].file).toBe("Models/Widget.cs");
   });
 
+  it("moves the folders that the SDK leaves out or Windows cannot create", async () => {
+    const { types, names } = await name(`
+      namespace Obj { model Thing { a: string; } }
+      namespace Aux { model Cable { a: string; } }
+      namespace Inner { namespace Bin { model Crate { a: string; } } }
+      model All { a: Obj.Thing; b: Aux.Cable; c: Inner.Bin.Crate }
+      op read(): All;
+    `);
+
+    expect(types).toContain("Demo.Obj.Thing");
+    expect([...names.types.values()].map((type) => type.file)).toEqual(
+      expect.arrayContaining(["Obj_/Thing.cs", "Aux_/Cable.cs", "Inner/Bin/Crate.cs"]),
+    );
+  });
+
+  it("keeps a type named Streams where nothing is streamed", async () => {
+    const { types, codes } = await name("model Streams { a: string; } op read(): Streams;");
+
+    expect(types).toEqual(["Demo.Streams"]);
+    expect(codes).toEqual([]);
+  });
+
   it("gives a body shape the model name unless the model is also generated", async () => {
     const widget = "model Widget { @header etag?: string; name: string; }";
 

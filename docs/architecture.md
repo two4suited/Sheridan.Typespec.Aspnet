@@ -232,7 +232,8 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@format("uuid")`, `@format("email")` | `Uuid`, `Email` | Other formats are not checked |
 | `@minValue`, `@maxValue` and the exclusive forms | `NumberRange` | Limits stay exact |
 | `@minItems`, `@maxItems` | `ItemCount` | |
-| A required string, array, dictionary or model that the spec does not let be `null` | `Required`, allowing empty values | JSON can send null. One typed `T \| null` only has to be sent |
+| A required string, `bytes`, `url`, array, dictionary or model that the spec does not let be `null` | `Required`, allowing empty values | JSON can send null. One typed `T \| null` only has to be sent |
+| An optional one with a default that the spec does not let be `null` | `NoNulls(Depth = 0)` | It may be left out, but `null` would replace the default |
 
 In both styles `Add<Name>Api()` calls `AddValidation()`, parameters carry the same attributes, and one problem names everything a request breaks ([ADR 0129](decisions/0129-run-hand-checks-in-aspnet-validation.md)). A list parameter carries `SentItemCount`, which counts its items as they were sent. Cookies and bodies read by hand have no parameter to carry an attribute: a class in the endpoint class or controller, derived from `RequestChecks`, reads and checks them while validation runs, and the handler or action checks them again as it reads them.
 
@@ -297,7 +298,8 @@ Not generated, and reported as errors: empty or mixed enums, unions with two cas
 | A property named like a record member, such as `Equals` | `...Property` |
 | A property redeclared from a base model | The base's name, as it overrides it |
 | A name over 200 bytes | Shortened with a hash, with a warning |
-| A file name Windows reserves, such as `Con.cs` | `Con_.cs` |
+| A file or folder name Windows reserves, such as `Con.cs` | `Con_.cs`, `Aux_/` |
+| A namespace `Obj` or `Bin` below the root, whose folder the SDK leaves out or builds into | The folder is `Obj_/`; the namespace keeps its name |
 
 Enum members and union variants take their own names in PascalCase.
 

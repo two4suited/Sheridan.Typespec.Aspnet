@@ -1,7 +1,9 @@
 // Types named like the framework types that generated infrastructure uses.
 import "@typespec/http";
+import "@typespec/http/streams";
 
 using Http;
+using Http.Streams;
 
 @service
 @useAuth(NoAuth)
@@ -80,6 +82,30 @@ model Api {
   q: string;
 }
 
+// Named like the namespace of the generated streams.
+#suppress "sheridan-typespec-aspnet/name-collision" "This sample tests the name collision."
+model Streams {
+  s: string;
+}
+
+// Namespaces whose folders the SDK would leave out, or Windows would not create.
+namespace Obj {
+  model Thing {
+    t: string;
+  }
+}
+
+namespace Aux {
+  model Cable {
+    u: string;
+  }
+
+  @route("/aux")
+  interface Cables {
+    @get list(): Cable[];
+  }
+}
+
 // Namespaces named like the ones that generated code uses.
 namespace System {
   model Gadget {
@@ -113,6 +139,16 @@ interface All {
   @route("/servicecollection") @get getServiceCollection(): ServiceCollection;
   @route("/jsonsetup") @get getJsonSetup(): JsonSetup;
   @route("/api") @get getApi(): Api;
+  @route("/streams") @get getStreams(): Streams;
+  @route("/thing") @get getThing(): Obj.Thing;
+  @route("/lines") @get getLines(): JsonlStream<Streams>;
+  @route("/upload") @post upload(
+    @header contentType: "multipart/form-data",
+    @multipartBody body: {
+      note: HttpPart<string>;
+      notes: HttpPart<string>[];
+    },
+  ): Microsoft.Gizmo;
   // A keyword inside the async handlers that are generated.
   @route("/await") @get getAwait(@query await: string): void;
 }

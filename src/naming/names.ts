@@ -1,5 +1,6 @@
 import { NoTarget, type Program, type Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../lib.js";
+import { holdsStreams } from "../render/shared/streams.js";
 import type {
   ApiModel,
   ModelDeclaration,
@@ -42,6 +43,23 @@ const recordMembers = new Set(
 
 // File names that Windows does not allow.
 const deviceNames = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+
+// Folders that are not compiled: the .NET SDK leaves out `obj` and builds into `bin`, at the root
+// of a project and without regard to case.
+const buildFolders = /^(obj|bin)$/i;
+
+/** The folders of a file: those of its namespace, or a name the platform and the SDK allow. */
+function foldersOf(relative: string[]): string[] {
+  return relative.map((part, index) =>
+    deviceNames.test(part) || (index === 0 && buildFolders.test(part)) ? `${part}_` : part,
+  );
+}
+
+/** The part of the namespace that a folder stands for. */
+export function namespacePart(folder: string): string {
+  const part = folder.replace(/_$/, "");
+  return deviceNames.test(part) || buildFolders.test(part) ? part : folder;
+}
 
 // Leaves room under the usual limit of 255 bytes for a file name.
 const maxNameBytes = 200;
@@ -123,15 +141,13 @@ export function assignNames(
       hostTaken.add(parts.slice(0, length).join("."));
     }
   }
-  // The converters have a namespace of their own.
-  namespaces.add(`${rootNamespace}.Serialization`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Validation`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Requests`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Routing`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Responses`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Documentation`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Authentication`.toLowerCase());
-  namespaces.add(`${rootNamespace}.Authorization`.toLowerCase());
+  // The emitter's own namespaces. `Streams` is one only where something is streamed, so that a
+  // type of that name keeps it elsewhere.
+  for (const own of ownNamespaces) {
+    if (own !== "Streams" || holdsStreams(model)) {
+      namespaces.add(`${rootNamespace}.${own}`.toLowerCase());
+    }
+  }
   // A type named like part of the root namespace, or like a common .NET type, would hide it.
   const reserved = new Set(
     [...rootNamespace.split("."), ...frameworkTypes, ...setupNames].map((name) =>
@@ -183,7 +199,7 @@ export function assignNames(
     }
     taken.add(key(name));
     const file = deviceNames.test(name) ? `${name}_.cs` : `${name}.cs`;
-    types.set(type.id, { namespace, name, file: [...relative, file].join("/") });
+    types.set(type.id, { namespace, name, file: [...foldersOf(relative), file].join("/") });
   }
 
   const members = new Map<TypeId, Map<string, string>>();
@@ -266,7 +282,7 @@ export function assignNames(
       });
     }
     taken.add(`${namespace}.${name}`.toLowerCase());
-    return { name, file: [...relative, `${name}.cs`].join("/") };
+    return { name, file: [...foldersOf(relative), `${name}.cs`].join("/") };
   };
   /** A short name for a response body, to tell apart the cases of one status. */
   const describe = (ref: TypeRef): string =>
