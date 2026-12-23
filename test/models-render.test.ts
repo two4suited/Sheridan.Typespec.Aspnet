@@ -566,13 +566,13 @@ describe("required properties", () => {
 describe("values that are never null", () => {
   it("refuses null for bytes, a url and a property with a default", async () => {
     const { outputs } = await Emitter.compile(`${service}
-      model Widget { data: bytes; link: url; label?: string = "x"; maybe: url | null; }
+      model Widget { data: bytes; link: url; label?: string = "x"; kind: "cat"; maybe: url | null; }
       op read(@body body: Widget): void;
     `);
 
     const model = getFile(outputs, "Widget.cs");
     expect(model.match(/Required\(AllowEmptyStrings = true\)/g)).toHaveLength(2);
-    expect(model.match(/NoNulls\(Depth = 0\)/g)).toHaveLength(1);
+    expect(model.match(/NoNulls\(Depth = 0\)/g)).toHaveLength(2);
   });
 });
 

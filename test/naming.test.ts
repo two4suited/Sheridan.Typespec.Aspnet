@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectModel } from "../dist/src/model/collect.js";
 import { parameterName, pascalCase } from "../dist/src/naming/identifiers.js";
 import { assignNames } from "../dist/src/naming/names.js";
-import { EmitterTester, HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester, StreamTester } from "./tester.js";
 import { getFile } from "./utils.js";
 
 async function name(code: string) {
@@ -86,6 +86,20 @@ describe("type names", () => {
 
     expect(types).toEqual(["Demo.Streams"]);
     expect(codes).toEqual([]);
+  });
+
+  it("renames a type named Streams where something is streamed", async () => {
+    const { program } = await StreamTester.compile(`@service namespace Demo;
+      model Streams { a: string; }
+      @get op read(): Streams;
+      @route("/lines") @get op lines(): JsonlStream<Streams>;
+    `);
+    const { types } = assignNames(program, collectModel(program), "Demo");
+
+    expect([...types.values()].map((type) => type.name)).toEqual(["StreamsModel"]);
+    expect(program.diagnostics.map((d) => d.code)).toEqual([
+      "sheridan-typespec-aspnet/name-collision",
+    ]);
   });
 
   it("gives a body shape the model name unless the model is also generated", async () => {

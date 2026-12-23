@@ -34,6 +34,13 @@ const widgets = `
 `;
 
 describe("service stubs", () => {
+  it("keeps the namespace of a stub whose folder the platform does not allow", async () => {
+    const { stub } = await compile(`namespace Aux { interface Cables { @get list(): string; } }`);
+
+    const written = await stub("Aux_/CablesService.cs");
+    expect(written).toContain("namespace Demo.Api.Services.Aux;");
+  });
+
   it("writes a class that says nothing is implemented", async () => {
     const { stub } = await compile(widgets);
 

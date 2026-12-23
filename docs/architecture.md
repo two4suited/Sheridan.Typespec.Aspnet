@@ -233,7 +233,7 @@ Constraints become attributes on model properties, defined in the generated `Val
 | `@minValue`, `@maxValue` and the exclusive forms | `NumberRange` | Limits stay exact |
 | `@minItems`, `@maxItems` | `ItemCount` | |
 | A required string, `bytes`, `url`, array, dictionary or model that the spec does not let be `null` | `Required`, allowing empty values | JSON can send null. One typed `T \| null` only has to be sent |
-| An optional one with a default that the spec does not let be `null` | `NoNulls(Depth = 0)` | It may be left out, but `null` would replace the default |
+| An optional one with a default, or a string literal, that the spec does not let be `null` | `NoNulls(Depth = 0)` | It may be left out, but `null` would replace the default |
 
 In both styles `Add<Name>Api()` calls `AddValidation()`, parameters carry the same attributes, and one problem names everything a request breaks ([ADR 0129](decisions/0129-run-hand-checks-in-aspnet-validation.md)). A list parameter carries `SentItemCount`, which counts its items as they were sent. Cookies and bodies read by hand have no parameter to carry an attribute: a class in the endpoint class or controller, derived from `RequestChecks`, reads and checks them while validation runs, and the handler or action checks them again as it reads them.
 
