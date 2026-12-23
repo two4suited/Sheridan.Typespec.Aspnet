@@ -73,6 +73,9 @@ model Wait {
   wait: duration;
 }
 
+@encode("rfc7231")
+scalar HttpDate extends utcDateTime;
+
 @events
 union Encoded {
   @Events.contentType("application/json")
@@ -88,6 +91,15 @@ union Encoded {
 
   @Events.contentType("text/plain")
   lasting: Iso,
+
+  @Events.contentType("application/json")
+  gaps: uint8[] | null,
+
+  @Events.contentType("application/json")
+  count: int32 | null,
+
+  @Events.contentType("text/plain")
+  due: HttpDate,
 }
 
 @route("/lines")

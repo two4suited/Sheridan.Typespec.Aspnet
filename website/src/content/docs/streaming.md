@@ -5,6 +5,18 @@ description: JSON Lines and server-sent events.
 
 A stream is a body of many values, sent one after another. TypeSpec has two: `JsonlStream<T>` of JSON Lines, in `@typespec/http/streams`, and `SSEStream<Events>` of server-sent events, in `@typespec/sse`. In your service, each is an `IAsyncEnumerable<T>`: a request's, which you read, or a response's, which you give.
 
+JSON Lines need the `@typespec/streams` package:
+
+```shell
+npm install --save-dev @typespec/streams
+```
+
+Server-sent events need `@typespec/sse`, which brings the packages it depends on:
+
+```shell
+npm install --save-dev @typespec/sse
+```
+
 ## JSON Lines
 
 ```typespec

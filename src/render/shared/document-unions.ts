@@ -197,7 +197,10 @@ ${entries.join("\n")}
 
             var mapping = names.ToDictionary(
                 one => one.Key, one => new OpenApiSchemaReference(one.Value, document));
-            schema.Type = JsonSchemaType.Object;
+            // A choice of null, which a property that can be cleared has, keeps it in the type.
+            schema.Type = schema.OneOf!.Any(choice => choice.Type == JsonSchemaType.Null)
+                ? JsonSchemaType.Object | JsonSchemaType.Null
+                : JsonSchemaType.Object;
             schema.Discriminator = new OpenApiDiscriminator
             {
                 PropertyName = union.Property,

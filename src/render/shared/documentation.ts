@@ -1,8 +1,9 @@
 // The name, summary and OpenAPI metadata of each operation, whatever the style.
-import type { ApiModel, EncodingModel } from "../../model/types.js";
+import type { ApiModel, BodyEncodingModel, EncodingModel } from "../../model/types.js";
 import type { ServiceContract, TypeText } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
+import { isJson } from "./body-formats.js";
 import { encodedBody, eventData } from "./encoded-bodies.js";
 import { isReference } from "./references.js";
 import { documentedCases, otherBodies, statusKey } from "./responses.js";
@@ -48,6 +49,15 @@ function encoded(encoding: EncodingModel | undefined): string | undefined {
   const whole = /int/.test(wireType);
   // As @typespec/openapi3 does, a wire type such as `integer` is described by the encoding.
   return `${whole ? "integer" : "number"} ${wireFormats[wireType] ?? name}`;
+}
+
+/** The type and format of a value that is sent as encoded text. */
+function textFormat(body: BodyEncodingModel | undefined): string | undefined {
+  if (!body) return undefined;
+  const { name } = body.encoding;
+  if (name === "base64") return "string byte";
+  if (name === "base64url") return "string base64url";
+  return encoded(body.encoding);
 }
 
 /** The name of the OpenAPI document of a version, which is part of its address. */
@@ -145,7 +155,16 @@ export function documentationWriter(
                   ? stringLiteral(event.text)
                   : "null";
               const data = eventData(model, rootNamespace, event, operation.source, typeText);
-              return `new ${documentation}.DocumentedEvent(${name}, typeof(${record}), ${stringLiteral(event.contentType)}, ${text}${data ? `, typeof(${data})` : ""})`;
+              const more = data ? [`Data: typeof(${data})`] : [];
+              // Text is described by the type of the value, which does not say how it is encoded.
+              const written = isJson(event.contentType) ? undefined : textFormat(event.encoded);
+              if (written) more.push(`Encoded: ${stringLiteral(written)}`);
+              // Neither a `typeof` of a reference nor the schema of a value says it may be null.
+              if (event.type?.kind === "nullable") {
+                more.push("Nullable: true");
+              }
+
+              return `new ${documentation}.DocumentedEvent(${[name, `typeof(${record})`, stringLiteral(event.contentType), text, ...more].join(", ")})`;
             })
           : [];
       const parts = [

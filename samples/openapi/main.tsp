@@ -265,6 +265,7 @@ model Crate {
 
 model Move {
   to?: Inline;
+  either?: string | int32;
 }
 
 /** Unions that hold one another, which are each described once. */
