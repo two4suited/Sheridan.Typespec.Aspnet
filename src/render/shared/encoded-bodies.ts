@@ -62,7 +62,7 @@ export function holdsByteList(model: ApiModel, ref: TypeRef): boolean {
  * undefined for any other. .NET writes such a list as base64 text, as it does `bytes`, where the
  * spec has an array of numbers. `declared` is the C# type: another kind of list is written so.
  */
-export function byteListConverter(
+function byteListConverter(
   model: ApiModel,
   rootNamespace: string,
   ref: TypeRef,
@@ -75,14 +75,32 @@ export function byteListConverter(
   return `${serialization}.ArrayItemsConverter<byte, ${item}>`;
 }
 
+/**
+ * The converter of a value that no property declares: that of its encoding, or of the lists of
+ * `uint8` it holds. Undefined where the settings already write it as the spec says.
+ */
+export function sentConverter(
+  model: ApiModel,
+  rootNamespace: string,
+  ref: TypeRef,
+  declared: string,
+  encoded: BodyEncodingModel | undefined,
+): string | undefined {
+  return (
+    byteListConverter(model, rootNamespace, ref, declared, encoded) ??
+    (encoded && converterOf(rootNamespace, encoded))
+  );
+}
+
 /** The settings that read and write such a value, or those of every other value. */
 export function valueOptions(
   model: ApiModel,
   rootNamespace: string,
   ref: TypeRef,
   declared: string,
+  encoded: BodyEncodingModel | undefined,
 ): string {
-  const converter = byteListConverter(model, rootNamespace, ref, declared);
+  const converter = sentConverter(model, rootNamespace, ref, declared, encoded);
   const settings = `global::${rootNamespace}.Serialization.AdditionalJson`;
   return converter ? `${settings}.With<${converter}>.Options` : `${settings}.Options`;
 }
@@ -104,9 +122,7 @@ export function encodedBody(
   declared: string,
 ): string | undefined {
   if (body.kind !== "single") return undefined;
-  const converter =
-    byteListConverter(model, rootNamespace, body.type, declared, body.encoded) ??
-    (body.encoded && converterOf(rootNamespace, body.encoded));
+  const converter = sentConverter(model, rootNamespace, body.type, declared, body.encoded);
   if (!converter) return undefined;
   // A value that may be null keeps its `?`; one that may only be left out does not.
   const nullable = body.type.kind === "nullable" && !isReference(model, body.type);
@@ -115,7 +131,7 @@ export function encodedBody(
   return `global::${rootNamespace}.Serialization.EncodedBody<${held}, ${converter}, ${wire}>`;
 }
 
-/** The type describing the data of an event that holds a list of `uint8`, or undefined. */
+/** The type describing the data of an event that a converter writes, or undefined. */
 export function eventData(
   model: ApiModel,
   rootNamespace: string,
@@ -123,9 +139,15 @@ export function eventData(
   source: Type,
   typeOf: TypeText,
 ): string | undefined {
-  const { type } = event;
+  const { type, encoded } = event;
   // Only data sent as JSON is read by the converter.
-  if (!type || !isJson(event.contentType) || !holdsByteList(model, type)) return undefined;
-  const body: BodyModel = { kind: "single", type, contentTypes: [event.contentType] };
+  if (!type || !isJson(event.contentType)) return undefined;
+  if (!encoded && !holdsByteList(model, type)) return undefined;
+  const body: BodyModel = {
+    kind: "single",
+    type,
+    contentTypes: [event.contentType],
+    ...(encoded && { encoded }),
+  };
   return encodedBody(model, rootNamespace, body, typeOf(type, source, true)!);
 }

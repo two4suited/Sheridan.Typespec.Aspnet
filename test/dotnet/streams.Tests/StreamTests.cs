@@ -65,6 +65,14 @@ public sealed class Lines(Seen seen) : ILinesService
         string contentType, IAsyncEnumerable<byte[]> stream, CancellationToken cancellationToken) =>
         Task.FromResult<LinesNumbersResult>(new LinesNumbersResult.Ok(stream));
 
+    public Task<LinesWaitsResult> WaitsAsync(
+        string contentType, IAsyncEnumerable<TimeSpan[]> stream, CancellationToken cancellationToken) =>
+        Task.FromResult<LinesWaitsResult>(new LinesWaitsResult.Ok(stream));
+
+    public Task<LinesDigitsResult> DigitsAsync(
+        string contentType, IAsyncEnumerable<byte[]> stream, CancellationToken cancellationToken) =>
+        Task.FromResult<LinesDigitsResult>(new LinesDigitsResult.Ok(stream));
+
     public Task<LinesReceiveResult> ReceiveAsync(CancellationToken cancellationToken) =>
         Task.FromResult<LinesReceiveResult>(new LinesReceiveResult.Ok(Gives(["one", "two", "three"])));
 
@@ -155,6 +163,18 @@ public sealed class Feeds(Seen seen) : IFeedsService
         await Task.Yield();
         yield return new FeedsReadingsEvent.Small([1, 255]);
         yield return new FeedsReadingsEvent.ByName(new() { ["a"] = [2] });
+    }
+
+    public Task<FeedsEncodedResult> EncodedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<FeedsEncodedResult>(new FeedsEncodedResult.Ok(Encoded()));
+
+    private static async IAsyncEnumerable<FeedsEncodedEvent> Encoded()
+    {
+        await Task.Yield();
+        yield return new FeedsEncodedEvent.Waits([TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(90)]);
+        yield return new FeedsEncodedEvent.Digits([1, 255]);
+        yield return new FeedsEncodedEvent.One(TimeSpan.FromSeconds(2));
+        yield return new FeedsEncodedEvent.Text(TimeSpan.FromSeconds(3));
     }
 
     public Task<FeedsEndlessResult> EndlessAsync(CancellationToken cancellationToken) =>
@@ -271,6 +291,36 @@ public class StreamTests : IAsyncLifetime
         using var response = await client.PostAsync("/lines/numbers", content);
 
         Assert.Equal("[1,255]\n[]\n", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("waits", "[5,90]\n[]\n")]
+    [InlineData("digits", "[\"1\",\"255\"]\n")]
+    public async Task ReadsAndWritesTheItemsOfALineAsEncoded(string path, string lines)
+    {
+        using var response = await client.PostAsync($"/lines/{path}", Lined(lines));
+
+        Assert.Equal(lines, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task SendsAndDescribesTheDataOfEventsAsEncoded()
+    {
+        Assert.Equal(
+            "event: waits\ndata: [5,90]\n\nevent: digits\ndata: [\"1\",\"255\"]\n\n"
+            + "event: one\ndata: 2000\n\nevent: text\ndata: 3\n\n",
+            await client.GetStringAsync("/events/encoded"));
+
+        var text = await client.GetStringAsync("/openapi/v1.json");
+        var document = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        var variants = document["paths"]!["/events/encoded"]!["get"]!["responses"]!["200"]!
+            ["content"]!["text/event-stream"]!["itemSchema"]!["oneOf"]!.AsArray();
+        foreach (var (at, type, format) in new[] { (0, "integer", "int32"), (1, "string", "uint8") })
+        {
+            var items = variants[at]!["properties"]!["data"]!["contentSchema"]!["items"]!;
+            Assert.Equal(type, (string?)items["type"]);
+            Assert.Equal(format, (string?)items["format"]);
+        }
     }
 
     // The constraints of a line are for the service to check (ADR 0179).

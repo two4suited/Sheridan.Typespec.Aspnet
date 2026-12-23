@@ -3,13 +3,7 @@ import { isJson, isXml, type BodyShapes } from "./body-formats.js";
 import type { Program } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, ParameterModel } from "../../model/types.js";
-import {
-  byteListConverter,
-  canEncode,
-  encodedBody,
-  isBytes,
-  valueOptions,
-} from "./encoded-bodies.js";
+import { canEncode, encodedBody, isBytes, sentConverter, valueOptions } from "./encoded-bodies.js";
 import type { HeaderWriter } from "./headers.js";
 import { isReference } from "./references.js";
 import type { ResultCase, ServiceContract } from "./services.js";
@@ -116,7 +110,7 @@ export function responseWriter(
         const options =
           sentBody.protocol === "sse"
             ? ""
-            : `${valueOptions(model, rootNamespace, sentBody.element!, body.type)}, `;
+            : `${valueOptions(model, rootNamespace, sentBody.element!, body.type, sentBody.encoded)}, `;
         result = maker.stream(
           status,
           `(response, token) => ${write}(response, ${read}, ${options}token)`,
@@ -161,15 +155,15 @@ export function responseWriter(
           });
           return undefined;
         }
-        const numbers = byteListConverter(
+        const converter = sentConverter(
           model,
           rootNamespace,
           sentBody.type,
           body.type,
           sentBody.encoded,
         );
-        const settings = numbers
-          ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${numbers}>.Options`
+        const settings = converter
+          ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${converter}>.Options`
           : "";
         const written = `global::${rootNamespace}.Requests.BodyFormats.WriteXml(${read}, typeof(${held}), ${shape.shape}${settings})`;
         result = maker.text(status, written, contentType ?? "application/xml", chosen);

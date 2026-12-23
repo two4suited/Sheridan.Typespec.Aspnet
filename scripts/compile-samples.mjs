@@ -266,13 +266,14 @@ async function publishAndServe(log, host) {
     }
     const json = { "content-type": "application/json" };
     // A form with a value, a model, a file and a part that repeats.
-    const form = ({ title = true } = {}) => {
+    const form = ({ title = true, waits = "[5]" } = {}) => {
       const parts = new FormData();
       if (title) parts.append("title", "t");
       parts.append("part", new Blob(['{"code":"ab"}'], { type: "application/json" }));
       parts.append("picture", new Blob(["abc"], { type: "image/png" }), "p.png");
       parts.append("tags", "a");
       parts.append("tags", "b");
+      parts.append("waits", new Blob([waits], { type: "application/json" }));
       return parts;
     };
     const send = (method, value) => ({ method, headers: json, body: JSON.stringify(value) });
@@ -391,6 +392,11 @@ async function publishAndServe(log, host) {
       [
         "refuses a multipart body that lacks a part",
         await ask(port, "/others/forms", { method: "POST", body: form({ title: false }) }),
+        (r) => r.status === 400,
+      ],
+      [
+        "refuses a part whose items are not encoded as seconds",
+        await ask(port, "/others/forms", { method: "POST", body: form({ waits: '["PT5S"]' }) }),
         (r) => r.status === 400,
       ],
       [

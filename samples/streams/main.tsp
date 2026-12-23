@@ -29,6 +29,12 @@ model Count {
   lines: int32;
 }
 
+@encode("seconds", int32)
+scalar Seconds extends duration;
+
+@encode(string)
+scalar TextByte extends uint8;
+
 @events
 union Unnamed {
   @Events.contentType("application/json")
@@ -57,6 +63,27 @@ union Readings {
   byName: Record<uint8[]>,
 }
 
+model Wait {
+  @data
+  @Events.contentType("application/json")
+  @encode("milliseconds", int32)
+  wait: duration;
+}
+
+@events
+union Encoded {
+  @Events.contentType("application/json")
+  waits: Seconds[],
+
+  @Events.contentType("application/json")
+  digits: TextByte[],
+
+  one: Wait,
+
+  @Events.contentType("text/plain")
+  text: Seconds,
+}
+
 @route("/lines")
 interface Lines {
   /** Takes lines, and says how many. */
@@ -78,6 +105,16 @@ interface Lines {
   @route("numbers")
   @post
   numbers(stream: JsonlStream<uint8[]>): JsonlStream<uint8[]>;
+
+  /** Gives back lines whose items are encoded. */
+  @route("waits")
+  @post
+  waits(stream: JsonlStream<Seconds[]>): JsonlStream<Seconds[]>;
+
+  /** Gives back lines whose small numbers are text. */
+  @route("digits")
+  @post
+  digits(stream: JsonlStream<TextByte[]>): JsonlStream<TextByte[]>;
 
   /** Gives lines. */
   @route("receive")
@@ -114,4 +151,9 @@ interface Feeds {
   @route("readings")
   @get
   readings(): SSEStream<Readings>;
+
+  /** Gives events whose data is encoded. */
+  @route("encoded")
+  @get
+  encoded(): SSEStream<Encoded>;
 }

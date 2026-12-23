@@ -194,6 +194,11 @@ describe("encodings of whole bodies", () => {
       "of a text body",
       `op r(@header contentType: "text/plain", @body @encode("custom") b: duration): void;`,
     ],
+    [
+      "in a part",
+      `@encode("custom") scalar S extends duration; @post op r(
+        @header contentType: "multipart/form-data", @multipartBody parts: { a: HttpPart<S[]> }): void;`,
+    ],
   ])("warns of one that cannot be generated, %s", async (_, code) => {
     deepStrictEqual(await warned(code), ["body-encoding-not-applied"]);
   });

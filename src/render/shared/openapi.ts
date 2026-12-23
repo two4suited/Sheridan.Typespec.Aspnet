@@ -692,8 +692,15 @@ ${
             schema.Format = encoded.Format;
         }
 
-        // Bytes that are a list of numbers, which .NET describes as text.
-        if (ByteList(wrapper) is { } bytes)
+        // Bytes that are a list of numbers, which .NET describes as text, and other values that a
+        // converter hides from OpenAPI: those with no item schema, and numbers sent as text.
+        var innermost = EncodedItem(wrapper);
+        var hidden = innermost is not null
+            && (schema.Type is null
+                || (schema.Type.Value.HasFlag(JsonSchemaType.Array) && schema.Items is null)
+                || (schema.Type.Value.HasFlag(JsonSchemaType.Object) && schema.AdditionalProperties is null)
+                || innermost.Name.StartsWith("NumberTextConverter", StringComparison.Ordinal));
+        if ((ByteList(wrapper) ?? (hidden ? innermost : null)) is { } leaf)
         {
             var patched = held.IsGenericType && held.Name.StartsWith("Optional", StringComparison.Ordinal);
             // The schema of a property that a converter reads says nothing of null, so the
@@ -702,7 +709,11 @@ ${
                 ? held.Name == "OptionalNullable\`1"
                 : context.JsonPropertyInfo?.IsGetNullable == true;
             schema.Format = null;
-            DescribeEncoded(schema, patched ? held.GetGenericArguments()[0] : held, bytes, typeof(object));
+            // The formats that a property's own converter is described with.
+            var wire = leaf.Name.StartsWith("Whole", StringComparison.Ordinal) ? typeof(long)
+                : leaf.Name.EndsWith("SecondsDurationConverter", StringComparison.Ordinal) ? typeof(double)
+                : typeof(object);
+            DescribeEncoded(schema, patched ? held.GetGenericArguments()[0] : held, leaf, wire);
             if (nullable)
             {
                 schema.Type |= JsonSchemaType.Null;
@@ -727,6 +738,21 @@ ${
         }
 
         return null;
+    }
+
+    // The converter of an encoding, which may be inside those of the lists and dictionaries around
+    // it, or null for any other.
+    private static Type? EncodedItem(Type? converter)
+    {
+        while (converter is { IsGenericType: true }
+            && !converter.Name.StartsWith("NumberTextConverter", StringComparison.Ordinal))
+        {
+            converter = converter.GetGenericArguments()[^1];
+        }
+
+        return converter is { IsGenericType: true } || (converter is not null && Encoded(converter.Name) is not null)
+            ? converter
+            : null;
     }
 
     // A value written by the converter of an encoding, or a list or dictionary of such values.

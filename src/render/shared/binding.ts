@@ -765,7 +765,7 @@ export function bindingWriter(
           /^global::System\.Collections\.Generic\.IAsyncEnumerable<(.*)>$/,
           "$1",
         );
-        const options = valueOptions(model, rootNamespace, body.element!, item);
+        const options = valueOptions(model, rootNamespace, body.element!, item, body.encoded);
         found.bodyType = "typeof(string)";
         found.values.push(
           `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${options}, ${named.cancellation})`,

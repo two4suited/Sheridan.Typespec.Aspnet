@@ -103,6 +103,8 @@ public sealed record UploadsUploadParts
 | `HttpPart<T>[]` | each part of the name | an array |
 | an optional part | the part, or nothing | `T?`, or an empty array for a list |
 
+A part that is not a model, such as `HttpPart<Seconds[]>`, is read [as its `@encode` says](/minimal-api/#bodies-that-are-not-models).
+
 Names, the number of parts and content types are as the spec says. A request that is not `multipart/form-data` is answered `415`, as is a file of another content type than the part names. A part that is missing, sent twice where the spec says once, or cannot be read as its type, is answered `400` with a problem. A part the spec does not name is ignored.
 
 The form is read whole before your service is called: ASP.NET Core holds each file in memory up to a limit and then in a file it removes at the end of the request, so a large file is not streamed as a [file body](#uploads) is. Its limits are those of `FormOptions`, which your host can change. Any website can make a browser send a form, so these operations [refuse cross-site requests](/minimal-api/#cross-site-requests), which also covers what an antiforgery token would.

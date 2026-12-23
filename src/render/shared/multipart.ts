@@ -4,7 +4,8 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
-import { byteListConverter, canEncode, converterOf, isByte } from "./encoded-bodies.js";
+import { canEncode, converterOf, isByte, sentConverter } from "./encoded-bodies.js";
+import { isReference } from "./references.js";
 import type { TypeText } from "./services.js";
 import {
   construct,
@@ -123,20 +124,27 @@ export function renderParts(
 
   const converters = `global::${rootNamespace}.Serialization`;
   /**
-   * The converter of a part's property that holds a list of `uint8`, or undefined for any other.
-   * One on a property reaches no further than one list or dictionary, so each around it has one.
+   * The converter of a part's property holding a list or dictionary of values that `encoded` reads,
+   * or of lists of `uint8`, and undefined for any other. One on a property reaches no further than
+   * one list or dictionary, so each around it has one.
    */
-  function numberList(ref: TypeRef): string | undefined {
-    if (ref.kind === "nullable") return numberList(ref.type);
+  function itemsConverter(ref: TypeRef, encoded: string | undefined): string | undefined {
+    if (ref.kind === "nullable") return itemsConverter(ref.type, encoded);
     if (ref.kind !== "array" && ref.kind !== "record") return undefined;
     const held = ref.kind === "array" ? ref.element : ref.value;
-    if (ref.kind === "array" && isByte(model, held)) return listOf("byte", "ByteConverter");
-    const inner = numberList(held);
+    if (ref.kind === "array" && isByte(model, held)) {
+      return listOf("byte", encoded ?? "ByteConverter");
+    }
+    const value = held.kind === "nullable" ? held.type : held;
+    const collection = value.kind === "array" || value.kind === "record";
+    const inner = collection ? itemsConverter(value, encoded) : encoded;
     if (!inner) return undefined;
     const text = typeOf(held, target, true)!;
-    const value = text.replace(/\?$/, "");
-    const each =
-      value === text ? inner : `${converters}.NullableReferenceItemConverter<${value}, ${inner}>`;
+    const bare = text.replace(/\?$/, "");
+    const wrapper = isReference(model, value)
+      ? "NullableReferenceItemConverter"
+      : "NullableItemConverter";
+    const each = bare === text ? inner : `${converters}.${wrapper}<${bare}, ${inner}>`;
     return ref.kind === "array"
       ? `${converters}.ArrayItemsConverter<${text}, ${each}>`
       : `${converters}.DictionaryValuesConverter<${text}, ${each}>`;
@@ -182,6 +190,7 @@ export function renderParts(
     const at = `${index}`;
     let item: string;
     let how: Reading | undefined;
+    let encodedAs: string | undefined;
     if (part.body.kind === "file") {
       item = file;
       how = { kind: "file" };
@@ -190,15 +199,14 @@ export function renderParts(
       if (!how) return refuse(`part "${wire}" of a kind that is not read as text`);
       // A scalar with an `@encode` is read as its encoding says, as a parameter is.
       const encoded = part.body.encoded;
-      const converter =
-        encoded && canEncode(encoded) ? converterOf(rootNamespace, encoded) : undefined;
-      if (how.kind === "text" && encoded && converter) {
+      encodedAs = encoded && canEncode(encoded) ? converterOf(rootNamespace, encoded) : undefined;
+      if (how.kind === "text" && encoded && encodedAs) {
         how = {
           kind: "text",
           number: /^(u?int\d+|safeint|integer|numeric|float\d*|decimal\d*)$/.test(
             encoded.encoding.wireType,
           ),
-          converter,
+          converter: encodedAs,
         };
       }
       const text = typeOf(part.body.type, target, true);
@@ -211,16 +219,13 @@ export function renderParts(
 
     const many = part.multi;
     const type = many ? `${item}[]` : required ? item : `${item}?`;
-    const bytes =
-      part.body.kind === "single" && how.kind === "json"
-        ? byteListConverter(model, rootNamespace, part.body.type, item)
-        : undefined;
-    // Only the document reads it: it says that the bytes are a list of numbers.
-    let converter = bytes && part.body.kind === "single" ? numberList(part.body.type) : undefined;
+    const json = part.body.kind === "single" && how.kind === "json" ? part.body : undefined;
+    const valuesConverter =
+      json && sentConverter(model, rootNamespace, json.type, item, json.encoded);
+    // Only the document reads it: it says how the values are sent.
+    let converter = json ? itemsConverter(json.type, encodedAs) : encodedAs;
     if (many && converter) converter = listOf(item, converter);
-    else if (many && item === "byte") {
-      converter = listOf(item, (how.kind === "text" && how.converter) || "ByteConverter");
-    }
+    else if (many && item === "byte") converter = listOf(item, "ByteConverter");
     properties.push(
       [
         ...docComment(undefined, "    "),
@@ -260,8 +265,8 @@ export function renderParts(
     reads.push(
       `        var part${at} = await ${helpers}.TextsAsync(form, ${name}, ${required}, ${many}, cancellationToken);`,
     );
-    const settings = bytes
-      ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${bytes}>.Options`
+    const settings = valuesConverter
+      ? `, global::${rootNamespace}.Serialization.AdditionalJson.With<${valuesConverter}>.Options`
       : "";
     const read = (text: string) =>
       how.kind === "json"

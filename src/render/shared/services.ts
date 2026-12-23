@@ -1,6 +1,6 @@
 import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
-import type { ApiModel, BodyModel, TypeRef } from "../../model/types.js";
+import type { ApiModel, BodyEncodingModel, BodyModel, TypeRef } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
 import type { CaseName, OperationName, ServiceName } from "../../naming/services.js";
 import type { ResolvedOptions } from "../../options.js";
@@ -96,6 +96,18 @@ export function renderServices(
     }
   }
 
+  /** Warns of an encoding that cannot be generated, whose values are sent without it. */
+  function checkEncoding(encoded: BodyEncodingModel | undefined) {
+    if (!encoded || canEncode(encoded)) return;
+    const { scalar, encoding } = encoded;
+    const what = [scalar, "as", encoding.name, encoding.wireType].filter(Boolean).join(" ");
+    reportDiagnostic(program, {
+      code: "body-encoding-not-applied",
+      format: { what },
+      target: encoded.source,
+    });
+  }
+
   function bodyType(
     body: BodyModel,
     target: Type,
@@ -104,6 +116,9 @@ export function renderServices(
     if (body.kind === "file") return `global::${options.rootNamespace}.FileContent`;
     // The parts of a request are a record of their own (ADR 0176).
     if (body.kind === "multipart" && held?.operation.parts) {
+      for (const part of body.parts) {
+        if (part.body.kind === "single") checkEncoding(part.body.encoded);
+      }
       return `global::${held.service.namespace}.${held.operation.parts.type.name}`;
     }
     if (body.kind === "single" && body.contentTypes.some((type) => streaming.includes(type))) {
@@ -112,6 +127,8 @@ export function renderServices(
     if (body.kind === "stream") {
       // A stream is a sequence the service gives or is given, one value after another (ADR 0177).
       const sequence = "global::System.Collections.Generic.IAsyncEnumerable";
+      checkEncoding(body.encoded);
+      for (const event of body.events ?? []) checkEncoding(event.encoded);
       if (body.protocol === "sse") {
         return held?.operation.events
           ? `${sequence}<global::${held.service.namespace}.${held.operation.events.type.name}>`
@@ -121,16 +138,7 @@ export function renderServices(
       return item && `${sequence}<${item}>`;
     }
     if (body.kind !== "single") return refuse(`${body.kind} body`, target);
-    const { encoded } = body;
-    if (encoded && !canEncode(encoded)) {
-      const { scalar, encoding } = encoded;
-      const what = [scalar, "as", encoding.name, encoding.wireType].filter(Boolean).join(" ");
-      reportDiagnostic(program, {
-        code: "body-encoding-not-applied",
-        format: { what },
-        target: encoded.source,
-      });
-    }
+    checkEncoding(body.encoded);
     return typeOf(body.type, target);
   }
 
