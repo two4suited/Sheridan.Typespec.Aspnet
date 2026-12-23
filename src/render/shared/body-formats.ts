@@ -498,7 +498,9 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
         {
             form = await request.ReadFormAsync(request.HttpContext.RequestAborted);
         }
-        catch (InvalidDataException exception)
+        catch (Exception exception) when (
+            // A body that ends early is an IOException. One cut off by the client has nobody to answer.
+            exception is InvalidDataException || (exception is IOException && !request.HttpContext.RequestAborted.IsCancellationRequested))
         {
             throw new BadHttpRequestException("The form cannot be read.", 400, exception);
         }

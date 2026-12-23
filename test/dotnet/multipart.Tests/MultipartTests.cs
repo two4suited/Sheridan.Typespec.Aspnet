@@ -344,6 +344,17 @@ public class MultipartTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RefusesABodyThatEndsEarly()
+    {
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes("garbage"));
+        content.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=abc");
+
+        var response = await client.PostAsync("/uploads", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task RefusesABodyThatIsNotMultipart()
     {
         var response = await client.PostAsJsonAsync("/uploads", new { name = "rex" });

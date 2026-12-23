@@ -229,6 +229,19 @@ public class HttpTests(Server server) : IClassFixture<Server>
         };
 
     [Theory]
+    [InlineData("bogus")]
+    [InlineData("utf-7")]
+    public async Task RefusesJsonInACharsetThatIsNotKnown(string charset)
+    {
+        using var request = Post("/things", """{"required":"r"}""");
+        request.Content!.Headers.ContentType!.CharSet = charset;
+        using var response = await server.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
     [InlineData("""{"required":"r","code":"a"}""", "code")]
     [InlineData("""{"required":null}""", "required")]
     [InlineData("""{"required":"r","count":11}""", "count")]
