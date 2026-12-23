@@ -563,6 +563,19 @@ describe("required properties", () => {
   });
 });
 
+describe("values that are never null", () => {
+  it("refuses null for bytes, a url and a property with a default", async () => {
+    const { outputs } = await Emitter.compile(`${service}
+      model Widget { data: bytes; link: url; label?: string = "x"; kind: "cat"; maybe: url | null; }
+      op read(@body body: Widget): void;
+    `);
+
+    const model = getFile(outputs, "Widget.cs");
+    expect(model.match(/Required\(AllowEmptyStrings = true\)/g)).toHaveLength(2);
+    expect(model.match(/NoNulls\(Depth = 0\)/g)).toHaveLength(2);
+  });
+});
+
 describe("stringLiteral", () => {
   it("escapes what C# cannot hold in a string", () => {
     expect(stringLiteral('a"b\\c\n\u0007 ')).toBe('"a\\"b\\\\c\\n\\u0007\\u2028"');

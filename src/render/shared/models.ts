@@ -18,6 +18,7 @@ import {
   type DiscriminatedUnion,
 } from "./choices.js";
 import { discriminatorValue, lineage } from "./hierarchy.js";
+import { isReference as isReferenceType } from "./references.js";
 import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import {
   heldChecks,
@@ -320,7 +321,12 @@ export function renderModels(
     }
   }
 
-  function checks(property: PropertyModel, required: boolean, patch = false): string[] {
+  function checks(
+    property: PropertyModel,
+    required: boolean,
+    patch = false,
+    defaulted = false,
+  ): string[] {
     const found = validationAttributes(
       property.constraints ?? {},
       holds(model, property.type),
@@ -338,17 +344,15 @@ export function renderModels(
     found.push(...held.attributes, ...modelsWithin(model, property.type, validation));
     // JSON can still send null for a reference that C# says is never null. One that the spec lets be
     // null only has to be sent, which C#'s `required` asks.
-    const kind = holds(model, property.type);
-    const target = property.type.kind === "named" ? model.types.get(property.type.id) : undefined;
-    const reference =
-      kind === "string" ||
-      kind === "array" ||
-      property.type.kind === "record" ||
-      target?.kind === "model";
-    if (required && reference && property.type.kind !== "nullable") {
-      found.unshift(
-        "global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)",
-      );
+    if (isReferenceType(model, property.type) && property.type.kind !== "nullable") {
+      if (required) {
+        found.unshift(
+          "global::System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)",
+        );
+      } else if (defaulted) {
+        // It may be left out, when it has its default, but not sent as null.
+        found.unshift(`${validation}.NoNulls(Depth = 0)`);
+      }
     }
     return found.map((attribute) => `    [${attribute}]`);
   }
@@ -456,7 +460,7 @@ export function renderModels(
           : []),
         `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
         ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
-        ...checks(property, required),
+        ...checks(property, required, false, useInitial),
       ],
       wireName: property.wireName,
       type: text,

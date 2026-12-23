@@ -354,3 +354,15 @@ model FormValues {
   scores?: Record<Score>;
   named?: Record<Entry>;
 }
+
+/** Values that are never null, though C# would let JSON send it. */
+model Sent {
+  link?: url;
+  data: bytes;
+  address: url;
+  label?: string = "x";
+}
+
+@route("/sent")
+@post
+op sent(@body body: Sent): void;

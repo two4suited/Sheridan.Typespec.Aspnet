@@ -238,6 +238,18 @@ public class HttpTests(Server server) : IClassFixture<Server>
         Rejects(Post("/things", json), error);
 
     [Theory]
+    [InlineData("""{"data":null,"address":"https://a.example"}""", "data")]
+    [InlineData("""{"data":"AQ==","address":null}""", "address")]
+    [InlineData("""{"data":"AQ==","address":"https://a.example","label":null}""", "label")]
+    public Task RefusesNullWhereAValueIsNeverNull(string json, string error) =>
+        Rejects(Post("/sent", json), error);
+
+    // A property with a default may be left out.
+    [Fact]
+    public Task LetsAPropertyWithADefaultBeLeftOut() =>
+        Accepts(Post("/sent", """{"data":"AQ==","address":"https://a.example"}"""));
+
+    [Theory]
     [InlineData("""{"code":"a"}""", "code")]
     [InlineData("""{"count":0}""", "count")]
     public Task RejectsABrokenPatch(string json, string error) =>

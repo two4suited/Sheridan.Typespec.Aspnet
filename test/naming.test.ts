@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectModel } from "../dist/src/model/collect.js";
 import { parameterName, pascalCase } from "../dist/src/naming/identifiers.js";
 import { assignNames } from "../dist/src/naming/names.js";
-import { EmitterTester, HttpTester } from "./tester.js";
+import { EmitterTester, HttpTester, StreamTester } from "./tester.js";
 import { getFile } from "./utils.js";
 
 async function name(code: string) {
@@ -64,6 +64,42 @@ describe("type names", () => {
 
     expect(types).toEqual(["Demo.Models.Widget", "Demo.Models.WidgetPart"]);
     expect([...names.types.values()][0].file).toBe("Models/Widget.cs");
+  });
+
+  it("moves the folders that the SDK leaves out or Windows cannot create", async () => {
+    const { types, names } = await name(`
+      namespace Obj { model Thing { a: string; } }
+      namespace Aux { model Cable { a: string; } }
+      namespace Inner { namespace Bin { model Crate { a: string; } } }
+      model All { a: Obj.Thing; b: Aux.Cable; c: Inner.Bin.Crate }
+      op read(): All;
+    `);
+
+    expect(types).toContain("Demo.Obj.Thing");
+    expect([...names.types.values()].map((type) => type.file)).toEqual(
+      expect.arrayContaining(["Obj_/Thing.cs", "Aux_/Cable.cs", "Inner/Bin/Crate.cs"]),
+    );
+  });
+
+  it("keeps a type named Streams where nothing is streamed", async () => {
+    const { types, codes } = await name("model Streams { a: string; } op read(): Streams;");
+
+    expect(types).toEqual(["Demo.Streams"]);
+    expect(codes).toEqual([]);
+  });
+
+  it("renames a type named Streams where something is streamed", async () => {
+    const { program } = await StreamTester.compile(`@service namespace Demo;
+      model Streams { a: string; }
+      @get op read(): Streams;
+      @route("/lines") @get op lines(): JsonlStream<Streams>;
+    `);
+    const { types } = assignNames(program, collectModel(program), "Demo");
+
+    expect([...types.values()].map((type) => type.name)).toEqual(["StreamsModel"]);
+    expect(program.diagnostics.map((d) => d.code)).toEqual([
+      "sheridan-typespec-aspnet/name-collision",
+    ]);
   });
 
   it("gives a body shape the model name unless the model is also generated", async () => {
