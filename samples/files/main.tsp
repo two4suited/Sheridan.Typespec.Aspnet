@@ -56,10 +56,7 @@ interface Typed {
   @put @route("/image") image(@bodyRoot image: Png): Png;
   @put @route("/table") table(@bodyRoot table: Csv): Csv;
   /** A list of bytes that is sent as the bytes it holds. */
-  @put @route("/raw") raw(
-    @header contentType: "application/octet-stream",
-    @body data: uint8[],
-  ): {
+  @put @route("/raw") raw(@header contentType: "application/octet-stream", @body data: uint8[]): {
     @header contentType: "application/octet-stream";
     @body data: uint8[];
   };
