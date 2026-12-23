@@ -165,7 +165,8 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | `decimal`, `decimal128`, `numeric` | `decimal` |
 | `string`, `boolean`, `bytes`, `url` | `string`, `bool`, `byte[]`, `Uri` |
 | `plainDate`, `plainTime` | `DateOnly`, `TimeOnly` |
-| `utcDateTime`, `offsetDateTime`, `unixTimestamp32` | `DateTimeOffset`, read and written as RFC 3339 with an offset; `utcDateTime` is written in UTC. Digits of a fraction beyond the seventh, which .NET cannot hold, are left out |
+| `utcDateTime`, `offsetDateTime` | `DateTimeOffset`, read and written as RFC 3339 with an offset; `utcDateTime` is written in UTC. Digits of a fraction beyond the seventh, which .NET cannot hold, are left out |
+| `unixTimestamp32` | `DateTimeOffset`, sent as an `int32` of seconds since 1 January 1970 |
 | `duration` | `TimeSpan`, as ISO 8601 text by default |
 
 | Encoding | Written as |

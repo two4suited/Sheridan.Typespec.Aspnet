@@ -8,7 +8,7 @@ import type {
   EventModel,
   TypeRef,
 } from "../../model/types.js";
-import { isJson } from "./body-formats.js";
+import { isForm, isJson, isXml } from "./body-formats.js";
 import { isReference } from "./references.js";
 import { mapScalar } from "./scalars.js";
 import type { TypeText } from "./services.js";
@@ -112,6 +112,20 @@ function wireType(name: string): string {
 }
 
 /**
+ * True for a list of `uint8` that is read and sent as the bytes it holds, which it is when no
+ * content type can write a list of numbers.
+ */
+function sentAsBytes(model: ApiModel, body: Extract<BodyModel, { kind: "single" }>): boolean {
+  const type = body.type.kind === "nullable" ? body.type.type : body.type;
+  return (
+    type.kind === "array" &&
+    isByte(model, type.element) &&
+    !body.encoded &&
+    !body.contentTypes.some((t) => isJson(t) || isForm(t) || isXml(t))
+  );
+}
+
+/**
  * The C# type holding a body for the serializer and the document, or undefined when the body is
  * sent as its own type. `declared` is the type of the body in a signature or a result.
  */
@@ -121,7 +135,7 @@ export function encodedBody(
   body: BodyModel,
   declared: string,
 ): string | undefined {
-  if (body.kind !== "single") return undefined;
+  if (body.kind !== "single" || sentAsBytes(model, body)) return undefined;
   const converter = sentConverter(model, rootNamespace, body.type, declared, body.encoded);
   if (!converter) return undefined;
   // A value that may be null keeps its `?`; one that may only be left out does not.

@@ -22,6 +22,8 @@ The emitter generates Minimal API or controller servers: models, routes, binding
 - [Versioning](/versioning/)
 - [Pagination](/pagination/)
 - [Files](/files/)
+- [Streaming](/streaming/)
+- [Native AOT](/native-aot/)
 - [Example: Petstore](/petstore/)
 - [Diagnostics](/diagnostics/)
 - [Conformance](/conformance/)

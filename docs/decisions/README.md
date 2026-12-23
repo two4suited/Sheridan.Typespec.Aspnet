@@ -194,3 +194,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |
 | [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | accepted |
 | [0190](0190-comment-on-issues-while-working-on-them.md) | Comment on issues while working on them | accepted |
+| [0191](0191-let-the-served-document-allow-null-on-optional-properties.md) | Let the served document allow null on optional properties | accepted |

@@ -92,6 +92,17 @@ describe.each(styles)("bodies that are not models, in the %s style", (style) => 
     ).not.toContain("EncodedBody");
   });
 
+  it("sends a list of uint8 as the bytes it holds when no content type can list numbers", async () => {
+    const binary = `@header contentType: "application/octet-stream"`;
+    const written = await handlers(
+      `interface Bodies { @put op r(${binary}, @body b: uint8[]): { ${binary}; @body b: uint8[] }; }`,
+      style,
+    );
+
+    expect(written).not.toContain("EncodedBody");
+    expect(written).toContain("byte[]");
+  });
+
   it("holds a list by the collection type that is asked for", async () => {
     const written = await handlers(
       `@encode("seconds", int32) scalar S extends duration; interface Bodies { @get op r(): S[]; }`,

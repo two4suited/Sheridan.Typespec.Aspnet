@@ -297,7 +297,8 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
         .. (from schema in document["components"]!["schemas"]!.AsObject()
             where schema.Value!["oneOf"] is not null && schema.Value["discriminator"] is not null
             let discriminator = schema.Value["discriminator"]!
-            let choices = schema.Value["oneOf"]!.AsArray()
+            // The choice of null that a property which can be cleared has names no case.
+            let choices = schema.Value["oneOf"]!.AsArray().Where(choice => choice!["$ref"] is not null)
                 .Select(choice => choice!["$ref"]!.ToString()).Order(StringComparer.Ordinal)
             let mapping = discriminator["mapping"]!.AsObject()
             let targets = mapping.Select(entry => entry.Value!.ToString()).Order(StringComparer.Ordinal)
@@ -351,6 +352,86 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
 
         Assert.Equal(1, Resolve(documents.Served, zoo["age"]!)["minimum"]?.GetValue<int>());
         Assert.Null(Resolve(documents.Served, zoo["years"]!)["minimum"]);
+    }
+
+    /// <summary>Whether each value of a document may be null, and whether it may be left out.</summary>
+    private static Dictionary<string, (bool Null, bool Optional)> Nulls(JsonNode document)
+    {
+        var found = new Dictionary<string, (bool Null, bool Optional)>(StringComparer.Ordinal);
+
+        void Look(JsonNode? schema, string at, bool optional, bool allowed, int depth)
+        {
+            if (schema is null || depth > 4)
+            {
+                return;
+            }
+
+            var node = Resolve(document, schema);
+            var choices = (node["anyOf"] ?? node["oneOf"] ?? node["allOf"])?.AsArray();
+            var others = choices?.Where(choice => Resolve(document, choice!)["type"]?.ToString() != "null").ToArray();
+            // OpenAPI 3.0 writes `nullable`, and later versions list "null" among the types.
+            allowed |= node["nullable"]?.GetValue<bool>() == true
+                || (node["type"] is JsonArray types && types.Any(t => t!.ToString() == "null"))
+                || (node["enum"] is JsonArray values && values.Contains(null))
+                || (choices is not null && others!.Length < choices.Count);
+            if (others is { Length: 1 })
+            {
+                Look(others[0], at, optional, allowed, depth);
+                return;
+            }
+
+            found[at] = (allowed, optional);
+            Look(node["items"], at + "[]", false, false, depth + 1);
+            if (node["additionalProperties"] is JsonObject values2)
+            {
+                Look(values2, at + "{}", false, false, depth + 1);
+            }
+
+            var required = node["required"]?.AsArray().Select(r => r!.ToString()).ToHashSet() ?? [];
+            foreach (var property in node["properties"]?.AsObject() ?? [])
+            {
+                Look(property.Value, $"{at}.{property.Key}", !required.Contains(property.Key), false, depth + 1);
+            }
+        }
+
+        foreach (var (name, operation) in Operations(document))
+        {
+            if (operation["requestBody"] is { } request)
+            {
+                var body = Resolve(document, request);
+                var optional = body["required"]?.GetValue<bool>() != true;
+                foreach (var content in body["content"]!.AsObject())
+                {
+                    Look(content.Value!["schema"], $"{name} takes {content.Key} ", optional, false, 0);
+                }
+            }
+
+            foreach (var response in operation["responses"]!.AsObject())
+            {
+                foreach (var content in Resolve(document, response.Value!)["content"]?.AsObject() ?? [])
+                {
+                    Look(content.Value!["schema"], $"{name} {response.Key} {content.Key} ", false, false, 0);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    [Fact]
+    public void AllowsNullWhereTheSpecDoes()
+    {
+        var expected = Nulls(documents.Expected);
+        var served = Nulls(documents.Served);
+
+        // An optional property may also be served as nullable: the server reads null as left out.
+        var wrong = expected.Keys.Intersect(served.Keys)
+            .Where(at => expected[at].Null != served[at].Null && !(served[at].Null && served[at].Optional))
+            .Select(at => $"{at}: {(served[at].Null ? "only the served document" : "only the spec")} allows null")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.True(wrong.Length == 0, string.Join("\n", wrong));
     }
 
     private const string ShadeRef = """{"$ref":"#/components/schemas/Shade"}""";
