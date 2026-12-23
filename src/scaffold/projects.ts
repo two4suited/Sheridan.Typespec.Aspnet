@@ -139,6 +139,33 @@ app.Run();
   ];
 }
 
+/**
+ * What makes `dotnet run` start a new host in development, and keeps build output out of git. Only a new host gets them: in one
+ * that already runs, launch settings would change the environment `dotnet run` starts it in.
+ */
+export function newHostFiles(names: ProjectNames): ProjectFile[] {
+  const profile = (applicationUrl: string) => ({
+    commandName: "Project",
+    dotnetRunMessages: true,
+    launchBrowser: false,
+    applicationUrl,
+    environmentVariables: { ASPNETCORE_ENVIRONMENT: "Development" },
+  });
+  // The first profile is the one `dotnet run` takes.
+  const profiles = {
+    http: profile("http://localhost:5080"),
+    https: profile("https://localhost:7080;http://localhost:5080"),
+  };
+  return [
+    {
+      path: `${names.host}/Properties/launchSettings.json`,
+      content: `${JSON.stringify({ $schema: "https://json.schemastore.org/launchsettings.json", profiles }, null, 2)}\n`,
+    },
+    // Beside the solution, so that it covers the test project too.
+    { path: ".gitignore", content: "bin/\nobj/\n" },
+  ];
+}
+
 function testFiles(names: ProjectNames, rootNamespace: string): ProjectFile[] {
   return [
     {

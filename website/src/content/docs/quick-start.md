@@ -86,7 +86,7 @@ This writes two things:
 dotnet run --project server/Widgets.Api --urls http://localhost:5199
 ```
 
-This runs the server as in production, over HTTP. At the first request it warns `Failed to determine the https port for redirect`, which is expected here; before you deploy, see [HTTPS](/https/).
+A new host has launch settings, so `dotnet run` and an IDE start it in development. Before you deploy, see [HTTPS](/https/) for how it behaves elsewhere.
 
 ## 5. Call it
 
@@ -132,7 +132,7 @@ When you change the spec, compile again. [Regeneration](/regeneration/) says wha
 - [HTTPS](/https/): what the host does with HTTP, also behind a proxy.
 - [Options](/options/): folders, names and a test project.
 
-To read the OpenAPI document at `/openapi/v1.json`, run the server in development, for example with the `ASPNETCORE_ENVIRONMENT` variable set to `Development`.
+In development the OpenAPI document is at `/openapi/v1.json`. A new host also gets a `.gitignore` for `bin/` and `obj/`.
 
 ## Without the host
 

@@ -25,7 +25,7 @@ if (!app.Environment.IsDevelopment() && app.Configuration.GetValue("EnforceHttps
 | Elsewhere, with no known HTTPS port | **Served**, with a warning in the log | Served, with `Strict-Transport-Security` |
 | `EnforceHttps` is `false` | Served | Served |
 
-The environment is `Production` unless something sets another, such as `ASPNETCORE_ENVIRONMENT=Development`. `appsettings.json` of a new host holds `"EnforceHttps": true`; set it to `false` there, in another settings file, or with the environment variable `EnforceHttps`.
+The environment is `Production` unless something sets another, such as `ASPNETCORE_ENVIRONMENT=Development`. The launch settings of a new host set it for `dotnet run` and IDEs; they are not used by a published app. `appsettings.json` of a new host holds `"EnforceHttps": true`; set it to `false` there, in another settings file, or with the environment variable `EnforceHttps`.
 
 ## What a redirect does not do
 

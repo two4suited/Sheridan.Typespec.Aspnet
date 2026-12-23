@@ -40,6 +40,20 @@ describe("scaffolding", () => {
     );
   });
 
+  it("starts a new host in development and ignores its build output", async () => {
+    const { host } = await compile();
+
+    const settings = await host("Acme.Shop.Api/Properties/launchSettings.json");
+    const { profiles } = JSON.parse(settings!);
+    expect(Object.keys(profiles)).toEqual(["http", "https"]);
+    for (const profile of Object.values(profiles)) {
+      expect(profile).toMatchObject({
+        environmentVariables: { ASPNETCORE_ENVIRONMENT: "Development" },
+      });
+    }
+    expect(await host(".gitignore")).toBe("bin/\nobj/\n");
+  });
+
   it.each(["minimal", "controllers"])(
     "enforces HTTPS outside development, unless settings say otherwise: %s",
     async (style) => {

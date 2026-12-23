@@ -102,4 +102,4 @@ The code is written for implicit usings off. With them on, a type of your spec m
 | `mocks` turned on later | Nothing changes. Delete a stub to have it written again |
 | `scaffold-tests` turned on later | The test project is created; add it to the solution as the warning says |
 
-A host file is written whenever nothing is at its path. So keep each stub at its generated path and name, and put other code in files of your own. A stub you delete, move or rename is written again on every compile, and a class then declared twice fails the build.
+A host file is written whenever nothing is at its path, except `Properties/launchSettings.json` and `.gitignore`, which only a new host gets. So keep each stub at its generated path and name, and put other code in files of your own. A stub you delete, move or rename is written again on every compile, and a class then declared twice fails the build.
