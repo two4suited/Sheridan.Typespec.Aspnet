@@ -61,6 +61,10 @@ public sealed class Lines(Seen seen) : ILinesService
         string contentType, IAsyncEnumerable<Info> stream, CancellationToken cancellationToken) =>
         Task.FromResult<LinesEchoResult>(new LinesEchoResult.Ok(stream));
 
+    public Task<LinesMaybeResult> MaybeAsync(
+        string contentType, System.Collections.Generic.IAsyncEnumerable<Info?> stream, CancellationToken cancellationToken) =>
+        Task.FromResult<LinesMaybeResult>(new LinesMaybeResult.Ok(stream));
+
     public Task<LinesNumbersResult> NumbersAsync(
         string contentType, IAsyncEnumerable<byte[]> stream, CancellationToken cancellationToken) =>
         Task.FromResult<LinesNumbersResult>(new LinesNumbersResult.Ok(stream));
@@ -283,6 +287,16 @@ public class StreamTests : IAsyncLifetime
 
         Assert.Equal(expected, response.StatusCode);
         Assert.False(seen.Sent);
+    }
+
+    [Fact]
+    public async Task ReadsAndWritesALineOfNullWhereTheTypeTakesIt()
+    {
+        const string lines = "{\"desc\":\"a\"}\nnull\n";
+        using var response = await client.PostAsync("/lines/maybe", Lined(lines));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(lines, await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

@@ -200,6 +200,11 @@ export function renderParts(
       // A scalar with an `@encode` is read as its encoding says, as a parameter is.
       const encoded = part.body.encoded;
       encodedAs = encoded && canEncode(encoded) ? converterOf(rootNamespace, encoded) : undefined;
+      // Bytes sent as plain text are text in their encoding (ADR 0132), where others are raw.
+      const plain = part.body.contentTypes.every((t) => t.toLowerCase().startsWith("text/plain"));
+      if (how.kind === "bytes" && encoded && canEncode(encoded) && plain) {
+        how = { kind: "text", number: false, converter: encodedAs };
+      }
       if (how.kind === "text" && encoded && encodedAs) {
         how = {
           kind: "text",

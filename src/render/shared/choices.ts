@@ -264,6 +264,7 @@ export function renderChoice(
           property,
           envelope,
           envelopeProperty,
+          (found) => takesDiscriminator(context.model, found, property),
         ),
       ];
     } else {
@@ -415,6 +416,22 @@ export function renderChoice(
 }
 
 /**
+ * True for a case whose additional properties would take the discriminator of the union: one that
+ * has them and neither declares that property nor is itself told apart by it.
+ */
+function takesDiscriminator(model: ApiModel, found: UnionCase, property: string): boolean {
+  if (!found.model) return false;
+  const chain = [found.model, ...lineage(model).ancestors(found.model)];
+  return (
+    chain.some((type) => type.additionalProperties !== undefined) &&
+    !chain.some(
+      (type) =>
+        type.discriminator === property || type.properties.some((p) => p.wireName === property),
+    )
+  );
+}
+
+/**
  * The cases in the order a C# \`switch\` over their types takes them: one whose type derives from
  * another's comes first, as C# refuses a branch that an earlier one already covers.
  */
@@ -457,6 +474,7 @@ function discriminatedConverter(
   property: string,
   envelope: "object" | "none",
   envelopeProperty: string,
+  strips: (found: UnionCase) => boolean,
 ): string {
   const tagName = stringLiteral(property);
   const wrapped = envelope === "object";
@@ -474,7 +492,12 @@ function discriminatedConverter(
         var name = tag.ValueKind == ${json}.JsonValueKind.String ? tag.GetString() : null;
         return name switch
         {
-${cases.map((c) => `            ${stringLiteral(c.tag!)} => ${cast}Case<${c.type}>(${source}, options),`).join("\n")}
+${cases
+  .map((c) => {
+    const read = !wrapped && strips(c) ? `Without(root, ${tagName})` : source;
+    return `            ${stringLiteral(c.tag!)} => ${cast}Case<${c.type}>(${read}, options),`;
+  })
+  .join("\n")}
             _ => throw new ${json}.JsonException("Unknown or missing discriminator."),
         };
     }
@@ -524,6 +547,32 @@ ${
 
     private static TCase Case<TCase>(${json}.JsonElement element, ${json}.JsonSerializerOptions options) =>
         ${serialization}.JsonValues.FromElement<TCase>(element, options)
-            ?? throw new ${json}.JsonException("The value of the union is null.");
+            ?? throw new ${json}.JsonException("The value of the union is null.");${
+              !wrapped && cases.some(strips)
+                ? `
+
+    // The object without its discriminator, which is not an additional property of the case.
+    private static ${json}.JsonElement Without(${json}.JsonElement root, string name)
+    {
+        var buffer = new global::System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new ${json}.Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var member in root.EnumerateObject())
+            {
+                if (member.Name != name)
+                {
+                    member.WriteTo(writer);
+                }
+            }
+
+            writer.WriteEndObject();
+        }
+
+        using var copy = ${json}.JsonDocument.Parse(buffer.WrittenMemory);
+        return copy.RootElement.Clone();
+    }`
+                : ""
+            }
 }`;
 }

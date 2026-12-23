@@ -186,15 +186,22 @@ describe("multipart bodies", () => {
     );
   });
 
-  it("names no converter on a part of bytes, which are read as they are sent", async () => {
+  it("decodes a part of bytes that is text in an encoding, and reads any other as sent", async () => {
     const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
       @encode("base64url") scalar Url extends bytes;
       @post op make(
         @header contentType: "multipart/form-data",
-        @multipartBody parts: { one: HttpPart<Url>; more: HttpPart<Url>[]; }
+        @multipartBody parts: { one: HttpPart<Url>; }
+      ): void;
+      @route("/raw") @post op raw(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: {
+          one: HttpPart<{ @header contentType: "application/octet-stream"; @body body: Url }>;
+        }
       ): void;`);
 
-    expect(getFile(outputs, "DemoMakeParts.cs")).not.toContain("Base64UrlConverter");
+    expect(getFile(outputs, "DemoMakeParts.cs")).toContain("Base64UrlConverter");
+    expect(getFile(outputs, "DemoRawParts.cs")).not.toContain("Base64UrlConverter");
   });
 
   it("refuses a union with a scalar case", async () => {

@@ -2,11 +2,28 @@
 // sequence, and what is written or read is one value after another.
 import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
-import type { ApiModel, StreamBody } from "../../model/types.js";
+import type { ApiModel, StreamBody, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
-import { converterOf, valueOptions } from "./encoded-bodies.js";
+import { isJson } from "./body-formats.js";
+import { converterOf, isBytes, valueOptions } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
+
+/** What a value is when it cannot be written as text, or undefined when it can. */
+function notText(model: ApiModel, ref: TypeRef, encoded: boolean): string | undefined {
+  if (ref.kind === "nullable") return notText(model, ref.type, encoded);
+  if (ref.kind === "array") return "a list";
+  if (ref.kind === "record") return "a dictionary";
+  if (ref.kind === "unknown") return "a value of any type";
+  // Bytes are text only in the encoding that the spec names (ADR 0132).
+  if (!encoded && isBytes(model, ref)) return "bytes with no `@encode`";
+  if (ref.kind !== "named") return undefined;
+  const type = model.types.get(ref.id)!;
+  if (type.kind === "model") return "a model";
+  return type.kind === "union" && type.variants.some((v) => notText(model, v.type, encoded))
+    ? "a union of values that are not text"
+    : undefined;
+}
 
 /** True when an operation takes or gives a stream. */
 export function holdsStreams(model: ApiModel): boolean {
@@ -101,7 +118,18 @@ export function renderEvents(
     // Other text than a string is written as a parameter or header is.
     const { encoded } = event;
     const converter = encoded && converterOf(rootNamespace, encoded);
-    const text = event.contentType.toLowerCase().startsWith("application/json")
+    const asJson = isJson(event.contentType);
+    const unwritable = !asJson && data !== "string" && notText(model, event.type!, !!encoded);
+    if (unwritable) {
+      reportDiagnostic(program, {
+        code: "unsupported-type",
+        format: { kind: `${unwritable} as the ${event.contentType} data of an event` },
+        target,
+      });
+      valid = false;
+      return;
+    }
+    const text = asJson
       ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${valueOptions(model, rootNamespace, event.type!, data, encoded)})`
       : data === "string"
         ? "foundCase.Data"
@@ -224,6 +252,19 @@ public static class JsonLines
         JsonSerializerOptions options,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        await foreach (var value in ReadNullableAsync<T>(request, options, cancellationToken))
+        {
+            // A line of null is not a value of a type that is not nullable.
+            yield return value ?? throw new BadHttpRequestException("A line of the stream is null.");
+        }
+    }
+
+    /// <summary>As <see cref="ReadAsync{T}"/>, for a type whose values may be <c>null</c>.</summary>
+    public static async IAsyncEnumerable<T> ReadNullableAsync<T>(
+        HttpRequest request,
+        JsonSerializerOptions options,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
         using var reader = new StreamReader(request.Body, Encoding.UTF8);
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -242,8 +283,7 @@ public static class JsonLines
                 throw new BadHttpRequestException("A line is not JSON of the type the stream holds.", error);
             }
 
-            // A line of null is not a value of a type that is not nullable.
-            yield return value ?? throw new BadHttpRequestException("A line of the stream is null.");
+            yield return value!;
         }
     }
 

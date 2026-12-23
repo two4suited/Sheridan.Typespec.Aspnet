@@ -767,8 +767,9 @@ export function bindingWriter(
         );
         const options = valueOptions(model, rootNamespace, body.element!, item, body.encoded);
         found.bodyType = "typeof(string)";
+        const read = body.element!.kind === "nullable" ? "ReadNullableAsync" : "ReadAsync";
         found.values.push(
-          `global::${rootNamespace}.Streams.JsonLines.ReadAsync<${item}>(${context}.Request, ${options}, ${named.cancellation})`,
+          `global::${rootNamespace}.Streams.JsonLines.${read}<${item}>(${context}.Request, ${options}, ${named.cancellation})`,
         );
         found.accepts = body.contentTypes;
       }

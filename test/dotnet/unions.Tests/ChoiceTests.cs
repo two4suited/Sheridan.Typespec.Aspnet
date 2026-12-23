@@ -113,6 +113,18 @@ public class ChoiceTests
     }
 
     [Fact]
+    public void KeepsTheDiscriminatorOutOfTheAdditionalPropertiesOfACase()
+    {
+        const string json = """{"type":"note","text":"t","mood":"m"}""";
+
+        var inline = Read<Inline>(json);
+
+        var note = Assert.IsType<Note>(inline.Value);
+        Assert.Equal(["mood"], note.AdditionalProperties!.Keys);
+        Assert.Equal(json, Write(inline));
+    }
+
+    [Fact]
     public void DiscriminatedModelsKeepTheirType()
     {
         const string json = """{"kind":"hound","tricks":1,"name":"n"}""";

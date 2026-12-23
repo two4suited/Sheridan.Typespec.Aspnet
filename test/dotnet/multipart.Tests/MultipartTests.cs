@@ -54,6 +54,7 @@ public sealed class Uploads : IUploadsService
                     .Select(each => each is { } found ? (int)found.TotalSeconds : -1),
             ],
             Digits = [.. (parts.Digits ?? []).Select(each => (int)each)],
+            Token = parts.Token ?? [],
         });
     }
 }
@@ -136,6 +137,7 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("[5,90]", Encoding.UTF8, "application/json"), "waits");
             form.Add(new StringContent("""{"a":[7,null]}""", Encoding.UTF8, "application/json"), "waitsByName");
             form.Add(new StringContent("""["1","255"]""", Encoding.UTF8, "application/json"), "digits");
+            form.Add(new StringContent("-_8"), "token");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -154,6 +156,7 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal([4], summary.ByName["a"]);
         Assert.Equal([5, 90, 7, -1], summary.Waits);
         Assert.Equal([1, 255], summary.Digits);
+        Assert.Equal([251, 255], summary.Token);
     }
 
     [Fact]

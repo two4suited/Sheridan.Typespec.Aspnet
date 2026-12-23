@@ -30,6 +30,12 @@ model Cat {
   lives: int32;
 }
 
+// Takes what it does not declare, which the discriminator of a union is not.
+model Note {
+  text: string;
+  ...Record<unknown>;
+}
+
 union Animal {
   Dog,
   Cat,
@@ -50,6 +56,7 @@ union Wrapped {
 union Inline {
   dog: Dog,
   cat: Cat,
+  note: Note,
 }
 
 @discriminator("kind")
