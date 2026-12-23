@@ -117,6 +117,13 @@ export function renderJsonContext(
         found.add(text);
         return text;
       }
+      case "unknown": {
+        // Listed so that the lists and dictionaries of it get names of their own.
+        const text = "global::System.Text.Json.JsonElement";
+        found.add(text);
+        valued.add(text);
+        return text;
+      }
       default:
         return undefined;
     }

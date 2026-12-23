@@ -66,6 +66,7 @@ export function readServices(program: Program): ReadService[] {
       if (part !== wanted) {
         reportDiagnostic(program, {
           code: "name-collision",
+          messageId: "rename",
           format: { name: wanted, used: part },
           target: version.enumMember,
         });

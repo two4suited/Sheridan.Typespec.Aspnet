@@ -248,7 +248,7 @@ describe("type names", () => {
     `);
 
     expect(reported.map(({ message }) => message)).toEqual([
-      'The C# name "V10" is already used, so "V10_2" is used instead. Rename one in the spec or use @friendlyName.',
+      'The C# name "V10" is already used, so "V10_2" is used instead. Rename one in the spec.',
     ]);
     expect(getFile(outputs, "V10/Widget.cs")).toContain("record Widget");
     expect(getFile(outputs, "V10_2/Widget.cs")).toContain("record Widget");

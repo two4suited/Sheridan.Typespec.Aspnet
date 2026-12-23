@@ -146,7 +146,7 @@ Model and enum files also turn off warnings about using deprecated items. No lic
 | Usings | Written explicitly; generated code does not rely on implicit usings |
 | Namespaces | Root namespace, then that of the version for a versioned service, such as `Shop.V1` ([ADR 0020](decisions/0020-shape-service-interfaces-per-api-version.md)) |
 | Names | See [naming](#naming). PascalCase types and members, camelCase parameters, `I<Group>Service` interfaces; C# keywords escaped with `@` |
-| Version namespaces | From the version enum member names, made valid and PascalCase |
+| Version namespaces | From the version enum member names, made valid and PascalCase, and numbered where two would be equal without case |
 | Reserved names | A result case is not named `Value` or after its union |
 | Determinism | The same input gives byte-identical output, with a stable order and no timestamps |
 | Line endings | LF |
@@ -301,7 +301,7 @@ Not generated, and reported as errors: empty or mixed enums, unions with two cas
 | A file or folder name Windows reserves, such as `Con.cs` | `Con_.cs`, `Aux_/` |
 | A namespace `Obj` or `Bin` below the root, whose folder the SDK leaves out or builds into | The folder is `Obj_/`; the namespace keeps its name |
 
-Enum members and union variants take their own names in PascalCase.
+Enum members and union variants take their own names in PascalCase, numbered with a `name-collision` warning where two would be equal.
 
 | Service item | Name |
 |---|---|

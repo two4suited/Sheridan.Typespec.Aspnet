@@ -175,6 +175,7 @@ export function renderChoice(
     if (!choice.clash) continue;
     reportDiagnostic(context.program, {
       code: "name-collision",
+      messageId: "rename",
       format: { name: choice.clash.name, used: choice.name },
       target: choice.clash.source ?? type.source,
     });

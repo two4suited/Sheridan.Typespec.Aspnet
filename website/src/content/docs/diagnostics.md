@@ -38,7 +38,7 @@ Some things are left out by design, with nothing reported:
 | `optional-version-parameter` | Error | A query parameter or header typed as the version enum is optional, so a request could name no [version](/versioning/) | Make it required |
 | `project-name-required` | Error | The spec declares several services | Set [`project-name`](/options/) |
 | `default-project-name` | Warning | The spec declares no service namespace, so the project is `ServiceProject` | Declare one, or set `project-name` |
-| `name-collision` | Warning | A C# name is already used, by another type, property, namespace (those of the scaffolded host included) or common .NET type, so a different one is used | Rename one, or use `@friendlyName` |
+| `name-collision` | Warning | A C# name is already used, by another type, property, enum or union member, version, namespace (those of the scaffolded host included) or common .NET type, so a different one is used | Rename one, or for a type or interface use `@friendlyName` |
 | `name-too-long` | Warning | A name is too long for a file name, so it is shortened | Use `@friendlyName` |
 | `unsupported-encoding` | Error | An `@encode` combination has no converter, or is used where one cannot apply | Use a supported encoding |
 | `body-encoding-not-applied` | Warning | A body that is not a model, or a part or a value of a stream, has an `@encode` that cannot be generated, such as one of your own naming: its values are sent as if it were not there | Use a supported encoding |
