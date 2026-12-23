@@ -198,6 +198,13 @@ internal static class Parameters
     public static string? Join<T>(IEnumerable<T>? items, Func<T, string?> write) =>
         items is null ? null : Join(items.Select(write));
 
+    /// <summary>A list written as one value for each item.</summary>
+    public static string[]? Items(IEnumerable<string?>? items) =>
+        items?.OfType<string>().ToArray();
+
+    public static string[]? Items<T>(IEnumerable<T>? items, Func<T, string?> write) =>
+        items is null ? null : Items(items.Select(write));
+
     private static string? Text<T>(T value, JsonSerializerOptions options)
     {
         var json = global::${rootNamespace}.Serialization.JsonValues.ToText(value, options);
@@ -331,6 +338,17 @@ public static class ResponseHeaders
         if (value is not null)
         {
             context.Response.Headers[name] = value;
+        }
+
+        return result;
+    }
+
+    /// <summary>Adds a header line for each value, and returns the result.</summary>
+    public static TResult With<TResult>(TResult result, HttpContext context, string name, string[]? values)
+    {
+        if (values is not null)
+        {
+            context.Response.Headers.Append(name, values);
         }
 
         return result;

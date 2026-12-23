@@ -396,6 +396,17 @@ describe("results", () => {
     expect(written.match(/ResponseHeaders\.With/g)).toHaveLength(2);
   });
 
+  it("gives a Set-Cookie list a line per item, whatever its case and type", async () => {
+    const { outputs, found } = await emit(
+      'enum E { a, b } interface Parts { read(): { @header("set-cookie") cookies: E[]; @header("x-l") l: E[] }; }',
+    );
+
+    expect(found).toEqual([]);
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toMatch(/"set-cookie", global::[\w.]+\.Parameters\.Items\(/);
+    expect(written).toMatch(/"x-l", global::[\w.]+\.Parameters\.Join\(/);
+  });
+
   it("writes a model sent as text/xml as XML", async () => {
     const { outputs, found } = await emit(
       'interface Parts { op read(): { @header contentType: "text/xml"; @body body: Widget | null }; }',
