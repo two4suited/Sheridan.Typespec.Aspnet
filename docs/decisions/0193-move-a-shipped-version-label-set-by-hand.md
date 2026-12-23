@@ -19,6 +19,8 @@ decision-makers: Brian Sheridan
 
 Chosen option: "Move it", because a label for a released version no longer plans anything.
 
+This replaces the statement in 0186 that a version label set by hand is kept, once that version or a later one is released. A `backlog` label set by hand is still kept.
+
 ### Consequences
 
 * Good, because a released version's label has no open issues.
