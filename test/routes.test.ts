@@ -427,6 +427,8 @@ describe("results", () => {
     "model Node { children: Record<Node[]>; } op a(): Record<Node[]>;",
     "model Node { children: Node[]; } op a(): Node[];",
     'model Node { @visibility(Lifecycle.Read) id: string; children: Record<Node>; } @route("/b") @post op a(@body b: Record<Node>): void;',
+    'model A is Record<{ kids: A; @visibility(Lifecycle.Read) id: string }>; @route("/b") @post op a(@body b: A): void;',
+    'model A is Array<{ kids: A; @visibility(Lifecycle.Read) id: string }>; @route("/b") @post op a(@body b: A): void;',
   ])("accepts a list or record that leads back through a model: %s", async (code) => {
     const { found } = await emit(code);
 

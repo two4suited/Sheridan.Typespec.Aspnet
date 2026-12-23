@@ -460,6 +460,28 @@ export class TypeCollector {
     }
   }
 
+  /** The effective models already asked for, by the unnamed model and the properties left out. */
+  readonly #effectiveModels = new Map<Model, Map<string, Model>>();
+
+  /**
+   * The same object each time: a copy is a new one for every call, and a model that leads back to itself would then be
+   * declared again without end.
+   */
+  #effective(type: Model, rule: BodyRule): Model {
+    const omitted = [...walkPropertiesInherited(type)]
+      .filter((property) => rule.omits(property))
+      .map((property) => property.name)
+      .join();
+    let known = this.#effectiveModels.get(type);
+    if (!known) this.#effectiveModels.set(type, (known = new Map()));
+    let model = known.get(omitted);
+    if (!model) {
+      model = getEffectiveModelType(this.program, type, (property) => !rule.omits(property));
+      known.set(omitted, model);
+    }
+    return model;
+  }
+
   /** The lists and dictionaries being read since the last declared type, to find one that holds itself. */
   #holding = new Set<Model>();
 
@@ -603,9 +625,7 @@ export class TypeCollector {
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
-    const model = type.name
-      ? type
-      : getEffectiveModelType(this.program, type, (property) => !rule.omits(property));
+    const model = type.name ? type : this.#effective(type, rule);
     const lost = new Set<ModelProperty>();
     this.#lost(model, rule, lost, new Set());
     if (lost.size === 0) return this.reference(model, usage);
