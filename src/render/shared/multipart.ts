@@ -223,7 +223,12 @@ export function renderParts(
     const valuesConverter =
       json && sentConverter(model, rootNamespace, json.type, item, json.encoded);
     // Only the document reads it: it says how the values are sent.
-    let converter = json ? itemsConverter(json.type, encodedAs) : encodedAs;
+    // Bytes of a part are read as they are sent, so no converter is said to read them.
+    let converter = json
+      ? itemsConverter(json.type, encodedAs)
+      : how.kind === "text"
+        ? encodedAs
+        : undefined;
     if (many && converter) converter = listOf(item, converter);
     else if (many && item === "byte") converter = listOf(item, "ByteConverter");
     properties.push(

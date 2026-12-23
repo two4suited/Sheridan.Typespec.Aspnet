@@ -35,6 +35,9 @@ scalar Seconds extends duration;
 @encode(string)
 scalar TextByte extends uint8;
 
+@encode("ISO8601")
+scalar Iso extends duration;
+
 @events
 union Unnamed {
   @Events.contentType("application/json")
@@ -82,6 +85,9 @@ union Encoded {
 
   @Events.contentType("text/plain")
   text: Seconds,
+
+  @Events.contentType("text/plain")
+  lasting: Iso,
 }
 
 @route("/lines")

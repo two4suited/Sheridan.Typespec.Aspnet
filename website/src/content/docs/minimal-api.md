@@ -79,7 +79,7 @@ A body that is a single value, or a list or dictionary of values, is read and wr
 | `text/plain` | The same. Bytes are Base64 or Base64url text when the spec has an `@encode`, and raw without one |
 | Others, and XML alone | A body that is only `bytes` is sent as it is |
 
-It applies in the same way to [the lines and events of a stream](/streaming/) and to [the parts of a form](/files/).
+It applies in the same way to [the lines and events of a stream](/streaming/) and to [the parts of a form](/files/), except `bytes` parts, which are read as they are sent.
 
 An encoding that cannot be generated is reported as [`body-encoding-not-applied`](/diagnostics/).
 

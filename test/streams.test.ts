@@ -140,10 +140,12 @@ describe("streams", () => {
   it("reads and writes encoded lines and events with the converter of the encoding", async () => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
       @encode("seconds", int32) scalar Seconds extends duration;
+      @encode("ISO8601") scalar Iso extends duration;
       @encode(string) scalar TextByte extends uint8;
       @events union E {
         @Events.contentType("application/json") waits: Seconds[],
         @Events.contentType("text/plain") text: Seconds,
+        @Events.contentType("text/plain") wait: Iso,
       }
       @route("/a") @post op lines(stream: JsonlStream<Seconds[]>): JsonlStream<TextByte[]>;
       @route("/b") @get op feed(): SSEStream<E>;`);
@@ -161,6 +163,7 @@ describe("streams", () => {
     const events = getFile(outputs, "DemoFeedEvent.cs");
     expect(events).toContain(`ToText(foundCase.Data, ${json}.AdditionalJson.With<${seconds}>`);
     expect(events).toContain(`Write<global::System.TimeSpan, ${seconds}>(foundCase.Data)`);
+    expect(events).toContain("Write<global::System.TimeSpan>(foundCase.Data)");
   });
 
   it.each([

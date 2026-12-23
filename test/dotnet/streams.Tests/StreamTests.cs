@@ -175,6 +175,7 @@ public sealed class Feeds(Seen seen) : IFeedsService
         yield return new FeedsEncodedEvent.Digits([1, 255]);
         yield return new FeedsEncodedEvent.One(TimeSpan.FromSeconds(2));
         yield return new FeedsEncodedEvent.Text(TimeSpan.FromSeconds(3));
+        yield return new FeedsEncodedEvent.Lasting(TimeSpan.FromSeconds(4));
     }
 
     public Task<FeedsEndlessResult> EndlessAsync(CancellationToken cancellationToken) =>
@@ -308,7 +309,8 @@ public class StreamTests : IAsyncLifetime
     {
         Assert.Equal(
             "event: waits\ndata: [5,90]\n\nevent: digits\ndata: [\"1\",\"255\"]\n\n"
-            + "event: one\ndata: 2000\n\nevent: text\ndata: 3\n\n",
+            + "event: one\ndata: 2000\n\nevent: text\ndata: 3\n\n"
+            + "event: lasting\ndata: PT4S\n\n",
             await client.GetStringAsync("/events/encoded"));
 
         var text = await client.GetStringAsync("/openapi/v1.json");

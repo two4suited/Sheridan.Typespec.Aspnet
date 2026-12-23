@@ -103,7 +103,7 @@ public sealed record UploadsUploadParts
 | `HttpPart<T>[]` | each part of the name | an array |
 | an optional part | the part, or nothing | `T?`, or an empty array for a list |
 
-A part that is not a model, such as `HttpPart<Seconds[]>`, is read [as its `@encode` says](/minimal-api/#bodies-that-are-not-models).
+A part that is not a model, such as `HttpPart<Seconds[]>`, is read [as its `@encode` says](/minimal-api/#bodies-that-are-not-models). A `bytes` part is the exception: its file is read as it is sent, whatever the `@encode`.
 
 Names, the number of parts and content types are as the spec says. A request that is not `multipart/form-data` is answered `415`, as is a file of another content type than the part names. A part that is missing, sent twice where the spec says once, or cannot be read as its type, is answered `400` with a problem. A part the spec does not name is ignored.
 

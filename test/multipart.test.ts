@@ -186,6 +186,17 @@ describe("multipart bodies", () => {
     );
   });
 
+  it("names no converter on a part of bytes, which are read as they are sent", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      @encode("base64url") scalar Url extends bytes;
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { one: HttpPart<Url>; more: HttpPart<Url>[]; }
+      ): void;`);
+
+    expect(getFile(outputs, "DemoMakeParts.cs")).not.toContain("Base64UrlConverter");
+  });
+
   it("refuses a union with a scalar case", async () => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
       model A { a: string; }
