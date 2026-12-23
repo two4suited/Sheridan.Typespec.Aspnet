@@ -196,3 +196,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0190](0190-comment-on-issues-while-working-on-them.md) | Comment on issues while working on them | accepted |
 | [0191](0191-skip-ci-for-the-owners-pull-requests.md) | Run the owner's checks locally, not on GitHub Actions | accepted |
 | [0192](0192-let-the-served-document-allow-null-on-optional-properties.md) | Let the served document allow null on optional properties | accepted |
+| [0193](0193-move-a-shipped-version-label-set-by-hand.md) | Move a shipped version label even when set by hand | accepted |
