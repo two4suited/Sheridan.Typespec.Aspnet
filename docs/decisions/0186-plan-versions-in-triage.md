@@ -1,5 +1,5 @@
 ---
-status: accepted, partly superseded by [0187](0187-release-planned-versions-without-approval.md)
+status: accepted, partly superseded by [0187](0187-release-planned-versions-without-approval.md) and [0193](0193-move-a-shipped-version-label-set-by-hand.md)
 date: 2026-12-22
 decision-makers: Brian Sheridan
 ---

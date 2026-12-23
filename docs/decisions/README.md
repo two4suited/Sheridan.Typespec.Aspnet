@@ -189,10 +189,11 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0183](0183-test-with-typespec-1-19-and-update-its-packages-together.md) | Test with TypeSpec 1.19 and update its packages together by hand | accepted |
 | [0184](0184-triage-issues-with-a-shared-skill.md) | Triage issues with a skill shared by every repository | accepted, partly superseded by 0186 |
 | [0185](0185-order-issues-with-now-next-and-later.md) | Order issues with now, next and later | accepted, partly superseded by 0186 |
-| [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted, partly superseded by 0187 |
+| [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted, partly superseded by 0187 and 0193 |
 | [0187](0187-release-planned-versions-without-approval.md) | Release planned versions without asking the owner | accepted |
 | [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |
 | [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | superseded by 0191 |
 | [0190](0190-comment-on-issues-while-working-on-them.md) | Comment on issues while working on them | accepted |
 | [0191](0191-skip-ci-for-the-owners-pull-requests.md) | Run the owner's checks locally, not on GitHub Actions | accepted |
 | [0192](0192-let-the-served-document-allow-null-on-optional-properties.md) | Let the served document allow null on optional properties | accepted |
+| [0193](0193-move-a-shipped-version-label-set-by-hand.md) | Move a shipped version label even when set by hand | accepted |
