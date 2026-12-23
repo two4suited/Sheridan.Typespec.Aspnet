@@ -47,6 +47,13 @@ public sealed class Uploads : IUploadsService
             Grids = parts.Grids,
             ByName = parts.ByName ?? [],
             Waited = parts.Wait is { } wait ? (int)wait.TotalSeconds : -1,
+            Waits =
+            [
+                .. (parts.Waits ?? []).Select(each => (int)each.TotalSeconds),
+                .. parts.WaitsByName.SelectMany(each => each.Values).SelectMany(each => each)
+                    .Select(each => each is { } found ? (int)found.TotalSeconds : -1),
+            ],
+            Digits = [.. (parts.Digits ?? []).Select(each => (int)each)],
         });
     }
 }
@@ -126,6 +133,9 @@ public class MultipartTests : IAsyncLifetime
             form.Add(new StringContent("[[1],[]]", Encoding.UTF8, "application/json"), "grids");
             form.Add(new StringContent("[[2,3]]", Encoding.UTF8, "application/json"), "grids");
             form.Add(new StringContent("""{"a":[4]}""", Encoding.UTF8, "application/json"), "byName");
+            form.Add(new StringContent("[5,90]", Encoding.UTF8, "application/json"), "waits");
+            form.Add(new StringContent("""{"a":[7,null]}""", Encoding.UTF8, "application/json"), "waitsByName");
+            form.Add(new StringContent("""["1","255"]""", Encoding.UTF8, "application/json"), "digits");
         }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -142,6 +152,8 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal([1, 255], summary.Small);
         Assert.Equal("[[[1],[]],[[2,3]]]", Numbers(summary.Grids));
         Assert.Equal([4], summary.ByName["a"]);
+        Assert.Equal([5, 90, 7, -1], summary.Waits);
+        Assert.Equal([1, 255], summary.Digits);
     }
 
     [Fact]

@@ -53,6 +53,9 @@ model Png extends File<"image/png"> {}
 @encode("seconds", int32)
 scalar Seconds extends duration;
 
+@encode(string)
+scalar TextByte extends uint8;
+
 model Summary {
   name: string;
   count: int32;
@@ -81,6 +84,12 @@ model Summary {
 
   /** The seconds of a part encoded as such, or -1. */
   waited: int32;
+
+  /** The seconds of the parts that hold lists and dictionaries of them. */
+  waits: int32[];
+
+  /** The numbers of the parts that hold them as text. */
+  digits: int32[];
 }
 
 @route("/uploads")
@@ -108,6 +117,9 @@ interface Uploads {
       small?: HttpPart<uint8[]>;
       grids?: HttpPart<uint8[][]>[];
       byName?: HttpPart<Record<uint8[]>>;
+      waits?: HttpPart<Seconds[]>;
+      waitsByName?: HttpPart<Record<(Seconds | null)[]>>[];
+      digits?: HttpPart<TextByte[]>;
     },
   ): {
     @statusCode _: 201;

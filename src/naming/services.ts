@@ -143,7 +143,13 @@ function caseNames(
           ? content.body.type
           : content.body?.kind === "stream"
             ? // Two streams of one status are two cases, as a protocol and what it holds tell them apart.
-              ["stream", content.body.protocol, content.body.element, content.body.events]
+              [
+                "stream",
+                content.body.protocol,
+                content.body.element,
+                // Without the spec's own types, which hold themselves.
+                content.body.events?.map(({ encoded, ...event }) => [event, encoded?.encoding]),
+              ]
             : content.body?.kind,
         content.bodyOptional ?? false,
         content.headers.map((h) => [h.name, h.wireName, h.type, h.optional]),

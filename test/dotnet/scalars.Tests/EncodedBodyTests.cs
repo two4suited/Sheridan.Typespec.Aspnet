@@ -184,7 +184,9 @@ public class EncodedBodyTests(EchoServer server) : IClassFixture<EchoServer>
     [InlineData("small-xml", "<uint8 />")]
     [InlineData("grid-xml", "<root><item><uint8>1</uint8><uint8>2</uint8></item><item /></root>")]
     [InlineData("small-text-xml", "<TextByte><TextByte>255</TextByte></TextByte>")]
-    public async Task ReadsAndWritesSmallNumbersInXml(string path, string body)
+    [InlineData("seconds-xml", "<Seconds><Seconds>5</Seconds><Seconds>90</Seconds></Seconds>")]
+    [InlineData("dates-xml", $"<HttpDate><HttpDate>{Date}</HttpDate></HttpDate>")]
+    public async Task ReadsAndWritesXmlAsEncoded(string path, string body)
     {
         var (status, sent) = await Put(path, body, "application/xml");
 

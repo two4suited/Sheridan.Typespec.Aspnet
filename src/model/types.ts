@@ -238,6 +238,7 @@ export interface EventModel {
   name: string | undefined;
   /** What the data holds, when it is a value. A string that is a case of its own has none. */
   type?: TypeRef;
+  encoded?: BodyEncodingModel;
   /** The text that a case of a literal sends as its data. */
   text?: string;
   /** How the data is written: `application/json` or `text/plain`. */
@@ -256,6 +257,7 @@ export interface StreamBody {
   contentTypes: string[];
   /** The type of each line of JSON Lines. */
   element?: TypeRef;
+  encoded?: BodyEncodingModel;
   /** The cases of the events, for server-sent events. */
   events?: EventModel[];
   /** The union that lists the events, for server-sent events. */

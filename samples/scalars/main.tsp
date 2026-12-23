@@ -58,6 +58,20 @@ interface Encoded {
     @header contentType: "application/xml";
     @body body: TextByte[];
   };
+  @route("/seconds-xml") @put secondsXml(
+    @header contentType: "application/xml",
+    @body body: Seconds[],
+  ): {
+    @header contentType: "application/xml";
+    @body body: Seconds[];
+  };
+  @route("/dates-xml") @put datesXml(
+    @header contentType: "application/xml",
+    @body body: HttpDate[],
+  ): {
+    @header contentType: "application/xml";
+    @body body: HttpDate[];
+  };
   @route("/small-form") @put smallForm(
     @header contentType: "application/x-www-form-urlencoded",
     @body body: Record<uint8[]>,

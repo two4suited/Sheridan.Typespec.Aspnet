@@ -511,6 +511,9 @@ interface Signed {
   both(): void;
 }
 
+@encode("seconds", int64)
+scalar LongSeconds extends duration;
+
 // A form of parts, with a file and a part that repeats.
 @route("/forms")
 interface Forms {
@@ -527,6 +530,10 @@ interface Forms {
       grids?: HttpPart<uint8[][]>[];
       digits?: HttpPart<uint8>[];
       counts?: HttpPart<int32[]>;
+      wait?: HttpPart<LongSeconds>;
+      waits?: HttpPart<LongSeconds[]>;
+      waitsByName?: HttpPart<Record<LongSeconds>>[];
+      textNumbers?: HttpPart<TextNumber[]>;
     },
   ): void;
 }

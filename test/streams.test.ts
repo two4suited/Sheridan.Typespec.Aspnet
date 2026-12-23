@@ -137,6 +137,52 @@ describe("streams", () => {
     expect(getFile(outputs, "Streams/Streams.cs")).toContain('text.Append("retry: ")');
   });
 
+  it("reads and writes encoded lines and events with the converter of the encoding", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      @encode("seconds", int32) scalar Seconds extends duration;
+      @encode("ISO8601") scalar Iso extends duration;
+      @encode(string) scalar TextByte extends uint8;
+      @events union E {
+        @Events.contentType("application/json") waits: Seconds[],
+        @Events.contentType("text/plain") text: Seconds,
+        @Events.contentType("text/plain") wait: Iso,
+      }
+      @route("/a") @post op lines(stream: JsonlStream<Seconds[]>): JsonlStream<TextByte[]>;
+      @route("/b") @get op feed(): SSEStream<E>;`);
+
+    expect(diagnostics).toEqual([]);
+    const json = "global::Demo.Serialization";
+    const seconds = `${json}.WholeSecondsDurationConverter`;
+    const endpoints = getFile(outputs, "DemoEndpoints.cs");
+    expect(endpoints).toMatch(
+      new RegExp(`JsonLines.ReadAsync<.*AdditionalJson.With<${seconds}>.Options`),
+    );
+    expect(endpoints).toContain(
+      `With<${json}.ArrayItemsConverter<byte, ${json}.NumberTextConverter<byte>>>.Options`,
+    );
+    const events = getFile(outputs, "DemoFeedEvent.cs");
+    expect(events).toContain(`ToText(foundCase.Data, ${json}.AdditionalJson.With<${seconds}>`);
+    expect(events).toContain(`Write<global::System.TimeSpan, ${seconds}>(foundCase.Data)`);
+    expect(events).toContain("Write<global::System.TimeSpan>(foundCase.Data)");
+  });
+
+  it.each([
+    ["a line", "@post op r(stream: JsonlStream<S[]>): void;"],
+    [
+      "an event",
+      `@events union E { @Events.contentType("application/json") a: S[] }
+       @get op r(): SSEStream<E>;`,
+    ],
+  ])("warns of an encoding of %s that cannot be generated", async (_, code) => {
+    const [, diagnostics] = await Emitter.compileAndDiagnose(
+      `${service} @encode("custom") scalar S extends duration; ${code}`,
+    );
+
+    expect(diagnostics.map((d) => d.code)).toEqual([
+      "sheridan-typespec-aspnet/body-encoding-not-applied",
+    ]);
+  });
+
   it("describes the events of a stream in the document with an itemSchema", async () => {
     const [{ outputs }] = await Emitter.compileAndDiagnose(spec);
 

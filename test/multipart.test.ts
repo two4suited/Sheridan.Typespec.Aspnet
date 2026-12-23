@@ -164,6 +164,39 @@ describe("multipart bodies", () => {
     expect(parts).toContain('"codes"');
   });
 
+  it("reads the encoded items of a JSON part with the converter of the encoding", async () => {
+    const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
+      @encode("seconds", int32) scalar Seconds extends duration;
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { waits: HttpPart<Seconds[]>; maybe: HttpPart<Record<(Seconds | null)[]>>; }
+      ): void;`);
+
+    expect(diagnostics).toEqual([]);
+    const parts = getFile(outputs, "DemoMakeParts.cs");
+    const json = "global::Demo.Serialization";
+    const seconds = `${json}.WholeSecondsDurationConverter`;
+    const span = "global::System.TimeSpan";
+    expect(parts).toContain(`"waits", ${json}.AdditionalJson.With<${seconds}>.Options)`);
+    expect(parts).toContain(
+      `JsonConverter(typeof(${json}.ArrayItemsConverter<${span}, ${seconds}>))`,
+    );
+    expect(parts).toContain(
+      `ArrayItemsConverter<${span}?, ${json}.NullableItemConverter<${span}, ${seconds}>>`,
+    );
+  });
+
+  it("names no converter on a part of bytes, which are read as they are sent", async () => {
+    const [{ outputs }] = await Emitter.compileAndDiagnose(`${service}
+      @encode("base64url") scalar Url extends bytes;
+      @post op make(
+        @header contentType: "multipart/form-data",
+        @multipartBody parts: { one: HttpPart<Url>; more: HttpPart<Url>[]; }
+      ): void;`);
+
+    expect(getFile(outputs, "DemoMakeParts.cs")).not.toContain("Base64UrlConverter");
+  });
+
   it("refuses a union with a scalar case", async () => {
     const [{ outputs }, diagnostics] = await Emitter.compileAndDiagnose(`${service}
       model A { a: string; }

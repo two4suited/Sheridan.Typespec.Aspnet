@@ -79,6 +79,8 @@ A body that is a single value, or a list or dictionary of values, is read and wr
 | `text/plain` | The same. Bytes are Base64 or Base64url text when the spec has an `@encode`, and raw without one |
 | Others, and XML alone | A body that is only `bytes` is sent as it is |
 
+It applies in the same way to [the lines and events of a stream](/streaming/) and to [the parts of a form](/files/), except `bytes` parts, which are read as they are sent.
+
 An encoding that cannot be generated is reported as [`body-encoding-not-applied`](/diagnostics/).
 
 In JSON, form and XML, a handler declares and returns such a body as `EncodedBody<T, TConverter, TWire>` from the generated `Serialization` namespace, whose `Value` is your type. So does a body of `uint8` arrays, such as `uint8[]`, which .NET would write as Base64 text instead of a list of numbers. `@typespec/openapi3` leaves out an encoding written on the `@body` property, which the served document shows.

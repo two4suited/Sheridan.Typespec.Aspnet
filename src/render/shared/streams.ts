@@ -4,7 +4,7 @@ import type { Program, Type } from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, StreamBody } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
-import { valueOptions } from "./encoded-bodies.js";
+import { converterOf, valueOptions } from "./encoded-bodies.js";
 import type { TypeText } from "./services.js";
 import { csharpFile, docComment, stringLiteral } from "./writer.js";
 
@@ -61,6 +61,7 @@ export function renderEvents(
 
   const type = names.type.name;
   const json = `global::${rootNamespace}.Serialization`;
+  const parameters = `global::${rootNamespace}.Requests.Parameters`;
   const sse = `global::${rootNamespace}.Streams.ServerSentEvents`;
   let valid = true;
   const cases: string[] = [];
@@ -97,11 +98,14 @@ export function renderEvents(
     cases.push(
       [...doc, `    public sealed record ${member}(${data} Data)`, ...envelope].join("\n"),
     );
+    // Other text than a string is written as a parameter or header is.
+    const { encoded } = event;
+    const converter = encoded && converterOf(rootNamespace, encoded);
     const text = event.contentType.toLowerCase().startsWith("application/json")
-      ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${valueOptions(model, rootNamespace, event.type!, data)})`
+      ? `${json}.JsonValues.ToText(${"found"}Case.Data, ${valueOptions(model, rootNamespace, event.type!, data, encoded)})`
       : data === "string"
         ? "foundCase.Data"
-        : `global::System.Convert.ToString(foundCase.Data, global::System.Globalization.CultureInfo.InvariantCulture) ?? ""`;
+        : `${parameters}.Write<${data}${converter ? `, ${converter}` : ""}>(foundCase.Data) ?? ""`;
     arms.push(
       [
         `                case ${type}.${member} foundCase:`,

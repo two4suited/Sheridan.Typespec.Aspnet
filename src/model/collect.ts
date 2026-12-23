@@ -527,8 +527,11 @@ function bodyType(body: HttpPayloadBody) {
 
 type SingleBody = Extract<HttpPayloadBody, { bodyKind: "single" }>;
 
+/** A body, or one value of a stream, with the property that declares it, when there is one. */
+type SentValue = Pick<SingleBody, "type" | "property" | "contentTypes">;
+
 /** The encoding of a body that is not a model, from its property or else its type. */
-function wholeEncoding(program: Program, body: SingleBody) {
+function wholeEncoding(program: Program, body: SentValue) {
   return body.property ? encodingOf(program, body.property) : typeEncoding(program, body.type);
 }
 
@@ -555,7 +558,7 @@ function withoutNull(type: Type): Type {
  * The encoding of the dates, durations, bytes, numbers or booleans that a body holds outside any
  * model, when they are not written that way without one (ADR 0131).
  */
-function bodyEncoding(program: Program, body: SingleBody): BodyEncodingModel | undefined {
+function bodyEncoding(program: Program, body: SentValue): BodyEncodingModel | undefined {
   // A model's properties declare their own.
   let scalar = scalarOf(program, body.type);
   const source = body.property ?? scalar;
@@ -662,11 +665,14 @@ function collectStream(
 ): BodyModel {
   const rule = bodyRule(program, context, false);
   if (!contentTypes.some((type) => type.toLowerCase().startsWith("text/event-stream"))) {
+    // Each line is JSON, whatever the content type of the stream.
+    const encoded = bodyEncoding(program, { type: streamed, contentTypes: ["application/json"] });
     return {
       kind: "stream",
       protocol: "jsonl",
       contentTypes,
       element: collector.body(streamed, usage, rule),
+      ...(encoded && { encoded }),
       source: streamed,
     };
   }
@@ -702,10 +708,16 @@ function collectStream(
         : undefined;
     const sentType = dataProperty ? dataProperty.type : kind;
     const dataType = dataProperty && eventsLibrary?.getContentType(program, dataProperty);
+    const encoded = bodyEncoding(program, {
+      type: sentType,
+      property: dataProperty,
+      contentTypes: [dataType ?? contentType],
+    });
     events.push({
       ...base,
       ...(dataType && { contentType: dataType }),
       type: collector.body(sentType, [...usage, name ?? "message"], rule),
+      ...(encoded && { encoded }),
       ...(dataProperty && { dataProperty: dataProperty.name }),
     });
   }

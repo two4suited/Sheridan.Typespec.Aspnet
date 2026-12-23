@@ -41,7 +41,7 @@ Some things are left out by design, with nothing reported:
 | `name-collision` | Warning | A C# name is already used, by another type, property, namespace (those of the scaffolded host included) or common .NET type, so a different one is used | Rename one, or use `@friendlyName` |
 | `name-too-long` | Warning | A name is too long for a file name, so it is shortened | Use `@friendlyName` |
 | `unsupported-encoding` | Error | An `@encode` combination has no converter, or is used where one cannot apply | Use a supported encoding |
-| `body-encoding-not-applied` | Warning | A body that is not a model has an `@encode` that cannot be generated, such as one of your own naming: its values are sent as if it were not there | Use a supported encoding |
+| `body-encoding-not-applied` | Warning | A body that is not a model, or a part or a value of a stream, has an `@encode` that cannot be generated, such as one of your own naming: its values are sent as if it were not there | Use a supported encoding |
 | `default-not-applied` | Warning | A default value has a type C# cannot write as a literal | Set the value in your service |
 | `constraint-not-checked` | Warning | A constraint applies to a type it cannot be checked on, such as a date range or a length on a `url`, uses a pattern .NET cannot run or would read otherwise, limits the number of items in a union with several cases that are lists, or is one on what a type holding itself holds again | Check it in your service, or change the pattern |
 | `deprecated-option` | Warning | [`skip-format`](/options/) is set. It has no effect, and is removed in 2.0 | Remove it from `tspconfig.yaml` or the `--option` arguments |

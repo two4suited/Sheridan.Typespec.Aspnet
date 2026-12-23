@@ -174,6 +174,7 @@ interface Others {
       part: HttpPart<Part>;
       picture: HttpPart<File>;
       tags?: HttpPart<string>[];
+      waits?: HttpPart<Seconds[]>;
     },
   ): void;
 
