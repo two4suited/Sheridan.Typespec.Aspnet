@@ -109,6 +109,8 @@ Each open issue also has one type (`bug`, `enhancement`, `documentation` or `que
 
 Every change lands through a pull request ([ADR 0013](docs/decisions/0013-review-pull-requests-with-opus.md)).
 
+While working on an issue, say on the issue what is going on, at the points listed in the [work-on-issue skill](.claude/skills/work-on-issue/SKILL.md#comment-on-the-issue-as-you-go) ([ADR 0190](docs/decisions/0190-comment-on-issues-while-working-on-them.md)).
+
 A ruleset enforces it: `main` takes no direct push, force-push or deletion ([ADR 0167](docs/decisions/0167-protect-main-with-a-ruleset.md), `.github/rulesets/main.json`).
 
 1. Branch from `main`. Run `npm run check` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI on a pull request does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. If it touches `src/`, `lib/`, `test/conformance/`, `scripts/conformance.mjs`, `global.json` or the dependencies, run `npm run conformance:serve` too, at the same times, and record a changed outcome in the same pull request ([ADR 0113](docs/decisions/0113-test-conformance-with-spector.md)). Say in the pull request whether they passed.

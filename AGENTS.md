@@ -28,6 +28,10 @@ Update the documentation with each issue, in the same pull request ([ADR 0048](d
 - Read the README, CONTRIBUTING, the architecture and every site page for statements that are no longer true.
 - Fix the gaps in a pull request, and say what was found.
 
+## Working on issues
+
+Comment on the issue as the work goes: at the start, on findings that change the picture, when the pull request opens, after each review, if you stop early and when it is done. The [work-on-issue skill](.claude/skills/work-on-issue/SKILL.md#comment-on-the-issue-as-you-go) says what goes in each ([ADR 0190](docs/decisions/0190-comment-on-issues-while-working-on-them.md)).
+
 ## Pull requests
 
 Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every change. In short:
