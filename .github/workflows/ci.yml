@@ -1,22 +1,22 @@
 name: CI
 
+# The owner's pull requests (which include those of the owner's Claude sessions) skip the jobs: they run
+# scripts/check.sh locally (ADR 0191). Pull requests from anyone else, Dependabot included, run here.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Each push to main has a group of its own, as a newer run in a group cancels one that waits, and a
-# commit on main needs a result.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The samples are run locally, and by samples.yml after a merge (ADR 0189).
+  # The samples are run locally (ADR 0111).
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != github.repository_owner
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       # Reports which of the HTTP specs scenarios can be generated. Serving them needs .NET, so it
-      # runs locally, in samples.yml after a merge and in the release workflow (ADR 0189).
+      # runs locally and in the release workflow (ADR 0113).
       - run: npm run conformance
       # Fails a release notes pull request before its tag is pushed.
       - name: Check the release notes for this version
@@ -42,6 +42,7 @@ jobs:
           fi
 
   docs:
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != github.repository_owner
     name: Build the documentation site
     runs-on: ubuntu-latest
     timeout-minutes: 10

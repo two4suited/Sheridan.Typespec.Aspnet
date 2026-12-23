@@ -36,16 +36,16 @@ Comment on the issue as the work goes: at the start, on findings that change the
 
 Follow [the pull request workflow](CONTRIBUTING.md#pull-requests) for every change. In short:
 
-1. Branch from `main`, run `npm run check`, and open a pull request. CI on a pull request does not run the samples ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): if the change could affect them, run all of `npm run compile:samples` locally before each push, and say in the pull request whether they passed.
+1. Branch from `main`, run `scripts/check.sh`, and open a pull request. CI is skipped on the owner's pull requests ([ADR 0191](docs/decisions/0191-skip-ci-for-the-owners-pull-requests.md)) and never runs the samples ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): if the change could affect them, run all of `npm run compile:samples` locally before each push, and say in the pull request whether they passed.
 2. Have Claude Opus review it from your session, using the `reviewer` agent ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
 3. Fix the findings with Claude Sonnet, not Opus (a Sonnet subagent if your session runs another model). **Always post the Opus feedback on the pull request, with the solution for each finding**, in the [review layout](CONTRIBUTING.md#pull-requests) ([ADR 0052](docs/decisions/0052-post-review-findings-with-their-solutions.md)). For each finding say what the reviewer found and what was done about it: the fix made, or why it was not made and where it is tracked. Post it before merging.
-4. Merge once GitHub reports the pull request able to merge with no failed check, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch, and check the CI run on `main`, and the Samples run if the change started one ([ADR 0189](docs/decisions/0189-run-the-samples-after-a-merge.md)): fix a failure before merging or releasing anything else.
+4. Merge once `scripts/check.sh` has passed on the commit to be merged. A pull request from anyone else runs CI: merge once GitHub reports it able to merge with no failed check ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then delete the branch.
 
 Do the whole workflow without asking: commit, push, open the pull request, review it, post the findings, fix them and merge. Do not stop to offer or confirm any of these steps. Ask the owner only a question that needs their decision, such as a choice between approaches or a major version.
 
 ## Releases
 
-Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet.
+Follow [the release process](docs/releases/README.md). Pushing a stable version tag publishes the package to npm through the release workflow ([ADR 0069](docs/decisions/0069-publish-releases-to-npm.md)). Never publish by hand, and never publish to NuGet. CI does not run on `main`, so there is no run to check before tagging: the release workflow runs every check.
 
 **Never publish an alpha, or any other pre-release, to npm.** Alphas are GitHub releases only. Do not remove the check in the release workflow that skips them.
 

@@ -192,5 +192,6 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0186](0186-plan-versions-in-triage.md) | Plan issues for a version during triage | accepted, partly superseded by 0187 |
 | [0187](0187-release-planned-versions-without-approval.md) | Release planned versions without asking the owner | accepted |
 | [0188](0188-sign-in-callers-where-anyone-may-call.md) | Sign in callers who send credentials where anyone may call | accepted |
-| [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | accepted |
+| [0189](0189-run-the-samples-after-a-merge.md) | Run the samples after a merge, outside pull request CI | superseded by 0191 |
 | [0190](0190-comment-on-issues-while-working-on-them.md) | Comment on issues while working on them | accepted |
+| [0191](0191-skip-ci-for-the-owners-pull-requests.md) | Run the owner's checks locally, not on GitHub Actions | accepted |

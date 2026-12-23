@@ -66,13 +66,17 @@ npm run check
 
 ## Continuous integration
 
-Pull requests and pushes to `main` run `npm run check`, `npm run conformance`, the release notes check for the current version, and a build of the documentation site. They do not run the samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)): run those [before pushing](#pull-requests). After a merge to `main` that could affect them, `.github/workflows/samples.yml` runs `npm run compile:samples` and `npm run conformance:serve`, and it can be started by hand on a branch ([ADR 0189](docs/decisions/0189-run-the-samples-after-a-merge.md)). The release workflow runs them before publishing. To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
+Checks run locally with `scripts/check.sh`: `npm run check`, `npm run conformance`, the release notes check for the current version and a build of the documentation site. `scripts/check.sh --samples` also runs the samples and serves the conformance scenarios, when [a change needs them](#pull-requests).
+
+`.github/workflows/ci.yml` runs the first set on pull requests from anyone but the owner, whose jobs are skipped ([ADR 0191](docs/decisions/0191-skip-ci-for-the-owners-pull-requests.md)). It runs no samples, which take too long ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). Pushes to `main` run neither. `ci.yml` and `samples.yml` can be started by hand, and the release workflow runs everything before publishing.
+
+To cover a new kind of output, add a spec folder under `samples/`. `samples/petstore` is the Swagger Petstore, converted from OpenAPI and adapted as its header describes ([ADR 0079](docs/decisions/0079-test-against-an-adapted-swagger-petstore.md)).
 
 Pipelines should print no warnings ([ADR 0070](docs/decisions/0070-keep-pipelines-free-of-warnings.md)). Where a sample causes one on purpose, add `#suppress` with a reason to that declaration. On a model it also covers the model's properties, so do not add properties that need their own warning there. Open an issue for any other warning you cannot fix at once ([issue 109](https://github.com/two4suited/Sheridan.Typespec.Aspnet/issues/109) is closed: [ADR 0156](docs/decisions/0156-triage-the-issues-planned-for-no-version.md)). The site build and the workflows do not fail on warnings, so read their logs.
 
 ## Dependency updates
 
-Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). Treat it as any other: CI on a pull request neither runs the samples nor builds any C#, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build.
+Dependabot opens a pull request each week for the npm packages, the .NET SDK, the NuGet packages of the test projects and the GitHub Actions ([ADR 0125](docs/decisions/0125-update-dependencies-with-dependabot.md)). Treat it as any other: Its CI neither runs the samples nor builds any C#, so run them, and `npm run conformance:serve`, before merging one that changes the dependencies of the build.
 
 - A NuGet update changes only `test/dotnet/Directory.Packages.props`, which holds the version of every package the test projects use ([ADR 0128](docs/decisions/0128-keep-test-package-versions-in-one-file.md)). Make the same change in `src/scaffold/projects.ts` and the [regeneration page](website/src/content/docs/regeneration.md), which Dependabot does not read, in that pull request, so that what is tested is what a new project gets. `npm run check` fails until they match.
 - A .NET SDK update raises `global.json`, so contributors then need that SDK.
@@ -89,7 +93,7 @@ To accept changed snapshots, run `npm run test:update`, then review the diff. A 
 
 ## Documentation site
 
-The site is in `website/` and has its own dependencies. CI builds and link-checks it, and a release deploys it to GitHub Pages ([ADR 0118](docs/decisions/0118-deploy-the-site-to-github-pages.md)). It needs Node.js 22.23.4 or later.
+The site is in `website/` and has its own dependencies. `scripts/check.sh` and CI build and link-check it, and a release deploys it to GitHub Pages ([ADR 0118](docs/decisions/0118-deploy-the-site-to-github-pages.md)). It needs Node.js 22.23.4 or later.
 
 ```bash
 cd website
@@ -113,7 +117,7 @@ A ruleset enforces it: `main` takes no direct push, force-push or deletion ([ADR
 
 While working on an issue, say on the issue what is going on, at the points listed in the [work-on-issue skill](.claude/skills/work-on-issue/SKILL.md#comment-on-the-issue-as-you-go) ([ADR 0190](docs/decisions/0190-comment-on-issues-while-working-on-them.md)).
 
-1. Branch from `main`. Run `npm run check` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI on a pull request does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. If it touches `src/`, `lib/`, `test/conformance/`, `scripts/conformance.mjs`, `global.json` or the dependencies, run `npm run conformance:serve` too, at the same times, and record a changed outcome in the same pull request ([ADR 0113](docs/decisions/0113-test-conformance-with-spector.md)). Say in the pull request whether they passed.
+1. Branch from `main`. Run `scripts/check.sh` before pushing. If the change touches `src/`, `lib/`, `samples/`, `test/dotnet/`, `scripts/compile-samples.mjs`, `global.json` or the dependencies, also run all of `npm run compile:samples` before each push, and again after merging `main` into the branch, as CI does not ([ADR 0111](docs/decisions/0111-run-the-samples-locally-not-in-pull-request-ci.md)). While working, name only the affected samples. If it touches `src/`, `lib/`, `test/conformance/`, `scripts/conformance.mjs`, `global.json` or the dependencies, run `npm run conformance:serve` too, at the same times, and record a changed outcome in the same pull request ([ADR 0113](docs/decisions/0113-test-conformance-with-spector.md)). Say in the pull request whether they passed.
 2. Update the documentation for any new or changed feature ([ADR 0048](docs/decisions/0048-update-documentation-per-issue-and-per-milestone.md)), and check all documentation again before a version is released. Open the pull request, saying what was checked and what was not. Use `Closes #N` only when the issue's "Done when" is met.
 3. Start a Claude Opus review from a Claude Code session ([ADR 0024](docs/decisions/0024-run-pull-request-reviews-from-sessions.md)) with the [`reviewer` agent](.claude/agents/reviewer.md) ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)). Give it the pull request number, the checkout path and a short summary of the change.
 4. Handle every finding ([ADR 0036](docs/decisions/0036-resolve-review-findings-before-merge.md)). Make the fixes with Claude Sonnet, not Opus: in a session running Sonnet, or with a subagent set to Sonnet ([ADR 0082](docs/decisions/0082-review-with-a-slim-agent.md)).
@@ -152,7 +156,7 @@ While working on an issue, say on the issue what is going on, at the points list
    ```
 
    One row per finding, most severe first, each with its solution: what was done, not only that it was done. Link the issue for anything deferred.
-6. Merge once GitHub reports the pull request able to merge and no check has failed, without waiting for checks still running ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)). Then check the CI run on `main`, and the Samples run if the change started one ([ADR 0189](docs/decisions/0189-run-the-samples-after-a-merge.md)): fix a failure before merging or releasing anything else.
+6. Merge once `scripts/check.sh` has passed on the commit to be merged. A pull request from anyone but the owner runs CI: merge once GitHub reports it able to merge and no check has failed ([ADR 0084](docs/decisions/0084-merge-without-waiting-for-checks.md)).
 7. Delete the branch. GitHub removes the remote one on merge ([ADR 0018](docs/decisions/0018-delete-branches-after-merge.md)).
 
 ## Releases
