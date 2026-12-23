@@ -460,24 +460,29 @@ export class TypeCollector {
     }
   }
 
-  /**
-   * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
-   * is itself where its contents are written.
-   */
-  /** The dictionaries being read, to find one that holds itself. */
-  readonly #holding = new Set<Model>();
+  /** The lists and dictionaries being read since the last declared type, to find one that holds itself. */
+  #holding = new Set<Model>();
 
-  /** A dictionary of what `read` gives, refused when that leads back to it: C# would have to write it without end. */
-  #dictionary(model: Model, read: () => TypeRef): TypeRef {
-    if (this.#holding.has(model)) return this.#unsupported(model, "record that holds itself");
+  /**
+   * A list or dictionary of what `read` gives, refused when that leads back to it with no declared type between: C# would
+   * have to write its name without end.
+   */
+  #container(model: Model, kind: "array" | "record", read: () => TypeRef): TypeRef {
+    const what = kind === "array" ? "list" : "record";
+    if (this.#holding.has(model)) return this.#unsupported(model, `${what} that holds itself`);
     this.#holding.add(model);
     try {
-      return { kind: "record", value: this.#named(model, read) };
+      const held = this.#named(model, read);
+      return kind === "array" ? { kind, element: held } : { kind, value: held };
     } finally {
       this.#holding.delete(model);
     }
   }
 
+  /**
+   * Reads what a list or dictionary holds. One declared by name, such as `model Names is string[]`,
+   * is itself where its contents are written.
+   */
   #named<T>(model: Model, read: () => T): T {
     // `Item[]` and `Record<Item>` are instances of the built-in models, written where they are used.
     const own = model.name && model.name !== "Array" && model.name !== "Record";
@@ -590,11 +595,11 @@ export class TypeCollector {
     if (type.kind !== "Model") return this.reference(type, usage);
     if (isArrayModelType(this.program, type)) {
       const element = () => this.body(type.indexer.value, usage, rule);
-      return { kind: "array", element: this.#named(type, element) };
+      return this.#container(type, "array", element);
     }
     if (isPlainRecord(this.program, type)) {
       const value = () => this.body(type.indexer!.value, usage, rule);
-      return this.#dictionary(type, value);
+      return this.#container(type, "record", value);
     }
 
     // The HTTP library describes a body with parts removed as an unnamed copy of the model.
@@ -730,12 +735,12 @@ export class TypeCollector {
     // `Item[]`, `Array<Item>` and `model Items is Array<Item>` are all just arrays.
     if (isArrayModelType(this.program, model)) {
       const element = () => this.reference(model.indexer.value, usage);
-      return { kind: "array", element: this.#named(model, element) };
+      return this.#container(model, "array", element);
     }
     // A record with nothing else declared is a dictionary.
     if (isPlainRecord(this.program, model)) {
       const value = () => this.reference(model.indexer!.value, usage);
-      return this.#dictionary(model, value);
+      return this.#container(model, "record", value);
     }
 
     return this.#declare(model, "", (id) => {
@@ -954,7 +959,14 @@ export class TypeCollector {
     variants.set(variant, id);
     // Hold the place so the table lists types in the order first used.
     this.types.set(id, undefined as unknown as TypeDeclaration);
-    this.types.set(id, build(id));
+    // A declared type is written by its name, so what it holds may lead back to the list that led to it.
+    const outer = this.#holding;
+    this.#holding = new Set();
+    try {
+      this.types.set(id, build(id));
+    } finally {
+      this.#holding = outer;
+    }
     return { kind: "named", id };
   }
 
