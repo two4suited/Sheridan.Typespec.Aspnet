@@ -525,10 +525,13 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
     mocks: options.mocks,
     rootNamespace: options.rootNamespace,
   });
-  const newHost = !(await listed(
-    context.program,
-    resolvePath(host, projects.host, `${projects.host}.csproj`),
-  ));
+  // Not the project file alone: deleting it, to have it written again, leaves an existing host.
+  const present = await Promise.all(
+    [`${projects.host}.csproj`, "Program.cs"].map((file) =>
+      listed(context.program, resolvePath(host, projects.host, file)),
+    ),
+  );
+  const newHost = !present.includes(true);
   for (const file of [
     ...(newHost ? newHostFiles(projects) : []),
     ...scaffoldFiles(

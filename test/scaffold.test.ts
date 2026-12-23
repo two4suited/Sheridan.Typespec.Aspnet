@@ -114,6 +114,16 @@ describe("scaffolding", () => {
     expect(await host("Acme.Shop.Api/appsettings.json")).toBeDefined();
   });
 
+  it.each(["Acme.Shop.Api.csproj", "Program.cs"])(
+    "leaves how an existing host starts alone: %s",
+    async (file) => {
+      const { host } = await compile({}, { [`server/Acme.Shop.Api/${file}`]: "mine" });
+
+      expect(await host("Acme.Shop.Api/Properties/launchSettings.json")).toBeUndefined();
+      expect(await host(".gitignore")).toBeUndefined();
+    },
+  );
+
   it("writes no host when scaffolding is off", async () => {
     const { host, result } = await compile({ "scaffold-host": false });
 

@@ -161,7 +161,7 @@ Your csproj needs `net11.0`, `Nullable` enabled, `ImplicitUsings` **disabled**, 
 
 - `style: controllers` generates controllers instead of Minimal API routes; same service layer.
 - OpenAPI is served at `/openapi/v1.json` in Development (`ASPNETCORE_ENVIRONMENT=Development`).
-- New hosts redirect to HTTPS and send HSTS outside development; over plain HTTP locally you get an expected "Failed to determine the https port" warning. Enforce HTTPS yourself in a custom host.
+- New hosts redirect to HTTPS and send HSTS outside development; a new host's `dotnet run` starts it in Development (from `launchSettings.json`), and outside Development, over plain HTTP, you get an expected "Failed to determine the https port" warning. Enforce HTTPS yourself in a custom host.
 - `@versioned` services get models and service interfaces per version (needs `@typespec/versioning` installed); `@list` operations get page-link helpers.
 - **Migrating from `@typespec/http-server-csharp`**: swap the emitter in `package.json`/`tspconfig.yaml`, compile into a fresh `host-output-dir`, move business logic into the new stubs (signatures differ: results are unions), set up auth, then compare OpenAPI and tests. `emit-mocks` ≈ `mocks: true`; `output-type: models` has no equivalent.
 
