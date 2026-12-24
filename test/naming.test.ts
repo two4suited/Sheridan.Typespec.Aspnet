@@ -37,6 +37,15 @@ describe("identifiers", () => {
 });
 
 describe("type names", () => {
+  it.each([
+    ["a list", "model A is Array<T<A>>;", "TTArray"],
+    ["a dictionary", "model A is Record<T<A>>;", "TTRecord"],
+    ["a list of lists", "model A is Array<T<A[]>>;", "TTArrayArray"],
+  ])("names a template instance whose argument is %s holding it (#424)", async (_, a, wanted) => {
+    const { types } = await name(`model T<X> { v: X; } ${a} op a(): A;`);
+    expect(types).toContain(`Demo.${wanted}`);
+  });
+
   it("names template instances by concatenation, and honours friendly names", async () => {
     const { types, codes } = await name(`
       model Page<T> { items: T[]; }

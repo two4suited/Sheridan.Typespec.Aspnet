@@ -198,3 +198,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0192](0192-let-the-served-document-allow-null-on-optional-properties.md) | Let the served document allow null on optional properties | accepted |
 | [0193](0193-move-a-shipped-version-label-set-by-hand.md) | Move a shipped version label even when set by hand | accepted |
 | [0194](0194-give-a-new-host-launch-settings-and-a-gitignore.md) | Give a new host launch settings and a .gitignore | accepted |
+| [0195](0195-read-multipart-forms-in-the-action-not-in-mvc.md) | Keep MVC from reading multipart forms | accepted |

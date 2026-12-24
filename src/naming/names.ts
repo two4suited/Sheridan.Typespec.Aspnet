@@ -370,15 +370,25 @@ function isShape(type: TypeDeclaration): type is ModelDeclaration | UnionDeclara
   return (type.kind === "model" || type.kind === "union") && type.omitted !== undefined;
 }
 
-/** Names to try for a type, best first. */
-function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
+/**
+ * Names to try for a type, best first. `naming` holds the types whose names are being made, as an
+ * argument of a template can hold the instance it is an argument of.
+ */
+function typeCandidates(
+  model: ApiModel,
+  type: TypeDeclaration,
+  naming: ReadonlySet<TypeId> = new Set(),
+): string[] {
   const fromUse = pascalCase(...type.usage);
   if (type.name === undefined) return [fromUse];
 
   // `Page<Widget>` is named PageWidget. A friendly name already says what it should be.
   const name = type.friendlyName
     ? pascalCase(type.name)
-    : pascalCase(type.name, ...type.templateArguments.map((a) => argumentName(model, a)));
+    : pascalCase(
+        type.name,
+        ...type.templateArguments.map((a) => argumentName(model, a, new Set([...naming, type.id]))),
+      );
   // A body shape shares its model's name unless the full model is generated too.
   if (!isShape(type)) return [name];
   // A request shape says which request it is for.
@@ -390,22 +400,25 @@ function typeCandidates(model: ApiModel, type: TypeDeclaration): string[] {
 function argumentName(
   model: ApiModel,
   argument: TypeRef | { kind: "value"; value: unknown },
+  naming: ReadonlySet<TypeId> = new Set(),
 ): string {
   switch (argument.kind) {
     case "scalar":
       return pascalCase(argument.name);
     case "named": {
       const type = model.types.get(argument.id)!;
-      return type.name === undefined ? pascalCase(...type.usage) : typeCandidates(model, type)[0];
+      if (type.name === undefined) return pascalCase(...type.usage);
+      // A type that is already being named stands for itself, without its arguments.
+      return naming.has(type.id) ? pascalCase(type.name) : typeCandidates(model, type, naming)[0];
     }
     case "array":
-      return `${argumentName(model, argument.element)}Array`;
+      return `${argumentName(model, argument.element, naming)}Array`;
     case "record":
-      return `${argumentName(model, argument.value)}Record`;
+      return `${argumentName(model, argument.value, naming)}Record`;
     case "nullable":
-      return `Nullable${argumentName(model, argument.type)}`;
+      return `Nullable${argumentName(model, argument.type, naming)}`;
     case "tuple":
-      return argument.elements.map((element) => argumentName(model, element)).join("");
+      return argument.elements.map((element) => argumentName(model, element, naming)).join("");
     case "enumMember":
       return pascalCase(argument.member);
     case "literal":
