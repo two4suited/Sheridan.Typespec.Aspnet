@@ -203,6 +203,8 @@ export interface ParameterModel extends Documented {
   example?: Sample;
   /** Path parameters whose reserved characters, such as "/", are not escaped. */
   allowReserved?: boolean;
+  /** Set for a `@secret` value, which a record does not print. */
+  secret?: true;
   source: Type;
 }
 
@@ -213,6 +215,8 @@ export interface PartModel {
   optional: boolean;
   /** True when the part may repeat. */
   multi: boolean;
+  /** Set for a `@secret` value, which `ToString()` does not print. */
+  secret?: true;
   headers: ParameterModel[];
   /** What the value of the part must meet, where the part holds a value. */
   constraints?: Constraints;

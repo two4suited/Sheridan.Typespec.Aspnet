@@ -89,10 +89,10 @@ export function defaultOf(program: Program, property: ModelProperty) {
 }
 
 /**
- * True when a property is `@secret`, or holds a value of a type that is, on its own or in a list, a
- * dictionary or a union. A model is not looked into, as it keeps its own secrets.
+ * True for a type that is `@secret`, or that holds one in a list, a dictionary or a union. A model
+ * is not looked into, as it keeps its own secrets.
  */
-function holdsSecret(program: Program, property: ModelProperty): boolean {
+export function isSecretType(program: Program, held: Type): boolean {
   const seen = new Set<Type>();
   const secret = (type: Type): boolean => {
     if (seen.has(type)) return false;
@@ -103,6 +103,11 @@ function holdsSecret(program: Program, property: ModelProperty): boolean {
     if (type.kind === "Tuple") return type.values.some(secret);
     return type.kind === "Model" && type.indexer !== undefined && secret(type.indexer.value);
   };
+  return secret(held);
+}
+
+/** True when a property, or one it was copied from, is `@secret`, or its value is. */
+export function holdsSecret(program: Program, property: ModelProperty): boolean {
   for (
     let current: ModelProperty | undefined = property;
     current;
@@ -110,7 +115,7 @@ function holdsSecret(program: Program, property: ModelProperty): boolean {
   ) {
     if (isSecret(program, current)) return true;
   }
-  return secret(property.type);
+  return isSecretType(program, property.type);
 }
 
 export function namespacePath(namespace: Namespace | undefined): string[] {

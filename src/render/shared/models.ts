@@ -4,6 +4,8 @@ import {
   type ModelProperty,
   type Program,
 } from "@typespec/compiler";
+import { parsed } from "./default-texts.js";
+import { printMembers, type Printed } from "./print-members.js";
 import { reportDiagnostic } from "../../lib.js";
 import type {
   ApiModel,
@@ -451,19 +453,28 @@ export function renderModels(
      * A default that a plain literal cannot write: a date, a time, a duration or a list. `given`
      * is the value as the model has it, which names the members of an enum.
      */
-    const composed = (value: Value, given: unknown, ref: TypeRef): string | undefined => {
+    const composed = (
+      value: Value,
+      given: unknown,
+      ref: TypeRef,
+      encoding: EncodingModel | undefined,
+    ): string | undefined => {
       if (ref.kind === "nullable") {
-        return value.valueKind === "NullValue" ? "null" : composed(value, given, ref.type);
+        return value.valueKind === "NullValue"
+          ? "null"
+          : composed(value, given, ref.type, encoding);
       }
-      const of = typeOf(ref, property, property.encoding);
+      const of = typeOf(ref, property, encoding);
       if (!of) return undefined;
       switch (value.valueKind) {
         case "ArrayValue": {
           if (ref.kind !== "array") return undefined;
-          const element = typeOf(ref.element, property, property.encoding);
+          // A delimited encoding says how the list is written, not its items.
+          const inner = encoding?.name && delimiters[encoding.name] ? undefined : encoding;
+          const element = typeOf(ref.element, property, inner);
           if (!element) return undefined;
           const items = value.values.map((item, index) =>
-            composed(item, Array.isArray(given) ? given[index] : undefined, ref.element),
+            composed(item, Array.isArray(given) ? given[index] : undefined, ref.element, inner),
           );
           if (items.some((item) => item === undefined)) return undefined;
           const list = items.length ? `{ ${items.join(", ")} }` : "{ }";
@@ -474,8 +485,7 @@ export function renderModels(
           if (value.value.name !== "fromISO" || argument?.valueKind !== "StringValue") {
             return undefined;
           }
-          const parse = parsers[of.scalar ?? ""];
-          return parse?.(stringLiteral(argument.value));
+          return parsed(of.scalar, argument.value);
         }
         case "EnumValue":
           return ref.kind === "named"
@@ -497,7 +507,7 @@ export function renderModels(
     if (written !== undefined && !initial) {
       initial =
         source?.valueKind === "ScalarValue" || source?.valueKind === "ArrayValue"
-          ? composed(source, property.default, property.type)
+          ? composed(source, property.default, property.type, property.encoding)
           : literal(written, type.scalar);
       if (initial === undefined) {
         reportDiagnostic(program, {
@@ -806,6 +816,13 @@ export function renderModels(
     }
   }
 
+  // The base prints an override through its virtual property, so one secret makes all of them so.
+  for (const members of chains.values()) {
+    if (members.some(({ secret }) => secret)) {
+      for (const member of members) member.secret = true;
+    }
+  }
+
   // An override is obsolete exactly when its base is, and a required member cannot be.
   const attribute = "    [global::System.Obsolete(";
   for (const [first, members] of chains) {
@@ -890,9 +907,9 @@ export function renderModels(
     const members = [...built.get(declaration.id)!.values()].map(memberLines);
 
     // What `ToString()` prints: the properties this record declares, not those it overrides.
-    const printed = [...built.get(declaration.id)!.values()]
+    const printed: Printed[] = [...built.get(declaration.id)!.values()]
       .filter((member) => modifiers.get(member) !== "override ")
-      .map(({ name, secret }) => ({ name, secret }));
+      .map(({ name, secret }) => ({ name, secret, patch: declaration.patch }));
     const extra = declaration.additionalProperties;
     const inherited = bases_.find((base) => base.additionalProperties)?.additionalProperties;
     // A derived model uses its base's dictionary, so it cannot hold something else.
@@ -1057,53 +1074,6 @@ function additionalPropertiesName(typeName: string): string {
     ? "AdditionalPropertiesValues"
     : "AdditionalProperties";
 }
-
-/**
- * The method a record prints its properties with, in place of the compiler's, writing `***` for
- * the value of a secret (ADR 0196).
- */
-function printMembers(
-  printed: { name: string; secret?: boolean }[],
-  derived: boolean,
-  /** True when other records derive from this one. */
-  open: boolean,
-): string[] {
-  const access = derived ? "protected override" : open ? "protected virtual" : "private";
-  const lines = printed.map(({ name, secret }, index) => {
-    const label = stringLiteral(`${index ? ", " : ""}${name} = `);
-    const value = secret ? `(object?)${name} is null ? null : "***"` : `(object?)${name}`;
-    return `        builder.Append(${label}).Append(${value});`;
-  });
-  return [
-    "    // ToString() writes this in place of a secret.",
-    `    ${access} bool PrintMembers(global::System.Text.StringBuilder builder)`,
-    "    {",
-    ...(derived
-      ? [
-          "        if (base.PrintMembers(builder))",
-          "        {",
-          '            builder.Append(", ");',
-          "        }",
-          "",
-        ]
-      : []),
-    "#pragma warning disable CS0612, CS0618 // A property may be deprecated.",
-    ...lines,
-    "#pragma warning restore CS0612, CS0618",
-    "        return true;",
-    "    }",
-  ];
-}
-
-/** The C# that reads the ISO 8601 text of a `fromISO` default, by the built-in scalar. */
-const invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
-const parsers: Record<string, (text: string) => string> = {
-  plainDate: (text) => `global::System.DateOnly.Parse(${text}, ${invariant})`,
-  plainTime: (text) => `global::System.TimeOnly.Parse(${text}, ${invariant})`,
-  utcDateTime: (text) => `global::System.DateTimeOffset.Parse(${text}, ${invariant})`,
-  offsetDateTime: (text) => `global::System.DateTimeOffset.Parse(${text}, ${invariant})`,
-  duration: (text) => `global::System.Xml.XmlConvert.ToTimeSpan(${text})`,
-};
 
 /** The converter an attribute names, if it is a converter attribute. */
 function converterOf(attribute: string): string | undefined {

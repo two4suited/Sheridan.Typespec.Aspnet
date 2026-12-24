@@ -392,4 +392,14 @@ public class ModelTests
         Assert.Equal(new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), account.Made);
         Assert.Equal(TimeSpan.FromHours(1), account.Wait);
     }
+
+    [Fact]
+    public void PrintsNoSecretOfThePartsOfABody()
+    {
+        var printed = new WidgetsSignInParts { User = "u", Password = "hunter2" }.ToString();
+
+        Assert.Equal("WidgetsSignInParts { User = u, Password = *** }", printed);
+        Assert.Equal(
+            "Ok { Body = u, Token = *** }", new WidgetsSignInResult.Ok("u", "t0ken").ToString());
+    }
 }

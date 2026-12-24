@@ -240,6 +240,11 @@ model Account {
   wait?: duration = duration.fromISO("PT1H");
 }
 
+model SignInForm {
+  user: HttpPart<string>;
+  @secret password: HttpPart<string>;
+}
+
 model Admin extends Account {
   @secret key?: string;
   level?: int32;
@@ -273,4 +278,11 @@ interface Widgets {
   @post create(@body widget: Widget): void;
   @route("/accounts") @post account(@body account: Account): Account;
   @route("/admins") @get admin(): Admin;
+  @route("/sign-ins") @post signIn(
+    @header contentType: "multipart/form-data",
+    @multipartBody body: SignInForm,
+  ): {
+    @header @secret token: string;
+    @body user: string;
+  };
 }

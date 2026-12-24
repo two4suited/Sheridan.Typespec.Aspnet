@@ -1,6 +1,7 @@
 // Multipart requests (ADR 0176): the parts of a body are a record of their own, and a reader makes
 // it from the form of the request.
 import type { Program, Type } from "@typespec/compiler";
+import { printMembers, type Printed } from "./print-members.js";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, PartModel, TypeRef } from "../../model/types.js";
 import type { OperationName, ServiceName } from "../../naming/services.js";
@@ -75,6 +76,7 @@ export function renderParts(
   const helpers = `global::${rootNamespace}.Requests.MultipartParts`;
   const parameters = `global::${rootNamespace}.Requests.Parameters`;
   const properties: string[] = [];
+  const printed: Printed[] = [];
   const reads: string[] = [];
   const assignments: string[] = [];
 
@@ -236,6 +238,7 @@ export function renderParts(
         : undefined;
     if (many && converter) converter = listOf(item, converter);
     else if (many && item === "byte") converter = listOf(item, "ByteConverter");
+    printed.push({ name: property, secret: part.secret });
     properties.push(
       [
         ...docComment(undefined, "    "),
@@ -298,6 +301,8 @@ export function renderParts(
     `public sealed record ${type}`,
     "{",
     properties.join("\n\n"),
+    // A record prints every property, so one with a secret says itself what it prints.
+    ...(printed.some(({ secret }) => secret) ? ["", ...printMembers(printed, false, false)] : []),
     "}",
     "",
     `internal static class ${operation.parts.reader}`,
