@@ -183,7 +183,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0177](0177-stream-json-lines-and-server-sent-events-as-sequences.md) | Stream JSON Lines and server-sent events as sequences | accepted |
 | [0178](0178-name-merge-patch-wrappers-and-check-native-aot-by-system.md) | Name the merge-patch wrappers in the JSON context, and check Native AOT by operating system | accepted |
 | [0179](0179-carry-event-id-and-retry-and-describe-events-in-the-document.md) | Carry the id and retry of an event, describe events in the document, and leave the values of lines unchecked | accepted |
-| [0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted |
+| [0180](0180-check-the-values-of-multipart-parts-and-record-what-the-form-cannot-read.md) | Check the values of multipart parts and record what the form cannot read | accepted, partly superseded by 0195 |
 | [0181](0181-pin-microsoft-bcl-cryptography-in-the-test-projects.md) | Pin Microsoft.Bcl.Cryptography in the test projects | accepted |
 | [0182](0182-pin-the-compiler-at-the-patched-1-18-release.md) | Pin the compiler at the patched 1.18 release | superseded by 0183 |
 | [0183](0183-test-with-typespec-1-19-and-update-its-packages-together.md) | Test with TypeSpec 1.19 and update its packages together by hand | accepted |

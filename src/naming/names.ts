@@ -371,13 +371,19 @@ function isShape(type: TypeDeclaration): type is ModelDeclaration | UnionDeclara
 }
 
 /**
+ * What a type has in common with its request and response shapes, which stands for it while names
+ * are made.
+ */
+const identity = (type: TypeDeclaration): Type | TypeId => type.source ?? type.id;
+
+/**
  * Names to try for a type, best first. `naming` holds the types whose names are being made, as an
  * argument of a template can hold the instance it is an argument of.
  */
 function typeCandidates(
   model: ApiModel,
   type: TypeDeclaration,
-  naming: ReadonlySet<TypeId> = new Set(),
+  naming: ReadonlySet<Type | TypeId> = new Set(),
 ): string[] {
   const fromUse = pascalCase(...type.usage);
   if (type.name === undefined) return [fromUse];
@@ -387,7 +393,9 @@ function typeCandidates(
     ? pascalCase(type.name)
     : pascalCase(
         type.name,
-        ...type.templateArguments.map((a) => argumentName(model, a, new Set([...naming, type.id]))),
+        ...type.templateArguments.map((a) =>
+          argumentName(model, a, new Set([...naming, identity(type)])),
+        ),
       );
   // A body shape shares its model's name unless the full model is generated too.
   if (!isShape(type)) return [name];
@@ -400,7 +408,7 @@ function typeCandidates(
 function argumentName(
   model: ApiModel,
   argument: TypeRef | { kind: "value"; value: unknown },
-  naming: ReadonlySet<TypeId> = new Set(),
+  naming: ReadonlySet<Type | TypeId> = new Set(),
 ): string {
   switch (argument.kind) {
     case "scalar":
@@ -409,7 +417,9 @@ function argumentName(
       const type = model.types.get(argument.id)!;
       if (type.name === undefined) return pascalCase(...type.usage);
       // A type that is already being named stands for itself, without its arguments.
-      return naming.has(type.id) ? pascalCase(type.name) : typeCandidates(model, type, naming)[0];
+      return naming.has(identity(type))
+        ? pascalCase(type.name)
+        : typeCandidates(model, type, naming)[0];
     }
     case "array":
       return `${argumentName(model, argument.element, naming)}Array`;
