@@ -1,8 +1,10 @@
-import { doesNotMatch, match } from "node:assert";
+import { deepStrictEqual, doesNotMatch, match } from "node:assert";
 import { describe, it } from "vitest";
 import { resolvePath } from "@typespec/compiler";
 import { createTester } from "@typespec/compiler/testing";
 import { fileURLToPath } from "node:url";
+import type { ApiModel } from "../src/model/types.js";
+import { documentedApis } from "../dist/src/render/shared/document-info.js";
 import { getFile } from "./utils.js";
 
 const Documented = createTester(resolvePath(fileURLToPath(import.meta.url), "../.."), {
@@ -60,5 +62,38 @@ describe("what the served document says of the API", () => {
 
     match(endpoints, /RawText: new string\[\] \{ "request" \}/);
     doesNotMatch(endpoints, /RawText: new string\[\] \{ "200"/);
+  });
+
+  it("reads values of TypeSpec in the x- members of `@info`, its contact and tags", async () => {
+    const written = await openApi(`
+      @service @info(#{
+        \`x-made\`: utcDateTime.fromISO("2020-01-01T00:00:00Z"),
+        contact: #{ name: "c", \`x-c\`: 1 },
+      })
+      namespace Demo;
+      @get op read(): string;
+    `);
+
+    match(written, /Extend\(document\.Info, "x-made", "\\"2020-01-01T00:00:00Z\\""\);/);
+    match(written, /Extend\(document\.Info\.Contact!, "x-c", "1"\);/);
+  });
+
+  it.each([
+    ["several services", ["", ""], []],
+    ["a versioned service", ["v1", "v2"], ["v1", "v2"]],
+    ["a service with no version beside a versioned one", ["v1", ""], []],
+  ])("is said for %s where one service has the document", (_, versions, expected) => {
+    const services = versions.map((value) => ({
+      info: { title: "T" },
+      groups: [{ operations: [value ? { version: { value } } : {}] }],
+      ...(value && { version: { name: value } }),
+    }));
+
+    const found = documentedApis({ services } as unknown as ApiModel);
+
+    deepStrictEqual(
+      found.map(({ document }) => document),
+      expected,
+    );
   });
 });

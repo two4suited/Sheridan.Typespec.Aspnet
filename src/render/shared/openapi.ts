@@ -674,6 +674,7 @@ ${
                 held.GetGenericArguments()[0], cancellationToken: cancellationToken);
             schema.Type = inner.Type;
             schema.Format = inner.Format;
+            schema.Title = inner.Title;
             schema.Items = inner.Items;
             schema.Properties = inner.Properties;
             schema.Required = inner.Required;

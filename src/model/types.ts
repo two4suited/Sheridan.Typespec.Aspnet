@@ -430,8 +430,8 @@ export interface ApiInfo {
   summary?: string;
   description?: string;
   termsOfService?: string;
-  contact?: { name?: string; url?: string; email?: string };
-  license?: { name: string; url?: string; identifier?: string };
+  contact?: { name?: string; url?: string; email?: string; extensions?: DocumentExtension[] };
+  license?: { name: string; url?: string; identifier?: string; extensions?: DocumentExtension[] };
   externalDocs?: ExternalDocsModel;
   /** Extensions of the document itself. */
   extensions?: DocumentExtension[];

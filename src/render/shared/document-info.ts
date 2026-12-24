@@ -19,13 +19,19 @@ export function documentedApis(model: ApiModel): DocumentedApi[] {
     const operation = service.groups.flatMap((group) => group.operations)[0];
     if (!operation) return [];
     const document = operation.version && documentName(operation.version.value);
-    return versioned && !document ? [] : [{ document, info: service.info }];
+    return [{ document, info: service.info }];
   });
-  return services.flatMap(({ document, info }) =>
-    info && services.filter((other) => other.document === document).length === 1
-      ? [{ ...(document !== undefined && { document }), info }]
-      : [],
-  );
+  // A service with no version is in the document of every version.
+  const documents = versioned
+    ? new Set(services.flatMap(({ document }) => document ?? []))
+    : [undefined];
+  return [...documents].flatMap((document) => {
+    const held = services.filter(
+      (service) => service.document === document || service.document === undefined,
+    );
+    const info = held.length === 1 ? held[0].info : undefined;
+    return info ? [{ ...(document !== undefined && { document }), info }] : [];
+  });
 }
 
 const address = (url: string) => `new Uri(${stringLiteral(url)}, UriKind.RelativeOrAbsolute)`;
@@ -79,6 +85,12 @@ function statements(info: ApiInfo): string[] {
           ["Identifier", text(license.identifier)],
         ]),
     ),
+    ...(contact?.extensions
+      ? [`Extend(document.Info.Contact!, ${pairs(contact.extensions)});`]
+      : []),
+    ...(license?.extensions
+      ? [`Extend(document.Info.License!, ${pairs(license.extensions)});`]
+      : []),
     ...(info.infoExtensions ? [`Extend(document.Info, ${pairs(info.infoExtensions)});`] : []),
     ...(info.extensions ? [`Extend(document, ${pairs(info.extensions)});`] : []),
     ...(info.externalDocs ? [`document.ExternalDocs = ${externalDocs(info.externalDocs)};`] : []),
