@@ -228,6 +228,8 @@ Elsewhere, ASP.NET Core answers as it otherwise would: a problem where `Accept` 
 
 With the [`openapi` option](/options/) on, the default, `Map<Name>Api()` serves the document at `/openapi/v1.json` in development. It is ASP.NET Core's document, completed with what handlers do not show: cookies, values read as text, response headers and ranges, constraints, encodings and [how to sign in](/authorization/). Endpoints are named `<Group>_<operation>`, or the operation alone in the service namespace.
 
+It says of the API what the spec says: the title of `@service`, the version of a versioned service, the summary, description, version and the rest of `@info`, `@externalDocs`, `@tagMetadata`, `@extension` on the service namespace or an operation, and the `@summary` of a model as its title. Where the spec gives no title or version, ASP.NET Core's stay. A document that holds several services says none of what belongs to one of them ([ADR 0195](/decisions/0195-say-what-the-spec-says-of-the-api-in-the-served-document/)).
+
 Its paths include the [server path](#server-paths), which `@typespec/openapi3` lists under `servers` instead. `@operationId` names an operation when `@typespec/openapi` is installed.
 
 A `@discriminated` union is described as `@typespec/openapi3` describes it: `oneOf` its cases, with a discriminator that maps each name to a case. A case in an envelope has a component named after the union and the case, such as `PetDog`.
@@ -239,6 +241,7 @@ Some details differ from `@typespec/openapi3`. They were kept on purpose, and no
 - Operations sharing a verb and route appear once, with the id of one of them.
 - A property encoded as a duration in `int32` or `float32` shows `int64` or `double`.
 - A `decimal128` or a `numeric` shows the format `decimal`.
+- A `bytes` or `uint8[]` body sent as text with no `@encode` shows the format `binary`, as it is sent as the bytes it holds, where `@typespec/openapi3` writes `byte`.
 - Dates in a list header show `http-date`, as the server writes them.
 - A parameter or response the generated code adds writes its schema in place, where `@typespec/openapi3` refers to a component, as for an enum in a query.
 - A union response is a component of its own.

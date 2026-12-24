@@ -51,6 +51,7 @@ import {
   TypeCollector,
   type BodyRule,
 } from "./collect-types.js";
+import { apiInfo, extensionsOf, externalDocsOf } from "./document-info.js";
 import { exampleOf, operationExamples } from "./examples.js";
 import { reportOutsideOperations } from "./outside.js";
 import { readServices, serverUrl, versioned, type SnapshotVersion } from "./versions.js";
@@ -149,6 +150,7 @@ function collectService(
 
   return {
     ...documentation(program, service.namespace),
+    ...apiInfo(program, service.namespace, version?.value),
     ...(version && { version: version.ref }),
     namespace: namespacePath(service.namespace),
     servers: servers.map((server) => ({
@@ -218,6 +220,8 @@ function collectOperation(
     ...documentation(program, operation.operation),
     ...operationId(program, operation.operation),
     ...operationExamples(program, operation.operation),
+    ...externalDocsOf(program, operation.operation),
+    ...extensionsOf(program, operation.operation),
     ...(isList(program, operation.operation) && { paged: true }),
     ...bodySize(program, operation.operation),
     ...tagList(getTags(program, operation.operation)),

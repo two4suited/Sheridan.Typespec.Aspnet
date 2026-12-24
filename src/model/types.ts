@@ -123,6 +123,8 @@ interface DeclarationBase extends Documented {
 
 export interface ModelDeclaration extends DeclarationBase {
   kind: "model";
+  /** The `@summary` of the model, which is its title in the served document. */
+  title?: string;
   base?: TypeId;
   /** Declared properties, without inherited ones. */
   properties: PropertyModel[];
@@ -350,6 +352,10 @@ export interface OperationModel extends Documented {
   uriTemplate: string;
   /** The largest request body in bytes, from `@maxRequestBodySize`. */
   maxRequestBodySize?: number;
+  /** The `@externalDocs` of the operation. */
+  externalDocs?: ExternalDocsModel;
+  /** The `@extension` values of the operation. */
+  extensions?: DocumentExtension[];
   /** True for an operation marked `@list`, which returns one page of a list. */
   paged?: boolean;
   /** True when other operations share this verb and route, and must be told apart. */
@@ -395,7 +401,46 @@ export interface GroupModel extends Documented {
   source: Type;
 }
 
+export interface ExternalDocsModel {
+  url: string;
+  description?: string;
+}
+
+/** An `x-` member of the document, with its value as JSON. */
+export interface DocumentExtension {
+  name: string;
+  json: string;
+}
+
+/** A tag of `@tagMetadata`. */
+export interface TagModel {
+  name: string;
+  description?: string;
+  summary?: string;
+  parent?: string;
+  kind?: string;
+  externalDocs?: ExternalDocsModel;
+  extensions?: DocumentExtension[];
+}
+
+/** What the spec says of a service that only the served document shows. */
+export interface ApiInfo {
+  title?: string;
+  version?: string;
+  summary?: string;
+  description?: string;
+  termsOfService?: string;
+  contact?: { name?: string; url?: string; email?: string };
+  license?: { name: string; url?: string; identifier?: string };
+  externalDocs?: ExternalDocsModel;
+  /** Extensions of the document itself. */
+  extensions?: DocumentExtension[];
+  infoExtensions?: DocumentExtension[];
+  tags?: TagModel[];
+}
+
 export interface ServiceModel extends Documented {
+  info?: ApiInfo;
   /** Set for one version of a versioned service, which is a service of its own (ADR 0020). */
   version?: VersionRef;
   /** Empty for operations outside any named namespace, whose group then has an empty name. */

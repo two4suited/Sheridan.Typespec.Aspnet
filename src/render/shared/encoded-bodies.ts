@@ -125,6 +125,15 @@ function sentAsBytes(model: ApiModel, body: Extract<BodyModel, { kind: "single" 
   );
 }
 
+/** True for a body read and sent as the bytes it holds, with no `@encode` to write them as text. */
+export function isRawBytes(model: ApiModel, body: BodyModel): boolean {
+  return (
+    body.kind === "single" &&
+    !body.encoded &&
+    (isBytes(model, body.type) || sentAsBytes(model, body))
+  );
+}
+
 /**
  * The C# type holding a body for the serializer and the document, or undefined when the body is
  * sent as its own type. `declared` is the type of the body in a signature or a result.

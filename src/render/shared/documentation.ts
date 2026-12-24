@@ -4,7 +4,7 @@ import type { ServiceContract, TypeText } from "./services.js";
 import type { Binding } from "./binding.js";
 import { stringLiteral } from "./writer.js";
 import { isJson } from "./body-formats.js";
-import { encodedBody, eventData } from "./encoded-bodies.js";
+import { encodedBody, eventData, isRawBytes } from "./encoded-bodies.js";
 import { isReference } from "./references.js";
 import { documentedCases, otherBodies, statusKey } from "./responses.js";
 
@@ -285,6 +285,20 @@ export function documentationWriter(
         });
       return `new ${documentation}.DocumentedScheme[] { ${schemes.join(", ")} }`;
     });
+    // The bodies of bytes sent as text, which the document would otherwise call Base64.
+    const isText = (types: string[]) => types.some((type) => type.startsWith("text/"));
+    const raw = [
+      ...(body && isRawBytes(model, body) && isText(body.contentTypes) ? ["request"] : []),
+      ...cases.flatMap(({ key, found }) => {
+        const sent = found.found.content.body;
+        return sent &&
+          isRawBytes(model, sent) &&
+          sent.kind === "single" &&
+          isText(sent.contentTypes)
+          ? [key]
+          : [];
+      }),
+    ];
     const parts = [
       array("DocumentedResponse", responses),
       ...(security.length
@@ -297,6 +311,17 @@ export function documentationWriter(
       ...(parameters.length ? [`Parameters: ${array("DocumentedParameter", parameters)}`] : []),
       ...(byHand ? [`Request: ${byHand}`] : []),
       ...(operation.deprecated ? ["Deprecated: true"] : []),
+      ...(operation.externalDocs
+        ? [
+            `ExternalDocs: new string[] { ${[operation.externalDocs.url, ...(operation.externalDocs.description ? [operation.externalDocs.description] : [])].map(stringLiteral).join(", ")} }`,
+          ]
+        : []),
+      ...(operation.extensions
+        ? [
+            `Extensions: new string[] { ${operation.extensions.flatMap(({ name, json }) => [name, json].map(stringLiteral)).join(", ")} }`,
+          ]
+        : []),
+      ...(raw.length ? [`RawText: new string[] { ${raw.map(stringLiteral).join(", ")} }`] : []),
     ];
     result.operation = `new ${documentation}.DocumentedOperation(${parts.join(", ")})`;
     return result;

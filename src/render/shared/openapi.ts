@@ -1,5 +1,6 @@
 import type { AuthSchemeModel } from "../../model/types.js";
 import type { DocumentSchemes } from "./document-schemes.js";
+import { declareApi, type DocumentedApi } from "./document-info.js";
 import { declareUnions, type DocumentedUnion } from "./document-unions.js";
 import { stringLiteral } from "./writer.js";
 // What ASP.NET Core cannot read from a handler is told to OpenAPI through endpoint metadata, which
@@ -14,10 +15,15 @@ export function renderOpenApi(
   unions: DocumentedUnion[] = [],
   /** True when a path holds a label or matrix, which OpenAPI writes as a plain parameter. */
   prefixed = false,
+  /** What the spec says of each API as a whole. */
+  apis: DocumentedApi[] = [],
+  /** The models the spec gives a title. */
+  titles: { type: string; title: string }[] = [],
 ): string {
   const versioned = documents.length > 0;
   const secured = schemes.some((document) => document.schemes.length > 0);
   const transformers = [
+    ...(apis.length ? ["DescribeApi"] : []),
     ...(secured ? ["DeclareSchemes"] : []),
     ...(unions.length ? ["DescribeUnions"] : []),
     ...(prefixed ? ["Unprefix"] : []),
@@ -110,7 +116,10 @@ internal sealed record DocumentedOperation(
     bool Deprecated = false,
     string[]? SentAs = null,
     DocumentedScheme[][]? Security = null,
-    string? Id = null);
+    string? Id = null,
+    string[]? ExternalDocs = null,
+    string[]? Extensions = null,
+    string[]? RawText = null);
 
 internal static class OpenApiSetup
 {
@@ -196,6 +205,20 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
         if (found.Deprecated)
         {
             operation.Deprecated = true;
+        }
+
+        if (found.ExternalDocs is [var url, .. var about])
+        {
+            operation.ExternalDocs = new OpenApiExternalDocs
+            {
+                Url = new Uri(url, UriKind.RelativeOrAbsolute),
+                Description = about.FirstOrDefault(),
+            };
+        }
+
+        if (found.Extensions is { } extensions)
+        {
+            Extend(operation, extensions);
         }
 
         async Task<OpenApiSchema> Schema(Type type) =>
@@ -437,13 +460,18 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
 
         operation.Responses = responses;
 
-        // Bytes that are neither JSON nor text are sent as they are.
+        // Bytes that are neither JSON nor text are sent as they are, and so are those of the text
+        // bodies listed in RawText, which no encoding writes as Base64.
         var raw = (operation.RequestBody?.Content ?? new Dictionary<string, IOpenApiMediaType>())
-            .Concat(responses.Values.SelectMany(
-                response => response.Content ?? new Dictionary<string, IOpenApiMediaType>()));
-        foreach (var (media, sentAs) in raw)
+            .Select(pair => (Body: "request", pair.Key, pair.Value))
+            .Concat(responses.SelectMany(
+                response => (response.Value.Content ?? new Dictionary<string, IOpenApiMediaType>())
+                    .Select(pair => (Body: response.Key, pair.Key, pair.Value))));
+        foreach (var (body, media, sentAs) in raw)
         {
-            if (!media.Contains("json") && !media.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            var plainText = media.StartsWith("text/", StringComparison.OrdinalIgnoreCase);
+            if (!media.Contains("json")
+                && (!plainText || found.RawText?.Contains(body) == true)
                 && sentAs.Schema is OpenApiSchema { Format: "byte" } bytes)
             {
                 bytes.Format = "binary";
@@ -467,7 +495,48 @@ ${documents.map((name) => `        services.AddOpenApi(${stringLiteral(name)}, C
                 .ToList();
         }
     }
-${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions) : ""}${prefixed ? UNPREFIX : ""}
+${apis.length ? declareApi(apis) : ""}${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions) : ""}${prefixed ? UNPREFIX : ""}
+
+    // The cases of a discriminator, as named under the component of a merge-patch property.
+    private static OpenApiDiscriminator? Renamed(
+        OpenApiDiscriminator? held,
+        OpenApiSchemaTransformerContext context,
+        Type inner)
+    {
+        if (held?.Mapping is not { } mapping)
+        {
+            return held;
+        }
+
+        var from = OpenApiOptions.CreateDefaultSchemaReferenceId(
+            context.JsonTypeInfo.Options.GetTypeInfo(inner));
+        var to = OpenApiOptions.CreateDefaultSchemaReferenceId(context.JsonTypeInfo);
+        if (from is null || to is null)
+        {
+            return held;
+        }
+
+        return new OpenApiDiscriminator
+        {
+            PropertyName = held.PropertyName,
+            Mapping = mapping.ToDictionary(
+                pair => pair.Key,
+                pair => pair.Value.Reference.Id is { } id && id.StartsWith(from, StringComparison.Ordinal)
+                    ? new OpenApiSchemaReference(to + id[from.Length..], context.Document)
+                    : pair.Value),
+        };
+    }
+
+    // The x- members of the spec, given as names and JSON values in turn.
+    private static void Extend(IOpenApiExtensible target, params string[] pairs)
+    {
+        target.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+        for (var index = 0; index < pairs.Length; index += 2)
+        {
+            target.Extensions[pairs[index]] = new JsonNodeExtension(
+                JsonNode.Parse(pairs[index + 1]) ?? JsonNullSentinel.JsonNull);
+        }
+    }
 
     // A C# union, whose cases the items of a list do not say may be null.
     private static bool IsUnion(Type type) =>
@@ -527,7 +596,16 @@ ${secured ? declareSchemes(schemes) : ""}${unions.length ? declareUnions(unions)
         return value;
     }
 
-    private static async Task Constrain(
+${
+  titles.length
+    ? `    private static readonly Dictionary<Type, string> Titles = new()
+    {
+${titles.map(({ type, title }) => `        [typeof(global::${type})] = ${stringLiteral(title)},`).join("\n")}
+    };
+
+`
+    : ""
+}    private static async Task Constrain(
         OpenApiSchema schema,
         OpenApiSchemaTransformerContext context,
         CancellationToken cancellationToken)
@@ -570,7 +648,16 @@ ${
 `
     : ""
 }
-        // A merge-patch property is described as the value it may hold.
+${
+  titles.length
+    ? `        if (Titles.TryGetValue(context.JsonTypeInfo.Type, out var title))
+        {
+            schema.Title = title;
+        }
+
+`
+    : ""
+}        // A merge-patch property is described as the value it may hold.
         var held = context.JsonTypeInfo.Type;
         // A body whose values are encoded, which no property says.
         if (held.IsGenericType && held.GetGenericTypeDefinition() == EncodedType)
@@ -597,8 +684,9 @@ ${
             schema.Enum = cleared ? [.. inner.Enum!, null!] : inner.Enum;
             schema.AnyOf = inner.AnyOf;
             schema.OneOf = inner.OneOf;
-            // A hierarchy of models says which property tells its cases apart.
-            schema.Discriminator = inner.Discriminator;
+            // A hierarchy of models says which property tells its cases apart. The components of
+            // its cases are named after the one that holds them, which here is this property's.
+            schema.Discriminator = Renamed(inner.Discriminator, context, held.GetGenericArguments()[0]);
 ${
   unions.length
     ? `            NameUnion(context, held);
