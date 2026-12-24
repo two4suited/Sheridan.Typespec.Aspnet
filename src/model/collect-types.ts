@@ -3,6 +3,7 @@ import {
   getDiscriminatedUnion,
   getDiscriminator,
   getDoc,
+  getSummary,
   getEffectiveModelType,
   getEncode,
   getFormat,
@@ -651,6 +652,7 @@ export class TypeCollector {
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
+        ...this.#title(model),
         ...(base?.kind === "named" && { base: base.id }),
         ...(discriminator && { discriminator: discriminator.propertyName }),
         properties: this.properties(model, this.#path(name, usage), rule),
@@ -689,6 +691,11 @@ export class TypeCollector {
     const base = model.baseModel;
     const fromBase = base && isPlainRecord(this.program, base) ? base.indexer!.value : undefined;
     return model.indexer?.value ?? fromBase;
+  }
+
+  #title(model: Model): { title?: string } {
+    const title = getSummary(this.program, model);
+    return title ? { title } : {};
   }
 
   /**
@@ -776,6 +783,7 @@ export class TypeCollector {
       const declaration: TypeDeclaration = {
         ...this.#base(id, model, name, model.namespace, usage),
         kind: "model",
+        ...this.#title(model),
         ...(baseRef?.kind === "named" && { base: baseRef.id }),
         properties: this.properties(model, this.#path(this.#instanceName(model, name), usage)),
         ...(extra && {
