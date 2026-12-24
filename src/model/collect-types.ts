@@ -25,6 +25,7 @@ import {
   getVisibilityForClass,
   isArrayModelType,
   isErrorModel,
+  isSecret,
   isNeverType,
   isNullType,
   isRecordModelType,
@@ -85,6 +86,31 @@ export function defaultOf(program: Program, property: ModelProperty) {
   return large
     ? { default: exact(value), largeDefault: true as const }
     : { default: serializeValueAsJson(program, value, property) };
+}
+
+/**
+ * True when a property is `@secret`, or holds a value of a type that is, on its own or in a list, a
+ * dictionary or a union. A model is not looked into, as it keeps its own secrets.
+ */
+function holdsSecret(program: Program, property: ModelProperty): boolean {
+  const seen = new Set<Type>();
+  const secret = (type: Type): boolean => {
+    if (seen.has(type)) return false;
+    seen.add(type);
+    if (isSecret(program, type as Parameters<typeof isSecret>[1])) return true;
+    if (type.kind === "Scalar") return type.baseScalar !== undefined && secret(type.baseScalar);
+    if (type.kind === "Union") return [...type.variants.values()].some((v) => secret(v.type));
+    if (type.kind === "Tuple") return type.values.some(secret);
+    return type.kind === "Model" && type.indexer !== undefined && secret(type.indexer.value);
+  };
+  for (
+    let current: ModelProperty | undefined = property;
+    current;
+    current = current.sourceProperty
+  ) {
+    if (isSecret(program, current)) return true;
+  }
+  return secret(property.type);
 }
 
 export function namespacePath(namespace: Namespace | undefined): string[] {
@@ -588,6 +614,7 @@ export class TypeCollector {
         ),
         optional: property.optional,
         ...(property.defaultValue && defaultOf(this.program, property)),
+        ...(holdsSecret(this.program, property) && { secret: true as const }),
         visibility: [...getVisibilityForClass(this.program, property, lifecycle)].map(
           (member) => member.name,
         ),

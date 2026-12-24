@@ -1027,6 +1027,9 @@ ${
                 case PatternAttribute pattern:
                     schema.Pattern = pattern.Source ?? pattern.Expression;
                     break;
+                case DataTypeAttribute { DataType: DataType.Password }:
+                    schema.Format = "password";
+                    break;
                 case UuidAttribute:
                     schema.Format = "uuid";
                     break;

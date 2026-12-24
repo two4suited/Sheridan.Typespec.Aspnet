@@ -1,4 +1,9 @@
-import { getSourceLocation, type ModelProperty, type Program } from "@typespec/compiler";
+import {
+  type Value,
+  getSourceLocation,
+  type ModelProperty,
+  type Program,
+} from "@typespec/compiler";
 import { reportDiagnostic } from "../../lib.js";
 import type {
   ApiModel,
@@ -72,6 +77,8 @@ interface Member {
   required: boolean;
   /** The initial value, as C#. */
   initial?: string;
+  /** Set for a `@secret` value, which `ToString()` does not print. */
+  secret?: boolean;
 }
 
 /** Renders one file for every model. Anything that cannot be generated is reported. */
@@ -293,13 +300,23 @@ export function renderModels(
         `    [${json}.Serialization.JsonIgnore(Condition = ${json}.Serialization.JsonIgnoreCondition.WhenWritingDefault)]`,
         ...attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
         ...checks(property, false, true),
+        ...passwordAttribute(property, type),
       ],
+      ...(property.secret && { secret: true }),
       wireName: property.wireName,
       type: `${wrapper}<${type.text}>`,
       format: attributes.join(),
       name: names.members.get(declaration.id)!.get(property.name)!,
       required: false,
     };
+  }
+
+  /** Says to the served document that a secret text is a password. */
+  function passwordAttribute(property: PropertyModel, type: CSharpType): string[] {
+    const annotations = "global::System.ComponentModel.DataAnnotations";
+    return property.secret && /^string\??$/.test(type.text)
+      ? [`    [${annotations}.DataType(${annotations}.DataType.Password)]`]
+      : [];
   }
 
   const reported = new Map<unknown, Set<string>>();
@@ -430,8 +447,58 @@ export function renderModels(
     const source = (property.source as ModelProperty).defaultValue;
     const written =
       source?.valueKind === "NumericValue" ? source.value.toString() : property.default;
+    /**
+     * A default that a plain literal cannot write: a date, a time, a duration or a list. `given`
+     * is the value as the model has it, which names the members of an enum.
+     */
+    const composed = (value: Value, given: unknown, ref: TypeRef): string | undefined => {
+      if (ref.kind === "nullable") {
+        return value.valueKind === "NullValue" ? "null" : composed(value, given, ref.type);
+      }
+      const of = typeOf(ref, property, property.encoding);
+      if (!of) return undefined;
+      switch (value.valueKind) {
+        case "ArrayValue": {
+          if (ref.kind !== "array") return undefined;
+          const element = typeOf(ref.element, property, property.encoding);
+          if (!element) return undefined;
+          const items = value.values.map((item, index) =>
+            composed(item, Array.isArray(given) ? given[index] : undefined, ref.element),
+          );
+          if (items.some((item) => item === undefined)) return undefined;
+          const list = items.length ? `{ ${items.join(", ")} }` : "{ }";
+          return `new ${element.text}[] ${list}`;
+        }
+        case "ScalarValue": {
+          const [argument] = value.value.args;
+          if (value.value.name !== "fromISO" || argument?.valueKind !== "StringValue") {
+            return undefined;
+          }
+          const parse = parsers[of.scalar ?? ""];
+          return parse?.(stringLiteral(argument.value));
+        }
+        case "EnumValue":
+          return ref.kind === "named"
+            ? memberOf(ref.id, value.value.value ?? value.value.name)
+            : undefined;
+        case "NumericValue":
+          return literal(value.value.toString(), of.scalar);
+        case "StringValue":
+          return (
+            (ref.kind === "named" ? memberOf(ref.id, given) : undefined) ??
+            literal(value.value, of.scalar)
+          );
+        case "BooleanValue":
+          return literal(value.value, of.scalar);
+        default:
+          return undefined;
+      }
+    };
     if (written !== undefined && !initial) {
-      initial = literal(written, type.scalar);
+      initial =
+        source?.valueKind === "ScalarValue" || source?.valueKind === "ArrayValue"
+          ? composed(source, property.default, property.type)
+          : literal(written, type.scalar);
       if (initial === undefined) {
         reportDiagnostic(program, {
           code: "default-not-applied",
@@ -463,6 +530,7 @@ export function renderModels(
         `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property.wireName)})]`,
         ...type.attributes.map((attribute) => `    [${json}.Serialization.${attribute}]`),
         ...checks(property, required, false, useInitial),
+        ...passwordAttribute(property, type),
       ],
       wireName: property.wireName,
       type: text,
@@ -470,6 +538,7 @@ export function renderModels(
       name: names.members.get(declaration.id)!.get(property.name)!,
       required,
       ...(useInitial && { initial }),
+      ...(property.secret && { secret: true }),
     };
   }
 
@@ -501,9 +570,7 @@ export function renderModels(
     typeName: string,
     ref: TypeRef,
   ): string[][] {
-    // The naming engine keeps this name free of other properties.
-    const property =
-      typeName === "AdditionalProperties" ? "AdditionalPropertiesValues" : "AdditionalProperties";
+    const property = additionalPropertiesName(typeName);
     const extensionData = `    [${json}.Serialization.JsonExtensionData]`;
     const elements = `${collections}.Dictionary<string, ${json}.JsonElement>`;
     if (ref.kind === "unknown") {
@@ -822,13 +889,21 @@ export function renderModels(
     const poly = polymorphism(declaration);
     const members = [...built.get(declaration.id)!.values()].map(memberLines);
 
+    // What `ToString()` prints: the properties this record declares, not those it overrides.
+    const printed = [...built.get(declaration.id)!.values()]
+      .filter((member) => modifiers.get(member) !== "override ")
+      .map(({ name, secret }) => ({ name, secret }));
     const extra = declaration.additionalProperties;
     const inherited = bases_.find((base) => base.additionalProperties)?.additionalProperties;
     // A derived model uses its base's dictionary, so it cannot hold something else.
     if (extra && inherited && JSON.stringify(extra) !== JSON.stringify(inherited)) {
       refuse("additional properties of another type than in a base model", declaration);
     } else if (extra && !inherited) {
-      members.push(...additionalProperties(declaration, name.name, extra));
+      const added = additionalProperties(declaration, name.name, extra);
+      members.push(...added);
+      if (added.length > 0) {
+        printed.push({ name: additionalPropertiesName(name.name), secret: false });
+      }
     }
 
     /** The C# name of a discriminator, which the root may leave to its derived models. */
@@ -854,6 +929,7 @@ export function renderModels(
       const member = discriminatorName(poly.root, poly.property);
       const ignore = `    [${json}.Serialization.JsonIgnore]`;
       if (poly.root === declaration) {
+        printed.unshift({ name: member, secret: false });
         members.unshift([ignore, `    public abstract string ${member} { get; }`]);
       } else if (poly.value !== undefined) {
         members.unshift([
@@ -871,6 +947,7 @@ export function renderModels(
       const member = discriminatorName(level, property);
       const wire = `    [${json}.Serialization.JsonPropertyName(${stringLiteral(property)})]`;
       if (level === declaration) {
+        printed.unshift({ name: member, secret: false });
         members.unshift([wire, `    public abstract string ${member} { get; }`]);
         continue;
       }
@@ -904,6 +981,11 @@ export function renderModels(
       }
     }
     const base = declaration.base ? names.types.get(declaration.base) : undefined;
+    // A record prints every property, so one with a secret says itself what it prints.
+    if (printed.some(({ secret }) => secret)) {
+      const open = bases.has(declaration.id) || Boolean(poly) || nestedRoots.has(declaration);
+      members.push(printMembers(printed, base !== undefined, open));
+    }
     const checked = checkedInterfaces.get(declaration);
     const inheritsFrom = [
       ...(base ? [`global::${base.namespace}.${base.name}`] : []),
@@ -968,6 +1050,60 @@ export function renderModels(
   });
   return [...modelFiles, ...choiceFiles];
 }
+
+/** The naming engine keeps this name free of other properties. */
+function additionalPropertiesName(typeName: string): string {
+  return typeName === "AdditionalProperties"
+    ? "AdditionalPropertiesValues"
+    : "AdditionalProperties";
+}
+
+/**
+ * The method a record prints its properties with, in place of the compiler's, writing `***` for
+ * the value of a secret (ADR 0196).
+ */
+function printMembers(
+  printed: { name: string; secret?: boolean }[],
+  derived: boolean,
+  /** True when other records derive from this one. */
+  open: boolean,
+): string[] {
+  const access = derived ? "protected override" : open ? "protected virtual" : "private";
+  const lines = printed.map(({ name, secret }, index) => {
+    const label = stringLiteral(`${index ? ", " : ""}${name} = `);
+    const value = secret ? `(object?)${name} is null ? null : "***"` : `(object?)${name}`;
+    return `        builder.Append(${label}).Append(${value});`;
+  });
+  return [
+    "    // ToString() writes this in place of a secret.",
+    `    ${access} bool PrintMembers(global::System.Text.StringBuilder builder)`,
+    "    {",
+    ...(derived
+      ? [
+          "        if (base.PrintMembers(builder))",
+          "        {",
+          '            builder.Append(", ");',
+          "        }",
+          "",
+        ]
+      : []),
+    "#pragma warning disable CS0612, CS0618 // A property may be deprecated.",
+    ...lines,
+    "#pragma warning restore CS0612, CS0618",
+    "        return true;",
+    "    }",
+  ];
+}
+
+/** The C# that reads the ISO 8601 text of a `fromISO` default, by the built-in scalar. */
+const invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
+const parsers: Record<string, (text: string) => string> = {
+  plainDate: (text) => `global::System.DateOnly.Parse(${text}, ${invariant})`,
+  plainTime: (text) => `global::System.TimeOnly.Parse(${text}, ${invariant})`,
+  utcDateTime: (text) => `global::System.DateTimeOffset.Parse(${text}, ${invariant})`,
+  offsetDateTime: (text) => `global::System.DateTimeOffset.Parse(${text}, ${invariant})`,
+  duration: (text) => `global::System.Xml.XmlConvert.ToTimeSpan(${text})`,
+};
 
 /** The converter an attribute names, if it is a converter attribute. */
 function converterOf(attribute: string): string | undefined {

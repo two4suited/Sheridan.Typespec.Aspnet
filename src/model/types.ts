@@ -101,6 +101,8 @@ export interface PropertyModel extends Documented {
   heldConstraints?: HeldConstraint[];
   /** Lifecycle phases the property is visible in, such as "Read" and "Create". */
   visibility: string[];
+  /** Set for a `@secret` value, which `ToString()` does not print. */
+  secret?: true;
   source: Type;
 }
 

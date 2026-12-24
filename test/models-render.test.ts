@@ -420,7 +420,8 @@ describe("model files", () => {
       using Versioning;
       @service @versioned(Versions) namespace Demo;
       enum Versions { v1, v2 }
-      model Widget { tags?: string[] = #["a"]; }
+      model Widget { inner?: Inner = #{ x: 1 }; }
+      model Inner { x: int32; }
       @route("/{version}") op read(@path version: Versions): Widget;
     `);
 
@@ -454,10 +455,63 @@ describe("model files", () => {
 
   it("warns about a default it cannot write", async () => {
     const [, diagnostics] = await Emitter.compileAndDiagnose(
-      `${service} model Widget { tags?: string[] = #["a"]; } op read(): Widget;`,
+      `${service} model Inner { x: int32; } model Widget { inner?: Inner = #{ x: 1 }; } op read(): Widget;`,
     );
 
     expectDiagnostics(diagnostics, { code: "sheridan-typespec-aspnet/default-not-applied" });
+  });
+
+  it("writes the defaults of lists, dates, times and durations", async () => {
+    const outputs = (
+      await Emitter.compile(`${service}
+      model Widget {
+        tags?: string[] = #["a", "b"];
+        none?: string[] = #[];
+        day?: plainDate = plainDate.fromISO("2024-01-01");
+        wait?: duration = duration.fromISO("PT1H");
+      }
+      @get op read(): Widget;
+    `)
+    ).outputs;
+    const widget = getFile(outputs, "Widget.cs");
+
+    expect(widget).toContain('string[] Tags { get; init; } = new string[] { "a", "b" };');
+    expect(widget).toContain("string[] None { get; init; } = new string[] { };");
+    expect(widget).toContain('global::System.DateOnly.Parse("2024-01-01"');
+    expect(widget).toContain('global::System.Xml.XmlConvert.ToTimeSpan("PT1H")');
+  });
+});
+
+describe("secrets", () => {
+  it("are left out of what a record prints, and marked as passwords", async () => {
+    const outputs = (
+      await Emitter.compile(`${service}
+      @secret scalar Password extends string;
+      model Login { user: string; @secret password: string; other?: Password; }
+      model Plain { user: string; }
+      @post op login(@body body: Login): Plain;
+    `)
+    ).outputs;
+    const login = getFile(outputs, "Login.cs");
+
+    expect(login).toContain("private bool PrintMembers(");
+    expect(login).toContain('.Append((object?)Password is null ? null : "***")');
+    expect(login).toContain('.Append((object?)Other is null ? null : "***")');
+    expect(login).toContain(".Append((object?)User)");
+    expect(login.match(/DataType\.Password\)\]/g)).toHaveLength(2);
+    expect(getFile(outputs, "Plain.cs")).not.toContain("PrintMembers");
+  });
+
+  it("are printed through the base by derived records", async () => {
+    const outputs = (
+      await Emitter.compile(`${service}
+      model Base { id: string; }
+      model Login extends Base { @secret password: string; }
+      @post op login(@body body: Login): void;
+    `)
+    ).outputs;
+
+    expect(getFile(outputs, "Login.cs")).toContain("protected override bool PrintMembers(");
   });
 });
 
