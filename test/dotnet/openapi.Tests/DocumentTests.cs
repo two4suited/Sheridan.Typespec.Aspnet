@@ -330,6 +330,37 @@ public class DocumentTests(Documents documents) : IClassFixture<Documents>
     }
 
     [Fact]
+    public void SaysOfTheApiWhatTheSpecsDocumentSays()
+    {
+        foreach (var member in new[] { "info", "externalDocs" })
+        {
+            Assert.True(
+                JsonNode.DeepEquals(documents.Expected[member], documents.Served[member]),
+                $"{documents.Expected[member]}\n{documents.Served[member]}");
+        }
+    }
+
+    [Fact]
+    public void MapsDiscriminatorsOnlyToComponentsThatExist()
+    {
+        var schemas = documents.Served["components"]!["schemas"]!.AsObject();
+        var targets = Mappings(documents.Served).ToArray();
+
+        Assert.NotEmpty(targets);
+        Assert.All(targets, target => Assert.True(schemas.ContainsKey(target.Split('/')[^1]), target));
+    }
+
+    private static IEnumerable<string> Mappings(JsonNode? node) => node switch
+    {
+        JsonObject held => (held["discriminator"]?["mapping"] is JsonObject mapping
+                ? mapping.Select(entry => entry.Value!.GetValue<string>())
+                : [])
+            .Concat(held.SelectMany(member => Mappings(member.Value))),
+        JsonArray items => items.SelectMany(Mappings),
+        _ => [],
+    };
+
+    [Fact]
     public void TellsTheCasesOfAModelHeldByAMergePatchApart()
     {
         var schemas = documents.Served["components"]!["schemas"]!.AsObject();

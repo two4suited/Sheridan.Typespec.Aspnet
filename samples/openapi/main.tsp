@@ -6,7 +6,9 @@ import "@typespec/openapi";
 using Http;
 using OpenAPI;
 
-@service
+@service(#{ title: "Sample API" })
+@info(#{ version: "2.0", contact: #{ name: "Samples", `x-team`: "api" } })
+@externalDocs("https://example.com/docs")
 @useAuth(NoAuth)
 namespace OpenApi;
 
@@ -349,6 +351,7 @@ interface Pets {
 }
 
 // Models told apart by a property, held by a merge patch beside a property of the same type.
+@summary("An animal")
 @discriminator("kind")
 model Animal {
   kind: string;

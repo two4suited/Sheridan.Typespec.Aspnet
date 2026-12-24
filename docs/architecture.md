@@ -372,7 +372,9 @@ A versioned API has one document for each version, which its route groups or con
 
 The document declares each scheme of `@useAuth` and the ways to sign in to each operation, following `@typespec/openapi3`: a document transformer adds the schemes of that document's version, and each operation names the ones it needs. Services sharing a document share a scheme of one name, with the scopes of all; `scheme-documented-once` warns where their declarations differ. Operations sharing a route have one entry, whose sign-in is that of one of them. An operation whose spec declares nothing lists nothing, though the server requires a signed-in caller. Policies, roles and claims are not described.
 
-The transformers also say what C# types do not: `@operationId`, the type and format of a header or query value sent with an encoding, query defaults, formats of small and decimal numbers and of encoded items, the values of encoded bodies, and `binary` for bytes outside JSON.
+The transformers also say what C# types do not: `@operationId`, the type and format of a header or query value sent with an encoding, query defaults, formats of small and decimal numbers and of encoded items, the values of encoded bodies, and `binary` for bytes outside JSON and for raw bytes sent as text.
+
+What the spec says of the API as a whole (`@service`, `@info`, `@externalDocs`, `@tagMetadata`, `@extension`) is written by a document transformer, the external docs and extensions of an operation by the operation transformer, and the `@summary` of a model as its title ([ADR 0195](decisions/0195-say-what-the-spec-says-of-the-api-in-the-served-document.md)).
 
 ASP.NET Core describes the cases of a union without schema transformers, and the first use of a type makes its component, so the generated transformer builds each case itself, for an optional union too.
 
@@ -400,7 +402,7 @@ ASP.NET Core writes a problem only for a request whose `Accept` header allows JS
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
 - A missing `required` member fails while reading JSON, before validation runs. Both styles report it with the same problem details body.
 - Controllers read JSON bodies with a generated binder and validate with `AddValidation()` in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)). Each controller with a body declares its types to the validation generator in a method that is never called.
-- Controller actions with a multipart body keep MVC from reading the form, so that both styles answer one that cannot be read alike ([ADR 0195](decisions/0195-read-multipart-forms-in-the-action-not-in-mvc.md)).
+- Controller actions with a multipart body keep MVC from reading the form, so that both styles answer one that cannot be read alike ([ADR 0196](decisions/0196-read-multipart-forms-in-the-action-not-in-mvc.md)).
 - Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 
 ## Regeneration

@@ -1,5 +1,5 @@
 ---
-status: accepted, partly superseded by [0195](0195-read-multipart-forms-in-the-action-not-in-mvc.md)
+status: accepted, partly superseded by [0196](0196-read-multipart-forms-in-the-action-not-in-mvc.md)
 date: 2026-12-11
 decision-makers: Brian Sheridan
 ---

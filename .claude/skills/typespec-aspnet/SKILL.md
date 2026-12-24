@@ -12,7 +12,7 @@ This skill is for **consuming** the emitter. To change the emitter itself, work 
 ## Prerequisites
 
 - Node.js 22+ with npm, and the **.NET 11 SDK** (the generated code targets .NET 11 only).
-- Multipart request bodies and JSON Lines / server-sent event (SSE) streams are generated since v1.7.0 (see [Implementing services](#implementing-services)); the few shapes still refused are under `unsupported-type` in [Troubleshooting](#troubleshooting). File bodies are supported (streamed). Check the conformance page when a spec uses something unusual.
+- .NET 10 is not supported (generated code needs .NET 11 and C# 15 only). Multipart request bodies and JSON Lines / server-sent event (SSE) streams are generated since v1.7.0 (see below); the few shapes still refused are under `unsupported-type` in Troubleshooting. File bodies are supported (streamed). The emitter is tested with TypeSpec 1.19; 1.18 or later is accepted. Check the conformance page when a spec uses something unusual.
 
 ## Setup
 
@@ -87,8 +87,8 @@ Requests that break the spec (validation attributes, binding) are refused with a
 | `mocks` | bool | `false` |
 | `openapi` | bool | `true` |
 | `collection-type` | `array`, `enumerable` | `array` |
-| `service-style` | `service`, `handlers` | `service` |
-| `aot` | `true`, `false`; `true` needs `style: minimal` | `false` |
+| `aot` | bool; Native AOT-safe Minimal API output (error with `style: controllers`) | `false` |
+| `service-style` | `service` (`I<Group>Service`), `handlers` (one `I<Group><Operation>Handler` with `HandleAsync` per operation) | `service` |
 | `skip-format` | deprecated, no effect, warns; removed in 2.0 | |
 
 Turning on `scaffold-tests`, `mocks` or `host-output-dir` with `scaffold-host: false` warns (`requires-host`).
@@ -111,8 +111,11 @@ public class WidgetsService(IRequestContext request) : IWidgetsService
 - Parameters and body become method parameters; response headers become case properties; status ranges/defaults become a case with a `StatusCode` to set. `@friendlyName` renames an interface; operations outside an interface go on an interface named after the namespace.
 - Unimplemented stubs throw `NotImplementedException`, which `Use<Name>Api()` turns into `501` (and logs).
 - `IRequestContext` (constructor-injected) exposes `User`, `Headers`, `TraceIdentifier` and `AddResponseHeader`.
-- **Multipart:** the `@multipartBody` of a request becomes a record `<Group><Operation>Parts`: scalar parts are read as query values are, models, lists and dictionaries as JSON, and `File` parts as `FileContent`. A missing or unreadable part is a `400`; a request that is not `multipart/form-data` is a `415`. The form is read whole before your service is called.
-- **Streams:** `JsonlStream<T>` (request or response) and `SSEStream<Events>` (response) are an `IAsyncEnumerable` in your service. A response is flushed as you yield; when the client disconnects, the token is cancelled and the enumeration disposed. Events are a generated union `<Group><Operation>Event` with an optional `Id` and `Retry`. Constraints on the lines of a request are not checked: check them yourself.
+- **Charsets and the OpenAPI document (since v1.8.5):** a JSON body in a charset .NET does not know, or one in quotes, is `415` (it was `500`). The served document allows `null` on properties a merge patch can clear, nullable list items and nullable event data. A `uint8[]` body whose content types include no JSON, form or XML one (such as `application/octet-stream`) is described as binary; `text/plain` is still wrongly described as base64.
+- **Multipart:** a request's `@multipartBody` becomes a record `<Group><Operation>Parts` (scalar parts like query values, models/lists/dictionaries as JSON, `File` parts as `FileContent`). A missing or unreadable part is `400`; a non-`multipart/form-data` request is `415`. The form is read whole before your service is called. Parts with their own headers, unnamed or nested parts, `multipart/mixed` and nullable parts are errors. An optional part of a number, boolean, enum, date or duration type is `null` when absent (since v1.8.0). Since v1.8.5, in the `minimal` style a multipart body that ends early is `400` (it was `500`). Known issues: with `style: controllers` such a body gets MVC's own validation problem, and in `minimal` a multipart body with text on a boundary line is still `500`.
+- **Streams:** `JsonlStream<T>` (request or response) and `SSEStream<Events>` (response) are an `IAsyncEnumerable` in your service. A response is flushed as you yield; a client disconnect cancels the token and disposes the enumeration. Events are a generated union `<Group><Operation>Event` with optional `Id` and `Retry`. Client-sent event streams and two event streams in one operation are errors. Constraints on the lines of a request are not checked: check them yourself. `@encode` is applied to items of JSON Lines, events, JSON parts and XML responses since v1.8.1 (`body-encoding-not-applied` when it can't be). Lists of `uint8` are lists of numbers (not Base64) in JSON, form, XML, JSON Lines, events and JSON parts since v1.8.0.
+- **Several response content types** are chosen by the request's `Accept` header (default: the first; never `406`), with `Vary: Accept`. In `minimal`, such a handler takes an `HttpContext`, and its result type follows the body (`JsonHttpResult<T>` for JSON without `aot`).
+- **Authorizing against a loaded object:** inject `IResourceAuthorizer` in a service and ask it to evaluate a host policy against the caller and the object. You write the `AuthorizationHandler<TRequirement, TResource>` policies; none is generated. A spec type named `IResourceAuthorizer` is renamed in C#.
 - Mock data comes from `@opExample`, then `@example`; otherwise made up (required properties only). It does not satisfy patterns, so check it where it matters.
 - **Registration** in `Program.cs`: one `builder.Services.AddScoped<IXService, XService>();` per service, plus a line per auth validator. `Map<Name>Api()` fails at startup with the exact line to copy if one is missing. `Program.cs` is not rewritten, so add lines yourself when the spec gains a service.
 
@@ -128,7 +131,7 @@ Use `@useAuth` for authentication and the library decorators (`import "sheridan-
 | `@requiresScope("a","b")` | either scope |
 | `@maxRequestBodySize(bytes)` | operation body limit |
 
-- `@useAuth(A | B)` = either; `[A, B]` = both; `A | NoAuth` = nothing needed, but a caller who signs in with `A` is `IRequestContext.User`. A scheme on an operation/interface replaces the surrounding one. `[BearerAuth, BasicAuth]` (same header) is an error.
+- `@useAuth(A | B)` = either; `[A, B]` = both; `A | NoAuth` = nothing needed, but since v1.8.0 a caller who signs in with `A` is `IRequestContext.User` (anyone else is anonymous, never refused). A scheme on an operation/interface replaces the surrounding one. `[BearerAuth, BasicAuth]` (same header) is an error.
 - **Tokens** (`BearerAuth`, `OAuth2Auth`, `OpenIdConnectAuth`): JWT bearer, configured in `appsettings.json` under `Authentication:Schemes:<Scheme>` with `ValidAudiences` and `Authority` (or `ValidIssuer` + `SigningKeys`). The app will not start until each scheme has them. Locally: `dotnet user-jwts create --scheme BearerAuth`. Keep keys out of source control.
 - **API keys, Basic, other HTTP schemes**: implement and register the generated validator (`IApiKeyAuthValidator`, `IBasicAuthValidator`, …; the new-host stub refuses everything). Return a principal with an authentication type, or `null` to refuse. Compare secrets in constant time, never store plain passwords, rate-limit, serve over HTTPS only. Cookie-carried keys and form/`POST` bodies get a generated cross-site-request check.
 - **Several services sharing a scheme** share one handler. To separate: `builder.Services.SeparateShopAuthentication("Admin");` then configure the `Admin.BearerAuth` section or `Configure<JwtBearerOptions>("Admin.BearerAuth", …)` (env vars can't hold the dot), or register a keyed validator `AddKeyedScoped<IApiKeyAuthValidator, …>("Admin.ApiKeyAuth")`.
@@ -159,9 +162,11 @@ Your csproj needs `net11.0`, `Nullable` enabled, `ImplicitUsings` **disabled**, 
 
 ## Other behaviour worth knowing
 
+- A spec namespace named `Streams` directly below the root becomes `StreamsTypes` in C#. Switching to `service-style: handlers` on an existing host renames its interfaces.
+- Bearer/OAuth2/OIDC generated projects reference `Microsoft.Bcl.Cryptography` 11.0.1 (NU1903); a hand-written project (`generated-project: false`) needs that reference too.
 - `style: controllers` generates controllers instead of Minimal API routes; same service layer.
 - OpenAPI is served at `/openapi/v1.json` in Development (`ASPNETCORE_ENVIRONMENT=Development`).
-- New hosts redirect to HTTPS and send HSTS outside development; a new host's `dotnet run` starts it in Development (from `launchSettings.json`), and outside Development, over plain HTTP, you get an expected "Failed to determine the https port" warning. Enforce HTTPS yourself in a custom host.
+- New hosts redirect to HTTPS and send HSTS outside development; outside development, over plain HTTP, you get an expected "Failed to determine the https port" warning. From the release after v1.8.5 a new host has a `launchSettings.json`, so `dotnet run` starts it in Development. Enforce HTTPS yourself in a custom host.
 - `@versioned` services get models and service interfaces per version (needs `@typespec/versioning` installed); `@list` operations get page-link helpers.
 - **Migrating from `@typespec/http-server-csharp`**: swap the emitter in `package.json`/`tspconfig.yaml`, compile into a fresh `host-output-dir`, move business logic into the new stubs (signatures differ: results are unions), set up auth, then compare OpenAPI and tests. `emit-mocks` ≈ `mocks: true`; `output-type: models` has no equivalent.
 
@@ -174,9 +179,10 @@ Look the code up in the diagnostics page. Common ones:
 | `file-not-generated` | A file without the "Generated by" header sits where one is generated; move it or generate elsewhere |
 | `host-inside-generated` / `generated-inside-host` | Folders overlap; set `host-output-dir` / `emitter-output-dir` apart |
 | `project-name-required` | Several services in the spec: set `project-name` |
-| `unsupported-type` | A type or shape that is still refused; change the spec at the reported location. Among multipart bodies: a multipart response, parts with headers of their own, two parts of one name, nullable parts, a stream in a part, union parts with a scalar or literal case (use an `enum` for a set of strings) and `multipart/mixed`. Among streams: events sent by a client, two event streams in one operation and a stream spread into a model (`...JsonlStream<T>`, `...SSEStream<E>`). Unnamed parts and nested multipart are refused by TypeSpec itself, under its own codes |
+| `unsupported-type` | A type or shape that is still refused; change the spec at the reported location. Among multipart bodies: a multipart response, parts with headers of their own, two parts of one name, nullable parts, a stream in a part, union parts with a scalar or literal case (use an `enum` for a set of strings) and `multipart/mixed`. Among streams: events sent by a client, two event streams in one operation and a stream spread into a model (`...JsonlStream<T>`, `...SSEStream<E>`). A `uint8[]` body offered as XML together with `application/octet-stream` or `text/plain` too, and an event of a non-JSON content type whose data is a model, list, dictionary, `unknown` or `bytes` without `@encode`. Unnamed parts and nested multipart are refused by TypeSpec itself, under its own codes |
+| `constraint-not-checked` | A `@pattern` that .NET can't run or reads differently (such as `\Z`); the value is not checked against it |
 | `unsupported-route` / `ambiguous-route` | Route can't be mapped, or operations share verb+route; differentiate by content type or a fixed query/header value |
-| `name-collision` | Rename or use `@friendlyName` |
+| `name-collision` | Rename or use `@friendlyName`. Types named like a namespace of the scaffolded host (`Api`) become `ApiModel`, and, in a spec that streams something, `Streams` becomes `StreamsModel`. Also reported for enum members and versions whose C# names clash (`v1_0` and `v10` get namespaces `V10` and `V10_2`); with `--warn-as-error` this can fail a build |
 | `unapplied-authentication` / `unread-anonymous` | `NoAuth` on a namespace doesn't reach an operation declared elsewhere; put `@useAuth` on the operation or its interface |
 | `host-reference-stale` | Fix the project reference to the path in the message |
 | App won't start | A service, validator or auth scheme setting is unregistered/unset; the exception message gives the exact line |

@@ -35,6 +35,8 @@ export interface RenderedFile {
   content: string;
   /** Set for the file of a `@discriminated` union. */
   union?: DiscriminatedUnion;
+  /** Set for a model the spec gives a title, which the served document says. */
+  title?: { type: string; title: string };
 }
 
 interface CSharpType {
@@ -946,6 +948,9 @@ export function renderModels(
         name.namespace,
         [...lines.filter((line) => line !== ""), ...(checked?.lines ?? [])].join("\n"),
       ),
+      ...(declaration.title && {
+        title: { type: `${name.namespace}.${name.name}`, title: declaration.title },
+      }),
       // What the OpenAPI document says of it, as it does of a union read by its discriminator.
       ...(nestedRoots.has(declaration) && {
         union: {

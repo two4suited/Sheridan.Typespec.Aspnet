@@ -40,6 +40,7 @@ import { renderJsonSetup } from "./render/shared/json-setup.js";
 import { renderModels } from "./render/shared/models.js";
 import { documentationWriter, documentName } from "./render/shared/documentation.js";
 import { renderOpenApi } from "./render/shared/openapi.js";
+import { documentedApis } from "./render/shared/document-info.js";
 import { documentUnions } from "./render/shared/document-unions.js";
 import { renderPageLinks } from "./render/shared/paging.js";
 import { recursiveUnions } from "./render/shared/recursion.js";
@@ -370,6 +371,8 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
             ),
           ),
         ),
+        documentedApis(model),
+        declared.flatMap(({ title }) => title ?? []),
       ),
     });
   }
