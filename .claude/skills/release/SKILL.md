@@ -20,7 +20,7 @@ Where the repo's `AGENTS.md`, `CLAUDE.md` or release docs set their own rule, fo
 ## 1. Preflight
 
 - `git fetch --tags origin`, then confirm you're on the default branch, up to date with `origin`, with a clean working tree. Release only from the default branch.
-- Confirm the code to release is merged: no open PR the user expects to be included (`gh pr list`).
+- Confirm the code to release is merged: no open PR the user expects to be included (`gh api "repos/{owner}/{repo}/pulls?state=open&per_page=100" --jq '.[] | {number, title}'`).
 - If the repo runs CI on the default branch, confirm it is green for the head commit (`gh run list --branch main --limit 3`). If it doesn't, run the repo's local check script (such as `scripts/check.sh`) on that commit.
 - For multi-package repos, check that any new project is packable and included in the pack step (e.g. under `src/`, in the solution, `IsPackable` not false) before tagging; `dotnet pack` locally if unsure.
 - Confirm a tag-triggered workflow exists: look in `.github/workflows/` for `on: push: tags:` (or `release`). If there isn't one, stop and tell the user; don't tag, since nothing would publish.
@@ -40,7 +40,7 @@ Find the latest tag of the right scheme: `git tag --list 'v*' --sort=-v:refname 
 
 ### Package: semantic versioning `vMAJOR.MINOR.PATCH`
 
-1. List changes since the last tag: `git log <last-tag>..HEAD --oneline` plus the merged PRs (`gh pr list --state merged --search "merged:>=<date of last tag>"`).
+1. List changes since the last tag: `git log <last-tag>..HEAD --oneline` plus the merged PRs (`gh api --paginate -X GET search/issues -F q='repo:{owner}/{repo} is:pr is:merged merged:>=<date of last tag>' -F per_page=100 --jq '.items[] | {number, title}'`).
 2. Choose the bump: breaking change = **major**, new backwards-compatible feature = **minor**, fixes/docs/internal = **patch**. For `0.x` versions, breaking changes bump minor. First release with no prior tag: use `v0.1.0` (or `v1.0.0` if the user says it's stable).
 3. If the repo plans versions with labels such as `v1.3.0`, list the open issues that carry the chosen version's label. Finish them first or move them to the next version, and say so if the chosen number differs from the planned one.
 4. Write down the version and a short changelog for the report, then tag. Wait for the user's confirmation only for a major version.
@@ -72,7 +72,7 @@ gh run list --workflow <release-workflow> --limit 3
 gh run watch <run-id> --exit-status
 ```
 
-Then verify the outcome: `gh release view <tag>` exists and shows the expected notes/assets, and (for packages) the new version is visible on the registry.
+Then verify the outcome: `gh api repos/{owner}/{repo}/releases/tags/<tag>` returns the Release and it shows the expected notes/assets, and (for packages) the new version is visible on the registry.
 
 - **NuGet:** check the workflow's pack step output (e.g. `ls -1 artifacts`) lists every expected package, then `https://www.nuget.org/packages/<PackageId>`. A brand-new package can take up to an hour to validate and index, so don't treat a missing page right away as a failure.
 - Publishing may use trusted publishing (OIDC) with a repo variable such as `NUGET_USER` rather than a stored API key. If auth fails, check that variable and the registry's trusted-publisher config instead of looking for a key.
