@@ -37,6 +37,29 @@ describe("identifiers", () => {
 });
 
 describe("type names", () => {
+  it.each([
+    ["a list", "model A is Array<T<A>>;", "TTArray"],
+    ["a dictionary", "model A is Record<T<A>>;", "TTRecord"],
+    ["a list of lists", "model A is Array<T<A[]>>;", "TTArrayArray"],
+  ])("names a template instance whose argument is %s holding it (#424)", async (_, a, wanted) => {
+    const { types } = await name(`model T<X> { v: X; } ${a} op a(): A;`);
+    expect(types).toContain(`Demo.${wanted}`);
+  });
+
+  it("still names a template nested in itself in full", async () => {
+    const { types } = await name("model T<X> { v: X; } model W { n: string; } op a(): T<T<W>>;");
+    expect(types).toContain("Demo.TTW");
+  });
+
+  it("names a request record after a model that holds itself (#424)", async () => {
+    const { types } = await name(`
+      model T<X> { @visibility(Lifecycle.Read) id: string; v: X; }
+      model A is Array<T<A>>;
+      @post op a(@body b: T<A>): T<A>;
+    `);
+    expect(types).toEqual(expect.arrayContaining(["Demo.TTArray", "Demo.TTArrayCreate"]));
+  });
+
   it("names template instances by concatenation, and honours friendly names", async () => {
     const { types, codes } = await name(`
       model Page<T> { items: T[]; }

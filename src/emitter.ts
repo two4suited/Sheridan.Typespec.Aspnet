@@ -323,7 +323,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
         },
         {
           path: "Requests/ActionBinding.cs",
-          content: renderActionBinding(options.rootNamespace, handChecks),
+          content: renderActionBinding(options.rootNamespace, handChecks, holdsMultipart(model)),
         },
       );
     }

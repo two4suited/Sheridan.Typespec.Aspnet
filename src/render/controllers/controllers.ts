@@ -296,6 +296,9 @@ export function renderControllers(
               ])})`,
             ]
           : []),
+        ...(operation.body?.kind === "multipart"
+          ? [`global::${rootNamespace}.Requests.ReadsOwnFormAttribute`]
+          : []),
         ...(found ? conditionAttributes(rootNamespace, found) : []),
         ...(checks ? [`global::${rootNamespace}.Requests.RunsChecksAttribute<${checks}>`] : []),
         ...responses,
@@ -437,7 +440,11 @@ public sealed class HttpJsonOutputFormatter
 }
 
 /** The generated binders and filter, which bind and check requests as Minimal APIs do. */
-export function renderActionBinding(rootNamespace: string, handChecks: boolean): string {
+export function renderActionBinding(
+  rootNamespace: string,
+  handChecks: boolean,
+  multipart: boolean,
+): string {
   // Run after the arguments are checked, so that one problem lists all that is broken.
   const run = handChecks
     ? `
@@ -446,6 +453,29 @@ export function renderActionBinding(rootNamespace: string, handChecks: boolean):
         {
             await runs.Create(http).Run(found, http.RequestAborted);
         }
+`
+    : "";
+  // MVC reads a form to bind from it, and answers one it cannot read with a validation problem.
+  const ownForm = multipart
+    ? `
+/// <summary>
+/// Keeps MVC from reading the form, which the action reads itself, so that one which cannot be read
+/// is answered as by a Minimal API.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class ReadsOwnFormAttribute : Attribute, IResourceFilter
+{
+    public void OnResourceExecuting(ResourceExecutingContext context)
+    {
+        context.ValueProviderFactories.RemoveType<FormValueProviderFactory>();
+        context.ValueProviderFactories.RemoveType<FormFileValueProviderFactory>();
+        context.ValueProviderFactories.RemoveType<JQueryFormValueProviderFactory>();
+    }
+
+    public void OnResourceExecuted(ResourceExecutedContext context)
+    {
+    }
+}
 `
     : "";
   return csharpFile(
@@ -671,7 +701,7 @@ internal sealed class RefusedRequestsAttribute : Attribute, IExceptionFilter
     }
 }
 
-/// <summary>
+${ownForm}/// <summary>
 /// Keeps a response of an action without a body, as the spec answers it. A request refused before
 /// the action, such as a caller who may not call it, still gets a problem.
 /// </summary>
