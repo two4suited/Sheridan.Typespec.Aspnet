@@ -203,6 +203,9 @@ public class MultipartTests : IAsyncLifetime
         var response = await client.PostAsync("/uploads", Form(name: name, picture: picture));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var missing = name ? "picture" : "name";
+        Assert.Equal($"The part \"{missing}\" is required.", problem.RootElement.GetProperty("detail").GetString());
     }
 
     [Fact]

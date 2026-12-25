@@ -552,7 +552,7 @@ internal class WireValueBinder : IModelBinder
         }
         else if (Required)
         {
-            throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
+            throw new UnreadableRequestException($"The value \\"{name}\\" is required.");
         }
         else
         {
@@ -597,7 +597,7 @@ internal class WireValueBinder : IModelBinder
         where T : IParsable<T> =>
         T.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : throw Invalid(name);
 
-    private static BadHttpRequestException Invalid(string name) =>
+    private static UnreadableRequestException Invalid(string name) =>
         new($"The value \\"{name}\\" is not valid.");
 }
 
@@ -630,7 +630,7 @@ internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.Js
         {
             if (!request.HasJsonContentType())
             {
-                throw new BadHttpRequestException("A JSON body is expected.", 415);
+                throw new UnreadableRequestException("A JSON body is expected.", 415);
             }
 
             try
@@ -642,18 +642,18 @@ internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.Js
                 || (exception is NotSupportedException && exception.Source == "System.Text.Json"))
             {
                 // Also JSON naming no kind of an abstract model.
-                throw new BadHttpRequestException("The body cannot be read.", 400, exception);
+                throw new UnreadableRequestException("The body cannot be read.", 400, exception);
             }
             catch (InvalidOperationException exception) when (
                 exception.Message.Contains("request content type charset", StringComparison.Ordinal))
             {
-                throw new BadHttpRequestException("The charset of the body is not known.", 415, exception);
+                throw new UnreadableRequestException("The charset of the body is not known.", 415, exception);
             }
         }
 
         if (model is null && Required)
         {
-            throw new BadHttpRequestException("A body is required.");
+            throw new UnreadableRequestException("A body is required.");
         }
 
         Bound.Set(bindingContext, model);

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -20,6 +21,9 @@ namespace Binding.Tests;
 public sealed class Calls
 {
     public string? Last { get; set; }
+
+    /// <summary>What the next call throws, in place of saying it is not implemented.</summary>
+    public Exception? Failure { get; set; }
 }
 
 /// <summary>A service that records what each method is given, and implements nothing.</summary>
@@ -34,7 +38,9 @@ public class Recorder : DispatchProxy
             .SkipLast(1)
             .ToDictionary(pair => pair.First.Name!, pair => pair.Second);
         Calls.Last = JsonSerializer.Serialize(given);
-        throw new NotImplementedException();
+        var failure = Calls.Failure;
+        Calls.Failure = null;
+        throw failure ?? new NotImplementedException();
     }
 }
 
@@ -256,6 +262,37 @@ public class BindingTests(Server server) : IClassFixture<Server>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(detail, problem.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Theory]
+    [InlineData("/echo/body", "{}", "The body cannot be read. Required properties are missing: 'name'.")]
+    [InlineData("/echo/body", "{", "The body cannot be read.")]
+    [InlineData("/echo/body", "{\"name\":5}", "The body cannot be read. The value at $.name cannot be read.")]
+    public async Task SaysWhereABodyWentWrong(string path, string body, string detail)
+    {
+        using var response = await server.Client.SendAsync(Request("POST", path, body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(detail, await Detail(response));
+    }
+
+    // The message of an exception of the service may hold anything, however it begins.
+    [Fact]
+    public async Task SendsNoMessageOfAServiceThatThrowsTheSameException()
+    {
+        server.Calls.Failure = new BadHttpRequestException(
+            "The password is hunter2.", new JsonException("missing required properties: 'token'."));
+
+        using var response = await server.Client.SendAsync(Request("GET", "/echo/query?text=a"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await Detail(response));
+    }
+
+    private static async Task<string?> Detail(HttpResponseMessage response)
+    {
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return problem.RootElement.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
     }
 
     private async Task Refuses(HttpRequestMessage request)

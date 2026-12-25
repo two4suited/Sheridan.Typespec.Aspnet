@@ -20,8 +20,10 @@ A request that could not be read got a problem with no more than "Bad Request", 
 
 Chosen option: "Send a reason in `detail`, in every environment", as ASP.NET Core's `[ApiController]` and `@typespec/http-server-js` do, and as the client needs it where the request is made.
 
-* Only words that name nothing of the server's: the messages of the generated code, ASP.NET Core's binding messages said again without their C# types, the JSON path of a value, and the names of missing properties.
+* Only words that name nothing of the server's: the messages of the generated code, told apart by the type of exception it throws (a subclass of `BadHttpRequestException`), not by their text, ASP.NET Core's binding messages said again without their C# types, the JSON path of a value, and the names of missing properties.
 * The message of a `JsonException` is not sent, as it can name types.
+* A `BadHttpRequestException` of a service or middleware is not read, whatever its message or inner exception.
+* Where ASP.NET Core or the server refuses a request without throwing, there is no detail.
 * A refused request, such as a `403` from another site, gets no detail.
 * The log stays at `Debug`, as these are the sender's mistakes.
 

@@ -255,7 +255,7 @@ public static class JsonLines
         await foreach (var value in ReadNullableAsync<T>(request, options, cancellationToken))
         {
             // A line of null is not a value of a type that is not nullable.
-            yield return value ?? throw new BadHttpRequestException("A line of the stream is null.");
+            yield return value ?? throw new global::${rootNamespace}.Requests.UnreadableRequestException("A line of the stream is null.");
         }
     }
 
@@ -280,7 +280,7 @@ public static class JsonLines
             }
             catch (JsonException error)
             {
-                throw new BadHttpRequestException("A line is not JSON of the type the stream holds.", error);
+                throw new global::${rootNamespace}.Requests.UnreadableRequestException("A line is not JSON of the type the stream holds.", error);
             }
 
             yield return value!;

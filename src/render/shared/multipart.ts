@@ -353,7 +353,7 @@ internal static class MultipartParts
         if (request.ContentType is null
             || !request.ContentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase))
         {
-            throw new BadHttpRequestException("The request must be multipart/form-data.", 415);
+            throw new UnreadableRequestException("The request must be multipart/form-data.", 415);
         }
 
         try
@@ -370,7 +370,7 @@ internal static class MultipartParts
                     || error.Message.StartsWith("Unexpected data found", StringComparison.Ordinal))
                 && !cancellationToken.IsCancellationRequested))
         {
-            throw new BadHttpRequestException("The multipart body is not valid.", error);
+            throw new UnreadableRequestException("The multipart body is not valid.", error);
         }
     }
 
@@ -405,7 +405,7 @@ internal static class MultipartParts
         // A part sent with no filename is a field to ASP.NET Core, whose text is not its bytes.
         if (form.TryGetValue(name, out var fields) && fields.Count > 0)
         {
-            throw new BadHttpRequestException($"The part \\"{name}\\" must be sent as a file, with a filename.");
+            throw new UnreadableRequestException($"The part \\"{name}\\" must be sent as a file, with a filename.");
         }
 
         var files = form.Files.GetFiles(name);
@@ -414,7 +414,7 @@ internal static class MultipartParts
         {
             if (!Accepts(types, file.ContentType))
             {
-                throw new BadHttpRequestException($"The part \\"{name}\\" has a content type that is not accepted.", 415);
+                throw new UnreadableRequestException($"The part \\"{name}\\" has a content type that is not accepted.", 415);
             }
         }
 
@@ -439,12 +439,12 @@ internal static class MultipartParts
     {
         if (required && count == 0)
         {
-            throw new BadHttpRequestException($"The part \\"{name}\\" is required.");
+            throw new UnreadableRequestException($"The part \\"{name}\\" is required.");
         }
 
         if (!many && count > 1)
         {
-            throw new BadHttpRequestException($"The part \\"{name}\\" is sent more than once.");
+            throw new UnreadableRequestException($"The part \\"{name}\\" is sent more than once.");
         }
     }
 
@@ -455,11 +455,11 @@ internal static class MultipartParts
         {
             return global::${rootNamespace}.Serialization.JsonValues.FromText<T>(
                 text, options ?? global::${rootNamespace}.Serialization.AdditionalJson.Options)
-                ?? throw new BadHttpRequestException($"The part \\"{name}\\" is not valid.");
+                ?? throw new UnreadableRequestException($"The part \\"{name}\\" is not valid.");
         }
         catch (JsonException error)
         {
-            throw new BadHttpRequestException($"The part \\"{name}\\" is not valid.", error);
+            throw new UnreadableRequestException($"The part \\"{name}\\" is not valid.", error);
         }
     }
 

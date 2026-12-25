@@ -453,7 +453,8 @@ ${
             global::Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
                 logs.CreateLogger("${rootNamespace}"), exception, "The request cannot be read.");
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
-            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 400).ExecuteAsync(context);
+            await global::Microsoft.AspNetCore.Http.Results.Problem(
+                statusCode: 400, detail: "The body cannot be read.").ExecuteAsync(context);
         }
 `
         : ""
@@ -466,8 +467,10 @@ ${
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             ${
               endpoints.controllers
-                ? write("global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415)")
-                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415).ExecuteAsync(context);"
+                ? write(
+                    'global::Microsoft.AspNetCore.Http.Results.Problem(\n                statusCode: 415, detail: "The charset of the body is not known.")',
+                  )
+                : 'await global::Microsoft.AspNetCore.Http.Results.Problem(\n                    statusCode: 415, detail: "The charset of the body is not known.")\n                .ExecuteAsync(context);'
             }
         }
         catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
@@ -489,7 +492,7 @@ ${
         }
     }
 ${writeProblem}
-${requestReason(minimal)}
+${requestReason(rootNamespace, minimal, endpoints.checks === true)}
 ${jsonProblemWriter(rootNamespace, endpoints.controllers === true)}
 }`,
     usings,
@@ -498,9 +501,10 @@ ${jsonProblemWriter(rootNamespace, endpoints.controllers === true)}
 
 /**
  * The C# that says what was wrong with a request that cannot be read, in words that name nothing of
- * the server's: the messages of the generated code, and of a JSON error only where it was.
+ * the server's. Only what the generated code throws, or ASP.NET Core while it binds a request, is
+ * read: a service or middleware may throw the same exception with a message of its own.
  */
-function requestReason(minimal: boolean): string {
+function requestReason(rootNamespace: string, minimal: boolean, checks: boolean): string {
   const bound = minimal
     ? `
     // ASP.NET Core's own messages name C# types, so they are said again without them.
@@ -572,12 +576,19 @@ function requestReason(minimal: boolean): string {
             return null;
         }
 
-        // The messages of the generated code begin so.
-        var message = exception.Message;
-        var reason = message.StartsWith("The ", global::System.StringComparison.Ordinal)
-            || message.StartsWith("A ", global::System.StringComparison.Ordinal)
-                ? message
-                : ${minimal ? "Bound(context, message)" : "null"};
+${
+  // Without services there is no generated code that reads a request.
+  checks
+    ? `        var ours = exception is global::${rootNamespace}.Requests.UnreadableRequestException;
+`
+    : `        var ours = false;
+`
+}        if (!ours && !${minimal ? "FailedToBind(context)" : "false"})
+        {
+            return null;
+        }
+
+        var reason = ours ? exception.Message : ${minimal ? "Bound(context, exception.Message)" : "null"};
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
         {
             if (inner is global::System.Text.Json.JsonException json && JsonReason(json) is { } more)
