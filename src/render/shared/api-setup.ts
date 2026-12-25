@@ -260,7 +260,7 @@ export function renderApiSetup(
   const mapped = endpoints.calls.length
     ? [
         '        var api = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(app, "");',
-        "        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(api, new GeneratedEndpoint());",
+        "        ((global::Microsoft.AspNetCore.Builder.IEndpointConventionBuilder)api).Finally(Binding);",
         "        global::Microsoft.AspNetCore.Http.EndpointFilterExtensions.AddEndpointFilter(api, Bound);",
         ...endpoints.calls.map((call) => `        ${call}(api);`),
         ...document,
@@ -396,11 +396,27 @@ ${
         return next(context);
     }
 
-    // True for a request of the API that failed before its values were bound.
+    // Marks where an endpoint of the API starts to bind, after any middleware of the host.
+    private static void Binding(global::Microsoft.AspNetCore.Builder.EndpointBuilder endpoint)
+    {
+        if (endpoint.RequestDelegate is not { } bind)
+        {
+            return;
+        }
+
+        endpoint.RequestDelegate = context =>
+        {
+            context.Items[typeof(BindingStarted)] = true;
+            return bind(context);
+        };
+    }
+
+    // True for a request of the API that failed while its values were bound.
     private static bool FailedToBind(global::Microsoft.AspNetCore.Http.HttpContext context) =>
-        global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)
-            ?.Metadata.GetMetadata<GeneratedEndpoint>() is not null
+        context.Items.ContainsKey(typeof(BindingStarted))
         && !context.Items.ContainsKey(typeof(GeneratedEndpoint));
+
+    private sealed class BindingStarted;
 
     private sealed class GeneratedEndpoint;
 
@@ -453,7 +469,8 @@ ${
             global::Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
                 logs.CreateLogger("${rootNamespace}"), exception, "The request cannot be read.");
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
-            await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 400).ExecuteAsync(context);
+            await global::Microsoft.AspNetCore.Http.Results.Problem(
+                statusCode: 400, detail: "The body cannot be read.").ExecuteAsync(context);
         }
 `
         : ""
@@ -466,8 +483,10 @@ ${
             global::Microsoft.AspNetCore.Http.ResponseExtensions.Clear(context.Response);
             ${
               endpoints.controllers
-                ? write("global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415)")
-                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: 415).ExecuteAsync(context);"
+                ? write(
+                    'global::Microsoft.AspNetCore.Http.Results.Problem(\n                statusCode: 415, detail: "The charset of the body is not known.")',
+                  )
+                : 'await global::Microsoft.AspNetCore.Http.Results.Problem(\n                    statusCode: 415, detail: "The charset of the body is not known.")\n                .ExecuteAsync(context);'
             }
         }
         catch (global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
@@ -482,15 +501,141 @@ ${
             ${
               endpoints.controllers
                 ? write(
-                    "global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)",
+                    "global::Microsoft.AspNetCore.Http.Results.Problem(\n                statusCode: exception.StatusCode, detail: Reason(context, exception))",
                   )
-                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)\n                .ExecuteAsync(context);"
+                : "await global::Microsoft.AspNetCore.Http.Results.Problem(\n                    statusCode: exception.StatusCode, detail: Reason(context, exception))\n                .ExecuteAsync(context);"
             }
         }
     }
 ${writeProblem}
+${requestReason(rootNamespace, minimal, endpoints.checks === true)}
 ${jsonProblemWriter(rootNamespace, endpoints.controllers === true)}
 }`,
     usings,
   );
+}
+
+/**
+ * The C# that says what was wrong with a request that cannot be read, in words that name nothing of
+ * the server's. Only what the generated code throws, or ASP.NET Core while it binds a request, is
+ * read: a service or middleware may throw the same exception with a message of its own.
+ */
+function requestReason(rootNamespace: string, minimal: boolean, checks: boolean): string {
+  const bound = minimal
+    ? `
+    // ASP.NET Core's own messages name C# types, so they are said again without them.
+    private static string? Bound(global::Microsoft.AspNetCore.Http.HttpContext context, string message)
+    {
+        if (message.StartsWith("Failed to read parameter", global::System.StringComparison.Ordinal))
+        {
+            return "The body cannot be read.";
+        }
+
+        var required = message.StartsWith("Required parameter", global::System.StringComparison.Ordinal);
+        if (required && message.EndsWith("from body.", global::System.StringComparison.Ordinal))
+        {
+            return "A body is required.";
+        }
+
+        // Such as: Failed to bind parameter "int id" from "abc".
+        var quoted = message.Split('"');
+        if (quoted.Length < 2
+            || !required && !message.StartsWith("Failed to bind parameter", global::System.StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var name = WireName(context, quoted[1].Substring(quoted[1].LastIndexOf(' ') + 1));
+        return required ? $"The value \\"{name}\\" is required." : $"The value \\"{name}\\" is not valid.";
+    }
+
+    // The name a value is sent by, which a header or query value need not share with its parameter.
+    private static string WireName(global::Microsoft.AspNetCore.Http.HttpContext context, string parameter)
+    {
+        foreach (var metadata in global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)?.Metadata
+            ?? global::Microsoft.AspNetCore.Http.EndpointMetadataCollection.Empty)
+        {
+            if (metadata is not global::Microsoft.AspNetCore.Http.Metadata.IParameterBindingMetadata found
+                || found.Name != parameter)
+            {
+                continue;
+            }
+
+            foreach (var attribute in found.ParameterInfo.GetCustomAttributes(true))
+            {
+                var name = attribute switch
+                {
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromHeaderMetadata header => header.Name,
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromQueryMetadata query => query.Name,
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromRouteMetadata route => route.Name,
+                    _ => null,
+                };
+                if (name is not null)
+                {
+                    return name;
+                }
+            }
+        }
+
+        return parameter;
+    }
+`
+    : "";
+  return `
+    private static string? Reason(
+        global::Microsoft.AspNetCore.Http.HttpContext context,
+        global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+    {
+        // A refused request, such as one from another site, is told no more.
+        if (exception.StatusCode is not (400 or 413 or 415))
+        {
+            return null;
+        }
+
+${
+  // Without services there is no generated code that reads a request.
+  checks
+    ? `        var ours = exception is global::${rootNamespace}.Requests.UnreadableRequestException;
+`
+    : `        var ours = false;
+`
+}        if (!ours && !${minimal ? "FailedToBind(context)" : "false"})
+        {
+            return null;
+        }
+
+        var reason = ours ? exception.Message : ${minimal ? "Bound(context, exception.Message)" : "null"};
+        if (!ours && reason is null)
+        {
+            return null;
+        }
+
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is global::System.Text.Json.JsonException json && JsonReason(json) is { } more)
+            {
+                return reason is null ? more : $"{reason} {more}";
+            }
+        }
+
+        return reason;
+    }
+
+    // Where the JSON went wrong. The exception's own message can name C# types.
+    private static string? JsonReason(global::System.Text.Json.JsonException exception)
+    {
+        var at = exception.Path is { } path && path != "$" ? path : null;
+        var missing = exception.Message.IndexOf("missing required properties", global::System.StringComparison.Ordinal);
+        var colon = missing < 0 ? -1 : exception.Message.IndexOf(':', missing);
+        if (colon >= 0)
+        {
+            var names = exception.Message.Substring(colon + 1).Trim().TrimEnd('.');
+            var end = names.IndexOf(". Path:", global::System.StringComparison.Ordinal);
+            names = end < 0 ? names : names.Substring(0, end);
+            return at is null ? $"Required properties are missing: {names}." : $"Required properties are missing at {at}: {names}.";
+        }
+
+        return at is null ? null : $"The value at {at} cannot be read.";
+    }
+${bound}`;
 }

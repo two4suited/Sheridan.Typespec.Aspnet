@@ -28,6 +28,33 @@ internal sealed class RequestInvalidException(string name, string[] messages) : 
     public string[] Messages { get; } = messages;
 }
 
+/// <summary>
+/// A request the generated code cannot read. Its message names nothing of the server's, so it is
+/// sent to the client, which the message of no other exception is.
+/// </summary>
+internal sealed class UnreadableRequestException : BadHttpRequestException
+{
+    public UnreadableRequestException(string message)
+        : base(message)
+    {
+    }
+
+    public UnreadableRequestException(string message, int statusCode)
+        : base(message, statusCode)
+    {
+    }
+
+    public UnreadableRequestException(string message, Exception inner)
+        : base(message, inner)
+    {
+    }
+
+    public UnreadableRequestException(string message, int statusCode, Exception inner)
+        : base(message, statusCode, inner)
+    {
+    }
+}
+
 /// <summary>Reads values of a request. What cannot be read is answered with 400.</summary>
 internal static class Parameters
 {
@@ -88,7 +115,7 @@ internal static class Parameters
         var parts = Split(text, false);
         if (parts.Length % 2 != 0)
         {
-            throw new BadHttpRequestException("A record or model must be written as pairs of a name and a value.");
+            throw new UnreadableRequestException("A record or model must be written as pairs of a name and a value.");
         }
 
         var pairs = new Dictionary<string, string>();
@@ -116,7 +143,7 @@ internal static class Parameters
                     continue;
                 }
 
-                throw new BadHttpRequestException("A record or model must be written as names and values.");
+                throw new UnreadableRequestException("A record or model must be written as names and values.");
             }
 
             Add(pairs, entry[..at], entry[(at + 1)..]);
@@ -141,7 +168,7 @@ internal static class Parameters
 
             Add(pairs, name, values.Count == 1
                 ? values[0] ?? ""
-                : throw new BadHttpRequestException($"The value \\"{name}\\" must be sent once."));
+                : throw new UnreadableRequestException($"The value \\"{name}\\" must be sent once."));
         }
 
         return pairs;
@@ -151,7 +178,7 @@ internal static class Parameters
     {
         if (!pairs.TryAdd(name, value))
         {
-            throw new BadHttpRequestException($"The value \\"{name}\\" is sent twice.");
+            throw new UnreadableRequestException($"The value \\"{name}\\" is sent twice.");
         }
     }
 
@@ -241,12 +268,12 @@ internal static class Parameters
                 && value.Contains(',')
                 && string.Equals(sent.Trim(), name, StringComparison.OrdinalIgnoreCase));
         return listed
-            ? throw new BadHttpRequestException($"The value \\"{name}\\" is not valid.")
+            ? throw new UnreadableRequestException($"The value \\"{name}\\" is not valid.")
             : request.Cookies[name];
     }
 
     public static string Required(string? text, string name) =>
-        text ?? throw new BadHttpRequestException($"The value \\"{name}\\" is required.");
+        text ?? throw new UnreadableRequestException($"The value \\"{name}\\" is required.");
 
     /// <summary>The body as text, or null when none was sent and none is required.</summary>
     public static async Task<string> Text(HttpRequest request, bool optional, CancellationToken cancellationToken)
@@ -289,10 +316,10 @@ internal static class Parameters
         catch (Exception error) when (error is JsonException or FormatException
             or InvalidOperationException or ArgumentException or NotSupportedException or OverflowException)
         {
-            throw new BadHttpRequestException($"The value \\"{name}\\" is not valid.", error);
+            throw new UnreadableRequestException($"The value \\"{name}\\" is not valid.", error);
         }
 
-        throw new BadHttpRequestException($"The value \\"{name}\\" is not valid.");
+        throw new UnreadableRequestException($"The value \\"{name}\\" is not valid.");
     }
 
     private static JsonSerializerOptions Create(JsonConverter? converter)

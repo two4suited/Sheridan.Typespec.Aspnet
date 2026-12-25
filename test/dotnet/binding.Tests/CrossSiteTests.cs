@@ -228,6 +228,8 @@ public class CrossSiteTests
         using var problem = JsonDocument.Parse(answer.Body);
         Assert.Equal(403, problem.RootElement.GetProperty("status").GetInt32());
         Assert.Equal("Forbidden", problem.RootElement.GetProperty("title").GetString());
+        // A refused request is told no more.
+        Assert.False(problem.RootElement.TryGetProperty("detail", out _));
     }
 
     [Theory]

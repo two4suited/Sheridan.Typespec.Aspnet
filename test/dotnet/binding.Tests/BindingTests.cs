@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -20,6 +21,9 @@ namespace Binding.Tests;
 public sealed class Calls
 {
     public string? Last { get; set; }
+
+    /// <summary>What the next call throws, in place of saying it is not implemented.</summary>
+    public Exception? Failure { get; set; }
 }
 
 /// <summary>A service that records what each method is given, and implements nothing.</summary>
@@ -34,7 +38,9 @@ public class Recorder : DispatchProxy
             .SkipLast(1)
             .ToDictionary(pair => pair.First.Name!, pair => pair.Second);
         Calls.Last = JsonSerializer.Serialize(given);
-        throw new NotImplementedException();
+        var failure = Calls.Failure;
+        Calls.Failure = null;
+        throw failure ?? new NotImplementedException();
     }
 }
 
@@ -56,6 +62,10 @@ public sealed class Server : IAsyncLifetime
         builder.Services.AddSingleton(echo);
         app = builder.Build();
         app.UseBindingApi();
+        app.Use((context, next) => context.Request.Headers.TryGetValue("x-throw", out var message)
+            ? throw new BadHttpRequestException(
+                message.ToString(), new JsonException("missing required properties: 'token'."))
+            : next(context));
         app.MapBindingApi();
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>()
@@ -239,6 +249,67 @@ public class BindingTests(Server server) : IClassFixture<Server>
         await Receives(Request("GET", "/echo/unseen"), "{\"input\":null}");
         // Nor is its content type asked for.
         await Receives(Request("GET", "/echo/unseen-typed"), "{\"input\":null}");
+    }
+
+    // What was wrong is said without the types of the server, and by the names on the wire.
+    [Theory]
+    [InlineData("/echo/query", null, "The value \"text\" is required.")]
+    [InlineData("/echo/query?text=a&count=x", null, "The value \"count\" is not valid.")]
+    [InlineData("/echo/query?text=a&page-size=x", null, "The value \"page-size\" is not valid.")]
+    [InlineData("/echo/defaults", "maybe", "The value \"x-deep\" is not valid.")]
+    public async Task SaysWhatWasWrongWithARequestItCannotRead(string path, string? deep, string detail)
+    {
+        var request = deep is null ? Request("GET", path) : Request("GET", path, headers: ("x-deep", deep));
+
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(detail, problem.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Theory]
+    [InlineData("/echo/body", "{}", "The body cannot be read. Required properties are missing: 'name'.")]
+    [InlineData("/echo/body", "{", "The body cannot be read.")]
+    [InlineData("/echo/body", "{\"name\":5}", "The body cannot be read. The value at $.name cannot be read.")]
+    public async Task SaysWhereABodyWentWrong(string path, string body, string detail)
+    {
+        using var response = await server.Client.SendAsync(Request("POST", path, body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(detail, await Detail(response));
+    }
+
+    // The message of an exception of the service may hold anything, however it begins.
+    [Fact]
+    public async Task SendsNoMessageOfAServiceThatThrowsTheSameException()
+    {
+        server.Calls.Failure = new BadHttpRequestException(
+            "The password is hunter2.", new JsonException("missing required properties: 'token'."));
+
+        using var response = await server.Client.SendAsync(Request("GET", "/echo/query?text=a"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await Detail(response));
+    }
+
+    // Nor that of a middleware of the host, which runs before the request is bound.
+    [Theory]
+    [InlineData("Failed to bind parameter \"internal-secret\" x")]
+    [InlineData("The password is hunter2.")]
+    public async Task SendsNoMessageOfAMiddlewareThatThrowsTheSameException(string message)
+    {
+        using var response = await server.Client.SendAsync(
+            Request("GET", "/echo/query?text=a", headers: ("x-throw", message)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await Detail(response));
+    }
+
+    private static async Task<string?> Detail(HttpResponseMessage response)
+    {
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return problem.RootElement.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
     }
 
     private async Task Refuses(HttpRequestMessage request)

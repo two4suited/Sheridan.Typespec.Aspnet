@@ -506,7 +506,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
                 && exception.Message.StartsWith("Unexpected end of", StringComparison.Ordinal)
                 && !request.HttpContext.RequestAborted.IsCancellationRequested))
         {
-            throw new BadHttpRequestException("The form cannot be read.", 400, exception);
+            throw new UnreadableRequestException("The form cannot be read.", 400, exception);
         }
 
         if (form.Count == 0)
@@ -550,7 +550,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
         }
         catch (JsonException exception)
         {
-            throw new BadHttpRequestException("A form value is not the JSON expected.", 400, exception);
+            throw new UnreadableRequestException("A form value is not the JSON expected.", 400, exception);
         }
     }
 
@@ -563,7 +563,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
         {
             if (buffer.Length + read > MaxXmlBytes)
             {
-                throw new BadHttpRequestException("The XML is too large.", 413);
+                throw new UnreadableRequestException("The XML is too large.", 413);
             }
 
             buffer.Write(chunk, 0, read);
@@ -599,7 +599,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
                 {
                     if (depth.NodeType == XmlNodeType.Element && depth.Depth > MaxDepth)
                     {
-                        throw new BadHttpRequestException("The XML is nested too deeply.", 400);
+                        throw new UnreadableRequestException("The XML is nested too deeply.", 400);
                     }
                 }
             }
@@ -609,7 +609,7 @@ ${controllers ? actionFilter([...shapes.keys()]) : endpointConvention}
         }
         catch (XmlException exception)
         {
-            throw new BadHttpRequestException("The XML cannot be read.", 400, exception);
+            throw new UnreadableRequestException("The XML cannot be read.", 400, exception);
         }
 
         return Element(document.Root!, shape);

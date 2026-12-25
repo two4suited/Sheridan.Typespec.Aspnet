@@ -151,7 +151,7 @@ export function readFile(
   const file = `new global::${rootNamespace}.FileContent(${request}.Body) { ContentType = ${request}.ContentType }`;
   // ASP.NET Core refuses another type, but takes a request that names none.
   const made = typed
-    ? `${request}.ContentType is null ? throw new ${http}.BadHttpRequestException("The request names no content type.", 415) : ${file}`
+    ? `${request}.ContentType is null ? throw new global::${rootNamespace}.Requests.UnreadableRequestException("The request names no content type.", 415) : ${file}`
     : file;
   if (!optional) return made;
   // A request with no body has no file. One sent in chunks has a body of a length not yet known.
