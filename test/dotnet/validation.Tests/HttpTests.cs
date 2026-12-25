@@ -317,8 +317,10 @@ public class HttpTests(Server server) : IClassFixture<Server>
         return Accepts(Post("/nested", $$"""{"deep":{{json}}}"""));
     }
 
-    private const string Malformed =
-        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400}""";
+    private static string Malformed(string detail) =>
+        $$"""{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"{{JsonEncodedText.Encode(detail)}}"}""";
+
+    private const string Unreadable = "The body cannot be read.";
 
     private const string Unsupported =
         """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.16","title":"Unsupported Media Type","status":415}""";
@@ -329,18 +331,18 @@ public class HttpTests(Server server) : IClassFixture<Server>
 
     public static TheoryData<string, string, string?, string?, int, string> BadRequests => new()
     {
-        { "POST", "/things", "{}", "application/json", 400, Malformed },
-        { "POST", "/things", """{"required":5}""", "application/json", 400, Malformed },
-        { "POST", "/things", "{", "application/json", 400, Malformed },
-        { "POST", "/things", "null", "application/json", 400, Malformed },
-        { "POST", "/things", "", "application/json", 400, Malformed },
-        { "POST", "/things", "", null, 400, Malformed },
+        { "POST", "/things", "{}", "application/json", 400, Malformed($"{Unreadable} Required properties are missing: 'required'.") },
+        { "POST", "/things", """{"required":5}""", "application/json", 400, Malformed($"{Unreadable} The value at $.required cannot be read.") },
+        { "POST", "/things", "{", "application/json", 400, Malformed(Unreadable) },
+        { "POST", "/things", "null", "application/json", 400, Malformed("A body is required.") },
+        { "POST", "/things", "", "application/json", 400, Malformed("A body is required.") },
+        { "POST", "/things", "", null, 400, Malformed("A body is required.") },
         { "POST", "/things", "{}", null, 415, Unsupported },
         { "POST", "/things", "{}", "text/plain", 415, Unsupported },
-        { "POST", "/pets", "{}", "application/json", 400, Malformed },
-        { "POST", "/pets", """{"kind":"dog"}""", "application/json", 400, Malformed },
-        { "GET", "/search/ab", null, null, 400, Malformed },
-        { "GET", "/search/a?rate=x", null, null, 400, Malformed },
+        { "POST", "/pets", "{}", "application/json", 400, Malformed(Unreadable) },
+        { "POST", "/pets", """{"kind":"dog"}""", "application/json", 400, Malformed(Unreadable) },
+        { "GET", "/search/ab", null, null, 400, Malformed("The value \"rate\" is required.") },
+        { "GET", "/search/a?rate=x", null, null, 400, Malformed("The value \"rate\" is not valid.") },
         {
             "POST", "/list", """[{"letter":"a"},{"letter":"ab"}]""", "application/json", 400,
             Errors("""{"levels[1].Letter":["The Letter field has the wrong length."]}""")

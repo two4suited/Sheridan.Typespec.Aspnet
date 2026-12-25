@@ -630,7 +630,8 @@ internal class WireBodyBinder(IOptions<global::Microsoft.AspNetCore.Http.Json.Js
         {
             if (!request.HasJsonContentType())
             {
-                throw new UnreadableRequestException("A JSON body is expected.", 415);
+                // Without a detail, as the Minimal API style refuses a media type.
+                throw new BadHttpRequestException("A JSON body is expected.", 415);
             }
 
             try
