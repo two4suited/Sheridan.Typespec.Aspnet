@@ -260,7 +260,7 @@ export function renderApiSetup(
   const mapped = endpoints.calls.length
     ? [
         '        var api = global::Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGroup(app, "");',
-        "        global::Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions.WithMetadata(api, new GeneratedEndpoint());",
+        "        ((global::Microsoft.AspNetCore.Builder.IEndpointConventionBuilder)api).Finally(Binding);",
         "        global::Microsoft.AspNetCore.Http.EndpointFilterExtensions.AddEndpointFilter(api, Bound);",
         ...endpoints.calls.map((call) => `        ${call}(api);`),
         ...document,
@@ -396,11 +396,27 @@ ${
         return next(context);
     }
 
-    // True for a request of the API that failed before its values were bound.
+    // Marks where an endpoint of the API starts to bind, after any middleware of the host.
+    private static void Binding(global::Microsoft.AspNetCore.Builder.EndpointBuilder endpoint)
+    {
+        if (endpoint.RequestDelegate is not { } bind)
+        {
+            return;
+        }
+
+        endpoint.RequestDelegate = context =>
+        {
+            context.Items[typeof(BindingStarted)] = true;
+            return bind(context);
+        };
+    }
+
+    // True for a request of the API that failed while its values were bound.
     private static bool FailedToBind(global::Microsoft.AspNetCore.Http.HttpContext context) =>
-        global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)
-            ?.Metadata.GetMetadata<GeneratedEndpoint>() is not null
+        context.Items.ContainsKey(typeof(BindingStarted))
         && !context.Items.ContainsKey(typeof(GeneratedEndpoint));
+
+    private sealed class BindingStarted;
 
     private sealed class GeneratedEndpoint;
 
@@ -589,6 +605,11 @@ ${
         }
 
         var reason = ours ? exception.Message : ${minimal ? "Bound(context, exception.Message)" : "null"};
+        if (!ours && reason is null)
+        {
+            return null;
+        }
+
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
         {
             if (inner is global::System.Text.Json.JsonException json && JsonReason(json) is { } more)

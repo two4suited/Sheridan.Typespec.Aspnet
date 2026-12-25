@@ -62,6 +62,10 @@ public sealed class Server : IAsyncLifetime
         builder.Services.AddSingleton(echo);
         app = builder.Build();
         app.UseBindingApi();
+        app.Use((context, next) => context.Request.Headers.TryGetValue("x-throw", out var message)
+            ? throw new BadHttpRequestException(
+                message.ToString(), new JsonException("missing required properties: 'token'."))
+            : next(context));
         app.MapBindingApi();
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>()
@@ -284,6 +288,19 @@ public class BindingTests(Server server) : IClassFixture<Server>
             "The password is hunter2.", new JsonException("missing required properties: 'token'."));
 
         using var response = await server.Client.SendAsync(Request("GET", "/echo/query?text=a"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(await Detail(response));
+    }
+
+    // Nor that of a middleware of the host, which runs before the request is bound.
+    [Theory]
+    [InlineData("Failed to bind parameter \"internal-secret\" x")]
+    [InlineData("The password is hunter2.")]
+    public async Task SendsNoMessageOfAMiddlewareThatThrowsTheSameException(string message)
+    {
+        using var response = await server.Client.SendAsync(
+            Request("GET", "/echo/query?text=a", headers: ("x-throw", message)));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Null(await Detail(response));
