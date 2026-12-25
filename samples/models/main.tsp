@@ -224,6 +224,32 @@ model Kennel {
   pets?: Pet[];
 }
 
+// Secrets, which `ToString()` does not print, and defaults that C# has no literal for.
+@secret
+scalar Password extends string;
+
+model Account {
+  user: string;
+  @secret password: string;
+  recovery?: Password;
+  @secret pin?: int32;
+  roles?: string[] = #["reader"];
+  since?: plainDate = plainDate.fromISO("2024-01-01");
+  at?: plainTime = plainTime.fromISO("10:11:12");
+  made?: utcDateTime = utcDateTime.fromISO("2024-01-01T00:00:00Z");
+  wait?: duration = duration.fromISO("PT1H");
+}
+
+model SignInForm {
+  user: HttpPart<string>;
+  @secret password: HttpPart<string>;
+}
+
+model Admin extends Account {
+  @secret key?: string;
+  level?: int32;
+}
+
 @route("/widgets")
 interface Widgets {
   @route("/pets") @patch patchPet(@body patch: MergePatchUpdate<Pet>): void;
@@ -250,4 +276,13 @@ interface Widgets {
   @route("/sparse") @get sparse(): (Widget | null)[];
   @route("/sparse-map") @get sparseMap(): Record<string | null>;
   @post create(@body widget: Widget): void;
+  @route("/accounts") @post account(@body account: Account): Account;
+  @route("/admins") @get admin(): Admin;
+  @route("/sign-ins") @post signIn(
+    @header contentType: "multipart/form-data",
+    @multipartBody body: SignInForm,
+  ): {
+    @header @secret token: string;
+    @body user: string;
+  };
 }

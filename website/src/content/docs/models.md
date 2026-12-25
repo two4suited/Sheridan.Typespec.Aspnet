@@ -101,6 +101,8 @@ if (patch.Name.IsSet)
 |---|---|
 | A required property | A `required` property: reading JSON without it fails |
 | An optional property | A nullable property, left out of JSON when empty, or its default value |
+| A default value | The initial value of the property: text, numbers, booleans, `null`, enum members, lists of these, and dates, times and durations written with `fromISO`. Others are [reported](/diagnostics/). A merge-patch body applies none |
+| `@secret` on a property or its scalar | `ToString()` of the model, of the parts of a multipart body and of a result with a secret header prints `***` for the value, so that logging the model does not log it, and the served document shows a secret text with `format: password`. It hides nothing else: JSON holds the value |
 | `Page<Widget>` | A record named `PageWidget` |
 | A model written inline | A record named from where it is used |
 | `extends` | Record inheritance |

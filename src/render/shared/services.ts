@@ -1,4 +1,5 @@
 import type { Program, Type } from "@typespec/compiler";
+import { printMembers } from "./print-members.js";
 import { reportDiagnostic } from "../../lib.js";
 import type { ApiModel, BodyEncodingModel, BodyModel, TypeRef } from "../../model/types.js";
 import type { Names } from "../../naming/names.js";
@@ -24,7 +25,7 @@ export interface TypedMember {
 export interface ResultCase {
   found: CaseName;
   /** In the order of the record's parameters. */
-  members: (TypedMember & { optional?: boolean; doc?: string })[];
+  members: (TypedMember & { optional?: boolean; doc?: string; secret?: boolean })[];
 }
 
 /** What a stub needs to implement an interface. */
@@ -146,7 +147,13 @@ export function renderServices(
     return operation.cases.map((found) => {
       const target = operation.operation.source;
       const { status } = found.response;
-      const members: { type: string; name: string; optional?: boolean; doc?: string }[] = [];
+      const members: {
+        type: string;
+        name: string;
+        optional?: boolean;
+        doc?: string;
+        secret?: boolean;
+      }[] = [];
       // A range or default response leaves the status to the service.
       if (typeof status !== "number") members.push({ type: "int", name: "StatusCode" });
       if (found.content.body) {
@@ -163,6 +170,7 @@ export function renderServices(
           name: found.headers[index],
           optional: header.optional,
           doc: header.doc,
+          secret: header.secret,
         });
       });
       // Optional values come last, so that they can be left out.
@@ -184,7 +192,17 @@ export function renderServices(
       return [
         ...docComment(found.response.doc, "    "),
         ...paramComments(members),
-        `    public sealed record ${found.name}${list ? `(${list})` : ""};`,
+        // A record prints every value, so one with a secret says itself what it prints.
+        ...(members.some(({ secret }) => secret)
+          ? [
+              `    public sealed record ${found.name}(${list})`,
+              "    {",
+              ...printMembers(members, false, false).map((line) =>
+                line.startsWith("#") || !line ? line : `    ${line}`,
+              ),
+              "    }",
+            ]
+          : [`    public sealed record ${found.name}${list ? `(${list})` : ""};`]),
       ].join("\n");
     });
     const lines = [

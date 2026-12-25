@@ -365,4 +365,41 @@ public class ModelTests
         Assert.Equal("{\"kind\":\"narrow\",\"note\":\"m\"}", JsonSerializer.Serialize(value, Options));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Narrowest>("{}", Options));
     }
+
+    [Fact]
+    public void PrintsNoSecretOfARecordOrOfOneDerivedFromIt()
+    {
+        var admin = new Admin { User = "u", Password = "hunter2", Recovery = "again", Key = "k3y" };
+
+        var printed = admin.ToString();
+
+        Assert.DoesNotContain("hunter2", printed);
+        Assert.DoesNotContain("again", printed);
+        Assert.DoesNotContain("k3y", printed);
+        Assert.StartsWith("Admin { User = u, Password = ***, Recovery = ***, Pin = , Roles = ", printed);
+        Assert.Contains("Key = ***", printed);
+    }
+
+    [Fact]
+    public void GivesAMissingPropertyItsDefault()
+    {
+        var account = JsonSerializer.Deserialize<Account>(
+            """{"user":"u","password":"p"}""", JsonSerializerOptions.Web)!;
+
+        Assert.Equal(["reader"], account.Roles);
+        Assert.Equal(new DateOnly(2024, 1, 1), account.Since);
+        Assert.Equal(new TimeOnly(10, 11, 12), account.At);
+        Assert.Equal(new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero), account.Made);
+        Assert.Equal(TimeSpan.FromHours(1), account.Wait);
+    }
+
+    [Fact]
+    public void PrintsNoSecretOfThePartsOfABody()
+    {
+        var printed = new WidgetsSignInParts { User = "u", Password = "hunter2" }.ToString();
+
+        Assert.Equal("WidgetsSignInParts { User = u, Password = *** }", printed);
+        Assert.Equal(
+            "Ok { Body = u, Token = *** }", new WidgetsSignInResult.Ok("u", "t0ken").ToString());
+    }
 }

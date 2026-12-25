@@ -43,8 +43,10 @@ import {
   documentation,
   encodingOf,
   heldConstraints,
+  holdsSecret,
   isBuiltin,
   isExcluded,
+  isSecretType,
   namespacePath,
   scalarOf,
   typeEncoding,
@@ -347,6 +349,7 @@ function headerParameter(
     ...withEncoding(program, property),
     ...headerEncoding(program, property),
     ...exampleOf(program, property),
+    ...(holdsSecret(program, property) && { secret: true as const }),
     name: property.name,
     wireName,
     in: "header",
@@ -614,6 +617,8 @@ function collectBody(
           const held = value ? heldConstraints(program, value.type) : [];
           return {
             name: part.name,
+            ...(((part.partKind === "model" && holdsSecret(program, part.property)) ||
+              (value && isSecretType(program, value.type))) && { secret: true as const }),
             body: collectBody(program, collector, part.body, partUsage, inside),
             ...(constraints && { constraints }),
             ...(held.length && { heldConstraints: held }),
