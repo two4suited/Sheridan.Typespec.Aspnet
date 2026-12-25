@@ -482,15 +482,128 @@ ${
             ${
               endpoints.controllers
                 ? write(
-                    "global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)",
+                    "global::Microsoft.AspNetCore.Http.Results.Problem(\n                statusCode: exception.StatusCode, detail: Reason(context, exception))",
                   )
-                : "await global::Microsoft.AspNetCore.Http.Results.Problem(statusCode: exception.StatusCode)\n                .ExecuteAsync(context);"
+                : "await global::Microsoft.AspNetCore.Http.Results.Problem(\n                    statusCode: exception.StatusCode, detail: Reason(context, exception))\n                .ExecuteAsync(context);"
             }
         }
     }
 ${writeProblem}
+${requestReason(minimal)}
 ${jsonProblemWriter(rootNamespace, endpoints.controllers === true)}
 }`,
     usings,
   );
+}
+
+/**
+ * The C# that says what was wrong with a request that cannot be read, in words that name nothing of
+ * the server's: the messages of the generated code, and of a JSON error only where it was.
+ */
+function requestReason(minimal: boolean): string {
+  const bound = minimal
+    ? `
+    // ASP.NET Core's own messages name C# types, so they are said again without them.
+    private static string? Bound(global::Microsoft.AspNetCore.Http.HttpContext context, string message)
+    {
+        if (message.StartsWith("Failed to read parameter", global::System.StringComparison.Ordinal))
+        {
+            return "The body cannot be read.";
+        }
+
+        var required = message.StartsWith("Required parameter", global::System.StringComparison.Ordinal);
+        if (required && message.EndsWith("from body.", global::System.StringComparison.Ordinal))
+        {
+            return "A body is required.";
+        }
+
+        // Such as: Failed to bind parameter "int id" from "abc".
+        var quoted = message.Split('"');
+        if (quoted.Length < 2
+            || !required && !message.StartsWith("Failed to bind parameter", global::System.StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var name = WireName(context, quoted[1].Substring(quoted[1].LastIndexOf(' ') + 1));
+        return required ? $"The value \\"{name}\\" is required." : $"The value \\"{name}\\" is not valid.";
+    }
+
+    // The name a value is sent by, which a header or query value need not share with its parameter.
+    private static string WireName(global::Microsoft.AspNetCore.Http.HttpContext context, string parameter)
+    {
+        foreach (var metadata in global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context)?.Metadata
+            ?? global::Microsoft.AspNetCore.Http.EndpointMetadataCollection.Empty)
+        {
+            if (metadata is not global::Microsoft.AspNetCore.Http.Metadata.IParameterBindingMetadata found
+                || found.Name != parameter)
+            {
+                continue;
+            }
+
+            foreach (var attribute in found.ParameterInfo.GetCustomAttributes(true))
+            {
+                var name = attribute switch
+                {
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromHeaderMetadata header => header.Name,
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromQueryMetadata query => query.Name,
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromRouteMetadata route => route.Name,
+                    _ => null,
+                };
+                if (name is not null)
+                {
+                    return name;
+                }
+            }
+        }
+
+        return parameter;
+    }
+`
+    : "";
+  return `
+    private static string? Reason(
+        global::Microsoft.AspNetCore.Http.HttpContext context,
+        global::Microsoft.AspNetCore.Http.BadHttpRequestException exception)
+    {
+        // A refused request, such as one from another site, is told no more.
+        if (exception.StatusCode is not (400 or 413 or 415))
+        {
+            return null;
+        }
+
+        // The messages of the generated code begin so.
+        var message = exception.Message;
+        var reason = message.StartsWith("The ", global::System.StringComparison.Ordinal)
+            || message.StartsWith("A ", global::System.StringComparison.Ordinal)
+                ? message
+                : ${minimal ? "Bound(context, message)" : "null"};
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is global::System.Text.Json.JsonException json && JsonReason(json) is { } more)
+            {
+                return reason is null ? more : $"{reason} {more}";
+            }
+        }
+
+        return reason;
+    }
+
+    // Where the JSON went wrong. The exception's own message can name C# types.
+    private static string? JsonReason(global::System.Text.Json.JsonException exception)
+    {
+        var at = exception.Path is { } path && path != "$" ? path : null;
+        var missing = exception.Message.IndexOf("missing required properties", global::System.StringComparison.Ordinal);
+        var colon = missing < 0 ? -1 : exception.Message.IndexOf(':', missing);
+        if (colon >= 0)
+        {
+            var names = exception.Message.Substring(colon + 1).Trim().TrimEnd('.');
+            var end = names.IndexOf(". Path:", global::System.StringComparison.Ordinal);
+            names = end < 0 ? names : names.Substring(0, end);
+            return at is null ? $"Required properties are missing: {names}." : $"Required properties are missing at {at}: {names}.";
+        }
+
+        return at is null ? null : $"The value at {at} cannot be read.";
+    }
+${bound}`;
 }

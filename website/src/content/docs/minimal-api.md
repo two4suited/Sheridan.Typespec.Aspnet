@@ -216,6 +216,8 @@ More than six types are nested in `Results<>`. A body that declares several cont
 
 These also apply to endpoints you add to the host.
 
+A `400`, `413` or `415` for a request that cannot be read says in `detail` what was wrong, where that can be said without naming your C# types, such as `The value "n" is not valid.` or `The body cannot be read. Required properties are missing at $[1]: 'desc'.` ([ADR 0198](/decisions/0198-say-why-a-request-cannot-be-read/)). The exception is logged at `Debug` under the category of your root namespace, such as `"Logging": { "LogLevel": { "Widgets": "Debug" } }`. To send no detail, clear it in `CustomizeProblemDetails` of `ProblemDetailsOptions`.
+
 For a request that reached a generated endpoint or action, a problem is sent as `application/problem+json` whatever the `Accept` header says, also where it excludes JSON, as `text/plain` or a browser's `text/html` do ([ADR 0138](/decisions/0138-send-problems-as-json-whatever-accept-says/)). This covers binding and validation errors, `401`, `403`, `501` and unhandled errors, whichever code raised them, your middleware and service included. In the `controllers` style, your output formatters, such as XML, do not change these problems. `CustomizeProblemDetails` of `ProblemDetailsOptions` applies to them, and an `IProblemDetailsWriter` you register still writes what it would have written before MVC's and this server's. In development, ASP.NET Core's developer page answers a request that accepts `text/html` with a page showing an unhandled exception.
 
 Elsewhere, ASP.NET Core answers as it otherwise would: a problem where `Accept` allows JSON, and else plain text or no body. This is so for:

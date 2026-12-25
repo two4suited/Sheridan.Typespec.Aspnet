@@ -241,6 +241,23 @@ public class BindingTests(Server server) : IClassFixture<Server>
         await Receives(Request("GET", "/echo/unseen-typed"), "{\"input\":null}");
     }
 
+    // What was wrong is said without the types of the server, and by the names on the wire.
+    [Theory]
+    [InlineData("/echo/query", null, "The value \"text\" is required.")]
+    [InlineData("/echo/query?text=a&count=x", null, "The value \"count\" is not valid.")]
+    [InlineData("/echo/query?text=a&page-size=x", null, "The value \"page-size\" is not valid.")]
+    [InlineData("/echo/defaults", "maybe", "The value \"x-deep\" is not valid.")]
+    public async Task SaysWhatWasWrongWithARequestItCannotRead(string path, string? deep, string detail)
+    {
+        var request = deep is null ? Request("GET", path) : Request("GET", path, headers: ("x-deep", deep));
+
+        using var response = await server.Client.SendAsync(request);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(detail, problem.RootElement.GetProperty("detail").GetString());
+    }
+
     private async Task Refuses(HttpRequestMessage request)
     {
         var (status, received) = await Send(request);

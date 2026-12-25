@@ -201,3 +201,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0195](0195-say-what-the-spec-says-of-the-api-in-the-served-document.md) | Say what the spec says of the API in the served document | accepted |
 | [0196](0196-read-multipart-forms-in-the-action-not-in-mvc.md) | Keep MVC from reading multipart forms | accepted |
 | [0197](0197-keep-secrets-out-of-what-a-record-prints.md) | Keep secrets out of what a record prints | accepted |
+| [0198](0198-say-why-a-request-cannot-be-read.md) | Say why a request cannot be read | accepted |
