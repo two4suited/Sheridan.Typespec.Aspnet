@@ -93,6 +93,8 @@ export function renderApiSetup(
   endpoints: {
     calls: string[];
     selector: boolean;
+    /** True when the code is written for Native AOT. */
+    aot?: boolean;
     /** True when the generated controllers are to be mapped. */
     controllers?: boolean;
     /** True when handlers or actions check values themselves. */
@@ -386,7 +388,18 @@ ${
         global::Microsoft.AspNetCore.Http.EndpointFilterInvocationContext context,
         global::Microsoft.AspNetCore.Http.EndpointFilterDelegate next)
     {
-        context.HttpContext.Items[typeof(GeneratedEndpoint)] = true;
+${
+          endpoints.aot
+            ? `        // The request delegate generator of Native AOT does not throw for an optional value it
+        // cannot read: it sets the status and runs the filters.
+        if (context.HttpContext.Response.StatusCode == 400)
+        {
+            throw Unbound(context);
+        }
+
+`
+            : ""
+        }        context.HttpContext.Items[typeof(GeneratedEndpoint)] = true;
         var pages = context.HttpContext.Features.Get<global::Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>();
         if (pages is not null)
         {
@@ -396,7 +409,48 @@ ${
         return next(context);
     }
 
-    // Marks where an endpoint of the API starts to bind, after any middleware of the host.
+${
+  endpoints.aot
+    ? `    // Says which value was not read, in the words ASP.NET Core uses when it throws.
+    private static global::Microsoft.AspNetCore.Http.BadHttpRequestException Unbound(
+        global::Microsoft.AspNetCore.Http.EndpointFilterInvocationContext context)
+    {
+        var request = context.HttpContext.Request;
+        foreach (var metadata in global::Microsoft.AspNetCore.Http.EndpointHttpContextExtensions.GetEndpoint(context.HttpContext)?.Metadata
+            ?? global::Microsoft.AspNetCore.Http.EndpointMetadataCollection.Empty)
+        {
+            if (metadata is not global::Microsoft.AspNetCore.Http.Metadata.IParameterBindingMetadata found
+                || !found.HasTryParse
+                || !found.IsOptional
+                || context.Arguments[found.ParameterInfo.Position] is not null)
+            {
+                continue;
+            }
+
+            foreach (var attribute in found.ParameterInfo.GetCustomAttributes(true))
+            {
+                var sent = attribute switch
+                {
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromHeaderMetadata header =>
+                        request.Headers[header.Name ?? found.Name].ToString(),
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromQueryMetadata query =>
+                        request.Query[query.Name ?? found.Name].ToString(),
+                    _ => null,
+                };
+                if (!string.IsNullOrEmpty(sent))
+                {
+                    return new global::Microsoft.AspNetCore.Http.BadHttpRequestException(
+                        $"Failed to bind parameter \\"{found.Name}\\" from the request.");
+                }
+            }
+        }
+
+        return new global::Microsoft.AspNetCore.Http.BadHttpRequestException("The request cannot be read.");
+    }
+
+`
+    : ""
+}    // Marks where an endpoint of the API starts to bind, after any middleware of the host.
     private static void Binding(global::Microsoft.AspNetCore.Builder.EndpointBuilder endpoint)
     {
         if (endpoint.RequestDelegate is not { } bind)

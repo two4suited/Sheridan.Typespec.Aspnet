@@ -42,6 +42,14 @@ describe("aot", () => {
     expect(await host("Demo.Api/Demo.Api.csproj")).not.toContain("PublishAot");
   });
 
+  it("answers a value the request delegate generator does not throw for", async () => {
+    const native = await compile({ aot: true });
+    expect(getFile(native.outputs, "DemoApiExtensions.cs")).toContain("throw Unbound(context);");
+
+    const plain = await compile({});
+    expect(getFile(plain.outputs, "DemoApiExtensions.cs")).not.toContain("Unbound");
+  });
+
   it("names every type that is read or written as JSON in a context", async () => {
     const { outputs } = await compile({ aot: true });
 

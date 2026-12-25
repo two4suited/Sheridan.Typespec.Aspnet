@@ -486,6 +486,7 @@ export async function $onEmit(context: EmitContext<AspNetEmitterOptions>) {
       configuration: schemes.bearer.length > 0 || separatesValidators(schemes),
       separable: schemes.separable,
       authorization: policies.length > 0,
+      aot: options.aot,
       crossSite,
     }),
   });
