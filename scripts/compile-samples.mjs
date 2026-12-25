@@ -307,6 +307,11 @@ async function publishAndServe(log, host) {
         (r) => r.status === 400 && r.body.errors?.limit,
       ],
       [
+        "says which optional value it cannot read",
+        await ask(port, "/widgets?limit=x"),
+        (r) => r.status === 400 && r.body?.detail === 'The value "limit" is not valid.',
+      ],
+      [
         "refuses a body of the wrong type",
         await ask(port, "/widgets", post({ id: "n", name: 5, weight: 1, kind: "small" })),
         (r) => r.status === 400,

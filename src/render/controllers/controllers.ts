@@ -79,7 +79,8 @@ function declaration(
   rootNamespace: string,
 ): string {
   const attribute = attributes[source];
-  const sent = (source === "route" && renamed.get(wireName!)) || wireName;
+  const other = source === "route" ? renamed.get(wireName!) : undefined;
+  const sent = other ?? wireName;
   const named = sent === undefined ? "" : `(Name = ${stringLiteral(sent)})`;
   // MVC reads these by rules of its own, so binders read them as Minimal APIs do.
   // The emitter says what is required, as the host can change what MVC makes of nullability.
@@ -88,7 +89,7 @@ function declaration(
   const binder =
     source === "cancellation"
       ? undefined
-      : `${required}Wire${source === "body" ? "Body" : "Value"}Binder`;
+      : `${required}${other === undefined ? "" : "Renamed"}Wire${source === "body" ? "Body" : "Value"}Binder`;
   const list = [
     ...(attribute ? [`${mvc}.${attribute}Attribute${named}`] : []),
     ...(binder
@@ -512,10 +513,15 @@ internal class WireValueBinder : IModelBinder
     /// <summary>True when a request must send the value.</summary>
     protected virtual bool Required => false;
 
+    /// <summary>True when the route calls the value something else than the request's sender knows.</summary>
+    protected virtual bool Renamed => false;
+
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
         var request = bindingContext.HttpContext.Request;
         var name = bindingContext.BinderModelName ?? bindingContext.FieldName;
+        // What a problem calls it: a renamed route value is the spec's name behind leading '_'.
+        var said = Renamed ? name.TrimStart('_') : name;
         string?[] values;
         if (bindingContext.BindingSource == BindingSource.Path)
         {
@@ -540,7 +546,7 @@ internal class WireValueBinder : IModelBinder
             var items = Array.CreateInstance(item, values.Length);
             for (var index = 0; index < values.Length; index++)
             {
-                items.SetValue(Read(item, values[index] ?? "", name), index);
+                items.SetValue(Read(item, values[index] ?? "", said), index);
             }
 
             model = items;
@@ -548,11 +554,11 @@ internal class WireValueBinder : IModelBinder
         else if (values.Length > 0)
         {
             var text = values.Length == 1 ? values[0] ?? "" : string.Join(",", values);
-            model = Read(type, text, name);
+            model = Read(type, text, said);
         }
         else if (Required)
         {
-            throw new UnreadableRequestException($"The value \\"{name}\\" is required.");
+            throw new UnreadableRequestException($"The value \\"{said}\\" is required.");
         }
         else
         {
@@ -603,6 +609,18 @@ internal class WireValueBinder : IModelBinder
 
 /// <summary>A value of the route, query or headers that a request must send.</summary>
 internal sealed class RequiredWireValueBinder : WireValueBinder
+{
+    protected override bool Required => true;
+}
+
+/// <summary>A route value that MVC takes under its own name for itself.</summary>
+internal class RenamedWireValueBinder : WireValueBinder
+{
+    protected override bool Renamed => true;
+}
+
+/// <summary>A renamed route value that a request must send.</summary>
+internal sealed class RequiredRenamedWireValueBinder : RenamedWireValueBinder
 {
     protected override bool Required => true;
 }

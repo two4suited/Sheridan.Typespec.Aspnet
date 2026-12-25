@@ -257,6 +257,7 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/query?text=a&count=x", null, "The value \"count\" is not valid.")]
     [InlineData("/echo/query?text=a&page-size=x", null, "The value \"page-size\" is not valid.")]
     [InlineData("/echo/defaults", "maybe", "The value \"x-deep\" is not valid.")]
+    [InlineData("/echo/optional/x", null, "The value \"page\" is not valid.")]
     public async Task SaysWhatWasWrongWithARequestItCannotRead(string path, string? deep, string detail)
     {
         var request = deep is null ? Request("GET", path) : Request("GET", path, headers: ("x-deep", deep));
