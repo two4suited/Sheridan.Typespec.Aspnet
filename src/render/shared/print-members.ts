@@ -1,4 +1,4 @@
-// What a record with a secret prints (ADR 0196).
+// What a record with a secret prints (ADR 0197).
 import { stringLiteral } from "./writer.js";
 
 export interface Printed {

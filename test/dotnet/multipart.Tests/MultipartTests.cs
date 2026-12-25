@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -358,15 +359,22 @@ public class MultipartTests : IAsyncLifetime
         Assert.Equal("é/2", (await response.Content.ReadFromJsonAsync<Summary>())!.Title);
     }
 
-    [Fact]
-    public async Task RefusesABodyThatEndsEarly()
+    [Theory]
+    // No boundary at all, a body that ends inside a part, and text on a boundary line.
+    [InlineData("garbage")]
+    [InlineData("--abc\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nrex")]
+    [InlineData("--abc\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nrex\r\n--abcJUNK\r\n")]
+    [InlineData("--abcJUNK\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nrex\r\n--abc--\r\n")]
+    public async Task RefusesABodyThatCannotBeRead(string body)
     {
-        var content = new ByteArrayContent(Encoding.UTF8.GetBytes("garbage"));
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
         content.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=abc");
 
         var response = await client.PostAsync("/uploads", content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(problem.TryGetProperty("errors", out _), problem.ToString());
     }
 
     [Fact]
@@ -378,8 +386,6 @@ public class MultipartTests : IAsyncLifetime
     }
 }
 
-#if !CONTROLLERS
-/// <summary>MVC answers a body too large for itself in the controllers style.</summary>
 public class SmallBodyTests
 {
     private sealed class Limited : MultipartTests
@@ -402,4 +408,3 @@ public class SmallBodyTests
         }
     }
 }
-#endif

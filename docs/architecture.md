@@ -402,6 +402,7 @@ ASP.NET Core writes a problem only for a request whose `Accept` header allows JS
 - Validation attributes sit on properties. Positional record parameters are not used for models, because controllers reject attributes targeted at their properties. `[ValidatableType]` is never emitted.
 - A missing `required` member fails while reading JSON, before validation runs. Both styles report it with the same problem details body.
 - Controllers read JSON bodies with a generated binder and validate with `AddValidation()` in a filter, so that both styles reject the same input with the same body ([ADR 0090](decisions/0090-bind-and-validate-controllers-as-minimal-apis-do.md)). Each controller with a body declares its types to the validation generator in a method that is never called.
+- Controller actions with a multipart body keep MVC from reading the form, so that both styles answer one that cannot be read alike ([ADR 0196](decisions/0196-read-multipart-forms-in-the-action-not-in-mvc.md)).
 - Controllers read route, query and header values with a generated model binder, so that both styles accept the same text ([ADR 0088](decisions/0088-read-controller-values-with-a-generated-binder.md)).
 
 ## Regeneration
