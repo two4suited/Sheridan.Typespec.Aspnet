@@ -389,8 +389,8 @@ ${
         global::Microsoft.AspNetCore.Http.EndpointFilterDelegate next)
     {
 ${
-          endpoints.aot
-            ? `        // The request delegate generator of Native AOT does not throw for an optional value it
+  endpoints.aot
+    ? `        // The request delegate generator of Native AOT does not throw for an optional value it
         // cannot read: it sets the status and runs the filters.
         if (context.HttpContext.Response.StatusCode == 400)
         {
@@ -398,8 +398,8 @@ ${
         }
 
 `
-            : ""
-        }        context.HttpContext.Items[typeof(GeneratedEndpoint)] = true;
+    : ""
+}        context.HttpContext.Items[typeof(GeneratedEndpoint)] = true;
         var pages = context.HttpContext.Features.Get<global::Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>();
         if (pages is not null)
         {
@@ -435,6 +435,8 @@ ${
                         request.Headers[header.Name ?? found.Name].ToString(),
                     global::Microsoft.AspNetCore.Http.Metadata.IFromQueryMetadata query =>
                         request.Query[query.Name ?? found.Name].ToString(),
+                    global::Microsoft.AspNetCore.Http.Metadata.IFromRouteMetadata route =>
+                        request.RouteValues[route.Name ?? found.Name]?.ToString(),
                     _ => null,
                 };
                 if (!string.IsNullOrEmpty(sent))
