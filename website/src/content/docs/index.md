@@ -29,3 +29,5 @@ The emitter generates Minimal API or controller servers: models, routes, binding
 - [Conformance](/conformance/)
 - [Compatibility](/compatibility/)
 - [Architecture](/architecture/)
+
+Part of the [Sheridan.Aspire.Platform](https://brianpsheridan.com/Sheridan.Aspire.Platform/) projects.
