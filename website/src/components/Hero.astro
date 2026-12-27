@@ -66,10 +66,6 @@ public interface IWidgetsService
     align-items: center;
     text-align: center;
     padding-block: 3rem;
-    background:
-      radial-gradient(47% 45% at 56% 40%, rgb(0 50 255 / 0.2), transparent),
-      radial-gradient(47% 42% at 70% 46%, rgb(192 59 196 / 0.2), transparent),
-      radial-gradient(60% 46% at 30% 44%, rgb(0 120 212 / 0.2), transparent);
   }
   p {
     margin: 0;
@@ -95,35 +91,16 @@ public interface IWidgetsService
   }
   .actions a.primary {
     border-color: transparent;
-    background: #115ea3;
+    background: #b45309;
     color: #fff;
   }
   .headline {
     margin-top: 3rem;
     padding-bottom: 0.1em;
-    /* Solid unless the browser can clip a gradient to the text. */
     color: var(--sl-color-text-accent);
     font-size: clamp(2.5rem, 10vw, 6rem);
     font-weight: 600;
     line-height: 1.15;
-  }
-  @supports (background-clip: text) or (-webkit-background-clip: text) {
-    .headline {
-      background-image: linear-gradient(
-        127deg,
-        #6dc2b1 -18%,
-        #9ac6e5 19%,
-        #3579d8 57%,
-        #b145bd 97%
-      );
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    /* Darker stops keep at least 3:1 contrast on white. */
-    :global([data-theme="light"]) .headline {
-      background-image: linear-gradient(127deg, #1f7a70, #1f6fb8 30%, #2f5fc4 60%, #9c2fa8);
-    }
   }
   .tagline {
     max-width: 36rem;
