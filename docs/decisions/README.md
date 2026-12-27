@@ -42,7 +42,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0036](0036-resolve-review-findings-before-merge.md) | Resolve review findings before merging | accepted |
 | [0037](0037-generate-site-pages-from-repository-documents.md) | Generate documentation site pages from repository documents | accepted |
 | [0038](0038-update-documentation-with-every-feature.md) | Update the documentation with every new feature | superseded by 0048 |
-| [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | accepted |
+| [0039](0039-style-the-site-after-the-typespec-docs.md) | Style the documentation site after the TypeSpec docs | superseded by 0199 |
 | [0040](0040-let-the-agent-decide-when-to-release-alphas.md) | Let the agent decide when to release alphas | superseded by 0049 |
 | [0041](0041-draw-diagrams-from-a-script-as-png.md) | Draw documentation diagrams from a script as PNG files | accepted |
 | [0042](0042-name-template-instances-by-concatenation.md) | Name template instances by concatenation | accepted |
@@ -202,3 +202,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0196](0196-read-multipart-forms-in-the-action-not-in-mvc.md) | Keep MVC from reading multipart forms | accepted |
 | [0197](0197-keep-secrets-out-of-what-a-record-prints.md) | Keep secrets out of what a record prints | accepted |
 | [0198](0198-say-why-a-request-cannot-be-read.md) | Say why a request cannot be read | accepted |
+| [0199](0199-colour-the-site-ink-and-amber.md) | Colour the documentation site ink and amber | accepted |

@@ -1,17 +1,65 @@
-/* Colours and proportions follow the TypeSpec documentation (ADR 0039). */
+/* Proportions follow the TypeSpec documentation (ADR 0039); colours are ink and amber (ADR 0199). */
 :root {
-  --sl-color-accent-low: #17264f;
-  --sl-color-accent: #3369ff;
-  --sl-color-accent-high: #b3c7ff;
+  --sl-color-white: #f7f5f0;
+  --sl-color-gray-1: #ebe8e1;
+  --sl-color-gray-2: #c3cad1;
+  --sl-color-gray-3: #8e9aa6;
+  --sl-color-gray-4: #556270;
+  --sl-color-gray-5: #364350;
+  --sl-color-gray-6: #232e39;
+  --sl-color-black: #171e26;
+  --sl-color-accent-low: #43290f;
+  --sl-color-accent: #b45309;
+  --sl-color-accent-high: #f6cf9f;
+  --sl-color-text-accent: #f0a55a;
+  --sl-color-text-invert: #171e26;
+  --sl-color-bg: #171e26;
+  --sl-color-bg-nav: #1f2933;
+  --sl-color-bg-sidebar: #1b242d;
+  --sl-color-hairline-light: #3a4754;
+  --sl-color-hairline: #2c3844;
+}
+:root[data-theme="light"] {
+  --sl-color-white: #1f2933;
+  --sl-color-gray-1: #27323d;
+  --sl-color-gray-2: #3a4652;
+  --sl-color-gray-3: #55616d;
+  --sl-color-gray-4: #858e97;
+  --sl-color-gray-5: #c7c2b7;
+  --sl-color-gray-6: #ebe7de;
+  --sl-color-gray-7: #f1eee7;
+  --sl-color-black: #f7f5f0;
+  --sl-color-accent-low: #f2e2ca;
+  --sl-color-accent: #b45309;
+  --sl-color-accent-high: #6f3305;
+  --sl-color-text-accent: #983f04;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-bg: #f7f5f0;
+  --sl-color-bg-nav: #efece4;
+  --sl-color-bg-sidebar: #f1eee7;
+  --sl-color-hairline-light: #ddd8cc;
+  --sl-color-hairline: #e4e0d6;
+}
+:root {
   --sl-nav-height: 3.75rem;
 }
 
+/* Notes and tips: steel, not Starlight's blue and purple. */
+:root {
+  --sl-color-blue-low: #27333f;
+  --sl-color-blue: #7d8b99;
+  --sl-color-blue-high: #c8d2dc;
+  --sl-color-purple-low: #27333f;
+  --sl-color-purple: #7d8b99;
+  --sl-color-purple-high: #c8d2dc;
+}
 :root[data-theme="light"] {
-  --sl-color-accent-low: #cfd4fc;
-  --sl-color-accent: #3d50f5;
-  --sl-color-accent-high: #0f1c8a;
-  --sl-color-bg-nav: #f6f7f9;
-  --sl-color-bg-sidebar: #fff;
+  --sl-color-blue-low: #e3e6e9;
+  --sl-color-blue: #52606d;
+  --sl-color-blue-high: #2e3944;
+  --sl-color-purple-low: #e3e6e9;
+  --sl-color-purple: #52606d;
+  --sl-color-purple-high: #2e3944;
 }
 
 .sl-markdown-content h2:not(:where(.not-content *)) {
