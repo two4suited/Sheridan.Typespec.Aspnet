@@ -80,6 +80,7 @@ export default defineConfig({
           collapsed: true,
           items: [{ autogenerate: { directory: "decisions" } }],
         },
+        { label: "Sheridan.Aspire.Platform", link: "https://brianpsheridan.com/Sheridan.Aspire.Platform/" },
       ],
     }),
   ],
