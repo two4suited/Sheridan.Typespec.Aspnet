@@ -25,7 +25,7 @@ function text(
   x,
   y,
   value,
-  { size = 28, colour = "#c9ccd6", weight = 400, anchor = "middle", font = sans } = {},
+  { size = 28, colour = "#d3d7dc", weight = 400, anchor = "middle", font = sans } = {},
 ) {
   return `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${colour}" text-anchor="${anchor}">${escape(value)}</text>`;
 }
@@ -48,8 +48,8 @@ function card(x, y, w, h, colour, title, lines = [], { dashed = false, code = fa
 function arrow(points, { label, at, dashed = false } = {}) {
   const path = points.map(([x, y], index) => `${index ? "L" : "M"}${x} ${y}`).join(" ");
   return [
-    `<path d="${path}" fill="none" stroke="#8f97b3" stroke-width="3" stroke-linejoin="round" marker-end="url(#head)"${dashed ? ' stroke-dasharray="9 7"' : ""}/>`,
-    label ? text(at[0], at[1], label, { size: 24, colour: "#aab1c8" }) : "",
+    `<path d="${path}" fill="none" stroke="#8e9aa6" stroke-width="3" stroke-linejoin="round" marker-end="url(#head)"${dashed ? ' stroke-dasharray="9 7"' : ""}/>`,
+    label ? text(at[0], at[1], label, { size: 24, colour: "#c3cad1" }) : "",
   ].join("");
 }
 
@@ -57,11 +57,11 @@ function canvas(width, height, title, subtitle, body) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <defs>
 <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.45"/></filter>
-<marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8f97b3"/></marker>
+<marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8e9aa6"/></marker>
 </defs>
 <rect width="${width}" height="${height}" rx="24" fill="#1f2933"/>
 <text x="56" y="70" font-family="${sans}" font-size="46" font-weight="700" fill="#f7f5f0">${escape(title)}</text>
-${text(56, 104, subtitle, { size: 25, anchor: "start", colour: "#9aa1b8" })}
+${text(56, 104, subtitle, { size: 25, anchor: "start", colour: "#a7b1bb" })}
 ${body}
 </svg>`;
 }
@@ -123,7 +123,7 @@ const diagrams = {
       ]),
       card(1150, 270, 200, 150, "apricot", "C# files", [".NET 11", "C# 15"]),
       text(700, 600, "A style option picks Minimal API or controllers", {
-        colour: "#9aa1b8",
+        colour: "#a7b1bb",
         size: 24,
       }),
     ].join(""),
@@ -136,7 +136,7 @@ const diagrams = {
     "Design: generated files are rebuilt, your files are created once",
     [
       card(56, 150, 560, 460, "steel", "Generated project", []),
-      text(336, 232, "rebuilt on every compile", { colour: "#9aa1b8" }),
+      text(336, 232, "rebuilt on every compile", { colour: "#a7b1bb" }),
       ...[
         "Models and result unions",
         "Service interfaces",
@@ -149,7 +149,7 @@ const diagrams = {
           text(336, 292 + i * 62, line),
       ),
       card(784, 150, 560, 460, "amber", "Host project", [], { dashed: true }),
-      text(1064, 232, "created once, never overwritten", { colour: "#9aa1b8" }),
+      text(1064, 232, "created once, never overwritten", { colour: "#a7b1bb" }),
       ...[
         "Your service implementations",
         "Program.cs",
@@ -172,7 +172,7 @@ const diagrams = {
         700,
         665,
         "emitter-output-dir holds the generated project; host-output-dir holds yours",
-        { colour: "#9aa1b8", size: 24 },
+        { colour: "#a7b1bb", size: 24 },
       ),
     ].join(""),
   ),
