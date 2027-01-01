@@ -1,5 +1,6 @@
 // Copies repository documents into the site, so each is written in one place.
 // The output is ignored by git.
+import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -32,6 +33,45 @@ for (const section of ["decisions", "releases"]) {
   }
 }
 pages.set("README.md", "options");
+
+/**
+ * The day each version was tagged, in UTC. A release is made by pushing its tag, so this is its
+ * release date. A lightweight tag gives the date of its commit. A clone without tags,
+ * and notes that are not released yet, give no date.
+ */
+const released = new Map(
+  execFileSync(
+    "git",
+    [
+      "-C",
+      root,
+      "for-each-ref",
+      "--format=%(refname:short) %(creatordate:iso-strict)",
+      "refs/tags",
+    ],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [tag, date] = line.split(" ");
+      return [tag, new Date(date).toISOString().slice(0, 10)];
+    }),
+);
+
+/** The list of released versions and their dates, newest first, for the releases overview. */
+function releaseDates() {
+  const rows = folder("docs/releases")
+    .map((name) => name.slice(0, -3))
+    .filter((version) => released.has(version))
+    .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+    .map(
+      (version) => `| [${version}](${address(`releases/${version}`)}) | ${released.get(version)} |`,
+    );
+  return rows.length
+    ? `\n\n## Release dates\n\n| Version | Released |\n|---|---|\n${rows.join("\n")}\n`
+    : "";
+}
 
 /** The site address of a page. Starlight drops dots from file names in addresses. */
 function address(page) {
@@ -126,8 +166,12 @@ for (const [source, page] of pages) {
   }
   const number = source.match(/decisions\/(\d{4})-/)?.[1];
   const title = (number ? `${number}: ` : "") + heading[1].replaceAll("`", "");
-  const note = number ? `Status: **${statusOf(source, frontMatter?.[1])}**\n\n` : "";
+  let note = number ? `Status: **${statusOf(source, frontMatter?.[1])}**\n\n` : "";
+  if (released.has(version)) {
+    note = `Released ${released.get(version)}.\n\n`;
+  }
   const content = heading[0] ? body.replace(heading[0], "") : body;
-  write(page, title, note + rewriteLinks(source, content));
+  const dates = page === "releases/index" ? releaseDates() : "";
+  write(page, title, note + rewriteLinks(source, content) + dates);
 }
 console.log(`Copied ${pages.size} documents.`);
