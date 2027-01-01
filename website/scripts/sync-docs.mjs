@@ -36,7 +36,8 @@ pages.set("README.md", "options");
 
 /**
  * The day each version was tagged, in UTC. A release is made by pushing its tag, so this is its
- * release date. A clone without tags, and notes that are not released yet, give no date.
+ * release date. A lightweight tag gives the date of its commit. A clone without tags,
+ * and notes that are not released yet, give no date.
  */
 const released = new Map(
   execFileSync(

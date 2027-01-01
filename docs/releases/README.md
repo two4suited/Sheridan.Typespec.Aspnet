@@ -14,7 +14,7 @@ Versions follow [Semantic Versioning](https://semver.org), with a planned versio
 | Tag | `v` followed by that version | `v0.3.0-alpha.1` |
 | Notes file | `docs/releases/<tag>.md` | `docs/releases/v0.3.0-alpha.1.md` |
 
-The documentation site shows the day each version was tagged, in UTC, as its release date, so the notes do not give one.
+The documentation site shows the day each version was tagged, in UTC, as its release date, so the notes do not give one. Make the tag annotated (`git tag -a`): a lightweight tag only has the date of the commit it points to.
 
 A version with a label after `-` is marked as a pre-release on GitHub, and is not published to npm. Other versions are published to npm under `latest`.
 
@@ -60,7 +60,7 @@ git fetch origin
 ```
 
 ```bash
-git tag v0.3.0-alpha.1 origin/main
+git tag -a v0.3.0-alpha.1 -m v0.3.0-alpha.1 origin/main
 ```
 
 ```bash
