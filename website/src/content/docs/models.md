@@ -76,7 +76,7 @@ builder.Services.AddGeneratedJson(); // done by Add<Name>Api() in a scaffolded h
 JsonSetup.Configure(options);
 ```
 
-Property names must match the spec exactly, unknown properties are ignored, and numbers sent as text are refused.
+Property names must match the spec exactly, unknown properties are ignored, and numbers sent as text are refused. A `float` or `double` that is `NaN`, infinite or too large, such as `1e400`, throws `JsonException`.
 
 ## Validation
 
