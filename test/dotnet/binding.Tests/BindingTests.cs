@@ -138,6 +138,56 @@ public class BindingTests(Server server) : IClassFixture<Server>
     public Task BindsDelimitedQueryLists(string path, string expected) =>
         Receives(Request("GET", path), expected);
 
+    [Fact]
+    public Task BindsNumbers() =>
+        Receives(
+            Request("GET", "/echo/numbers/-1.5e3?d=1000.5&f=3.4e38&many=1&many=2.5&list=1,5",
+                headers: [("x-ratio", "0.5"), ("Cookie", "level=2")]),
+            """{"v":-1500,"d":1000.5,"f":3.4e38,"many":[1,2.5],"list":[1,5],"ratio":0.5,"level":2}""");
+
+    [Theory]
+    // A thousands separator would make "1,5" the number 15.
+    [InlineData("/echo/numbers/1,5")]
+    [InlineData("/echo/numbers/1?d=1,5")]
+    [InlineData("/echo/numbers/1?d=1,000,5")]
+    [InlineData("/echo/numbers/1?f=1,000")]
+    [InlineData("/echo/numbers/1?many=1,5")]
+    // Two values of one parameter are read as both with a comma between them.
+    [InlineData("/echo/numbers/1?d=1&d=5")]
+    [InlineData("/echo/numbers/1?d=5-")]
+    // Neither NaN nor a number too large for its type.
+    [InlineData("/echo/numbers/NaN")]
+    [InlineData("/echo/numbers/1?f=NaN")]
+    [InlineData("/echo/numbers/1?f=1e39")]
+    [InlineData("/echo/numbers/1?many=Infinity")]
+    [InlineData("/echo/numbers/1?list=1,1e400")]
+    public Task RefusesNumbersThatAreNotThose(string path) => Refuses(Request("GET", path));
+
+    [Theory]
+    [InlineData("x-ratio", "1,5")]
+    [InlineData("x-ratio", "-Infinity")]
+    [InlineData("Cookie", "level=NaN")]
+    [InlineData("Cookie", "level=1e400")]
+    public Task RefusesNumbersOfHeadersAndCookies(string name, string value) =>
+        Refuses(Request("GET", "/echo/numbers/1", headers: [(name, value)]));
+
+    [Theory]
+    [InlineData("/echo/numbers", """{"ratio":1e400}""")]
+    [InlineData("/echo/numbers", """{"ratio":"NaN"}""")]
+    [InlineData("/echo/numbers", """{"text":"NaN"}""")]
+    [InlineData("/echo/numbers", """{"text":"-Infinity"}""")]
+    [InlineData("/echo/numbers", """{"lists":{"a":[1,1e39]}}""")]
+    [InlineData("/echo/numbers", """{"more":1e400}""")]
+    [InlineData("/echo/number-list", "[1e39]")]
+    public Task RefusesNumbersOfABodyThatAreNotFinite(string path, string body) =>
+        Refuses(Request("POST", path, body));
+
+    [Fact]
+    public Task BindsTheLargestNumbersOfABody() =>
+        Receives(
+            Request("POST", "/echo/number-list", "[3.4e38,-3.4e38]"),
+            """{"numbers":[3.4e38,-3.4e38]}""");
+
     [Theory]
     [InlineData("/echo/record-simple/a,1,b,2", """{"rec":{"a":1,"b":2}}""")]
     [InlineData("/echo/record-simple-exploded/a=1,b=2", """{"rec":{"a":1,"b":2}}""")]

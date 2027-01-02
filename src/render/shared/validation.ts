@@ -199,6 +199,26 @@ export function holdsModel(model: ApiModel, ref: TypeRef, seen = new Set<string>
 }
 
 /**
+ * True when a value is, or holds outside a model, a `float` or `double`, which can be read as NaN
+ * or infinity. A model checks its own.
+ */
+export function holdsFloat(model: ApiModel, ref: TypeRef, seen = new Set<string>()): boolean {
+  if (ref.kind === "nullable") return holdsFloat(model, ref.type, seen);
+  if (ref.kind === "array") return holdsFloat(model, ref.element, seen);
+  if (ref.kind === "record") return holdsFloat(model, ref.value, seen);
+  if (ref.kind === "literal") {
+    return typeof ref.value === "number" && ref.text === undefined && !Number.isInteger(ref.value);
+  }
+  const floating = (builtin: string) => /^(float|double)$/.test(mapScalar(builtin)?.type ?? "");
+  if (ref.kind === "scalar") return floating(ref.name);
+  if (ref.kind !== "named" || seen.has(ref.id)) return false;
+  seen.add(ref.id);
+  const type = model.types.get(ref.id)!;
+  if (type.kind === "scalar") return type.builtin !== undefined && floating(type.builtin);
+  return type.kind === "union" && type.variants.some((v) => holdsFloat(model, v.type, seen));
+}
+
+/**
  * True when a value holds models where ASP.NET Core's validation does not look: in a dictionary,
  * or in a list that is directly in another. It does look inside models, lists and unions.
  */

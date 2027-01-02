@@ -230,6 +230,26 @@ export function renderEndpoints(
           `            new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new string[] { ${list(accepts)} }, ${handled[index].binding.bodyType}));`,
         );
       }
+      // ASP.NET Core reads "1,5" as 15, and takes NaN, so these are checked as they are sent.
+      const numbers = handled[index].binding.parameters.flatMap((parameter) => {
+        const found = /^(float|double|decimal)\??(\[\])?$/.exec(parameter.type);
+        const { source, wireName } = parameter;
+        if (!found || wireName === undefined || !["route", "query", "header"].includes(source)) {
+          return [];
+        }
+        const values = [stringLiteral(source), stringLiteral(wireName)];
+        if (found[2]) values.push("true");
+        return [
+          `            global::${rootNamespace}.Requests.Parameters.Number<${found[1]}>(${values.join(", ")})`,
+        ];
+      });
+      if (numbers.length) {
+        lines.push(
+          `        global::${rootNamespace}.Requests.Parameters.RequireNumbers(`,
+          `            endpoint${index},`,
+          `${numbers.join(",\n")});`,
+        );
+      }
       const { converted } = handled[index].binding;
       if (converted) {
         lines.push(

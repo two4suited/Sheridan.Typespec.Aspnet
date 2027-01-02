@@ -352,6 +352,52 @@ internal static class Items
     }
 }
 
+/// <summary>
+/// Finds NaN and infinity, which System.Text.Json reads from a number too large for its type, and
+/// which a response cannot hold. A model checks its own values.
+/// </summary>
+internal static class Finite
+{
+    /// <summary>Refuses a value of a model that holds a number that is not finite.</summary>
+    public static void Require(object? value)
+    {
+        if (!Holds(value))
+        {
+            throw new JsonException("A number must be finite.");
+        }
+    }
+
+    /// <summary>True when a value, and all it holds outside a model, is finite.</summary>
+    public static bool Holds(object? value)
+    {
+        switch (value)
+        {
+            case double number:
+                return double.IsFinite(number);
+            case float number:
+                return float.IsFinite(number);
+            case string or byte[]:
+                return true;
+            case global::System.Collections.IDictionary map:
+                return Holds(map.Values);
+            case global::System.Collections.IEnumerable items:
+                foreach (var item in items)
+                {
+                    if (!Holds(item))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            case global::System.Runtime.CompilerServices.IUnion union:
+                return Holds(union.Value);
+            default:
+                return true;
+        }
+    }
+}
+
 /// <summary>A number written as text. A plain number is also read.</summary>
 public sealed class NumberTextConverter<T> : JsonConverter<T>
     where T : struct, INumber<T>

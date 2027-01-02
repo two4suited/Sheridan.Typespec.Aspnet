@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by [0200](0200-refuse-thousands-separators-nan-and-infinity.md)
 date: 2026-11-28
 decision-makers: Brian Sheridan
 ---

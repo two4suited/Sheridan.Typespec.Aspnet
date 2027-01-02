@@ -21,6 +21,7 @@ import {
   construct,
   heldChecks,
   holds,
+  holdsFloat,
   modelsWithin,
   uncheckedConstraints,
   validationAttributes,
@@ -840,7 +841,10 @@ export function bindingWriter(
           name,
           ...(attributes.length && { attributes }),
         });
-        found.values.push(!wrapper ? name : `${name}${optional ? "?" : ""}.Value`);
+        const value = !wrapper ? name : `${name}${optional ? "?" : ""}.Value`;
+        // A model checks its own numbers; those the body holds outside one are checked here.
+        const float = body.kind === "single" && holdsFloat(model, body.type);
+        found.values.push(float ? `${parameters}.Finite(${value})` : value);
       } else {
         // ASP.NET Core reads only JSON, so text and bytes are read by hand.
         const text = body.contentTypes.every((t) => t.toLowerCase().startsWith("text/"));

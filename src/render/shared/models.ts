@@ -30,6 +30,7 @@ import { mapScalar, numberLiteral, systemTypes } from "./scalars.js";
 import {
   heldChecks,
   holds,
+  holdsFloat,
   modelsWithin,
   uncheckedConstraints,
   validationAttributes,
@@ -81,6 +82,8 @@ interface Member {
   initial?: string;
   /** Set for a `@secret` value, which `ToString()` does not print. */
   secret?: boolean;
+  /** The value to check is finite once the model is read, for one that can hold a float. */
+  finite?: string;
 }
 
 /** Renders one file for every model. Anything that cannot be generated is reported. */
@@ -305,6 +308,9 @@ export function renderModels(
         ...passwordAttribute(property, type),
       ],
       ...(property.secret && { secret: true }),
+      ...(holdsFloat(model, property.type) && {
+        finite: `${names.members.get(declaration.id)!.get(property.name)!}.Value`,
+      }),
       wireName: property.wireName,
       type: `${wrapper}<${type.text}>`,
       format: attributes.join(),
@@ -549,6 +555,9 @@ export function renderModels(
       required,
       ...(useInitial && { initial }),
       ...(property.secret && { secret: true }),
+      ...(holdsFloat(model, property.type) && {
+        finite: names.members.get(declaration.id)!.get(property.name)!,
+      }),
     };
   }
 
@@ -900,6 +909,37 @@ export function renderModels(
     ];
   }
 
+  /** The values of a model's own properties that can hold a float. */
+  function floats(declaration: ModelDeclaration): string[] {
+    const found = [...built.get(declaration.id)!.values()].flatMap(({ finite }) => finite ?? []);
+    const extra = declaration.additionalProperties;
+    const inherited = ancestors(declaration).some((base) => base.additionalProperties);
+    // Only values read as their type can be numbers too large; `unknown` keeps their text.
+    if (extra && !inherited && !declaration.patch && holdsFloat(model, extra)) {
+      found.push(additionalPropertiesName(names.types.get(declaration.id)!.name));
+    }
+    return found;
+  }
+
+  /**
+   * Has NaN and infinity refused once a model is read. A derived model with floats of its own
+   * implements the interface again, and checks those of its bases too.
+   */
+  function finiteCheck(declaration: ModelDeclaration): string[] {
+    if (floats(declaration).length === 0) return [];
+    const values = new Set(
+      [...ancestors(declaration).reverse(), declaration].flatMap((type) => floats(type)),
+    );
+    const finite = `${converters}.Finite`;
+    // The file lets a deprecated property be read.
+    return [
+      `    void ${json}.Serialization.IJsonOnDeserialized.OnDeserialized()`,
+      "    {",
+      ...[...values].map((value) => `        ${finite}.Require(${value});`),
+      "    }",
+    ];
+  }
+
   const modelFiles = models.map((declaration) => {
     const name = names.types.get(declaration.id)!;
     const bases_ = ancestors(declaration);
@@ -1003,10 +1043,13 @@ export function renderModels(
       const open = bases.has(declaration.id) || Boolean(poly) || nestedRoots.has(declaration);
       members.push(printMembers(printed, base !== undefined, open));
     }
+    const finite = finiteCheck(declaration);
+    if (finite.length > 0) members.push(finite);
     const checked = checkedInterfaces.get(declaration);
     const inheritsFrom = [
       ...(base ? [`global::${base.namespace}.${base.name}`] : []),
       ...(checked ? [checked.name] : []),
+      ...(finite.length > 0 ? [`${json}.Serialization.IJsonOnDeserialized`] : []),
     ];
     const lines = [
       ...docComment(declaration.doc),
