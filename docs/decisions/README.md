@@ -76,7 +76,7 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0070](0070-keep-pipelines-free-of-warnings.md) | Keep pipelines free of warnings | accepted (issue 109 part superseded by 0156) |
 | [0071](0071-dispatch-shared-routes-with-a-matcher-policy.md) | Dispatch shared routes by content type and fixed values | accepted |
 | [0072](0072-group-endpoints-by-interface.md) | Map each interface as a route group with its own class | accepted |
-| [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted |
+| [0073](0073-read-inputs-strictly.md) | Read path, query, header and cookie values as the spec writes them | accepted, partly superseded by 0200 |
 | [0074](0074-answer-with-aspnet-result-types.md) | Answer each result case with an ASP.NET Core result type | accepted |
 | [0075](0075-validate-with-aspnet-and-check-lists-in-handlers.md) | Validate with ASP.NET Core, and check lists and cookies in handlers | superseded by 0129 |
 | [0076](0076-answer-failures-with-problem-details.md) | Answer failures the spec does not declare with problem details | accepted |
@@ -203,3 +203,4 @@ Records follow [MADR](https://adr.github.io/madr/) and are named `NNNN-title-wit
 | [0197](0197-keep-secrets-out-of-what-a-record-prints.md) | Keep secrets out of what a record prints | accepted |
 | [0198](0198-say-why-a-request-cannot-be-read.md) | Say why a request cannot be read | accepted |
 | [0199](0199-colour-the-site-ink-and-amber.md) | Colour the documentation site ink and amber | accepted |
+| [0200](0200-refuse-thousands-separators-nan-and-infinity.md) | Refuse thousands separators, NaN and infinity in numbers | accepted |

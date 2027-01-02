@@ -11,13 +11,17 @@ using global::System;
 using global::System.Collections.Generic;
 using global::System.ComponentModel.DataAnnotations;
 using global::System.Linq;
+using global::System.Globalization;
 using global::System.IO;
+using global::System.Numerics;
 using global::System.Text;
 using global::System.Text.Json;
 using global::System.Text.Json.Serialization;
 using global::System.Threading;
 using global::System.Threading.Tasks;
+using global::Microsoft.AspNetCore.Builder;
 using global::Microsoft.AspNetCore.Http;
+using global::Microsoft.Extensions.Primitives;
 
 /// <summary>A value of a request that breaks a constraint of the spec.</summary>
 internal sealed class RequestInvalidException(string name, string[] messages) : Exception(messages[0])
@@ -61,6 +65,80 @@ internal static class Parameters
     private static readonly JsonSerializerOptions Options = Create(null);
 
     private static readonly object BodyRead = new();
+
+    /// <summary>
+    /// Reads a number of the route, query or headers. It takes no thousands separator, so that
+    /// "1,5" is not read as 15, and neither NaN nor infinity.
+    /// </summary>
+    public static bool TryNumber<T>(string text, out T number)
+        where T : INumber<T>
+    {
+        var style = typeof(T) == typeof(float) || typeof(T) == typeof(double)
+            ? NumberStyles.Float
+            : typeof(T) == typeof(decimal)
+                ? NumberStyles.Float & ~NumberStyles.AllowExponent
+                : NumberStyles.Integer;
+        return T.TryParse(text, style, CultureInfo.InvariantCulture, out number!) && T.IsFinite(number);
+    }
+
+    /// <summary>A value, or each value of a list, that must be a number.</summary>
+    public static Func<HttpRequest, string?> Number<T>(string location, string name, bool list = false)
+        where T : INumber<T> =>
+        request =>
+        {
+            var sent = location switch
+            {
+                "query" => request.Query[name],
+                "header" => request.Headers[name],
+                _ => new StringValues(request.RouteValues[name]?.ToString()),
+            };
+            // One value that is sent twice is refused, even where one of the two is empty.
+            if (!list && sent.Count > 1)
+            {
+                return name;
+            }
+
+            // An empty value is left to ASP.NET Core, but an empty item of a list is no number:
+            // with Native AOT, it would be read as 0.
+            foreach (var text in sent)
+            {
+                if (string.IsNullOrEmpty(text) ? list : !TryNumber<T>(text, out _))
+                {
+                    return name;
+                }
+            }
+
+            return null;
+        };
+
+    /// <summary>
+    /// Refuses a request whose numbers ASP.NET Core would read more loosely than JSON is read,
+    /// before it binds them.
+    /// </summary>
+    public static void RequireNumbers(
+        IEndpointConventionBuilder endpoint, params Func<HttpRequest, string?>[] numbers) =>
+        endpoint.Finally(built =>
+        {
+            var next = built.RequestDelegate!;
+            built.RequestDelegate = context =>
+            {
+                foreach (var number in numbers)
+                {
+                    if (number(context.Request) is { } name)
+                    {
+                        throw new UnreadableRequestException($"The value \\"{name}\\" is not valid.");
+                    }
+                }
+
+                return next(context);
+            };
+        });
+
+    /// <summary>Returns a body that holds neither NaN nor infinity.</summary>
+    public static T Finite<T>(T value) =>
+        global::${rootNamespace}.Serialization.Finite.Holds(value)
+            ? value
+            : throw new UnreadableRequestException("The body cannot be read. A number must be finite.");
 
     /// <summary>Reads text as the JSON of the type is read: a number as it is, else a string.</summary>
     public static T Value<T>(string text, bool number, string name) =>
@@ -308,7 +386,8 @@ internal static class Parameters
         try
         {
             var json = number ? text : global::${rootNamespace}.Serialization.JsonValues.ToText(text, options);
-            if (global::${rootNamespace}.Serialization.JsonValues.FromText<T>(json, options) is { } value)
+            if (global::${rootNamespace}.Serialization.JsonValues.FromText<T>(json, options) is { } value
+                && global::${rootNamespace}.Serialization.Finite.Holds(value))
             {
                 return value;
             }

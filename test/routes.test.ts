@@ -592,3 +592,45 @@ describe("server paths", () => {
     expect(file).toContain('MapGroup(api, "/pet")');
   });
 });
+
+describe("numbers that can be fractions", () => {
+  it("checks how they are sent, as ASP.NET Core reads more than the spec writes", async () => {
+    const { outputs } = await emit(`
+      interface Parts {
+        @route("/{v}") @get read(
+          @path v: float64,
+          @query d?: decimal,
+          @query(#{ explode: true }) many?: float32[],
+          @header("x-ratio") ratio?: float64,
+          @query count?: int32,
+        ): void;
+      }
+    `);
+
+    const written = getFile(outputs, "PartsEndpoints.cs");
+    expect(written).toContain('Parameters.Number<double>("route", "v")');
+    expect(written).toContain('Parameters.Number<decimal>("query", "d")');
+    expect(written).toContain('Parameters.Number<float>("query", "many", true)');
+    expect(written).toContain('Parameters.Number<double>("header", "x-ratio")');
+    expect(written).not.toContain('"query", "count"');
+  });
+
+  it("refuses NaN and infinity in a model and in a body that is none", async () => {
+    const { outputs } = await emit(`
+      model Base { a?: float64; }
+      model Held extends Base { b: Record<float32[]>; }
+      model Plain { c?: decimal; d?: int64; e?: Held; }
+      interface Parts {
+        @route("/a") @post a(@body body: Held): void;
+        @route("/b") @post b(@body body: float64[]): void;
+        @route("/c") @post c(@body body: Plain): void;
+      }
+    `);
+
+    expect(getFile(outputs, "Held.cs")).toContain("Finite.Require(A);");
+    expect(getFile(outputs, "Held.cs")).toContain("Finite.Require(B);");
+    // A model checks its own values, so one that only holds another checks nothing.
+    expect(getFile(outputs, "Plain.cs")).not.toContain("IJsonOnDeserialized");
+    expect(getFile(outputs, "PartsEndpoints.cs").match(/Parameters\.Finite\(/g)).toHaveLength(1);
+  });
+});

@@ -216,6 +216,7 @@ Typed additional properties are read and written through a second member, `__Add
 | Property names | From `[JsonPropertyName]`, matched exactly ([ADR 0054](decisions/0054-read-json-names-exactly-and-ignore-unknown-ones.md)) |
 | Unknown properties | Ignored |
 | Numbers written as text | Refused ([ADR 0027](decisions/0027-read-json-numbers-strictly.md)) |
+| `NaN` and infinity, also from a number too large | Refused once read, by the model holding them or where the value is read ([ADR 0200](decisions/0200-refuse-thousands-separators-nan-and-infinity.md)) |
 | Discriminator position | Anywhere |
 
 The infrastructure files declare their `using` directives inside the namespace, so a spec type named like a framework type does not hide it there.

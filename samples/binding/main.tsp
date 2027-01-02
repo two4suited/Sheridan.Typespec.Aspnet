@@ -125,6 +125,13 @@ model Book {
   title: string;
 }
 
+model Numbers {
+  ratio?: float64;
+  @encode(string) text?: float64;
+  lists?: Record<float32[]>;
+  ...Record<float64>;
+}
+
 @route("/echo")
 interface Echo {
   @route("/order")
@@ -329,4 +336,18 @@ interface Echo {
   // ASP.NET Core takes a body that may be null as one that may be left out.
   @route("/nullable") @post nullable(@body widget: Widget | null): void;
   @route("/anything") @post anything(@body value: unknown): void;
+  // Numbers that can be fractions: no thousands separator, and neither NaN nor infinity.
+  @route("/numbers/{v}")
+  @get
+  numbers(
+    @path v: float64,
+    @query d?: decimal,
+    @query f?: float32,
+    @query(#{ explode: true }) many?: float64[],
+    @query list?: float64[],
+    @header("x-ratio") ratio?: float64,
+    @cookie level?: float64,
+  ): void;
+  @route("/numbers") @post numberBody(@body numbers: Numbers): void;
+  @route("/number-list") @post numberList(@body numbers: float32[]): void;
 }

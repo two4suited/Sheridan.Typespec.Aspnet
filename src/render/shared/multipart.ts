@@ -453,9 +453,12 @@ internal static class MultipartParts
     {
         try
         {
-            return global::${rootNamespace}.Serialization.JsonValues.FromText<T>(
+            var value = global::${rootNamespace}.Serialization.JsonValues.FromText<T>(
                 text, options ?? global::${rootNamespace}.Serialization.AdditionalJson.Options)
                 ?? throw new UnreadableRequestException($"The part \\"{name}\\" is not valid.");
+            return global::${rootNamespace}.Serialization.Finite.Holds(value)
+                ? value
+                : throw new UnreadableRequestException($"The part \\"{name}\\" is not valid.");
         }
         catch (JsonException error)
         {

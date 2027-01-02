@@ -600,8 +600,8 @@ internal class WireValueBinder : IModelBinder
     }
 
     private static T Number<T>(string text, string name)
-        where T : IParsable<T> =>
-        T.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : throw Invalid(name);
+        where T : global::System.Numerics.INumber<T> =>
+        Parameters.TryNumber<T>(text, out var number) ? number : throw Invalid(name);
 
     private static UnreadableRequestException Invalid(string name) =>
         new($"The value \\"{name}\\" is not valid.");

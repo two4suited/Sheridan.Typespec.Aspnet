@@ -277,6 +277,7 @@ public static class JsonLines
             try
             {
                 value = ${json}.JsonValues.FromText<T>(line, options);
+                ${json}.Finite.Require(value);
             }
             catch (JsonException error)
             {
