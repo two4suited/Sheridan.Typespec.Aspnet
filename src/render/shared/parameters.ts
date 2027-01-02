@@ -92,15 +92,17 @@ internal static class Parameters
                 "header" => request.Headers[name],
                 _ => new StringValues(request.RouteValues[name]?.ToString()),
             };
-            // One value that is sent twice is read as both, with a comma between them.
-            if (!list)
+            // One value that is sent twice is refused, even where one of the two is empty.
+            if (!list && sent.Count > 1)
             {
-                sent = new StringValues(sent.ToString());
+                return name;
             }
 
+            // An empty value is left to ASP.NET Core, but an empty item of a list is no number:
+            // with Native AOT, it would be read as 0.
             foreach (var text in sent)
             {
-                if (!string.IsNullOrEmpty(text) && !TryNumber<T>(text, out _))
+                if (string.IsNullOrEmpty(text) ? list : !TryNumber<T>(text, out _))
                 {
                     return name;
                 }

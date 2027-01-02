@@ -26,7 +26,7 @@ For bodies and other values read as JSON:
 
 Chosen option: "Check the text as sent" and "Check what was read".
 
-* A `float`, `double` or `decimal` of the route, query or headers takes a sign, digits, a decimal point and, for floating point, an exponent. Thousands separators, a trailing sign, `NaN`, infinity and a number too large for the type get `400`. A parameter sent twice is read as both values with a comma between them, so it is refused too.
+* A `float`, `double` or `decimal` of the route, query or headers takes a sign, digits, a decimal point and, for floating point, an exponent, with white space around them, as before. Thousands separators, a trailing sign, `NaN`, infinity and a number too large for the type get `400`. A parameter sent twice is refused, even where one of the two values is empty, and so is an empty item of a list.
 * In the Minimal API style, the handlers declare the same types as before, and the endpoint checks the text first. In the controllers style, the generated binder does.
 * A model that can hold a `float` or `double` implements `IJsonOnDeserialized` and refuses what is not finite. A list, dictionary or union that no model holds is checked where it is read: a body, a line of a stream, a part of a multipart body, and a value read as text.
 * An `unknown` value keeps the text it was sent, so nothing is read as a number there.
@@ -36,6 +36,7 @@ Chosen option: "Check the text as sent" and "Check what was read".
 * Good, because every value is read as the same number or refused.
 * Good, because the signatures of handlers and services, and the OpenAPI document, do not change.
 * Bad, because a client that sent thousands separators, `NaN` or `Infinity` is now refused.
+* Neutral, because `IJsonOnDeserialized` also runs when the code of the host deserializes these models with System.Text.Json, which then throws `JsonException` for such a number.
 * Bad, because the problem for such a number in a model does not say where it is in the body.
 * Neutral, because a number the service itself sets to `NaN` still fails to be written.
 

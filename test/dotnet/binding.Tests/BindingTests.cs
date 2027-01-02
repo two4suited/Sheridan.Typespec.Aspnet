@@ -154,6 +154,9 @@ public class BindingTests(Server server) : IClassFixture<Server>
     [InlineData("/echo/numbers/1?many=1,5")]
     // Two values of one parameter are read as both with a comma between them.
     [InlineData("/echo/numbers/1?d=1&d=5")]
+    [InlineData("/echo/numbers/1?d=1&d=")]
+    // An empty item of a list is not 0.
+    [InlineData("/echo/numbers/1?many=1&many=")]
     [InlineData("/echo/numbers/1?d=5-")]
     // Neither NaN nor a number too large for its type.
     [InlineData("/echo/numbers/NaN")]
